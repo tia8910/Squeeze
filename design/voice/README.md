@@ -3,7 +3,9 @@
 Recorded voice lines for the form coach, the physique check and the morning routine, so the
 coach speaks in one consistent voice instead of the phone's text to speech.
 
-`lines.json` holds every line in English and Arabic, with the voice to use for each language.
+`lines.json` holds every line in English and Arabic, with the voice and model to use for each language.
+The Arabic lines are written in everyday Egyptian Arabic, for an Egyptian voice, and are generated
+with the language set to Arabic. Some words are spelled the way they are said (تبأى for تبقى).
 
 ## Output
 

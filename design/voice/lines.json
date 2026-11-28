@@ -7,7 +7,7 @@
   {
    "id": "form_ready",
    "en": "Ready. Start your first rep when you are in position.",
-   "ar": "جاهز. ابدأ أول عدّة لما تبقى في مكانك."
+   "ar": "جاهز. ابدأ أول عدّة لما تبأى في مكانك."
   },
   {
    "id": "form_deeper",
@@ -137,7 +137,7 @@
   {
    "id": "pc_hold",
    "en": "Perfect. Hold still.",
-   "ar": "تمام كده. اثبت مكانك."
+   "ar": "تمام كده. خليك ثابت."
   },
   {
    "id": "pc_got_it",
@@ -172,7 +172,7 @@
   {
    "id": "mr_vac_in",
    "en": "Now pull your belly in, up under your ribs. Hold.",
-   "ar": "دلوقتي اسحب بطنك لجوّه، لفوق تحت ضلوعك. اثبت."
+   "ar": "دلوقتي اسحب بطنك لجوّه، لفوق تحت ضلوعك. خليك ثابت."
   },
   {
    "id": "mr_vac_half",
@@ -319,5 +319,9 @@
    "en": "Twenty.",
    "ar": "عشرين."
   }
- ]
+ ],
+ "model": {
+  "en": "eleven_multilingual_v2",
+  "ar": "eleven_turbo_v2_5"
+ }
 }
