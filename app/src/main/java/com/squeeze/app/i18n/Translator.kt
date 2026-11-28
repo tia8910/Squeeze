@@ -37,6 +37,7 @@ object Translator {
     private var exact: Map<String, String> = emptyMap()
     private var folded: Map<String, String> = emptyMap()
     private var templates: List<Pair<Regex, String>> = emptyList()
+    private var pieces: List<Pair<String, String>> = emptyList()
     private val cache = LruCache<String, String>(4000)
     private var loaded = false
 
@@ -95,13 +96,32 @@ object Translator {
         val all = HashMap<String, String>(obj.length() * 2)
         obj.keys().forEach { key -> all[key] = obj.getString(key) }
 
-        exact = all.filterKeys { !SLOT.containsMatchIn(it) }
+        // Pieces of sentences are stored with the spaces that join them; they are also found
+        // without, once the sentence around them has been split apart.
+        exact = all.filterKeys { !SLOT.containsMatchIn(it) }.let { fixed ->
+            fixed + fixed.entries
+                .filter { (k, _) -> k.trim() != k && k.trim() !in fixed }
+                .associate { (k, v) -> k.trim() to v.trim() }
+        }
         folded = exact.entries.associate { (k, v) -> k.lowercase(Locale.ROOT) to v }
-        // Longest fixed text first, so the most specific template wins.
+        // Longest fixed text first, so the most specific template wins. Templates are also found
+        // without the spaces or the " · " that join them to the rest of a line.
         templates = all.filterKeys { SLOT.containsMatchIn(it) }
+            .flatMap { (k, v) ->
+                val bare = k.trim().removePrefix("· ").trim()
+                if (bare != k) listOf(k to v, bare to v.trim().removePrefix("· ").trim()) else listOf(k to v)
+            }
+            .toMap()
             .entries
             .sortedByDescending { (k, _) -> SLOT.replace(k, "").length }
             .map { (k, v) -> toRegex(k) to v }
+        // Phrases that can stand inside a longer line: anything of two words or more, and the
+        // pieces code glues together ("Next check in on " + a date). Longest first.
+        pieces = exact.entries
+            .filter { (k, _) -> k.trim().contains(' ') || k != k.trim() }
+            .map { (k, v) -> k.trim() to v.trim() }
+            .filter { (k, _) -> k.count { it.isLetter() } >= 3 }
+            .sortedByDescending { it.first.length }
         loaded = true
     }
 
@@ -130,35 +150,69 @@ object Translator {
         if (depth < MAX_DEPTH) {
             for ((regex, value) in templates) {
                 val m = regex.matchEntire(text) ?: continue
+                // A slot never swallows a line break or a " · ": those join separate pieces,
+                // which are translated one by one below.
+                if (m.groupValues.drop(1).any { g -> "\n" in g || " · " in g }) continue
                 var out = value
                 m.groupValues.drop(1).forEachIndexed { i, part ->
                     out = out.replace("{$i}", translate(part, depth + 1))
                 }
                 return out
             }
-            // Text joined from separate pieces: translate each piece.
+            // Text joined from separate pieces: translate each piece. A list joined with commas
+            // takes the Arabic comma.
             for (sep in SEPARATORS) {
                 if (sep in text) {
-                    val pieces = text.split(sep)
-                    val done = pieces.map { translate(it, depth + 1) }
-                    if (done != pieces) return done.joinToString(sep)
+                    val parts = text.split(sep)
+                    val done = parts.map { translate(it, depth + 1) }
+                    if (done != parts) return done.joinToString(if (sep == ", ") "، " else sep)
                 }
             }
+            // Sentences written one after another: translate each sentence.
+            val sentences = text.split(SENTENCE)
+            if (sentences.size > 1) {
+                val done = sentences.map { translate(it, depth + 1) }
+                if (done != sentences) return done.joinToString(" ")
+            }
         }
-        return text
+        // Last resort: put known phrases in place inside the line.
+        var out = text
+        for ((en, ar) in pieces) {
+            if (out.contains(en)) out = replaceWhole(out, en, ar)
+        }
+        return out
     }
 
     private val SLOT = Regex("""\{\d+\}""")
     private const val MAX_DEPTH = 3
     private const val WRAP = "\"“”'‘’()"
-    private val SEPARATORS = listOf("\n", " · ", " • ", " | ", " / ")
+    private val SEPARATORS = listOf("\n", " · ", " • ", " | ", " / ", ", ")
+    private val SENTENCE = Regex("""(?<=[.!?])\s+(?=\S)""")
+
+    /** Replaces [en] where it stands as whole words, never inside a longer word. */
+    private fun replaceWhole(text: String, en: String, ar: String): String {
+        val sb = StringBuilder()
+        var from = 0
+        while (true) {
+            val at = text.indexOf(en, from)
+            if (at < 0) break
+            val before = text.getOrNull(at - 1)
+            val after = text.getOrNull(at + en.length)
+            val whole = (before == null || !before.isLetterOrDigit() || !en.first().isLetterOrDigit()) &&
+                (after == null || !after.isLetterOrDigit() || !en.last().isLetterOrDigit())
+            sb.append(text, from, at).append(if (whole) ar else en)
+            from = at + en.length
+        }
+        return sb.append(text, from, text.length).toString()
+    }
 
     private fun toRegex(key: String): Regex {
         val sb = StringBuilder("^")
         var last = 0
         SLOT.findAll(key).forEach { m ->
             sb.append(Regex.escape(key.substring(last, m.range.first)))
-            sb.append("(.+?)")
+            // A slot may be empty: an optional ending like " to failure" fills it or not.
+            sb.append("(.*?)")
             last = m.range.last + 1
         }
         sb.append(Regex.escape(key.substring(last))).append("$")

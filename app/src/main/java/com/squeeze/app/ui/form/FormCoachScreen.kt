@@ -424,7 +424,12 @@ private fun DoneStep(
             }
             Text(
                 if (reps == 0) "No full reps counted. Make sure your whole body is in the picture."
-                else "$clean clean rep${if (clean == 1) "" else "s"}${if (reps > clean) ", ${reps - clean} with a slip." else "."}",
+                else when {
+                    reps > clean && clean == 1 -> "1 clean rep, ${reps - clean} with a slip."
+                    reps > clean -> "$clean clean reps, ${reps - clean} with a slip."
+                    clean == 1 -> "1 clean rep."
+                    else -> "$clean clean reps."
+                },
                 color = Color.White.copy(alpha = 0.92f),
                 fontSize = 13.sp,
             )

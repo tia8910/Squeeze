@@ -93,7 +93,7 @@ fun ProgressScreen(onLog: () -> Unit, viewModel: ProgressViewModel = hiltViewMod
             title = "Progressive overload",
             eyebrow = "Progress",
             caption = "${state.exercises.size} exercises · " +
-                if (stalled == 0) "all moving" else "$stalled need${if (stalled == 1) "s" else ""} a change",
+                if (stalled == 0) "all moving" else if (stalled == 1) "1 needs a change" else "$stalled need a change",
         )
         state.exercises.forEach { ExerciseCard(it) }
     }

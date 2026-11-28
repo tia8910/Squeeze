@@ -40,7 +40,45 @@ IGNORE = {
     "AndroidKeyStore", "AES/GCM/NoPadding", "SHA-256", "UTF-8", "Unknown",
 }
 
-STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+def strings_in(line: str):
+    """
+    Each string literal on a line, with any ${...} inside it kept whole, quotes and all, so
+    "${names.joinToString(", ")} done" is one literal and not three.
+    """
+    i, n = 0, len(line)
+    while i < n:
+        if line[i] != '"' or line.startswith('"""', i):
+            i += 1
+            continue
+        j = i + 1
+        while j < n and line[j] != '"':
+            if line[j] == "\\":
+                j += 2
+            elif line.startswith("${", j):
+                depth, j = 1, j + 2
+                while j < n and depth:
+                    if line[j] == '"':
+                        # A string inside the expression: skip to its end.
+                        j += 1
+                        while j < n and line[j] != '"':
+                            j += 2 if line[j] == "\\" else 1
+                    elif line[j] == "{":
+                        depth += 1
+                    elif line[j] == "}":
+                        depth -= 1
+                    j += 1
+            else:
+                j += 1
+        literal = line[i + 1:j]
+        yield literal
+        # Strings inside a ${...}, like the two sides of an if, are shown on their own.
+        for m in re.finditer(r"\$\{", literal):
+            depth, k = 1, m.end()
+            while k < len(literal) and depth:
+                depth += {"{": 1, "}": -1}.get(literal[k], 0)
+                k += 1
+            yield from strings_in(literal[m.end():k - 1])
+        i = j + 1
 
 
 def strip_comments(src: str) -> str:
@@ -81,11 +119,47 @@ def strip_comments(src: str) -> str:
     return "".join(out)
 
 
+# A simple expression glued to a string with +: a name, a property chain or a no-argument call.
+EXPR = r"[A-Za-z_][\w.]*(?:\(\))?(?:\.[A-Za-z_]\w*(?:\(\))?)*"
+
+
+def join_concatenations(src: str) -> str:
+    """
+    Folds strings glued together with + into one literal, the way the screen shows them:
+    "Backs up automatically · last backup " + date becomes "Backs up automatically · last backup ${date}",
+    and a sentence split over two lines with + becomes one string.
+    """
+    prev = None
+    while prev != src:
+        prev = src
+        # "a" + "b", on one line or across a line break.
+        src = re.sub(r'(?<!\\)"[ \t]*\+[ \t]*\n?[ \t]*"', "", src)
+        # "a" + name + "b"
+        src = re.sub(r'(?<!\\)"[ \t]*\+[ \t]*(' + EXPR + r')[ \t]*\+[ \t]*\n?[ \t]*"', r"${\1}", src)
+        # "a" + name, at the end of the expression.
+        src = re.sub(r'(?<!\\)"[ \t]*\+[ \t]*(' + EXPR + r')(?=[ \t]*[,)\n}])', r'${\1}"', src)
+        # name + "a", at the start of the expression.
+        src = re.sub(r'(?<=[=(,\s])(' + EXPR + r')[ \t]*\+[ \t]*"', r'"${\1}', src)
+    return src
+
+
+# A printf conversion in a string passed to format(): "%.1f", "%,d", "%+.1f%%".
+PRINTF = re.compile(r"%[-+,0#]*\d*(?:\.\d+)?[dfsxeg]")
+
+
 def to_key(literal: str) -> str:
-    """Kotlin template expressions become numbered slots; escapes become their characters."""
+    """Kotlin template expressions and printf conversions become numbered slots."""
     parts, slot, i = [], 0, 0
     while i < len(literal):
-        if literal.startswith("${", i):
+        m = PRINTF.match(literal, i) if literal[i] == "%" else None
+        if literal.startswith("%%", i):
+            parts.append("%")
+            i += 2
+        elif m:
+            parts.append("{%d}" % slot)
+            slot += 1
+            i = m.end()
+        elif literal.startswith("${", i):
             depth, j = 1, i + 2
             while j < len(literal) and depth:
                 depth += {"{": 1, "}": -1}.get(literal[j], 0)
@@ -135,12 +209,12 @@ def extract():
     keys = {}
     for base in SOURCES:
         for path in sorted(base.rglob("*.kt")):
-            src = strip_comments(path.read_text(encoding="utf-8"))
+            src = join_concatenations(strip_comments(path.read_text(encoding="utf-8")))
             for lineno, line in enumerate(src.splitlines(), 1):
                 if SKIP_LINE.search(line):
                     continue
-                for m in STRING.finditer(line):
-                    key = to_key(m.group(1))
+                for literal in strings_in(line):
+                    key = to_key(literal)
                     if is_text(key):
                         keys.setdefault(key, set()).add(f"{path.relative_to(ROOT)}:{lineno}")
     return keys
