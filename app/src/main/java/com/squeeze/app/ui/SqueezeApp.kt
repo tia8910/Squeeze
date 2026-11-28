@@ -30,7 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -249,7 +249,7 @@ fun SqueezeApp(
                         IconButton(onClick = { navController.popBackStack() }) {
                             Icon(
                                 Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                                contentDescription = com.squeeze.app.i18n.tr("Back"),
                             )
                         }
                     }
@@ -714,7 +714,7 @@ private fun androidx.compose.foundation.layout.RowScope.ScanButton(onClick: () -
         ) {
             Icon(
                 androidx.compose.material.icons.Icons.Default.CenterFocusStrong,
-                contentDescription = "Scan",
+                contentDescription = com.squeeze.app.i18n.tr("Scan"),
                 tint = Color.White,
                 modifier = Modifier.size(28.dp),
             )

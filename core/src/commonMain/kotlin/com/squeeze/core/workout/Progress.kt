@@ -119,7 +119,11 @@ object ProgressAnalysis {
                 "if it continues, take a lighter week."
             sinceBest >= STALL_SESSIONS -> Trend.STALLED to
                 "No new best in $sinceBest sessions. Drop the weight 10% and build back up, or switch rep range for a few weeks."
-            else -> Trend.PROGRESSING to "On track, ${sinceBest} session${if (sinceBest == 1) "" else "s"} since your best, which is normal."
+            else -> Trend.PROGRESSING to if (sinceBest == 1) {
+                "On track, 1 session since your best, which is normal."
+            } else {
+                "On track, $sinceBest sessions since your best, which is normal."
+            }
         }
         return ExerciseProgress(exercise, list, trend, change, advice)
     }

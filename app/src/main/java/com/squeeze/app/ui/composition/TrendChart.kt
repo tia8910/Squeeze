@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +74,9 @@ fun TrendChart(
             return@Column
         }
 
+        // Time runs left to right in both languages, and the value labels sit in the space kept on
+        // the right, so the chart keeps its own direction inside an Arabic screen.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -169,6 +172,7 @@ fun TrendChart(
                 text = shortDate(points.last().epochDay),
                 style = labelStyle,
             )
+        }
         }
     }
 }

@@ -42,7 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -575,7 +575,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         ) {
             Text("PHYSIQUE CHECK · TODAY", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             Text(
-                if (state.today.isEmpty()) "No poses saved" else "${state.today.size} pose${if (state.today.size == 1) "" else "s"} captured",
+                if (state.today.isEmpty()) "No poses saved" else if (state.today.size == 1) "1 pose captured" else "${state.today.size} poses captured",
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,

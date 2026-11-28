@@ -33,7 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -149,7 +149,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                 .fillMaxWidth()
                 .aspectRatio(CARD_W.toFloat() / CARD_H)
                 .clip(RoundedCornerShape(24.dp))
-                .semantics { contentDescription = "Preview of your progress card" },
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Preview of your progress card") },
         )
 
         Text("STYLE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -198,6 +198,7 @@ private const val CARD_H = 1350
 
 /** Draws the card at post size with plain Android drawing, so it is the same image everywhere. */
 private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat: Boolean): Bitmap {
+    val arabic = com.squeeze.app.i18n.Translator.arabic
     val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val (a, b, d) = Styles[styleIndex]
@@ -210,8 +211,19 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         color = android.graphics.Color.WHITE
         this.alpha = alpha
         textSize = size
-        typeface = Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        typeface = if (arabic) {
+            androidx.core.content.res.ResourcesCompat.getFont(
+                context,
+                if (bold) com.squeeze.app.R.font.alexandria_bold else com.squeeze.app.R.font.alexandria_regular,
+            )
+        } else {
+            Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        }
     }
+
+    // In Arabic the card reads from the right: text that starts at a left position starts at
+    // the same distance from the right edge instead.
+    fun start(x: Float, width: Float) = if (arabic) CARD_W - x - width else x
 
     val pad = 84f
     // Header: the mark and name.
@@ -220,19 +232,24 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         logo.draw(c)
     }
     c.drawText("Squeeze Fit", pad + 96, 136f, text(44f, true))
-    val weeks = "${s.weeks} week${if (s.weeks == 1) "" else "s"}"
-    c.drawText(weeks, CARD_W - pad - text(36f, false).measureText(weeks), 134f, text(36f, false, 215))
+    val weeks = com.squeeze.app.i18n.tr(if (s.weeks == 1) "1 week" else "${s.weeks} weeks")
+    val wp = text(36f, false, 215)
+    // The opposite corner from the logo, which stays on the left in both languages.
+    c.drawText(weeks, CARD_W - pad - wp.measureText(weeks), 134f, wp)
 
-    c.drawText("MY PROGRESS", pad, 300f, text(36f, true, 215))
-    if (showFat && s.bodyFatChange != null) {
-        val big = "%+.1f%%".format(s.bodyFatChange).replace("-", "−")
-        c.drawText(big, pad, 440f, text(150f, true))
-        c.drawText("body fat", pad + text(150f, true).measureText(big) + 24f, 440f, text(46f, true, 215))
+    val heading = com.squeeze.app.i18n.tr("MY PROGRESS")
+    val hp = text(36f, true, 215)
+    c.drawText(heading, start(pad, hp.measureText(heading)), 300f, hp)
+    val (big, unit) = if (showFat && s.bodyFatChange != null) {
+        "%+.1f%%".format(s.bodyFatChange).replace("-", "−") to com.squeeze.app.i18n.tr("body fat")
     } else {
-        val big = "${s.workouts}"
-        c.drawText(big, pad, 440f, text(150f, true))
-        c.drawText("workouts done", pad + text(150f, true).measureText(big) + 24f, 440f, text(46f, true, 215))
+        "${s.workouts}" to com.squeeze.app.i18n.tr("workouts done")
     }
+    val bp = text(150f, true)
+    val up = text(46f, true, 215)
+    val bigWidth = bp.measureText(big)
+    c.drawText(big, start(pad, bigWidth), 440f, bp)
+    c.drawText(unit, start(pad + bigWidth + 24f, up.measureText(unit)), 440f, up)
 
     // Trend line, or a gentle rising line before there is a trend to draw.
     val top = 520f
@@ -271,7 +288,11 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
     c.drawCircle(points.last().first, points.last().second, 16f, text(1f, false))
 
     // Three stat tiles.
-    val tiles = listOf("🔥 ${s.streakWeeks}" to "week streak", "${s.workouts}" to "workouts", "${s.awards}" to "awards")
+    val tiles = listOf(
+        "🔥 ${s.streakWeeks}" to com.squeeze.app.i18n.tr("week streak"),
+        "${s.workouts}" to com.squeeze.app.i18n.tr("workouts"),
+        "${s.awards}" to com.squeeze.app.i18n.tr("awards"),
+    ).let { if (arabic) it.reversed() else it }
     val gap = 24f
     val w = (CARD_W - 2 * pad - 2 * gap) / 3
     tiles.forEachIndexed { i, (value, label) ->
@@ -298,11 +319,11 @@ private fun share(context: Context, bmp: Bitmap) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "My progress with Squeeze Fit")
+            putExtra(Intent.EXTRA_TEXT, com.squeeze.app.i18n.tr("My progress with Squeeze Fit"))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Share progress"))
-    }.onFailure { Toast.makeText(context, "Could not share the card.", Toast.LENGTH_SHORT).show() }
+        context.startActivity(Intent.createChooser(send, com.squeeze.app.i18n.tr("Share progress")))
+    }.onFailure { Toast.makeText(context, com.squeeze.app.i18n.tr("Could not share the card."), Toast.LENGTH_SHORT).show() }
 }
 
 /** Saves to Pictures/Squeeze. Needs no permission on Android 10 and later. */
@@ -317,5 +338,5 @@ private fun save(context: Context, bmp: Bitmap) {
         val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: error("no uri")
         context.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }.isSuccess
-    Toast.makeText(context, if (ok) "Saved to Photos" else "Use Share to save it instead.", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, com.squeeze.app.i18n.tr(if (ok) "Saved to Photos" else "Use Share to save it instead."), Toast.LENGTH_SHORT).show()
 }

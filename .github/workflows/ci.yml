@@ -47,6 +47,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
 
+      # Every string a screen can show has its Egyptian Arabic, with the same slots.
+      - name: Arabic covers every string
+        run: python3 tools/i18n/extract.py
+
       - name: Run core tests
         run: ./gradlew :core:jvmTest --no-daemon --stacktrace
 

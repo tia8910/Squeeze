@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +93,7 @@ fun ProgressScreen(onLog: () -> Unit, viewModel: ProgressViewModel = hiltViewMod
             title = "Progressive overload",
             eyebrow = "Progress",
             caption = "${state.exercises.size} exercises · " +
-                if (stalled == 0) "all moving" else "$stalled need${if (stalled == 1) "s" else ""} a change",
+                if (stalled == 0) "all moving" else if (stalled == 1) "1 needs a change" else "$stalled need a change",
         )
         state.exercises.forEach { ExerciseCard(it) }
     }

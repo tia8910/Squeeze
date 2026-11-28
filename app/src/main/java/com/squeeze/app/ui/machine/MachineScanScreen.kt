@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.machine
 
+import com.squeeze.core.text.latinDigits
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,7 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -89,7 +91,7 @@ fun MachineScanScreen(
             val image = remember(photo) { photo.asImageBitmap() }
             Image(
                 image,
-                contentDescription = "The machine photographed",
+                contentDescription = com.squeeze.app.i18n.tr("The machine photographed"),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
             )
@@ -190,7 +192,7 @@ private fun WorkoutOnMachine(
                         FilterChip(selected = intensity == i, onClick = { intensity = i }, label = { Text(i.label) })
                     }
                 }
-                Button(onClick = { viewModel.finish(minutes.toIntOrNull() ?: 20, intensity) }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 20, intensity) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save ${guide.name.lowercase()} session")
                 }
             } else {
@@ -234,7 +236,7 @@ private fun WorkoutOnMachine(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(onClick = { viewModel.finish(minutes.toIntOrNull() ?: 45) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 45) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Finish workout")
                     }
                 }

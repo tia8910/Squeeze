@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.form
 
+import com.squeeze.core.text.latinDigits
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -34,7 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -424,7 +426,12 @@ private fun DoneStep(
             }
             Text(
                 if (reps == 0) "No full reps counted. Make sure your whole body is in the picture."
-                else "$clean clean rep${if (clean == 1) "" else "s"}${if (reps > clean) ", ${reps - clean} with a slip." else "."}",
+                else when {
+                    reps > clean && clean == 1 -> "1 clean rep, ${reps - clean} with a slip."
+                    reps > clean -> "$clean clean reps, ${reps - clean} with a slip."
+                    clean == 1 -> "1 clean rep."
+                    else -> "$clean clean reps."
+                },
                 color = Color.White.copy(alpha = 0.92f),
                 fontSize = 13.sp,
             )
@@ -458,14 +465,14 @@ private fun DoneStep(
         if (exercise == FormExercise.BICEP_CURL) {
             androidx.compose.material3.OutlinedTextField(
                 value = weight,
-                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' }.take(5) },
+                onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == '٫' }.take(5) },
                 label = { Text("Dumbbell weight (kg), optional") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        val kg = weight.toDoubleOrNull() ?: 0.0
+        val kg = weight.latinDigits().toDoubleOrNull() ?: 0.0
         PrimaryButton(text = "Start set ${set + 1}", onClick = { onNextSet(kg) })
         OutlinedButton(onClick = { onFinish(kg) }, modifier = Modifier.fillMaxWidth()) { Text("Save and finish") }
         Text("Each set is saved to your workout log.", style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

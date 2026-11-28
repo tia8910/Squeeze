@@ -1,5 +1,7 @@
 package com.squeeze.core.model
 
+import com.squeeze.core.text.latinDigits
+
 /**
  * Validation for the three fields the app cannot produce a number without.
  *
@@ -37,7 +39,7 @@ object ProfileValidation {
             return if (blankIsError) FieldError("Enter your height") else null
         }
 
-        val value = raw.toDoubleOrNull()
+        val value = raw.latinDigits().toDoubleOrNull()
             ?: return FieldError("Enter your height in centimetres, for example 175")
 
         return when {
@@ -62,7 +64,7 @@ object ProfileValidation {
             return if (blankIsError) FieldError("Enter your year of birth") else null
         }
 
-        val value = raw.toIntOrNull()
+        val value = raw.latinDigits().toIntOrNull()
             ?: return FieldError("Enter a four-digit year, for example 1990")
 
         val age = currentYear - value
@@ -107,8 +109,8 @@ object ProfileValidation {
     ): Profile? {
         if (!isComplete(heightRaw, birthYearRaw, sex, currentYear)) return null
 
-        val height = heightRaw.toDoubleOrNull() ?: return null
-        val year = birthYearRaw.toIntOrNull() ?: return null
+        val height = heightRaw.latinDigits().toDoubleOrNull() ?: return null
+        val year = birthYearRaw.latinDigits().toIntOrNull() ?: return null
 
         return runCatching {
             Profile(heightCm = height, birthYear = year, sex = sex!!)

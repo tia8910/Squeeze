@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.onboarding
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -48,7 +50,7 @@ import androidx.compose.foundation.verticalScroll
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,9 +143,9 @@ fun OnboardingScreen(
         // fat from someone who picked "build muscle" would store a number they typed
         // into a box that happened to be on screen, and then report progress
         // against it.
-        val fat = targetText.trim().replace(',', '.').toDoubleOrNull()
+        val fat = targetText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
             ?.takeIf { option.wantsBodyFat && it in 3.0..60.0 }
-        val targetWeight = targetWeightText.trim().replace(',', '.').toDoubleOrNull()
+        val targetWeight = targetWeightText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
             ?.takeIf { option.wantsWeight && it in 30.0..300.0 }
         val deadline = LocalDate.now().plusWeeks(weeks.toLong()).toEpochDay()
             .takeIf { fat != null || targetWeight != null }
@@ -223,7 +225,7 @@ fun OnboardingScreen(
                         0 -> AccountStep()
                         1 -> BodyStep(
                             heightText = heightText,
-                            onHeight = { heightText = it.filter { c -> c.isDigit() || c == '.' }.take(5) },
+                            onHeight = { heightText = it.filter { c -> c.isDigit() || c == '.' || c == '٫' }.take(5) },
                             heightError = heightError?.message,
                             yearText = yearText,
                             onYear = { yearText = it.filter { c -> c.isDigit() }.take(4) },

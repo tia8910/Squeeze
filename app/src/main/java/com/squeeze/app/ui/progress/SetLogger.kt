@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.progress
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,7 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -98,7 +100,7 @@ fun SetLogger(
         }
         PrimaryButton(
             text = if (advice.finished) "Log an extra set" else "Log set ${todaysSets.size + 1}",
-            onClick = { onLog(weight.replace(',', '.').toDoubleOrNull() ?: 0.0, reps.toIntOrNull() ?: 0, rir.toIntOrNull()) },
+            onClick = { onLog(weight.replace(',', '.').latinDigits().toDoubleOrNull() ?: 0.0, reps.latinDigits().toIntOrNull() ?: 0, rir.latinDigits().toIntOrNull()) },
         )
     }
 }

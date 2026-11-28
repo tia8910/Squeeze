@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.measurement
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.db.MeasurementDao
@@ -30,7 +32,7 @@ data class MeasurementForm(
     val referenceBodyFat: String = "",
     val note: String = "",
 ) {
-    private fun value(text: String) = text.trim().toDoubleOrNull()
+    private fun value(text: String) = text.trim().latinDigits().toDoubleOrNull()
 
     /**
      * Whether this form carries anything worth storing.

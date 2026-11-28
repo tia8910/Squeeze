@@ -27,9 +27,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -215,6 +216,8 @@ fun SettingsScreen(
             },
             onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
         )
+
+        LanguageChoice()
 
         GroupCard {
             ToggleRow(
@@ -470,4 +473,32 @@ internal fun trialLine(daysLeft: Int): String = when (daysLeft) {
     0 -> "Free trial ends today"
     1 -> "Free trial, 1 day left"
     else -> "Free trial, $daysLeft days left"
+}
+
+
+/**
+ * Phone, English or Arabic. A change redraws the whole app in the new language and direction at
+ * once, and the notifications follow from the next one.
+ */
+@Composable
+private fun LanguageChoice() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val current = remember { com.squeeze.app.i18n.Translator.language(context) }
+    val options = com.squeeze.app.i18n.AppLanguage.entries
+    Text("Language", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SegmentedControl(
+        // Each language names itself, so it can be found whichever language is showing.
+        options = listOf("Phone", "English", "العربية"),
+        selected = options.indexOf(current),
+        onSelect = { i ->
+            val chosen = options[i]
+            if (chosen != current) {
+                com.squeeze.app.i18n.Translator.setLanguage(context, chosen)
+                com.squeeze.app.notify.Reminders.schedule(context)
+                var c = context
+                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+                (c as? android.app.Activity)?.recreate()
+            }
+        },
+    )
 }

@@ -27,7 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -204,11 +204,11 @@ fun CelebrationScreen(
                     detail = "Squeeze Pro turns it into a training week and meals for your goal.",
                     onOpenPro = onOpenPro,
                 )
-                androidx.compose.material3.TextButton(onClick = onViewProgress) { androidx.compose.material3.Text("View progress") }
+                androidx.compose.material3.TextButton(onClick = onViewProgress) { com.squeeze.app.ui.i18n.Text("View progress") }
             } else if (nextStep != null) {
                 // The domino: finishing one step hands straight to the next.
                 PrimaryButton(text = "Next: ${nextStep.title}", onClick = onNextStep)
-                androidx.compose.material3.TextButton(onClick = onViewProgress) { androidx.compose.material3.Text("View progress") }
+                androidx.compose.material3.TextButton(onClick = onViewProgress) { com.squeeze.app.ui.i18n.Text("View progress") }
             } else {
                 PrimaryButton(text = "View progress", onClick = onViewProgress)
             }

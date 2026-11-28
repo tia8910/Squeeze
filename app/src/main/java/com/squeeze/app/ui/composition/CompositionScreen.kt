@@ -24,7 +24,7 @@ import androidx.compose.material.icons.filled.Edit
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -212,7 +212,7 @@ fun CompositionScreen(
 
         // Scanning lives in the centre of the tab bar; tape measurements stay a quiet link.
         androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth()) {
-            androidx.compose.material3.Text(
+            com.squeeze.app.ui.i18n.Text(
                 "Enter tape measurements instead · ${measurements.size} " +
                     (if (measurements.size == 1) "entry" else "entries") + " so far",
             )
@@ -470,7 +470,7 @@ private fun HistorySection(
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = "Open this measurement",
+                    contentDescription = com.squeeze.app.i18n.tr("Open this measurement"),
                     tint = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
                 )
             }

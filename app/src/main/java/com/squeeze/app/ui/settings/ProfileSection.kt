@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.settings
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +13,7 @@ import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,8 +67,8 @@ fun ProfileSection(
     var justSaved by remember { mutableStateOf(false) }
 
     val currentYear = LocalDate.now().year
-    val parsedHeight = heightText.toDoubleOrNull()
-    val parsedYear = yearText.toIntOrNull()
+    val parsedHeight = heightText.latinDigits().toDoubleOrNull()
+    val parsedYear = yearText.latinDigits().toIntOrNull()
 
     // The same rules onboarding uses. Kept in :core precisely so these two screens cannot
     // disagree about what a valid height is.
@@ -101,7 +103,7 @@ fun ProfileSection(
         OutlinedTextField(
             value = heightText,
             onValueChange = { text ->
-                heightText = text.filter { it.isDigit() || it == '.' }.take(5)
+                heightText = text.filter { it.isDigit() || it == '.' || it == '٫' }.take(5)
                 justSaved = false
             },
             label = { Text("Height (cm)") },

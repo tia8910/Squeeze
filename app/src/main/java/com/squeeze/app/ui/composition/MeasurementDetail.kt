@@ -24,7 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -120,7 +120,7 @@ fun MeasurementDetailDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = com.squeeze.app.i18n.tr("Close"))
                 }
                 Text(
                     text = LocalDate.ofEpochDay(entry.epochDay)
@@ -132,7 +132,7 @@ fun MeasurementDetailDialog(
                 IconButton(onClick = onDelete) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "Delete this measurement",
+                        contentDescription = com.squeeze.app.i18n.tr("Delete this measurement"),
                         tint = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -176,7 +176,7 @@ fun MeasurementDetailDialog(
 
                     photo != null -> Image(
                         bitmap = photo!!.asImageBitmap(),
-                        contentDescription = "The photograph this scan was measured from",
+                        contentDescription = com.squeeze.app.i18n.tr("The photograph this scan was measured from"),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxWidth()

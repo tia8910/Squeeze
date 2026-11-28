@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.settings
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -133,8 +135,8 @@ fun GoalSection(
     }
     var justSaved by remember { mutableStateOf(false) }
 
-    val fat = fatText.trim().replace(',', '.').toDoubleOrNull()
-    val weight = weightText.trim().replace(',', '.').toDoubleOrNull()
+    val fat = fatText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
+    val weight = weightText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
     val fatValid = fat != null && fat in 3.0..60.0
     val weightValid = weight != null && weight in 30.0..300.0
 
