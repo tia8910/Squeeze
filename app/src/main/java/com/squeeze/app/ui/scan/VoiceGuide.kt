@@ -29,6 +29,13 @@ import java.util.Locale
 class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
 
     private val app = context.applicationContext
+
+    /** Resources in the app's language, which may differ from the phone's, for the clips. */
+    private val voiceContext: Context = app.createConfigurationContext(
+        android.content.res.Configuration(app.resources.configuration).apply {
+            setLocale(com.squeeze.app.i18n.Translator.resourceLocale())
+        },
+    )
     private val tts = TextToSpeech(app, this)
     private val audio = context.applicationContext.getSystemService(AudioManager::class.java)
     private val attributes = AudioAttributes.Builder()
@@ -44,13 +51,18 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     private var count = 0
     private var player: MediaPlayer? = null
     private val clipIds = mutableMapOf<String, Int>()
+    private var speaksArabic = false
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        val wanted = Locale.getDefault()
+        val wanted = if (com.squeeze.app.i18n.Translator.arabic) Locale("ar", "EG") else Locale.ENGLISH
         val result = tts.setLanguage(wanted)
+        speaksArabic = com.squeeze.app.i18n.Translator.arabic
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            // No Arabic voice on this phone: say the English line rather than Arabic words in an
+            // English voice.
             tts.setLanguage(Locale.US)
+            speaksArabic = false
         }
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -81,7 +93,7 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         if (clips != null) {
             play(clips)
         } else {
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
+            tts.speak(if (speaksArabic) com.squeeze.app.i18n.tr(text) else text, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
         }
     }
 
@@ -90,7 +102,7 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     /** The raw resource for a clip id, or 0 when that clip has not been recorded. */
     private fun clip(id: String): Int = clipIds.getOrPut(id) {
         @Suppress("DiscouragedApi")
-        app.resources.getIdentifier("vo_$id", "raw", app.packageName)
+        voiceContext.resources.getIdentifier("vo_$id", "raw", app.packageName)
     }
 
     /** Plays the clips one after another, then gives the audio focus back. */
@@ -102,7 +114,7 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
             return
         }
         val mp = runCatching {
-            MediaPlayer.create(app, first, attributes, audio?.generateAudioSessionId() ?: 0)
+            MediaPlayer.create(voiceContext, first, attributes, audio?.generateAudioSessionId() ?: 0)
         }.getOrNull()
         if (mp == null) {
             play(clips.drop(1))

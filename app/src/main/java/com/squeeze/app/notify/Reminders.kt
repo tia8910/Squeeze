@@ -287,8 +287,8 @@ object Reminders {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ReminderKind.entries.forEach { kind ->
             manager.createNotificationChannel(
-                NotificationChannel(kind.channel, kind.channelName, NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = kind.detail },
+                NotificationChannel(kind.channel, com.squeeze.app.i18n.tr(kind.channelName), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = com.squeeze.app.i18n.tr(kind.detail) },
             )
         }
     }
@@ -419,9 +419,9 @@ object Reminders {
         val notification = NotificationCompat.Builder(context, kind.channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF1768FF.toInt())
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(com.squeeze.app.i18n.tr(title))
+            .setContentText(com.squeeze.app.i18n.tr(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(com.squeeze.app.i18n.tr(text)))
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)

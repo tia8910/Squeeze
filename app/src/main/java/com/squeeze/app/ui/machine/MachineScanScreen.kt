@@ -22,7 +22,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -89,7 +89,7 @@ fun MachineScanScreen(
             val image = remember(photo) { photo.asImageBitmap() }
             Image(
                 image,
-                contentDescription = "The machine photographed",
+                contentDescription = com.squeeze.app.i18n.tr("The machine photographed"),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
             )

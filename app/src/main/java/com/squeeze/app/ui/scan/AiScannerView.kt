@@ -36,7 +36,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -176,7 +176,7 @@ private fun ScannedPhoto(scanner: AiScanner) {
         ) {
             Image(
                 bitmap = image,
-                contentDescription = "The photograph being scanned",
+                contentDescription = com.squeeze.app.i18n.tr("The photograph being scanned"),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -383,7 +383,7 @@ private fun StageRow(line: StageLine, done: Boolean, active: Boolean) {
             when {
                 done -> Icon(
                     Icons.Default.CheckCircle,
-                    contentDescription = "Done",
+                    contentDescription = com.squeeze.app.i18n.tr("Done"),
                     tint = MaterialTheme.colorScheme.primary,
                 )
 

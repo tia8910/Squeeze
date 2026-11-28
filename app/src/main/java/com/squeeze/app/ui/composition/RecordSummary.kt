@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,7 +71,7 @@ fun RecordSummary(
             reference?.let {
                 Image(
                     painter = painterResource(it.drawableId),
-                    contentDescription = "A reference body at about " +
+                    contentDescription = com.squeeze.app.i18n.tr("A reference body at about ") +
                         "${it.bandPercent} per cent body fat",
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier.fillMaxWidth(),

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.squeeze.app.MainActivity
 import com.squeeze.app.R
+import com.squeeze.app.i18n.tr
 
 /**
  * The few figures the home screen widgets show, saved by the app when it is left.
@@ -78,9 +79,9 @@ class WideWidget : AppWidgetProvider() {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_wide).apply {
                 setTextViewText(R.id.widget_streak, "🔥 ${data.streakWeeks}")
-                setTextViewText(R.id.widget_streak_label, if (data.streakWeeks == 1) "week in a row" else "weeks in a row")
-                setTextViewText(R.id.widget_workout, data.nextWorkout ?: "Rest or recover")
-                setTextViewText(R.id.widget_scan, WidgetData.scanText(data.nextScanDays))
+                setTextViewText(R.id.widget_streak_label, tr(if (data.streakWeeks == 1) "week in a row" else "weeks in a row"))
+                setTextViewText(R.id.widget_workout, tr(data.nextWorkout ?: "Rest or recover"))
+                setTextViewText(R.id.widget_scan, tr(WidgetData.scanText(data.nextScanDays)))
                 setOnClickPendingIntent(R.id.widget_root, WidgetData.openApp(context))
             }
             manager.updateAppWidget(id, views)
@@ -94,15 +95,17 @@ class ScanWidget : AppWidgetProvider() {
         val days = WidgetData.read(context).nextScanDays
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_scan).apply {
-                setTextViewText(R.id.widget_scan_days, days?.toString() ?: "Go")
+                setTextViewText(R.id.widget_scan_days, days?.toString() ?: tr("Go"))
                 setTextViewText(
                     R.id.widget_scan_unit,
-                    when (days) {
-                        null -> "first scan"
-                        0 -> "scan today"
-                        1 -> "day to scan"
-                        else -> "days to scan"
-                    },
+                    tr(
+                        when (days) {
+                            null -> "first scan"
+                            0 -> "scan today"
+                            1 -> "day to scan"
+                            else -> "days to scan"
+                        },
+                    ),
                 )
                 setOnClickPendingIntent(R.id.widget_root, WidgetData.openApp(context))
             }

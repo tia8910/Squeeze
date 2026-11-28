@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -162,13 +162,16 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
 
         val before = state.before
         val after = state.after
+        // The slider and the split it moves are drawn from the left, so they keep left to right
+        // in Arabic too: then on the left, today on the right, the way time reads on a chart.
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .height(440.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF0B1B3F))
-                .semantics { contentDescription = "Your scan photos, then and today. Drag the slider below to compare." },
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Your scan photos, then and today. Drag the slider below to compare.") },
         ) {
             state.beforePhoto?.let {
                 Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -207,6 +210,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             Tag("Today", Modifier.align(Alignment.TopEnd))
         }
         Slider(value = split, onValueChange = { split = it }, valueRange = 0.05f..0.95f)
+        }
 
         if (before != null && after != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

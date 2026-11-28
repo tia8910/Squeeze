@@ -14,7 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -108,7 +108,7 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
 
                 Image(
                     bitmap = subject.bitmap.asImageBitmap(),
-                    contentDescription = "The scan photograph being judged",
+                    contentDescription = com.squeeze.app.i18n.tr("The scan photograph being judged"),
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth()

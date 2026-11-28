@@ -136,6 +136,31 @@ val Jakarta = androidx.compose.ui.text.font.FontFamily(
 
 private fun TextStyle.jakarta() = copy(fontFamily = Jakarta)
 
+/**
+ * Alexandria (SIL OFL, third_party/alexandria), for Arabic. A geometric face drawn by an Egyptian
+ * designer, with Latin letters that sit well beside Plus Jakarta Sans, so numbers and the odd
+ * English word inside Arabic text still look like the brand.
+ */
+val Alexandria = androidx.compose.ui.text.font.FontFamily(
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_regular, FontWeight.Normal),
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_medium, FontWeight.Medium),
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_semibold, FontWeight.SemiBold),
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_bold, FontWeight.Bold),
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_extrabold, FontWeight.ExtraBold),
+    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_extrabold, FontWeight.Black),
+)
+
+/**
+ * The same scale for Arabic: Alexandria, no letter spacing (it pulls joined letters apart), and
+ * line heights left to the font, whose taller marks above and below the line would be clipped by
+ * the Latin heights.
+ */
+private fun TextStyle.arabic() = copy(
+    fontFamily = Alexandria,
+    letterSpacing = 0.sp,
+    lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
+)
+
 private val SqueezeTypography = Typography().run {
     copy(
         // `.metric` — the hero number, the whole point of the home screen.
@@ -239,6 +264,29 @@ private val SqueezeTypography = Typography().run {
     )
 }
 
+private val ArabicTypography = SqueezeTypography.let { t ->
+    t.copy(
+        displayLarge = t.displayLarge.arabic(),
+        displayMedium = t.displayMedium.arabic(),
+        displaySmall = t.displaySmall.arabic(),
+        headlineLarge = t.headlineLarge.arabic(),
+        headlineMedium = t.headlineMedium.arabic(),
+        headlineSmall = t.headlineSmall.arabic(),
+        titleLarge = t.titleLarge.arabic(),
+        titleMedium = t.titleMedium.arabic(),
+        titleSmall = t.titleSmall.arabic(),
+        bodyLarge = t.bodyLarge.arabic(),
+        bodyMedium = t.bodyMedium.arabic(),
+        bodySmall = t.bodySmall.arabic(),
+        labelLarge = t.labelLarge.arabic(),
+        labelMedium = t.labelMedium.arabic(),
+        labelSmall = t.labelSmall.arabic(),
+    )
+}
+
+/** Whether the app is drawing in Arabic, right to left. */
+val LocalArabic = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /**
  * Dark and light are separately designed schemes, not one flipped.
  *
@@ -250,6 +298,7 @@ private val SqueezeTypography = Typography().run {
 fun SqueezeTheme(
     // Matches the stored default, so a preview shows what a new user actually gets.
     themeMode: ThemeMode = ThemeMode.LIGHT,
+    arabic: Boolean = com.squeeze.app.i18n.Translator.arabic,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -258,10 +307,16 @@ fun SqueezeTheme(
         ThemeMode.DARK -> true
     }
 
-    CompositionLocalProvider(LocalIsDarkTheme provides dark) {
+    // The layout direction is set both ways, so English stays left to right on an Arabic phone.
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides dark,
+        LocalArabic provides arabic,
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+    ) {
         MaterialTheme(
             colorScheme = if (dark) DarkColors else LightColors,
-            typography = SqueezeTypography,
+            typography = if (arabic) ArabicTypography else SqueezeTypography,
             content = content,
         )
     }

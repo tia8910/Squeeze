@@ -63,7 +63,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -721,7 +721,7 @@ private fun CaptureStep(
                         },
                         modifier = Modifier.size(52.dp),
                     ) {
-                        Icon(Icons.Default.PhotoLibrary, contentDescription = "Upload a photo")
+                        Icon(Icons.Default.PhotoLibrary, contentDescription = com.squeeze.app.i18n.tr("Upload a photo"))
                     }
                     Box(
                         Modifier
@@ -752,7 +752,7 @@ private fun CaptureStep(
                         }
                     }
                     FilledTonalIconButton(onClick = { useFrontCamera = !useFrontCamera }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Default.Cameraswitch, contentDescription = "Switch camera")
+                        Icon(Icons.Default.Cameraswitch, contentDescription = com.squeeze.app.i18n.tr("Switch camera"))
                     }
                 }
                 Text(
