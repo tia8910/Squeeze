@@ -32,12 +32,12 @@
   {
    "id": "form_curl_up",
    "en": "Curl all the way up.",
-   "ar": "اطوي دراعك للآخر."
+   "ar": "افرد دراعك على آخره."
   },
   {
    "id": "form_no_swing",
    "en": "Keep your body still, no swinging.",
-   "ar": "ثبّت جسمك، من غير ما تتمرجح."
+   "ar": "ثبّت جسمك، من غير هز."
   },
   {
    "id": "form_elbows",
@@ -52,17 +52,17 @@
   {
    "id": "form_good_rep",
    "en": "Good rep.",
-   "ar": "عدّة حلوة."
+   "ar": "عاش يا بطل."
   },
   {
    "id": "pose_front",
    "en": "Pose one. Front. Face the camera, arms a little away from your sides.",
-   "ar": "الوضعية الأولى. من قدّام. بص للكاميرا، وبعّد دراعاتك شوية عن جنبك."
+   "ar": "الوضعية الأولى. من الأمام. بص للكاميرا، وإبعد دراعاتك شوية عن جنبك."
   },
   {
    "id": "pose_quarter",
    "en": "Pose two. Quarter turn. Turn a quarter to your right, about halfway to side on.",
-   "ar": "الوضعية التانية. ربع لفّة. لف ربع لفّة ناحية يمينك، لحد نص المسافة للجنب."
+   "ar": "الوضعية التانية. اتحرك نص لفة ناحية يمينك."
   },
   {
    "id": "pose_side",
@@ -72,7 +72,7 @@
   {
    "id": "pose_back",
    "en": "Pose four. Back. Turn your back to the camera, arms a little away from your sides.",
-   "ar": "الوضعية الرابعة. من ورا. ادّي ضهرك للكاميرا، وبعّد دراعاتك شوية عن جنبك."
+   "ar": "الوضعية الرابعة. من ورا. ادّي ضهرك للكاميرا، وإبعد دراعاتك شوية عن جنبك."
   },
   {
    "id": "pc_step_in",
@@ -107,7 +107,7 @@
   {
    "id": "pc_face",
    "en": "Turn to face the camera.",
-   "ar": "لف وبص للكاميرا."
+   "ar": "بص للكاميرا على طول."
   },
   {
    "id": "pc_back_square",
@@ -117,22 +117,22 @@
   {
    "id": "pc_turn_more_quarter",
    "en": "Turn a little more, about halfway to side on.",
-   "ar": "لف شوية كمان، لحد نص المسافة للجنب."
+   "ar": "اتحرك شوية كمان، لحد نص المسافة للجنب."
   },
   {
    "id": "pc_turn_back",
    "en": "Turn back a little toward the camera.",
-   "ar": "لف شوية ناحية الكاميرا."
+   "ar": "اتحرك شوية ناحية الكاميرا."
   },
   {
    "id": "pc_turn_more_side",
    "en": "Turn a little more, side on to the camera.",
-   "ar": "لف شوية كمان، لحد ما تبقى بجنبك للكاميرا."
+   "ar": "اتحرك شوية كمان، لحد ما تبقى بجنبك للكاميرا."
   },
   {
    "id": "pc_arms",
    "en": "Arms a little away from your sides.",
-   "ar": "بعّد دراعاتك شوية عن جنبك."
+   "ar": "إبعد دراعاتك شوية عن جنبك."
   },
   {
    "id": "pc_hold",
@@ -157,27 +157,27 @@
   {
    "id": "mr_cat_cow",
    "en": "On hands and knees. Breathe in, arch your back and look up. Breathe out, round your back.",
-   "ar": "انزل على إيديك وركبك. خد نفس، قوّس ضهرك وبص لفوق. طلّع النفس، ودوّر ضهرك."
+   "ar": "انزل على إيديك وركبتينك. خد نَفَس، قوّس ضهرك وبص لفوق. طلّع النَفَس، ودوّر ضهرك."
   },
   {
    "id": "mr_cat_cow_half",
    "en": "Keep it slow. Four more.",
-   "ar": "براحة. أربعة كمان."
+   "ar": "بالراحة. أربعة كمان."
   },
   {
    "id": "mr_vac_out",
    "en": "Stand tall. Breathe all the way out.",
-   "ar": "اقف مفرود. طلّع كل النفس."
+   "ar": "اقف مفرود. طلّع كل النَفَس."
   },
   {
    "id": "mr_vac_in",
    "en": "Now pull your belly in, up under your ribs. Hold.",
-   "ar": "دلوقتي اسحب بطنك لجوّه، لفوق تحت ضلوعك. خليك ثابت."
+   "ar": "دلوقتي اسحب بطنك لجوّا، لفوق تحت ضلوعك. خليك ثابت."
   },
   {
    "id": "mr_vac_half",
    "en": "Ten seconds. Keep it in.",
-   "ar": "عشر ثواني. خلّيها لجوّه."
+   "ar": "عشر ثواني. خلّيها لجوّا."
   },
   {
    "id": "mr_vac_release",
@@ -187,12 +187,12 @@
   {
    "id": "mr_hip_right",
    "en": "Kneel on your right knee, left foot forward. Push your hips forward gently.",
-   "ar": "انزل على ركبتك اليمين، ورجلك الشمال لقدّام. زق وسطك لقدّام براحة."
+   "ar": "انزل على ركبتك اليمين، ورجلك الشمال قدام. طلّع وسطك قدام شوية بالراحة."
   },
   {
    "id": "mr_hip_left",
    "en": "Switch sides. Left knee down, right foot forward.",
-   "ar": "بدّل الناحية. الركبة الشمال على الأرض، ورجلك اليمين لقدّام."
+   "ar": "بدّل الناحية. الركبة الشمال على الأرض، ورجلك اليمين قدام."
   },
   {
    "id": "mr_squat",
@@ -217,7 +217,7 @@
   {
    "id": "mr_done",
    "en": "Done. Great start to the day.",
-   "ar": "خلصنا. بداية حلوة ليومك."
+   "ar": "خلصنا. بداية جميلة ليومك."
   },
   {
    "id": "num_1",
