@@ -1,0 +1,323 @@
+{
+ "voices": {
+  "en": "1xTcGuRNXjK2YhEelAGn",
+  "ar": "5REPlS2Ja1VZ7zNA0ykn"
+ },
+ "lines": [
+  {
+   "id": "form_ready",
+   "en": "Ready. Start your first rep when you are in position.",
+   "ar": "جاهز. ابدأ أول تكرار عندما تكون في وضعك."
+  },
+  {
+   "id": "form_deeper",
+   "en": "Go a little deeper.",
+   "ar": "انزل أعمق قليلاً."
+  },
+  {
+   "id": "form_chest_up",
+   "en": "Chest up.",
+   "ar": "ارفع صدرك."
+  },
+  {
+   "id": "form_lower_chest",
+   "en": "Lower your chest a little more.",
+   "ar": "أنزل صدرك أكثر قليلاً."
+  },
+  {
+   "id": "form_hips_line",
+   "en": "Keep your hips in line with your body.",
+   "ar": "اجعل وركيك على خط واحد مع جسمك."
+  },
+  {
+   "id": "form_curl_up",
+   "en": "Curl all the way up.",
+   "ar": "اثنِ ذراعك حتى النهاية."
+  },
+  {
+   "id": "form_no_swing",
+   "en": "Keep your body still, no swinging.",
+   "ar": "ثبّت جسمك، بدون تأرجح."
+  },
+  {
+   "id": "form_elbows",
+   "en": "Keep your elbows by your sides.",
+   "ar": "أبقِ مرفقيك بجانب جسمك."
+  },
+  {
+   "id": "form_step_back",
+   "en": "Step back so I can see your whole body.",
+   "ar": "ارجع للخلف حتى أرى جسمك كاملاً."
+  },
+  {
+   "id": "form_good_rep",
+   "en": "Good rep.",
+   "ar": "تكرار ممتاز."
+  },
+  {
+   "id": "pose_front",
+   "en": "Pose one. Front. Face the camera, arms a little away from your sides.",
+   "ar": "الوضعية الأولى. الأمام. واجه الكاميرا، وأبعد ذراعيك قليلاً عن جانبيك."
+  },
+  {
+   "id": "pose_quarter",
+   "en": "Pose two. Quarter turn. Turn a quarter to your right, about halfway to side on.",
+   "ar": "الوضعية الثانية. ربع لفة. استدر ربع لفة إلى يمينك، حتى منتصف الطريق إلى الجانب."
+  },
+  {
+   "id": "pose_side",
+   "en": "Pose three. Side. Turn side on to the camera, arms relaxed.",
+   "ar": "الوضعية الثالثة. الجانب. قف بجانبك للكاميرا، وذراعاك مرتخيتان."
+  },
+  {
+   "id": "pose_back",
+   "en": "Pose four. Back. Turn your back to the camera, arms a little away from your sides.",
+   "ar": "الوضعية الرابعة. الظهر. أدر ظهرك للكاميرا، وأبعد ذراعيك قليلاً عن جانبيك."
+  },
+  {
+   "id": "pc_step_in",
+   "en": "Step into the picture so I can see you.",
+   "ar": "ادخل إلى الصورة حتى أراك."
+  },
+  {
+   "id": "pc_whole_body",
+   "en": "Step back so I can see your whole body.",
+   "ar": "ارجع للخلف حتى أرى جسمك كاملاً."
+  },
+  {
+   "id": "pc_feet",
+   "en": "Step back a little so I can see your feet.",
+   "ar": "ارجع قليلاً حتى أرى قدميك."
+  },
+  {
+   "id": "pc_head",
+   "en": "Step back a little so your head is in the picture.",
+   "ar": "ارجع قليلاً حتى يظهر رأسك في الصورة."
+  },
+  {
+   "id": "pc_closer",
+   "en": "Come a little closer to the camera.",
+   "ar": "اقترب قليلاً من الكاميرا."
+  },
+  {
+   "id": "pc_middle",
+   "en": "Move to the middle of the picture.",
+   "ar": "تحرك إلى منتصف الصورة."
+  },
+  {
+   "id": "pc_face",
+   "en": "Turn to face the camera.",
+   "ar": "استدر لتواجه الكاميرا."
+  },
+  {
+   "id": "pc_back_square",
+   "en": "Turn your back square to the camera.",
+   "ar": "أدر ظهرك مباشرة نحو الكاميرا."
+  },
+  {
+   "id": "pc_turn_more_quarter",
+   "en": "Turn a little more, about halfway to side on.",
+   "ar": "استدر أكثر قليلاً، حتى منتصف الطريق إلى الجانب."
+  },
+  {
+   "id": "pc_turn_back",
+   "en": "Turn back a little toward the camera.",
+   "ar": "استدر قليلاً نحو الكاميرا."
+  },
+  {
+   "id": "pc_turn_more_side",
+   "en": "Turn a little more, side on to the camera.",
+   "ar": "استدر أكثر قليلاً، بجانبك للكاميرا."
+  },
+  {
+   "id": "pc_arms",
+   "en": "Arms a little away from your sides.",
+   "ar": "أبعد ذراعيك قليلاً عن جانبيك."
+  },
+  {
+   "id": "pc_hold",
+   "en": "Perfect. Hold still.",
+   "ar": "ممتاز. اثبت مكانك."
+  },
+  {
+   "id": "pc_got_it",
+   "en": "Got it.",
+   "ar": "تم."
+  },
+  {
+   "id": "pc_all_four",
+   "en": "Got it. That is all four.",
+   "ar": "تم. هذه الوضعيات الأربع كلها."
+  },
+  {
+   "id": "pc_done",
+   "en": "All done. Great work.",
+   "ar": "انتهينا. عمل رائع."
+  },
+  {
+   "id": "mr_cat_cow",
+   "en": "On hands and knees. Breathe in, arch your back and look up. Breathe out, round your back.",
+   "ar": "على يديك وركبتيك. خذ نفساً، قوّس ظهرك وانظر للأعلى. أخرج النفس، ودوّر ظهرك."
+  },
+  {
+   "id": "mr_cat_cow_half",
+   "en": "Keep it slow. Four more.",
+   "ar": "ببطء. أربعة أخرى."
+  },
+  {
+   "id": "mr_vac_out",
+   "en": "Stand tall. Breathe all the way out.",
+   "ar": "قف مستقيماً. أخرج كل الهواء من صدرك."
+  },
+  {
+   "id": "mr_vac_in",
+   "en": "Now pull your belly in, up under your ribs. Hold.",
+   "ar": "الآن اسحب بطنك للداخل، تحت أضلاعك. اثبت."
+  },
+  {
+   "id": "mr_vac_half",
+   "en": "Ten seconds. Keep it in.",
+   "ar": "عشر ثوانٍ. أبقه للداخل."
+  },
+  {
+   "id": "mr_vac_release",
+   "en": "And release. Breathe normally.",
+   "ar": "والآن أرخِ. تنفس بشكل طبيعي."
+  },
+  {
+   "id": "mr_hip_right",
+   "en": "Kneel on your right knee, left foot forward. Push your hips forward gently.",
+   "ar": "انزل على ركبتك اليمنى، والقدم اليسرى للأمام. ادفع وركيك للأمام بلطف."
+  },
+  {
+   "id": "mr_hip_left",
+   "en": "Switch sides. Left knee down, right foot forward.",
+   "ar": "بدّل الجهة. الركبة اليسرى على الأرض، والقدم اليمنى للأمام."
+  },
+  {
+   "id": "mr_squat",
+   "en": "Sit down into a deep squat. Chest up, heels down.",
+   "ar": "انزل في قرفصاء عميقة. الصدر مرفوع، والكعبان على الأرض."
+  },
+  {
+   "id": "mr_squat_half",
+   "en": "Halfway. Breathe.",
+   "ar": "نصف الوقت. تنفس."
+  },
+  {
+   "id": "mr_plank",
+   "en": "Forearms down, body in one straight line. Squeeze your glutes.",
+   "ar": "الساعدان على الأرض، والجسم في خط مستقيم واحد. شدّ عضلات المؤخرة."
+  },
+  {
+   "id": "mr_plank_half",
+   "en": "Twenty seconds left.",
+   "ar": "بقيت عشرون ثانية."
+  },
+  {
+   "id": "mr_done",
+   "en": "Done. Great start to the day.",
+   "ar": "انتهينا. بداية رائعة ليومك."
+  },
+  {
+   "id": "num_1",
+   "en": "One.",
+   "ar": "واحد."
+  },
+  {
+   "id": "num_2",
+   "en": "Two.",
+   "ar": "اثنان."
+  },
+  {
+   "id": "num_3",
+   "en": "Three.",
+   "ar": "ثلاثة."
+  },
+  {
+   "id": "num_4",
+   "en": "Four.",
+   "ar": "أربعة."
+  },
+  {
+   "id": "num_5",
+   "en": "Five.",
+   "ar": "خمسة."
+  },
+  {
+   "id": "num_6",
+   "en": "Six.",
+   "ar": "ستة."
+  },
+  {
+   "id": "num_7",
+   "en": "Seven.",
+   "ar": "سبعة."
+  },
+  {
+   "id": "num_8",
+   "en": "Eight.",
+   "ar": "ثمانية."
+  },
+  {
+   "id": "num_9",
+   "en": "Nine.",
+   "ar": "تسعة."
+  },
+  {
+   "id": "num_10",
+   "en": "Ten.",
+   "ar": "عشرة."
+  },
+  {
+   "id": "num_11",
+   "en": "Eleven.",
+   "ar": "أحد عشر."
+  },
+  {
+   "id": "num_12",
+   "en": "Twelve.",
+   "ar": "اثنا عشر."
+  },
+  {
+   "id": "num_13",
+   "en": "Thirteen.",
+   "ar": "ثلاثة عشر."
+  },
+  {
+   "id": "num_14",
+   "en": "Fourteen.",
+   "ar": "أربعة عشر."
+  },
+  {
+   "id": "num_15",
+   "en": "Fifteen.",
+   "ar": "خمسة عشر."
+  },
+  {
+   "id": "num_16",
+   "en": "Sixteen.",
+   "ar": "ستة عشر."
+  },
+  {
+   "id": "num_17",
+   "en": "Seventeen.",
+   "ar": "سبعة عشر."
+  },
+  {
+   "id": "num_18",
+   "en": "Eighteen.",
+   "ar": "ثمانية عشر."
+  },
+  {
+   "id": "num_19",
+   "en": "Nineteen.",
+   "ar": "تسعة عشر."
+  },
+  {
+   "id": "num_20",
+   "en": "Twenty.",
+   "ar": "عشرون."
+  }
+ ]
+}
