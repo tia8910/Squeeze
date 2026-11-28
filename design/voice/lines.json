@@ -37,7 +37,7 @@
   {
    "id": "form_no_swing",
    "en": "Keep your body still, no swinging.",
-   "ar": "ثبّت جسمك، من غير هز."
+   "ar": "خلّي جسمك ثابت، ما يتحركش."
   },
   {
    "id": "form_elbows",
@@ -157,7 +157,7 @@
   {
    "id": "mr_cat_cow",
    "en": "On hands and knees. Breathe in, arch your back and look up. Breathe out, round your back.",
-   "ar": "انزل على إيديك وركبتينك. خد نَفَس، قوّس ضهرك وبص لفوق. طلّع النَفَس، ودوّر ضهرك."
+   "ar": "انزل على إيديك ورجليك. خد هوا، قوّس ضهرك وبص لفوق. طلّع الهوا، ودوّر ضهرك."
   },
   {
    "id": "mr_cat_cow_half",
@@ -167,22 +167,22 @@
   {
    "id": "mr_vac_out",
    "en": "Stand tall. Breathe all the way out.",
-   "ar": "اقف مفرود. طلّع كل النَفَس."
+   "ar": "اقف مفرود. طلّع كل الهوا اللي في صدرك."
   },
   {
    "id": "mr_vac_in",
    "en": "Now pull your belly in, up under your ribs. Hold.",
-   "ar": "دلوقتي اسحب بطنك لجوّا، لفوق تحت ضلوعك. خليك ثابت."
+   "ar": "دلوقتي اسحب بطنك لفوق تحت ضلوعك. خليك ثابت."
   },
   {
    "id": "mr_vac_half",
    "en": "Ten seconds. Keep it in.",
-   "ar": "عشر ثواني. خلّيها لجوّا."
+   "ar": "عشر ثواني. خلّي بطنك مشفوطة."
   },
   {
    "id": "mr_vac_release",
    "en": "And release. Breathe normally.",
-   "ar": "وسيب. اتنفس عادي."
+   "ar": "وسيب. خد هوا عادي."
   },
   {
    "id": "mr_hip_right",
@@ -202,7 +202,7 @@
   {
    "id": "mr_squat_half",
    "en": "Halfway. Breathe.",
-   "ar": "نص الوقت. اتنفس."
+   "ar": "نص الوقت. خد هوا."
   },
   {
    "id": "mr_plank",
@@ -322,6 +322,7 @@
  ],
  "model": {
   "en": "eleven_multilingual_v2",
-  "ar": "eleven_turbo_v2_5"
+  "ar": "eleven_turbo_v2_5",
+  "ar_numbers": "eleven_v3"
  }
 }
