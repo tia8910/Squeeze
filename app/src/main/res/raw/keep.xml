@@ -10,7 +10,9 @@
 
   Written before any of the photographs exist. A keep rule matching nothing is free, and the
   alternative is remembering this at the moment the assets are added.
+
+  The coach voice clips (@raw/vo_*) are kept for the same reason: VoiceGuide finds them by name.
 -->
 <resources
     xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/physique_*,@drawable/pose_*" />
+    tools:keep="@drawable/physique_*,@drawable/pose_*,@raw/vo_*" />
