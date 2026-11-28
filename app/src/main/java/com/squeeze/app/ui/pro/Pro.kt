@@ -602,11 +602,17 @@ private class Story(
     val tag: String,
     val title: String,
     val detail: String,
-    val coach: com.squeeze.app.ui.form.CoachView,
+    val coach: com.squeeze.app.ui.form.CoachView? = null,
     val mirrored: Boolean = false,
+    @androidx.annotation.DrawableRes val photo: Int? = null,
 )
 
 private val STORIES = listOf(
+    Story(
+        "Squeeze Pro", "Your real coach in your pocket",
+        "Things no other fitness app does, all running on your phone.",
+        photo = com.squeeze.app.R.drawable.pro_hero,
+    ),
     Story(
         "Live form coach", "A coach that watches every rep",
         "Prop your phone up. It counts your reps and calls your form out loud: go deeper, chest up, good rep.",
@@ -675,16 +681,23 @@ private fun ProStories(modifier: Modifier = Modifier, status: String? = null, on
         ) { i ->
             val story = STORIES[i]
             Box(Modifier.fillMaxSize()) {
-                com.squeeze.app.ui.form.CoachPhoto(
-                    story.coach,
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = zoom.value
-                            scaleY = zoom.value
-                        },
-                    mirrored = story.mirrored,
-                )
+                val push = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoom.value
+                        scaleY = zoom.value
+                    }
+                if (story.photo != null) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(story.photo),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = push,
+                    )
+                } else if (story.coach != null) {
+                    com.squeeze.app.ui.form.CoachPhoto(story.coach, push, mirrored = story.mirrored)
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
