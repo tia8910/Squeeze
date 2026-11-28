@@ -18,20 +18,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Accessibility
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -89,15 +88,11 @@ class ProViewModel @Inject constructor(
     fun redeem(code: String): Boolean = entitlements.redeem(code)
 }
 
-/** What Pro adds, in the order people care about it. */
+/** The rest of Pro, after the things only Squeeze does. */
 private val FEATURES = listOf(
-    Triple(Icons.Rounded.Mic, "Live form coach", "Counts your reps and corrects your form out loud"),
-    Triple(Icons.Rounded.Accessibility, "Physique check", "Four poses, voice guided, the photo takes itself"),
-    Triple(Icons.Rounded.WbSunny, "Morning routine", "Five minutes, voice led, stomach vacuum included"),
     Triple(Icons.Rounded.FitnessCenter, "Your training week", "Built for your sports, goal and weak points"),
     Triple(Icons.Rounded.TrendingUp, "Set by set coaching", "Logging with progressive overload advice"),
     Triple(Icons.Rounded.Restaurant, "Nutrition and meals", "Macros, micronutrients and meals from foods you like"),
-    Triple(Icons.Rounded.Workspaces, "Machine scan", "Photograph a machine, see how to use it"),
     Triple(Icons.Rounded.Lightbulb, "Daily coach tips", "For your goal and training time"),
     Triple(Icons.Rounded.CloudDone, "Google Drive backup", "Automatic, to your own Drive"),
 )
@@ -157,14 +152,17 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 Text(
-                    "The body scan stays free. Pro adds a coach that plans your week, watches your form and talks you through every rep.",
+                    "Things no other fitness app does, all running on your phone. The body scan stays free.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = muted,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
 
-            BrandCard(Modifier.fillMaxWidth().entrance(1)) {
+            OnlyInSqueeze(Modifier.entrance(1))
+
+            Text("ALSO IN PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            BrandCard(Modifier.fillMaxWidth().entrance(2)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FEATURES.forEach { (icon, title, detail) -> FeatureRow(icon, title, detail) }
                 }
@@ -519,6 +517,8 @@ fun PlanOfferScreen(
                 color = soft,
             )
 
+            OnlyInSqueeze()
+
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -594,5 +594,128 @@ private fun PlanLine(icon: ImageVector, title: String, detail: String, free: Boo
                 .background((if (free) Color(0xFF4ADE80) else Brand.OutlineBlue).copy(alpha = 0.16f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
+    }
+}
+
+
+/** One of the things only Squeeze does, shown as a card with the coach or an icon. */
+private class Showcase(
+    val tag: String,
+    val title: String,
+    val detail: String,
+    val coach: com.squeeze.app.ui.form.CoachView? = null,
+    val mirrored: Boolean = false,
+    val icon: ImageVector? = null,
+)
+
+private val SHOWCASES = listOf(
+    Showcase(
+        "Live form coach", "A coach that watches every rep",
+        "Prop your phone up. It counts your reps and calls your form out loud: go deeper, chest up, good rep.",
+        coach = com.squeeze.app.ui.form.CoachView.QUARTER,
+    ),
+    Showcase(
+        "Physique check", "Photos that take themselves",
+        "Match the coach and hold. Same pose and distance every week, so the change you see is real.",
+        coach = com.squeeze.app.ui.form.CoachView.FRONT,
+    ),
+    Showcase(
+        "Scan to plan", "Your weak points, trained first",
+        "One photo reads every muscle group, and your training week puts the lagging ones first.",
+        coach = com.squeeze.app.ui.form.CoachView.BACK,
+    ),
+    Showcase(
+        "Voice coaching", "A real coach in your earbuds",
+        "Every cue in a coach's voice, in English or Egyptian Arabic, over your own music.",
+        icon = Icons.Rounded.Headphones,
+    ),
+    Showcase(
+        "Machine scan", "Point at any machine",
+        "Photograph a gym machine to get its name, how to use it, and sets and reps for your goal.",
+        icon = Icons.Rounded.Workspaces,
+    ),
+    Showcase(
+        "Morning routine", "Five minutes every morning",
+        "Stomach vacuum, plank and stretches, talked through by your coach, with a streak to keep.",
+        coach = com.squeeze.app.ui.form.CoachView.QUARTER,
+        mirrored = true,
+    ),
+    Showcase(
+        "Private by design", "Nothing leaves your phone",
+        "Your body is read on this phone. Photos are encrypted and never uploaded, not even to backup.",
+        icon = Icons.Rounded.Lock,
+    ),
+)
+
+/**
+ * What only Squeeze does, as a row of cards to swipe through: the reason to pay, ahead of the
+ * features every fitness app has.
+ */
+@Composable
+private fun OnlyInSqueeze(modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("ONLY IN SQUEEZE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.OutlineBlue)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(SHOWCASES.size) { i -> ShowcaseCard(SHOWCASES[i]) }
+        }
+        Text(
+            "Swipe to see all ${SHOWCASES.size}",
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.55f),
+        )
+    }
+}
+
+@Composable
+private fun ShowcaseCard(item: Showcase) {
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier
+            .width(252.dp)
+            .height(340.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.07f))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(178.dp)
+                .background(Brush.verticalGradient(listOf(Color(0xFF14306B), Color(0xFF0B1A3E)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                item.coach != null -> com.squeeze.app.ui.form.CoachPhoto(
+                    item.coach,
+                    Modifier.fillMaxSize(),
+                    mirrored = item.mirrored,
+                )
+                item.icon != null -> Box(
+                    Modifier
+                        .size(88.dp)
+                        .clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(Brush.radialGradient(listOf(Color(0xFF2F8CFF), Color(0xFF1768FF).copy(alpha = 0.25f)))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(item.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
+                }
+            }
+            Text(
+                item.tag.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xB3050B18))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Text(item.detail, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f))
+        }
     }
 }
