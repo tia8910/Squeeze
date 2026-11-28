@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.scan
 
+import com.squeeze.core.text.latinDigits
+
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -1634,7 +1636,7 @@ private fun ExtraOption(
 
 private fun Double?.toField(): String = this?.let { "%.1f".format(it) } ?: ""
 
-private fun String.toCm(): Double? = trim().replace(',', '.').toDoubleOrNull()
+private fun String.toCm(): Double? = trim().replace(',', '.').latinDigits().toDoubleOrNull()
 
 /**
  * Offers a neck worked out from height and weight when the scan could not find one.
@@ -1704,7 +1706,7 @@ private fun MeasurementField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onValueChange(it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5)) },
+        onValueChange = { onValueChange(it.filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' || ch == ',' }.take(5)) },
         label = { Text(label) },
         supportingText = if (missing) {
             { Text("The scan could not measure this") }
@@ -1868,7 +1870,7 @@ private fun KnownBodyFatCard(value: String, onValueChange: (String) -> Unit) {
             )
             OutlinedTextField(
                 value = value,
-                onValueChange = { onValueChange(it.filter { ch -> ch.isDigit() || ch == '.' }.take(4)) },
+                onValueChange = { onValueChange(it.filter { ch -> ch.isDigit() || ch == '.' || ch == '٫' }.take(4)) },
                 label = { Text("Actual body fat (%)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

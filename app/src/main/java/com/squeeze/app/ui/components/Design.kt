@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.components
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.BorderStroke
@@ -422,7 +424,7 @@ fun HeroMetric(
         Row(verticalAlignment = Alignment.Bottom) {
             // A number counts up to itself, so a fresh result reads as computed. Anything
             // that is not a plain number ("--", a range) is shown as it is.
-            val numeric = value.replace(",", "").toDoubleOrNull()
+            val numeric = value.replace(",", "").latinDigits().toDoubleOrNull()
             if (numeric != null) {
                 AnimatedNumber(
                     value = numeric,

@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.log
 
+import com.squeeze.core.text.latinDigits
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -102,7 +104,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     if (showAdd) AddExercise(state, viewModel, onScanMachine)
 
     var minutes by remember(state.minutes) { mutableStateOf(state.minutes.toString()) }
-    NumberField("Session length (min)", minutes) { v -> minutes = v; v.toIntOrNull()?.let(viewModel::setMinutes) }
+    NumberField("Session length (min)", minutes) { v -> minutes = v; v.latinDigits().toIntOrNull()?.let(viewModel::setMinutes) }
     Button(
         onClick = viewModel::finishStrength,
         enabled = state.todaysSets.isNotEmpty(),
@@ -175,7 +177,7 @@ private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
         }
     }
     var minutes by remember(state.minutes) { mutableStateOf(state.minutes.toString()) }
-    NumberField("Duration (min)", minutes) { v -> minutes = v; v.toIntOrNull()?.let(viewModel::setMinutes) }
+    NumberField("Duration (min)", minutes) { v -> minutes = v; v.latinDigits().toIntOrNull()?.let(viewModel::setMinutes) }
     Text("Intensity", style = MaterialTheme.typography.titleSmall)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Intensity.entries.forEach { i ->
@@ -186,7 +188,7 @@ private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
         var distance by remember { mutableStateOf(state.distanceKm?.toString() ?: "") }
         NumberField("Distance (km, optional)", distance) { v ->
             distance = v
-            viewModel.setDistance(v.replace(',', '.').toDoubleOrNull())
+            viewModel.setDistance(v.replace(',', '.').latinDigits().toDoubleOrNull())
         }
     }
     Text(

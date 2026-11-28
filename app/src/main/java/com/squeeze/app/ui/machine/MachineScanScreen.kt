@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.machine
 
+import com.squeeze.core.text.latinDigits
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -190,7 +192,7 @@ private fun WorkoutOnMachine(
                         FilterChip(selected = intensity == i, onClick = { intensity = i }, label = { Text(i.label) })
                     }
                 }
-                Button(onClick = { viewModel.finish(minutes.toIntOrNull() ?: 20, intensity) }, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 20, intensity) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Save ${guide.name.lowercase()} session")
                 }
             } else {
@@ -234,7 +236,7 @@ private fun WorkoutOnMachine(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(onClick = { viewModel.finish(minutes.toIntOrNull() ?: 45) }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 45) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Finish workout")
                     }
                 }
