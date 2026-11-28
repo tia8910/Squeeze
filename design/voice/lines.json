@@ -57,7 +57,7 @@
   {
    "id": "pose_front",
    "en": "Pose one. Front. Face the camera, arms a little away from your sides.",
-   "ar": "الوضعية الأولى. من الأمام. بص للكاميرا، وإبعد دراعاتك شوية عن جنبك."
+   "ar": "الوضعية الأولى. من الأمام. بص للكاميرا، وسيب مسافة صغيرة بين دراعاتك وجسمك."
   },
   {
    "id": "pose_quarter",
@@ -67,12 +67,12 @@
   {
    "id": "pose_side",
    "en": "Pose three. Side. Turn side on to the camera, arms relaxed.",
-   "ar": "الوضعية التالتة. من الجنب. اقف بجنبك للكاميرا، ودراعاتك مرخية."
+   "ar": "الوضعية التالتة. من الجنب. خلّي جنبك للكاميرا، ودراعاتك مرخية."
   },
   {
    "id": "pose_back",
    "en": "Pose four. Back. Turn your back to the camera, arms a little away from your sides.",
-   "ar": "الوضعية الرابعة. من ورا. ادّي ضهرك للكاميرا، وإبعد دراعاتك شوية عن جنبك."
+   "ar": "الوضعية الرابعة. من ورا. ادّي ضهرك للكاميرا، وسيب مسافة صغيرة بين دراعاتك وجسمك."
   },
   {
    "id": "pc_step_in",
@@ -132,7 +132,7 @@
   {
    "id": "pc_arms",
    "en": "Arms a little away from your sides.",
-   "ar": "إبعد دراعاتك شوية عن جنبك."
+   "ar": "سيب مسافة صغيرة بين دراعاتك وجسمك."
   },
   {
    "id": "pc_hold",
@@ -167,7 +167,7 @@
   {
    "id": "mr_vac_out",
    "en": "Stand tall. Breathe all the way out.",
-   "ar": "اقف مفرود. طلّع كل الهوا اللي في صدرك."
+   "ar": "افرد ضهرك. طلّع كل الهوا اللي في صدرك."
   },
   {
    "id": "mr_vac_in",
@@ -187,12 +187,12 @@
   {
    "id": "mr_hip_right",
    "en": "Kneel on your right knee, left foot forward. Push your hips forward gently.",
-   "ar": "انزل على ركبتك اليمين، ورجلك الشمال قدام. طلّع وسطك قدام شوية بالراحة."
+   "ar": "حط رجلك الشمال قدام، ونزّل التانية على الأرض. طلّع وسطك قدام شوية بالراحة."
   },
   {
    "id": "mr_hip_left",
    "en": "Switch sides. Left knee down, right foot forward.",
-   "ar": "بدّل الناحية. الركبة الشمال على الأرض، ورجلك اليمين قدام."
+   "ar": "بدّل الناحية. رجلك اليمين قدام، والشمال على الأرض."
   },
   {
    "id": "mr_squat",
