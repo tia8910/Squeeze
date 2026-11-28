@@ -28,6 +28,7 @@ enum class ReminderKind(val title: String, val detail: String, val channel: Stri
     MEALS("Meal reminders", "Lunch and dinner from your Fuel plan, once you have built one.", "meals", "Meal reminders"),
     PROGRESS("Progress", "Monday recap, goal countdown and new personal records.", "progress", "Progress and records"),
     COMEBACK("Comeback", "A nudge after 3 and 7 days away, then nothing more.", "comeback", "Comeback reminders"),
+    COACH("Coach", "Morning routine at 7:30 until it is done, and a physique check on Saturdays.", "coach", "Coach reminders"),
 }
 
 /**
@@ -57,12 +58,19 @@ object Reminders {
     private const val KEY_FUEL = "fuel_used"
     private const val KEY_EATEN_DAY = "eaten_day"
     private const val KEY_EATEN = "eaten_meals"
+    private const val KEY_ROUTINE_DAYS = "routine_days"
+    private const val KEY_PHYSIQUE_DAY = "physique_day"
+
+    /** Where a tapped notification should open: "form", "physique" or "morning". */
+    const val EXTRA_OPEN = "com.squeeze.app.OPEN"
 
     internal const val ACTION_DAILY = "com.squeeze.app.REMIND_DAILY"
     internal const val ACTION_WEEKLY = "com.squeeze.app.REMIND_WEEKLY"
     internal const val ACTION_MORNING = "com.squeeze.app.REMIND_MORNING"
     internal const val ACTION_LUNCH = "com.squeeze.app.REMIND_LUNCH"
     internal const val ACTION_DINNER = "com.squeeze.app.REMIND_DINNER"
+    internal const val ACTION_ROUTINE = "com.squeeze.app.REMIND_ROUTINE"
+    internal const val ACTION_PHYSIQUE = "com.squeeze.app.REMIND_PHYSIQUE"
 
     private const val DAILY_ID = 1001
     private const val WEEKLY_ID = 1002
@@ -70,18 +78,31 @@ object Reminders {
     private const val LUNCH_ID = 1004
     private const val DINNER_ID = 1005
     private const val RECORD_ID = 1006
+    private const val ROUTINE_ID = 1007
+    private const val PHYSIQUE_ID = 1008
     private const val DEFAULT_HOUR = 18
 
     private val MORNING = LocalTime.of(9, 30)
     private val LUNCH = LocalTime.of(12, 30)
     private val DINNER = LocalTime.of(19, 0)
+    private val ROUTINE = LocalTime.of(7, 30)
+    private val PHYSIQUE = LocalTime.of(10, 30)
 
+    /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
-        "Time to train" to "Your plan for today is ready. Show up and it adds up.",
-        "Keep the streak going" to "One good session today beats a perfect one next week.",
-        "Small wins count" to "Even 20 minutes moves you forward. Open today's workout.",
-        "Nobody does it for you" to "You show up, you do the work. Today's session is waiting.",
-        "Your future self says thanks" to "Today's session is the one that counts. Let's go.",
+        Triple("Time to train", "Your plan for today is ready. Show up and it adds up.", null),
+        Triple("Your coach is ready", "Prop your phone up and let the form coach count your reps and call your form.", "form"),
+        Triple("Keep the streak going", "One good session today beats a perfect one next week.", null),
+        Triple("Small wins count", "Even 20 minutes moves you forward. Open today's workout.", null),
+        Triple("Every rep counts", "Train with the form coach today. It tells you when a rep is clean.", "form"),
+        Triple("Nobody does it for you", "You show up, you do the work. Today's session is waiting.", null),
+        Triple("Your future self says thanks", "Today's session is the one that counts. Let's go.", null),
+    )
+
+    private val routine = listOf(
+        "Good morning" to "5 minutes to wake up your core. Your morning routine is ready.",
+        "Start with your core" to "Stomach vacuum, plank and stretches, talked through by your coach. 5 minutes.",
+        "Rise and move" to "Put the phone on the floor and follow the voice. 5 minutes.",
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -166,6 +187,21 @@ object Reminders {
         return p.getStringSet(KEY_EATEN, emptySet()).orEmpty().any { it.contains(keyword, ignoreCase = true) }
     }
 
+    /** The morning routine was finished today. */
+    fun noteRoutineDone(context: Context) {
+        val today = LocalDate.now().toEpochDay()
+        val kept = routineDays(context).filter { it > today - 60 }.toMutableSet().apply { add(today) }
+        prefs(context).edit().putStringSet(KEY_ROUTINE_DAYS, kept.map { it.toString() }.toSet()).apply()
+    }
+
+    /** A physique check photo was taken today. The date only. */
+    fun notePhysiqueCheck(context: Context) {
+        prefs(context).edit().putLong(KEY_PHYSIQUE_DAY, LocalDate.now().toEpochDay()).apply()
+    }
+
+    private fun routineDays(context: Context): Set<Long> =
+        prefs(context).getStringSet(KEY_ROUTINE_DAYS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
     private fun sessionDays(context: Context): Set<Long> =
         prefs(context).getStringSet(KEY_SESSIONS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 
@@ -198,6 +234,16 @@ object Reminders {
             unbook(context, ACTION_MORNING, MORNING_ID)
         }
 
+        if (enabled(context, ReminderKind.COACH)) {
+            book(context, ACTION_ROUTINE, ROUTINE_ID, next(ROUTINE))
+            var saturday = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).atTime(PHYSIQUE)
+            if (!saturday.isAfter(now)) saturday = saturday.plusWeeks(1)
+            book(context, ACTION_PHYSIQUE, PHYSIQUE_ID, saturday)
+        } else {
+            unbook(context, ACTION_ROUTINE, ROUTINE_ID)
+            unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
+        }
+
         if (enabled(context, ReminderKind.MEALS) && prefs(context).getBoolean(KEY_FUEL, false)) {
             book(context, ACTION_LUNCH, LUNCH_ID, next(LUNCH))
             book(context, ACTION_DINNER, DINNER_ID, next(DINNER))
@@ -213,6 +259,8 @@ object Reminders {
         unbook(context, ACTION_MORNING, MORNING_ID)
         unbook(context, ACTION_LUNCH, LUNCH_ID)
         unbook(context, ACTION_DINNER, DINNER_ID)
+        unbook(context, ACTION_ROUTINE, ROUTINE_ID)
+        unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
     }
 
     private fun book(context: Context, action: String, id: Int, at: LocalDateTime) {
@@ -254,8 +302,8 @@ object Reminders {
             ACTION_DAILY -> if (enabled(context, ReminderKind.TRAINING)) {
                 val count = prefs(context).getInt(KEY_COUNT, 0)
                 prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
-                val (title, text) = daily[count % daily.size]
-                post(context, ReminderKind.TRAINING, DAILY_ID, title, text)
+                val (title, text, open) = daily[count % daily.size]
+                post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
             }
 
             ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
@@ -268,6 +316,35 @@ object Reminders {
 
             ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Dinner")) {
                 post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Finish the day on plan. Your dinner is in Fuel.")
+            }
+
+            ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH)) {
+                val days = routineDays(context)
+                val todayDay = today.toEpochDay()
+                if (todayDay !in days) {
+                    // Days in a row up to yesterday: a streak worth keeping gets named.
+                    var streak = 0
+                    while (todayDay - 1 - streak in days) streak++
+                    val (title, text) = if (streak >= 2) {
+                        "Day ${streak + 1} is waiting" to "$streak mornings in a row. Keep it going: 5 minutes, voice led."
+                    } else {
+                        routine[(todayDay % routine.size).toInt()]
+                    }
+                    post(context, ReminderKind.COACH, ROUTINE_ID, title, text, "morning")
+                }
+            }
+
+            ACTION_PHYSIQUE -> if (enabled(context, ReminderKind.COACH)) {
+                val last = prefs(context).getLong(KEY_PHYSIQUE_DAY, Long.MIN_VALUE)
+                // Skipped when a check was already taken in the last few days.
+                if (last == Long.MIN_VALUE || today.toEpochDay() - last >= 5) {
+                    post(
+                        context, ReminderKind.COACH, PHYSIQUE_ID,
+                        "Physique check day",
+                        "Four poses, hands free. Same spot as last week so the photos compare fairly.",
+                        "physique",
+                    )
+                }
             }
 
             // One morning message at most, in this order: the Monday recap, the goal countdown,
@@ -327,12 +404,16 @@ object Reminders {
         post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text)
     }
 
-    private fun post(context: Context, kind: ReminderKind, id: Int, title: String, text: String) {
+    private fun post(context: Context, kind: ReminderKind, id: Int, title: String, text: String, target: String? = null) {
         createChannels(context)
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        target?.let { intent.putExtra(EXTRA_OPEN, it) }
+        // One request code per notification, so each keeps its own destination.
         val open = PendingIntent.getActivity(
             context,
-            0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            id,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, kind.channel)

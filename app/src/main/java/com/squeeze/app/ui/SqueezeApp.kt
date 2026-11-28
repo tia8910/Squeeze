@@ -54,6 +54,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.first
 import com.squeeze.app.ui.brand.SqueezeWordmark
 import com.squeeze.app.ui.celebration.CelebrationScreen
 import com.squeeze.app.ui.composition.CompositionScreen
@@ -119,7 +120,11 @@ private const val LABEL_ROUTE = "label"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SqueezeApp(viewModel: SqueezeViewModel = hiltViewModel()) {
+fun SqueezeApp(
+    openRequest: String? = null,
+    onOpened: () -> Unit = {},
+    viewModel: SqueezeViewModel = hiltViewModel(),
+) {
     val landingSeen by viewModel.landingSeen.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -186,6 +191,19 @@ fun SqueezeApp(viewModel: SqueezeViewModel = hiltViewModel()) {
     val openPro: () -> Unit = { navController.navigate(ROUTE_PRO) }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    // A tapped notification can open a coach feature directly, once the screens exist.
+    androidx.compose.runtime.LaunchedEffect(openRequest) {
+        val route = when (openRequest) {
+            "form" -> ROUTE_FORM
+            "physique" -> ROUTE_PHYSIQUE
+            "morning" -> ROUTE_MORNING
+            else -> null
+        } ?: return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { backStackEntry }.first { it != null }
+        runCatching { navController.navigate(route) { launchSingleTop = true } }
+        onOpened()
+    }
 
     val activeTab = Destination.entries.firstOrNull { destination ->
         backStackEntry?.destination?.hierarchy?.any { it.route == destination.route } == true

@@ -88,6 +88,9 @@ class MainActivity : FragmentActivity() {
      */
     private var everUnlocked by mutableStateOf(false)
 
+    /** A screen a tapped notification asked for, opened once the app is unlocked. */
+    private var openRequest by mutableStateOf<String?>(null)
+
     /** Guards against stacking prompts when onStart runs again with one already showing. */
     private var promptShowing = false
 
@@ -98,6 +101,12 @@ class MainActivity : FragmentActivity() {
         BiometricManager.from(this)
             .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
             BiometricManager.BIOMETRIC_SUCCESS
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)?.let { openRequest = it }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,6 +120,7 @@ class MainActivity : FragmentActivity() {
         // account to reset against.
         unlocked = !biometricsAvailable()
         everUnlocked = unlocked
+        openRequest = intent?.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
 
         setContent {
             // Read here rather than inside SqueezeApp so the lock screen — which renders
@@ -131,7 +141,12 @@ class MainActivity : FragmentActivity() {
                         // Not composed at all before the first unlock: there is no state to
                         // preserve yet, and building the dashboard behind the gate would
                         // read the database before the user has proven the phone is theirs.
-                        if (everUnlocked) SqueezeApp()
+                        if (everUnlocked) {
+                            SqueezeApp(
+                                openRequest = openRequest.takeIf { unlocked },
+                                onOpened = { openRequest = null },
+                            )
+                        }
 
                         // Play's update and rating flows wait until the user is past the
                         // lock, so neither ever appears over the biometric gate.
