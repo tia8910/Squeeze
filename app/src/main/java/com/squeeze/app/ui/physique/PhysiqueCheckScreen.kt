@@ -188,11 +188,15 @@ private enum class Stage { INTRO, LIVE, DONE }
 @Composable
 fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewModel = hiltViewModel()) {
     var stage by remember { mutableStateOf(Stage.INTRO) }
+    val context = LocalContext.current
     LaunchedEffect(stage) { if (stage != Stage.LIVE) viewModel.load() }
     when (stage) {
         Stage.INTRO -> IntroStep(onStart = { stage = Stage.LIVE })
         Stage.LIVE -> LiveStep(
-            onCaptured = viewModel::save,
+            onCaptured = { pose, photo ->
+                viewModel.save(pose, photo)
+                com.squeeze.app.notify.Reminders.notePhysiqueCheck(context)
+            },
             onFinish = { stage = Stage.DONE },
         )
         Stage.DONE -> {
