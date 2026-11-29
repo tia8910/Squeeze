@@ -242,7 +242,7 @@ enum class BodySide(val label: String) { LEFT("left"), RIGHT("right") }
  */
 data class MuscleBalance(val group: MuscleGroup, val weaker: BodySide, val gap: Double) {
     /** Whole points behind, for the copy. */
-    val points: Int get() = (gap * 100).toInt()
+    val points: Int get() = kotlin.math.round(gap * 100).toInt()
 
     val text: String
         get() = if (weaker == BodySide.LEFT) {
