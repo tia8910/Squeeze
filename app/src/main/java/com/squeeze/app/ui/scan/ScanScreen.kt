@@ -579,8 +579,7 @@ private fun CaptureStep(
 
             if (profileMissing) {
                 InfoCard(
-                    "Set your height in Settings first, the scan uses it to convert the " +
-                        "photo into real measurements.",
+                    "Add your height in Settings first.",
                 )
             }
         }
@@ -616,7 +615,7 @@ private fun CaptureStep(
 
                 if (captureFailed) {
                     Text(
-                        "The photo did not take. Tap capture to try again.",
+                        "Missed it. Tap to try again.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -758,7 +757,7 @@ private fun CaptureStep(
                     }
                 }
                 Text(
-                    "Analysed on this phone. The photo is never uploaded.",
+                    "Analysed on this phone. Never uploaded.",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -776,7 +775,7 @@ private fun CaptureStep(
             if (!hasCameraPermission) {
                 if (cameraBlocked) {
                     Text(
-                        "Camera access is off for Squeeze. Allow it in Settings, or upload a photo instead.",
+                        "Allow the camera in Settings, or pick a photo.",
                         style = MaterialTheme.typography.bodyMedium,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
@@ -814,7 +813,7 @@ private fun StepCard(step: ScanStep) {
     val (number, title, detail) = when (step) {
         ScanStep.SIDE -> Triple(2, "Turn side-on", "Arms forward so your stomach outline is clear.")
         ScanStep.BACK -> Triple(3, "Turn around", "Same pose as the front, back to the camera.")
-        else -> Triple(1, "Face the camera", "Head to feet in shot, plain background, even light.")
+        else -> Triple(1, "Face the camera", "Head to feet, plain background, soft light.")
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -853,9 +852,7 @@ private fun CameraPermissionRequired(onRequest: () -> Unit) {
     ) {
         Text("Camera access", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Allow the camera to take the scan photos here, or upload two photos you " +
-                "already have. Either way the scan runs entirely on this device, and photos " +
-                "are never uploaded, not even to your Google Drive backup.",
+            text = "Use the camera or pick two photos. They never leave this phone.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
@@ -890,37 +887,25 @@ private fun FailureCard(failure: DetectionFailure) {
                 // useless; "step back so your feet are in frame" is actionable.
                 text = when (failure) {
                     DetectionFailure.NoPersonDetected ->
-                        "No person found. Check the lighting and that you are fully in frame."
+                        "We couldn't find you. Step fully into frame."
 
                     DetectionFailure.BodyNotFullyVisible ->
-                        "Too little of you is in shot to measure. Frame at least from your " +
-                            "shoulders down past your navel."
+                        "Frame from your shoulders to below your navel."
 
                     DetectionFailure.PoseImplausible ->
                         "Stand upright and square to the camera, arms slightly away from your sides."
 
                     DetectionFailure.SegmentationFailed ->
-                        "Your outline could not be separated from the background. A plainer " +
-                            "background and more even lighting will help."
+                        "Try a plainer background and softer light."
 
                     DetectionFailure.BodyCropped ->
-                        "Your shoulders and your waist were not both in the picture, so " +
-                            "there is nothing to measure your waist against. Your head, " +
-                            "your feet and your hips do not have to be in shot, frame " +
-                            "from your shoulders down past your navel and the scan will " +
-                            "read your shape from that."
+                        "Frame from your shoulders to below your navel."
 
                     DetectionFailure.PhotoUnreadable ->
-                        "That photo could not be opened. Try picking it again, or choose a " +
-                            "JPEG or PNG from your gallery."
+                        "That photo won't open. Try another."
 
                     DetectionFailure.ScaleUnreliable ->
-                        "Your outline and your body's landmarks disagree about how tall you " +
-                            "appear, which means the outline picked up something that is not " +
-                            "you, a mirror frame, a doorway, or a strong shadow. Every " +
-                            "measurement is worked out from your height in the photo, so " +
-                            "rather than give you numbers that are all wrong by the same " +
-                            "amount, the scan stopped. Try a plainer background."
+                        "Try a plainer background."
 
                     // Carries its own advice: the check knows which way the pose was off,
                     // and "stand square" alone would not say what to correct.
@@ -1127,13 +1112,10 @@ private fun ResultStep(
                     state.lightingAdvice,
                     state.poseAdvice,
                     (
-                        "Your hips were not in shot, so your waist was read against your " +
-                            "shoulders, the weaker of the two denominators, because your " +
-                            "arms attach there."
+                        "Get your hips in next time."
                         ).takeIf { state.framing == ScanFraming.UPPER_BODY },
                     (
-                        "No side photo, so the axis abdominal fat actually moves along was " +
-                            "never measured."
+                        "Add a side photo for a sharper read."
                         ).takeIf { state.abdominalBodyFatPercent == null },
                     // **Something the app could not see until it had a part model.**
                     //
@@ -1181,8 +1163,7 @@ private fun ResultStep(
 
                             when {
                                 waist == null ->
-                                    "Your waist was not measured, so the tape equation had " +
-                                        "nothing to run on."
+                                    "Retake with your waist in frame."
 
                                 // **Two different failures that read identically until the
                                 // part model existed.** Either nothing found a neck at all,
@@ -1236,10 +1217,7 @@ private fun ResultStep(
                                 else ->
                                     "Your waist measured %.1f cm and your neck %.1f cm. "
                                         .format(waist, neck) +
-                                        "The tape equation works on the gap between them " +
-                                        "and this one is too small to give a sane answer, " +
-                                        "a neck reading much over half the waist is the " +
-                                        "trapezius, not the neck."
+                                        "Retake it with your chin level."
                             }
                         }
                         ).takeIf { state.tape == null },
@@ -1291,23 +1269,9 @@ private fun ResultStep(
                     // meant the tape equation never ran, and what was left was the outline's
                     // bound — a constant, printed under the words "not resolved by the
                     // photo" on a photograph that had the waist and the neck in it.
-                    "Measured from your trunk. Your waist, shoulders and hips were all " +
-                        "in shot, which is everything the shape reading needs, and closer " +
-                        "framing puts far more detail on your midsection. Your feet were " +
-                        "not in shot, so your height in the picture was worked out from " +
-                        "your own proportions rather than measured. That is good enough " +
-                        "for the body-fat figure, which reads one girth difference against " +
-                        "your height and barely moves when the scale is a few per cent " +
-                        "out, the range above already includes it. Treat the centimetres " +
-                        "in your history as softer than a tape: a scale worked out this " +
-                        "way moves every one of them together, which is why the scan is " +
-                        "saved under its own name rather than as a measured one."
+                    "Read from your upper body."
                 } else {
-                    "Measured from your trunk. Your waist, shoulders and hips were all in " +
-                        "shot, which is everything the shape reading needs, and closer " +
-                        "framing puts far more detail on your midsection. Tape " +
-                        "measurements in centimetres need your full height in the " +
-                        "picture, so this scan does not produce them."
+                    "Read from your upper body."
                 },
             )
         }
@@ -1318,11 +1282,7 @@ private fun ResultStep(
         // those" — which also tells the user what to change.
         if (state.framing == ScanFraming.UPPER_BODY) {
             InfoCard(
-                "Measured from your upper body. Your hips were not in shot, so your waist " +
-                    "was read against your shoulders instead of your hips, that works, " +
-                    "but your arms attach at the shoulder line and whatever the outline " +
-                    "caught of them widens that measurement. The range above is wider for " +
-                    "exactly that reason. Getting your hips into the next photo narrows it.",
+                "Get your hips in next time for a sharper read.",
             )
         }
 
@@ -1339,9 +1299,7 @@ private fun ResultStep(
                     .format(percent),
             )
         } ?: InfoCard(
-            "No side photo, so your abdomen was not measured, only your outline from the " +
-                "front. Fat accumulates on the abdomen far more in depth than in width, so " +
-                "a side photo is the single biggest improvement available to this scan.",
+            "Add a side photo for a sharper read.",
         )
 
         // Above the lighting note, because it is the bigger error and the easier fix. An arm
@@ -1521,7 +1479,7 @@ private fun OptionalExtrasStep(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Text(
-                    if (hasSide) "Ready to measure." else "Enough to measure. One more photo makes it sharper.",
+                    if (hasSide) "Ready to measure." else "Good. One more photo makes it sharper.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = muted,
                 )
@@ -1552,7 +1510,7 @@ private fun OptionalExtrasStep(
             }
             if (!hasSide) {
                 Text(
-                    "A side photo takes it to Best: it measures your belly depth, which a front photo cannot see.",
+                    "Add a side photo for the sharpest read.",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
                     modifier = Modifier.padding(top = 10.dp),
@@ -1672,13 +1630,10 @@ private fun WithheldCard(withheld: Map<String, String>, issues: Set<com.squeeze.
             val tip = when {
                 com.squeeze.core.scan.PhotoIssue.ARM_RAISED in issues ||
                     com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in issues ->
-                    "Next time, let your arms hang a hand's width from your sides. A raised or " +
-                        "flexed arm adds itself to your chest width."
+                    "Next time, arms a hand's width from your sides."
                 com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in issues ->
-                    "Shorts or fitted clothing let the scan read your legs. Loose trousers " +
-                        "measure the fabric, not you."
-                else -> "These readings fell outside what a body measures, so they were left out " +
-                    "rather than guessed."
+                    "Wear shorts to include your legs."
+                else -> "A few readings were left out."
             }
             Text(
                 tip,
@@ -1772,16 +1727,9 @@ private fun VisualMatchSection(
             Text(
                 text = if (resolving) {
                     // Said in the terms the person can act on rather than as an apology.
-                    "Your outline could not separate lean from very lean, it knows your " +
-                        "edge and nothing inside it, and what separates those bodies is " +
-                        "entirely inside. Look at your own midsection and pick the line " +
-                        "that matches. It is worth more here than the figure above: five " +
-                        "points either side against nine, and it reads the one thing a " +
-                        "silhouette throws away."
+                    "Pick the line that matches your midsection."
                 } else {
-                    "Everything above was worked out from your measurements. This is the " +
-                        "one thing the tape cannot see, so it checks the rest rather than " +
-                        "repeating it."
+                    "What the tape can't see."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1862,10 +1810,7 @@ private fun KnownBodyFatCard(value: String, onValueChange: (String) -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Know your real number?", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "If you have a DEXA, a BodPod, or you simply know roughly where you " +
-                    "are, put it here once. The app will work out how far this method sits " +
-                    "from the truth for your body and correct every future scan by the same " +
-                    "amount. It is the fastest way to make the number mean something.",
+                text = "Have a DEXA or BodPod result? Add it once and every read becomes yours.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
@@ -2014,9 +1959,7 @@ private fun ShapeHeadline(
                                     "than %.1f%%\". ".format(it.floorPercent ?: it.percent)
                             } ?: ""
                             ) +
-                        "It has been checked on only a handful of photos, so it carries five " +
-                        "points either side; picking your band below overrides it, and a " +
-                        "tape at your navel and neck settles it better than either."
+                        "Pick the line that matches you below."
 
                 // The outline bounded it and the ladder answered. Both numbers are printed,
                 // because a user who places himself well under what his own outline would
@@ -2047,10 +1990,7 @@ private fun ShapeHeadline(
                         "known figure settle it from a measurement."
 
                 else ->
-                    "Read from how wide your waist is relative to your shoulders and " +
-                        "hips. It never converts pixels to centimetres, so nothing about " +
-                        "how you were framed can reach it, which is why the scan keeps " +
-                        "this figure and not the one the circumferences give."
+                    "Read from your shape."
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (dark) Brand.DarkMuted else Brand.Muted,
@@ -2159,21 +2099,14 @@ private fun AccuracyDisclaimer() {
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = "A single percentage read from one photograph is not a measurement in " +
-                    "the way a DEXA scan is, and it can be several points out. What it " +
-                    "depends on:",
+                text = "What shapes the read:",
                 style = MaterialTheme.typography.bodySmall,
             )
             listOf(
-                "Lighting, most of all. A lamp off to one side carves shadows that look " +
-                    "like muscle definition; flat overhead light hides it. Even light from " +
-                    "in front of you is best.",
-                "Photo quality, focus, distance, and whether your outline separates " +
-                    "cleanly from the background.",
-                "Pose and clothing. Standing square, arms clear of your sides, and the same " +
-                    "clothing each time.",
-                "Your build. Two people with the same outline can differ by several points " +
-                    "depending on the muscle underneath it.",
+                "Light. Soft light from the front.",
+                "A sharp photo on a plain background.",
+                "Same pose, same clothes, arms clear.",
+                "Your build.",
             ).forEach { line ->
                 Text(
                     text = "· $line",
@@ -2182,11 +2115,7 @@ private fun AccuracyDisclaimer() {
                 )
             }
             Text(
-                text = "So watch the direction, not the number. Whatever this method gets " +
-                    "wrong, it gets wrong the same way every time, which means the trend " +
-                    "across scans is trustworthy even when a single reading is not. Keep " +
-                    "your conditions consistent and the line will tell you the truth long " +
-                    "before any one figure does.",
+                text = "Watch the trend. Same conditions every time.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
