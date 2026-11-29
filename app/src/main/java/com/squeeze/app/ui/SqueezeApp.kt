@@ -566,6 +566,14 @@ fun SqueezeApp(
                         onOpenAchievements = { navController.navigate(ROUTE_ACHIEVEMENTS) },
                         onOpenCompare = { navController.navigate(ROUTE_COMPARE) },
                         onOpenShare = { navController.navigate(ROUTE_SHARE) },
+                        stats = buildList {
+                            state.summary?.let { add("${it.sessionsDone}" to "sessions this week") }
+                            add("${state.measurements.size}" to "check-ins")
+                            val trend = state.bodyFatTrend
+                            if (trend.size >= 2) {
+                                add("%+.1f%%".format(trend.last().level - trend.first().level).replace("-", "−") to "body fat since start")
+                            }
+                        },
                     )
                 }
 

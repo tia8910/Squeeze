@@ -1,7 +1,9 @@
 package com.squeeze.app.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +83,8 @@ fun SettingsScreen(
     onOpenAchievements: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
     onOpenShare: () -> Unit = {},
+    /** Three numbers for the profile card, value to label. */
+    stats: List<Pair<String, String>> = emptyList(),
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     Column(
@@ -88,81 +92,12 @@ fun SettingsScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        // Who this is: the goal and frame everything is calculated for.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.entrance(0)) {
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.IconBlueDeep))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            Column(Modifier.padding(start = 14.dp)) {
-                Text(goalTitle(goal), style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    listOfNotNull(heightCm?.let { "${it.toInt()} cm" }, birthYear?.let { "born $it" }).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                )
-            }
-        }
+        ProfileHero(goal, heightCm, birthYear, sex, stats, Modifier.entrance(0))
 
         if (pro.onSale) ProCard(pro, onOpenPro)
 
-        // Achievements sit with the plan: they are about the user's own progress.
-        GroupCard {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenAchievements)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("🏅", style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Achievements", style = MaterialTheme.typography.titleSmall)
-                    Text("Milestones, private to you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenCompare)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("🖼️", style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Compare photos", style = MaterialTheme.typography.titleSmall)
-                    Text("Then and now, side by side", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenShare)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("📤", style = MaterialTheme.typography.titleMedium)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Share progress", style = MaterialTheme.typography.titleSmall)
-                    Text("A progress card, your way.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        // Three groups, in the order people come here for them: what the plan is built on,
-        // what happens to their data, and how the app looks and sounds.
         GroupLabel("YOUR PLAN")
         ProfileSection(
             heightCm = heightCm,
@@ -170,7 +105,6 @@ fun SettingsScreen(
             sex = sex,
             onProfileChange = onProfileChange,
         )
-
         GoalSection(
             goal = goal,
             targetBodyFatPercent = targetBodyFatPercent,
@@ -179,46 +113,35 @@ fun SettingsScreen(
             onGoalChange = onGoalChange,
         )
 
-        // What happens to the data, as facts with a tick, then the one switch.
-        GroupLabel("PRIVACY AND DATA")
+        GroupLabel("YOUR PROGRESS")
         GroupCard {
-            InfoRow(Icons.Rounded.PhoneAndroid, "Photos stay on this phone", "Analysed on this phone, encrypted, never uploaded.")
+            NavRow("🏅", Color(0xFFEAB308), "Awards", "Milestones, private to you", onOpenAchievements)
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            InfoRow(Icons.Rounded.Lock, "Encrypted database", "Encrypted with a key held in your phone's secure chip.")
+            NavRow("⇆", Color(0xFF36A0FF), "Compare photos", "Then and now, side by side", onOpenCompare)
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            InfoRow(Icons.Rounded.CloudDone, "Online only for your backup", "Connects only to your own Google Drive, after you sign in. No ads. No tracking.")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            ToggleRow(
-                icon = Icons.Rounded.Screenshot,
-                title = "Block screenshots",
-                detail = "Also hides the app in recent apps.",
-                checked = blockScreenshots,
-                onCheckedChange = onBlockScreenshotsChange,
-            )
-        }
-
-        BrandCard(Modifier.fillMaxWidth()) {
-            if (pro.pro) {
-                com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
-            } else {
-                Text("Automatic Google Drive backup comes with Pro.", style = MaterialTheme.typography.bodyMedium)
-                androidx.compose.material3.TextButton(onClick = onOpenPro) { Text("See Squeeze Pro") }
-            }
+            NavRow("↗", Color(0xFFA855F7), "Share progress", "A progress card, your way.", onOpenShare)
         }
 
         GroupLabel("APP")
-        SegmentedControl(
-            options = listOf("Light", "Dark", "System"),
-            selected = when (themeMode) {
-                ThemeMode.LIGHT -> 0
-                ThemeMode.DARK -> 1
-                ThemeMode.SYSTEM -> 2
-            },
-            onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
-        )
-
-        LanguageChoice()
-
+        BrandCard(Modifier.fillMaxWidth()) {
+            LanguageChoice()
+            Text(
+                "Appearance",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            SegmentedControl(
+                options = listOf("Light", "Dark", "System"),
+                selected = when (themeMode) {
+                    ThemeMode.LIGHT -> 0
+                    ThemeMode.DARK -> 1
+                    ThemeMode.SYSTEM -> 2
+                },
+                onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
+            )
+        }
+        ReminderCard()
         GroupCard {
             ToggleRow(
                 icon = Icons.Rounded.MusicNote,
@@ -237,9 +160,109 @@ fun SettingsScreen(
             )
         }
 
-        ReminderCard()
+        GroupLabel("PRIVACY & DATA")
+        BrandCard(Modifier.fillMaxWidth()) {
+            if (pro.pro) {
+                com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.Image(
+                        painter = androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_drive),
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        "Automatic Google Drive backup comes with Pro.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = onOpenPro) { Text("See Squeeze Pro") }
+            }
+        }
+        GroupCard {
+            ToggleRow(
+                icon = Icons.Rounded.Screenshot,
+                title = "Block screenshots",
+                detail = "Also hides the app in recent apps.",
+                checked = blockScreenshots,
+                onCheckedChange = onBlockScreenshotsChange,
+            )
+        }
 
         AboutCard()
+    }
+}
+
+/** Who the plan is for, and three numbers of their own progress. */
+@Composable
+private fun ProfileHero(goal: Goal, heightCm: Double?, birthYear: Int?, sex: Sex?, stats: List<Pair<String, String>>, modifier: Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1F2A55), Color(0xFF0B1226))))
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(60.dp)
+                    .clip(CircleShape)
+                    .background(Brush.sweepGradient(listOf(Color(0xFF36A0FF), Color(0xFFA855F7), Color(0xFF22C55E), Color(0xFF36A0FF))))
+                    .padding(3.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0B1530)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            }
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(goalTitle(goal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(
+                    listOfNotNull(
+                        heightCm?.let { "${it.toInt()} cm" },
+                        birthYear?.let { "born $it" },
+                        sex?.let { if (it == Sex.MALE) "Male" else "Female" },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF93A3C4),
+                )
+            }
+        }
+        if (stats.isNotEmpty()) {
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 14.dp))
+            Row(Modifier.fillMaxWidth()) {
+                stats.forEach { (value, label) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A row that opens a screen, with its own coloured icon tile. */
+@Composable
+private fun NavRow(icon: String, tint: Color, title: String, detail: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Text(icon, style = MaterialTheme.typography.titleMedium, color = tint) }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -251,13 +274,14 @@ private fun ProCard(pro: com.squeeze.app.billing.EntitlementState, onOpenPro: ()
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Brand.IconBlueDeep, Brand.BlueDeep, Brand.Navy)))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF3A2604), Color(0xFF1A1306))))
+            .border(1.dp, Color(0x73F59E0B), RoundedCornerShape(22.dp))
             .clickable(onClick = onOpenPro)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
+            Text("👑  SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFFDE68A))
             Text(
                 when {
                     paid && pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft)
@@ -303,17 +327,6 @@ private fun GroupLabel(text: String) {
 @Composable
 private fun GroupCard(content: @Composable () -> Unit) {
     BrandCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) { content() }
-}
-
-@Composable
-private fun InfoRow(icon: ImageVector, title: String, detail: String) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = Brand.Success, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
 
 @Composable
