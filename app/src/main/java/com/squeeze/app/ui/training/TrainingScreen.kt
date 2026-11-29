@@ -188,7 +188,7 @@ fun TrainingScreen(
                 )
                 ActionTile(
                     icon = androidx.compose.material.icons.Icons.Rounded.WbSunny,
-                    title = "Morning routine",
+                    title = "Morning activation",
                     detail = "5 minutes, voice led",
                     onClick = onMorningRoutine,
                     modifier = Modifier.weight(1f),
@@ -387,7 +387,7 @@ private fun Goal.label(): String = when (this) {
     Goal.HYPERTROPHY -> "Muscle"
     Goal.STRENGTH -> "Strength"
     Goal.CUT -> "Cut"
-    Goal.RECOMP -> "Recomp"
+    Goal.RECOMP -> "Recomposition"
     Goal.MAKE_WEIGHT -> "Make weight"
 }
 

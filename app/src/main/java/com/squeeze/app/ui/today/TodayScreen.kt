@@ -161,7 +161,7 @@ fun TodayScreen(
         ) {
             QuickCard("🎯", "Form coach", "Counts every rep", Color(0xFF1F5BFF), Color(0xFF0B1A3E), locked = !pro, onClick = actions.onFormCoach)
             QuickCard("🧍", "Physique check", "Four poses", Color(0xFF0E7A4A), Color(0xFF062B1C), locked = !pro, onClick = actions.onPhysique)
-            QuickCard("🌅", "Morning routine", "Five minutes", Color(0xFF6D28D9), Color(0xFF24104A), locked = !pro, onClick = actions.onMorning)
+            QuickCard("🌅", "Morning activation", "Five minutes", Color(0xFF6D28D9), Color(0xFF24104A), locked = !pro, onClick = actions.onMorning)
             QuickCard("🏋️", "Scan a machine", "Learn any machine", Color(0xFFB4511F), Color(0xFF3A1708), locked = !pro, onClick = actions.onMachine)
             QuickCard("⇆", "Compare", "Then and now", Color(0xFF1E3A8A), Color(0xFF0B1530), locked = false, onClick = actions.onCompare)
             QuickCard("🏅", "Awards", "Your badges", Color(0xFFA16207), Color(0xFF3A2604), locked = false, onClick = actions.onAwards)
@@ -169,7 +169,7 @@ fun TodayScreen(
 
         SectionTitle("Your day")
         Column(Modifier.padding(top = 4.dp)) {
-            DayItem("🌅", "Morning routine", "Five minutes", "Start", actions.onMorning)
+            DayItem("🌅", "Morning activation", "Five minutes", "Start", actions.onMorning)
             summary?.todaysTraining?.let { DayItem("🏋️", it, "Coach on", "Start", actions.onTrain, highlight = true) }
                 ?: DayItem("🧘", "Rest day", "Recover well", null, null)
             summary?.fuelToday?.let { DayItem("🍽️", "Meals", it, "Log", actions.onFuel) }

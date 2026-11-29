@@ -28,7 +28,7 @@ enum class ReminderKind(val title: String, val detail: String, val channel: Stri
     MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals", "Meal reminders"),
     PROGRESS("Progress", "Monday recap, countdown and new records.", "progress", "Progress and records"),
     COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback", "Comeback reminders"),
-    COACH("Coach", "Morning routine at 7:30, physique check on Saturdays.", "coach", "Coach reminders"),
+    COACH("Coach", "Morning activation at 7:30, physique check on Saturdays.", "coach", "Coach reminders"),
 }
 
 /**
@@ -101,7 +101,7 @@ object Reminders {
 
     private val routine = listOf(
         "Good morning" to "Five minutes to wake your core.",
-        "Start with your core" to "Vacuum, plank and stretches, coached. Five minutes.",
+        "Start with your core" to "Core, plank and mobility, fully coached. Five minutes.",
         "Rise and move" to "Phone on the floor. Follow the voice. Five minutes.",
     )
 

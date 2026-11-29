@@ -70,7 +70,7 @@ enum class GoalOption(
     ),
     RECOMP(
         Goal.RECOMP,
-        "Recomp",
+        "Recomposition",
         "Same weight, less fat, more muscle. Slower than either alone, and the only goal " +
             "that needs both numbers to be checkable.",
         wantsBodyFat = true,

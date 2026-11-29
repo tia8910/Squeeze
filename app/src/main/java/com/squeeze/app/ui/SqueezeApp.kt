@@ -455,8 +455,8 @@ fun SqueezeApp(
                 composable(ROUTE_MORNING) {
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
-                            "Morning routine",
-                            "Five moves in five minutes, talked through by voice, with the stomach vacuum at its centre.",
+                            "Morning activation",
+                            "Five moves in five minutes, fully coached by voice.",
                             openPro,
                         )
                         return@composable

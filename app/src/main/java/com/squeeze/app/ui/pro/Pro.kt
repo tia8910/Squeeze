@@ -91,12 +91,12 @@ class ProViewModel @Inject constructor(
 
 /** The rest of Pro, after the things only Squeeze does. */
 private val FEATURES = listOf(
-    Triple(Icons.Rounded.Workspaces, "Machine scan", "Photograph a machine, see how to use it"),
-    Triple(Icons.Rounded.WbSunny, "Morning routine", "Five minutes, voice led, stomach vacuum included"),
-    Triple(Icons.Rounded.FitnessCenter, "Your training week", "Built for your sports, goal and weak points"),
-    Triple(Icons.Rounded.TrendingUp, "Set by set coaching", "Logging with progressive overload advice"),
-    Triple(Icons.Rounded.Restaurant, "Nutrition and meals", "Macros, micronutrients and meals from foods you like"),
-    Triple(Icons.Rounded.Lightbulb, "Daily coach tips", "For your goal and training time"),
+    Triple(Icons.Rounded.Workspaces, "Machine scan", "Photograph any machine. Master it."),
+    Triple(Icons.Rounded.WbSunny, "Morning activation", "Five minutes, fully coached"),
+    Triple(Icons.Rounded.FitnessCenter, "Your training week", "Built for your sport, goal and priorities"),
+    Triple(Icons.Rounded.TrendingUp, "Set by set coaching", "Every session logged, every next weight set"),
+    Triple(Icons.Rounded.Restaurant, "Nutrition and meals", "Precise macros and meals from foods you love"),
+    Triple(Icons.Rounded.Lightbulb, "Daily coaching", "Matched to your goal and schedule"),
     Triple(Icons.Rounded.CloudDone, "Google Drive backup", "Automatic, to your own Drive"),
 )
 
@@ -154,7 +154,7 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Things no other fitness app does, all running on your phone. The body scan stays free.",
+                "Coaching no other app offers, running privately on your phone. Body analysis stays free.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
@@ -175,8 +175,7 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
             if (state.pro && !state.debugUnlocked) {
                 if (state.trialDaysLeft != null) {
                     Text(
-                        "Everything in Pro is unlocked during your trial. It turns into your chosen plan " +
-                            "when it ends, unless you cancel in Google Play first.",
+                        "Full Pro access during your trial. Your plan begins when it ends.",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                         textAlign = TextAlign.Center,
@@ -224,7 +223,7 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
                         "${if (chosen == Products.YEARLY) "a year" else "a month"}. Cancel anytime in Google Play before the " +
                         "trial ends and you won't be charged."
                 } else {
-                    "Renews automatically. Cancel anytime in Google Play."
+                    "Renews automatically. Cancel anytime."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
@@ -233,7 +232,7 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
             )
             if (state.debugUnlocked) {
                 Text(
-                    "Test build: Pro is unlocked so every feature can be tried. Purchases work in the Play Store version.",
+                    "Test build: every Pro feature is unlocked.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -391,7 +390,7 @@ fun ProLocked(title: String, detail: String, onUpgrade: () -> Unit) {
         }
         PrimaryButton(text = "See Squeeze Pro", onClick = onUpgrade)
         Text(
-            "New subscribers get 7 days free. Your body scan and history stay free.",
+            "Seven days free for new members. Body analysis is always free.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -485,9 +484,9 @@ fun PlanOfferScreen(
     val goalName = when (goal) {
         com.squeeze.core.model.Goal.CUT -> "Lose fat"
         com.squeeze.core.model.Goal.HYPERTROPHY -> "Build muscle"
-        com.squeeze.core.model.Goal.RECOMP -> "Recomp"
+        com.squeeze.core.model.Goal.RECOMP -> "Recomposition"
         com.squeeze.core.model.Goal.STRENGTH -> "Get stronger"
-        com.squeeze.core.model.Goal.MAKE_WEIGHT -> "Make your weight"
+        com.squeeze.core.model.Goal.MAKE_WEIGHT -> "Make weight"
     }
     val weeks = targetEpochDay?.let { ((it - java.time.LocalDate.now().toEpochDay()) / 7).toInt() }?.takeIf { it > 0 }
     val headline = when {
@@ -511,7 +510,7 @@ fun PlanOfferScreen(
             Text("YOUR PLAN IS READY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.OutlineBlue)
             Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             Text(
-                "Built from your height, age and goal. Your first scan sets the starting point.",
+                "Built from your profile. Your first photo sets the baseline.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = soft,
             )
@@ -526,10 +525,10 @@ fun PlanOfferScreen(
                     .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
                     .padding(horizontal = 16.dp, vertical = 6.dp),
             ) {
-                PlanLine(Icons.Rounded.Workspaces, "Body scan and trend", "Weekly check in from one photo", free = true)
-                PlanLine(Icons.Rounded.FitnessCenter, "A training week for your goal", "Built around your weak points", free = false)
-                PlanLine(Icons.Rounded.Restaurant, "Calories, macros and meals", "From your body and foods you like", free = false)
-                PlanLine(Icons.Rounded.TrendingUp, "Coaching set by set", "What to lift next, every session", free = false)
+                PlanLine(Icons.Rounded.Workspaces, "Body analysis and trend", "A weekly check-in from one photo", free = true)
+                PlanLine(Icons.Rounded.FitnessCenter, "A training week built for your goal", "Built around your priorities", free = false)
+                PlanLine(Icons.Rounded.Restaurant, "Calories, macros and meals", "From your body and the foods you love", free = false)
+                PlanLine(Icons.Rounded.TrendingUp, "Coaching, set by set", "Your next weight, every session", free = false)
             }
 
             Row(
@@ -556,11 +555,10 @@ fun PlanOfferScreen(
                 onClick = { if (yearly != null && activity != null) viewModel.subscribe(activity, yearly) },
             )
             TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                Text("Continue with the free scan", color = Brand.OutlineBlue)
+                Text("Continue with the free analysis", color = Brand.OutlineBlue)
             }
             Text(
-                "No charge today. Cancel in Google Play before the trial ends and you pay nothing. " +
-                    "A monthly plan is on the Pro screen in Profile.",
+                "No charge today. Cancel anytime before your trial ends.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.62f),
                 textAlign = TextAlign.Center,
@@ -610,33 +608,33 @@ private class Story(
 private val STORIES = listOf(
     Story(
         "Squeeze Pro", "Your real coach in your pocket",
-        "Things no other fitness app does, all running on your phone.",
+        "Coaching no other app offers, running privately on your phone.",
         photo = com.squeeze.app.R.drawable.pro_hero,
     ),
     Story(
-        "Live form coach", "A coach that watches every rep",
-        "Prop your phone up. It counts your reps and calls your form out loud: go deeper, chest up, good rep.",
+        "Live form coach", "A coach on every rep",
+        "Set your phone down. Your coach counts every rep and corrects your form in real time.",
         com.squeeze.app.ui.form.CoachView.QUARTER,
     ),
     Story(
-        "Physique check", "Photos that take themselves",
-        "Match the coach and hold. Same pose and distance every week, so the change you see is real.",
+        "Physique check", "Hands-free progress photos",
+        "Match the coach and hold. Same pose every week, real change.",
         com.squeeze.app.ui.form.CoachView.FRONT,
     ),
     Story(
-        "Scan to plan", "Your weak points, trained first",
-        "One photo reads every muscle group, and your training week puts the lagging ones first.",
+        "Scan to plan", "Your priorities, trained first",
+        "One photo reads every muscle group. Your week trains your priorities first.",
         com.squeeze.app.ui.form.CoachView.BACK,
     ),
     Story(
         "Voice coaching", "In English or Egyptian Arabic",
-        "Every cue in a coach's voice, in English or Egyptian Arabic, over your own music.",
+        "A real coach's voice, in English or Egyptian Arabic, over your music.",
         com.squeeze.app.ui.form.CoachView.QUARTER,
         mirrored = true,
     ),
     Story(
         "Private by design", "Nothing leaves your phone",
-        "Your body is read on this phone. Photos are encrypted and never uploaded, not even to backup.",
+        "Analysed on your phone. Photos are encrypted and never uploaded.",
         com.squeeze.app.ui.form.CoachView.FRONT,
     ),
 )

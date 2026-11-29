@@ -125,7 +125,7 @@ fun SettingsScreen(
                 Text("🏅", style = MaterialTheme.typography.titleMedium)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Achievements", style = MaterialTheme.typography.titleSmall)
-                    Text("Badges for showing up, private to you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Milestones, private to you", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -155,7 +155,7 @@ fun SettingsScreen(
                 Text("📤", style = MaterialTheme.typography.titleMedium)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Share progress", style = MaterialTheme.typography.titleSmall)
-                    Text("A progress card, never your photos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("A progress card. Never your photos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -182,16 +182,16 @@ fun SettingsScreen(
         // What happens to the data, as facts with a tick, then the one switch.
         GroupLabel("PRIVACY AND DATA")
         GroupCard {
-            InfoRow(Icons.Rounded.PhoneAndroid, "Photos stay on this phone", "Analysed on this phone and stored encrypted, never uploaded, not even to your backup.")
+            InfoRow(Icons.Rounded.PhoneAndroid, "Photos stay on this phone", "Analysed on this phone, encrypted, never uploaded.")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            InfoRow(Icons.Rounded.Lock, "Encrypted database", "Everything is encrypted with a key kept in your phone's secure hardware.")
+            InfoRow(Icons.Rounded.Lock, "Encrypted database", "Encrypted with a key held in your phone's secure chip.")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            InfoRow(Icons.Rounded.CloudDone, "Network only for your backup", "The app connects only to your own Google Drive, and only after you sign in. No ads, no analytics.")
+            InfoRow(Icons.Rounded.CloudDone, "Online only for your backup", "Connects only to your own Google Drive, after you sign in. No ads. No tracking.")
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             ToggleRow(
                 icon = Icons.Rounded.Screenshot,
                 title = "Block screenshots",
-                detail = "Also hides the app's preview in recent apps.",
+                detail = "Also hides the app in recent apps.",
                 checked = blockScreenshots,
                 onCheckedChange = onBlockScreenshotsChange,
             )
@@ -201,7 +201,7 @@ fun SettingsScreen(
             if (pro.pro) {
                 com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
             } else {
-                Text("Automatic backup to your own Google Drive is part of Pro.", style = MaterialTheme.typography.bodyMedium)
+                Text("Automatic Google Drive backup comes with Pro.", style = MaterialTheme.typography.bodyMedium)
                 androidx.compose.material3.TextButton(onClick = onOpenPro) { Text("See Squeeze Pro") }
             }
         }
@@ -223,7 +223,7 @@ fun SettingsScreen(
             ToggleRow(
                 icon = Icons.Rounded.MusicNote,
                 title = "Sound effects",
-                detail = "Short cues on save and capture; silent on vibrate.",
+                detail = "Subtle cues on save and capture. Silent on vibrate.",
                 checked = soundEnabled,
                 onCheckedChange = onSoundEnabledChange,
             )
@@ -231,7 +231,7 @@ fun SettingsScreen(
             ToggleRow(
                 icon = Icons.Rounded.Headphones,
                 title = "Background music",
-                detail = "Generated on the phone; never starts over your own music.",
+                detail = "Never plays over your own music.",
                 checked = ambientEnabled,
                 onCheckedChange = onAmbientEnabledChange,
             )
@@ -270,8 +270,8 @@ private fun ProCard(pro: com.squeeze.app.billing.EntitlementState, onOpenPro: ()
             )
             Text(
                 if (pro.plan == com.squeeze.app.billing.Products.REVIEW_ACCESS) "Unlocked with an access code"
-                else if (paid && pro.trialDaysLeft != null) "Then billed by Google Play. Cancel anytime before it ends."
-                else if (paid) "Manage or cancel in Google Play" else "Training, nutrition, coaching and backup",
+                else if (paid && pro.trialDaysLeft != null) "Then billed by Google Play. Cancel anytime."
+                else if (paid) "Manage your plan" else "Training, nutrition, coaching and backup",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.85f),
             )
@@ -358,9 +358,9 @@ private fun ReminderCard() {
             icon = Icons.Rounded.Notifications,
             title = "Notifications",
             detail = when {
-                on && !allowed -> "Notifications are off for Squeeze. Tap the switch to allow them."
-                on -> "Choose which ones below. Never your body data on the lock screen."
-                else -> "Training, meals, progress and comeback nudges."
+                on && !allowed -> "Notifications are off. Tap to turn them on."
+                on -> "Choose below. Your body data never shows on the lock screen."
+                else -> "Training, meals, progress and gentle nudges."
             },
             checked = on && allowed,
             onCheckedChange = { want ->
