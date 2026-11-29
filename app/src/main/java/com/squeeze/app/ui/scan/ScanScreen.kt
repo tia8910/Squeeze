@@ -985,6 +985,19 @@ private fun ResultStep(
     onRetake: () -> Unit,
 ) {
     val result = state.result ?: return
+    // Hoisted above the layout: the fields scroll, but the pinned Save bar reads them too.
+    val c = result.circumferences
+
+    // Declared above the headline because the headline depends on it. When the outline
+    // lands on its plateau it has no figure of its own to give — it contributes a bound —
+    // and what gets printed comes from the body's build, which needs a weight. Prefilled
+    // from the last recorded one so the number is right before anything is typed, and
+    // recomputed on every keystroke so correcting the weight corrects the answer.
+    var weight by remember(c) {
+        mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
+    }
+    var knownPercent by remember(c) { mutableStateOf("") }
+    var visualPercent by remember(c) { mutableStateOf<Double?>(null) }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
@@ -1008,18 +1021,6 @@ private fun ResultStep(
         // outline, the weight, an optional true value to calibrate against, and the
         // appearance match. The girths are still measured and still saved for history — they
         // are simply no longer presented as something to argue with.
-        val c = result.circumferences
-
-        // Declared above the headline because the headline depends on it. When the outline
-        // lands on its plateau it has no figure of its own to give — it contributes a bound —
-        // and what gets printed comes from the body's build, which needs a weight. Prefilled
-        // from the last recorded one so the number is right before anything is typed, and
-        // recomputed on every keystroke so correcting the weight corrects the answer.
-        var weight by remember(c) {
-            mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
-        }
-        var knownPercent by remember(c) { mutableStateOf("") }
-        var visualPercent by remember(c) { mutableStateOf<Double?>(null) }
 
         val shape = state.resolvedShape(weight.toCm())
 
