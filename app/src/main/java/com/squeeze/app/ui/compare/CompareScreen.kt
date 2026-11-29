@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -175,7 +176,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
                 .background(Color(0xFF0B1B3F))
                 .pointerInput(split, state.beforePhoto, state.afterPhoto) {
                     // Tap a side to see that photo full size.
-                    androidx.compose.foundation.gestures.detectTapGestures { pos ->
+                    detectTapGestures { pos ->
                         val photo = if (pos.x < size.width * split) state.beforePhoto else state.afterPhoto
                         photo?.let { viewer.open = it }
                     }
