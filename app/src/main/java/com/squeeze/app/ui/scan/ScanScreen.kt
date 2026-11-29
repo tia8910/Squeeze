@@ -985,12 +985,26 @@ private fun ResultStep(
     onRetake: () -> Unit,
 ) {
     val result = state.result ?: return
+    // Hoisted above the layout: the fields scroll, but the pinned Save bar reads them too.
+    val c = result.circumferences
 
+    // Declared above the headline because the headline depends on it. When the outline
+    // lands on its plateau it has no figure of its own to give — it contributes a bound —
+    // and what gets printed comes from the body's build, which needs a weight. Prefilled
+    // from the last recorded one so the number is right before anything is typed, and
+    // recomputed on every keystroke so correcting the weight corrects the answer.
+    var weight by remember(c) {
+        mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
+    }
+    var knownPercent by remember(c) { mutableStateOf("") }
+    var visualPercent by remember(c) { mutableStateOf<Double?>(null) }
+
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Four things, and nothing else.
@@ -1007,18 +1021,6 @@ private fun ResultStep(
         // outline, the weight, an optional true value to calibrate against, and the
         // appearance match. The girths are still measured and still saved for history — they
         // are simply no longer presented as something to argue with.
-        val c = result.circumferences
-
-        // Declared above the headline because the headline depends on it. When the outline
-        // lands on its plateau it has no figure of its own to give — it contributes a bound —
-        // and what gets printed comes from the body's build, which needs a weight. Prefilled
-        // from the last recorded one so the number is right before anything is typed, and
-        // recomputed on every keystroke so correcting the weight corrects the answer.
-        var weight by remember(c) {
-            mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
-        }
-        var knownPercent by remember(c) { mutableStateOf("") }
-        var visualPercent by remember(c) { mutableStateOf<Double?>(null) }
 
         val shape = state.resolvedShape(weight.toCm())
 
@@ -1080,261 +1082,69 @@ private fun ResultStep(
                 estimate = h,
                 category = category,
                 source = if (state.abdominalBodyFatPercent != null) "Front and side photos" else "Front photo only",
+                photo = state.resultPhoto,
             )
         }
 
-        PhotoIssueBanner(state.photoIssues)
+        // One line of coaching for the next photo, the rest a tap away.
+        val tips = listOfNotNull(
+            when {
+                com.squeeze.core.scan.PhotoIssue.ARM_RAISED in state.photoIssues ||
+                    com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in state.photoIssues ->
+                    "Next time: arms a hand away from your sides"
+                com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in state.photoIssues ->
+                    "Next time: shorts, so your legs are read too"
+                else -> null
+            },
+            "Shorts instead of loose trousers, so chest and legs are read too."
+                .takeIf { com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in state.photoIssues && state.photoIssues.size > 1 },
+            state.bareAbdomenFraction?.takeIf { it < BodyPartMap.MIN_BARE_ABDOMEN }?.let { "Bare midriff next time for a true waist." },
+            "Get your hips in next time for a sharper read.".takeIf { state.framing == ScanFraming.UPPER_BODY },
+            state.poseAdvice,
+            state.lightingAdvice,
+        ).distinct()
+        if (tips.isNotEmpty()) TipLine(tips)
 
-        headline?.let {
-            ExpandableSection("How this was worked out") {
-            ShapeHeadline(
-                estimate = it,
-                indices = state.shapeIndices,
-                // Non-null only when the appearance match has replaced a bound, so the copy
-                // can say what the outline managed on its own before being superseded.
-                supersededBound = shape.takeIf { _ -> bounded && (visual != null || fromAi) },
-                fromTape = state.tape != null && headline === state.tape,
-                fromAi = fromAi,
-                scaleInferred = state.scaleFromTrunk,
-                // Ordered by how much each one costs. Light first: it is the only one that
-                // can destroy the abdominal shading outright, and the only one whose damage
-                // no later step can undo.
-                // **Each of these is wrapped, and that is a fix rather than a style.**
-                //
-                // `+` binds looser than `.takeIf`, so `"a" + "b".takeIf { false }` is not null
-                // — it is the string "anull". Both entries below were written that way, which
-                // meant the hip blocker showed on every scan whatever the framing, ending in
-                // the word "null". A user photographed with his hips plainly in shot was told
-                // "your waist was read against your shoulders ... because your arms null".
-                blockers = listOfNotNull(
-                    state.lightingAdvice,
-                    state.poseAdvice,
-                    (
-                        "Get your hips in next time."
-                        ).takeIf { state.framing == ScanFraming.UPPER_BODY },
-                    (
-                        "Add a side photo for a sharper read."
-                        ).takeIf { state.abdominalBodyFatPercent == null },
-                    // **Something the app could not see until it had a part model.**
-                    //
-                    // Every width in this scan is the outline of whatever was in the
-                    // photograph, and over a loose shirt that outline is the shirt. The error
-                    // is not small and it is not random: fabric only ever adds width, so a
-                    // covered midsection reports a larger waist, and a larger waist reports
-                    // more body fat, on every scan taken that way. Nothing in a one-bit mask
-                    // distinguishes that from a wider person.
-                    state.bareAbdomenFraction
-                        ?.takeIf { it < BodyPartMap.MIN_BARE_ABDOMEN }
-                        ?.let { bare ->
-                            ("Only %.0f%% of your midsection was bare skin, the rest was " +
-                                "clothing, and the waist above is the outline of the " +
-                                "clothing. Fabric can only add width, so this reading is " +
-                                "too high rather than uncertain. Retake it bare-midriff.")
-                                .format(bare * 100.0)
-                        },
-                    // **The failure that used to be silent.**
-                    //
-                    // The tape equation needs a waist and a neck and a gap between them. When
-                    // the neck is mis-measured the gap collapses, the equation goes under two
-                    // per cent, and it returns null — so a scan that had measured both sites
-                    // printed the outline's constant and said nothing about why. A
-                    // competition-lean bodybuilder and a soft-midsectioned man both came back
-                    // at 11.6% with a waist in hand.
-                    //
-                    // Now it prints the two numbers it could not use. They are the diagnosis:
-                    // a neck near half the waist is a neck, and a neck much above that is a
-                    // trapezius.
-                    (
-                        state.result?.let { scan ->
-                            val c = scan.circumferences
-                            val neck = c.neckCm
-                            val waist = c.waistCm
+        // What the AI made of each muscle group, read against the user's goal.
+        state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique, posture = state.posture) }
 
-                            // The number the scan measured and then discarded. It has always
-                            // been carried in the warnings and has never reached a screen, so
-                            // a neck rejected at 52 cm and a neck never found at all produced
-                            // the same sentence.
-                            val rejectedNeckCm = scan.warnings
-                                .filterIsInstance<ScanWarning.ImplausibleMeasurement>()
-                                .firstOrNull { it.site == ScanSite.NECK }
-                                ?.centimetres
+        if (state.withheld.isNotEmpty()) NextPhotoTags(state.withheld.keys.toList())
 
-                            when {
-                                waist == null ->
-                                    "Retake with your waist in frame."
+        FineTune(
+            summary = weight.takeIf { it.isNotBlank() }?.let { "$it kg" },
+            openAtStart = bounded,
+        ) {
+            MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
+            KnownBodyFatCard(knownPercent) { knownPercent = it }
+            state.profile?.let { profile ->
+                VisualMatchSection(
+                    sex = profile.sex,
+                    selected = visualPercent,
+                    onSelect = { visualPercent = if (visualPercent == it) null else it },
+                    measured = if (bounded) null else shape?.percent,
+                    resolving = bounded,
+                )
+            }
+        }
 
-                                // **Two different failures that read identically until the
-                                // part model existed.** Either nothing found a neck at all,
-                                // or one was measured and thrown out for being outside human
-                                // limits — and the app used to discard the rejected value
-                                // without showing it, so there was no way to tell which had
-                                // happened or by how much it had missed.
-                                neck == null && rejectedNeckCm != null ->
-                                    ("Your waist measured %.1f cm and your neck came out at " +
-                                        "%.1f cm, which is outside the range a neck can be " +
-                                        "on your frame, so it was thrown out rather than " +
-                                        "used, and the tape equation needs both.")
-                                        .format(waist, rejectedNeckCm) + neckProvenance(state)
+        if (state.abdominalBodyFatPercent == null) SidePhotoChip(onRetake)
+    }
 
-                                // Named by what the model actually saw, because each reason
-                                // needs a different retake — and the commonest, a chin resting
-                                // on flexed shoulders, was being measured as a 54 cm neck.
-                                neck == null && state.neckRefusal == NeckRefusal.HIDDEN ->
-                                    ("Your waist measured %.1f cm, but your neck isn't " +
-                                        "visible in this photo: your chin sits down on your " +
-                                        "shoulders and traps, so what's under your jaw is " +
-                                        "trapezius, not neck. Flexed poses and a camera held " +
-                                        "below chest height both do this. For a reading, " +
-                                        "stand relaxed with your arms a little away from your " +
-                                        "sides, chin level, camera at chest height.")
-                                        .format(waist)
-
-                                neck == null && state.neckRefusal == NeckRefusal.COVERED ->
-                                    ("Your waist measured %.1f cm, but your neck is covered " +
-                                        ", a collar, hood or scarf, so it can't be measured. " +
-                                        "Retake it with your neck bare.").format(waist)
-
-                                neck == null && state.neckRefusal == NeckRefusal.NO_FACE ->
-                                    ("Your waist measured %.1f cm, but your face wasn't " +
-                                        "found, and the neck is located from the chin. Keep " +
-                                        "your head in the frame, facing the camera.")
-                                        .format(waist)
-
-                                neck == null && !state.neckFromModel ->
-                                    ("Your waist measured %.1f cm but no bare neck was " +
-                                        "visible between your chin and your shoulders, so " +
-                                        "there is nothing for the tape equation to measure " +
-                                        "against. A collar, a hood or a head out of frame " +
-                                        "will all do it.").format(waist) + neckProvenance(state)
-
-                                neck == null ->
-                                    "Your waist measured %.1f cm but your neck could not ".format(waist) +
-                                        "be measured, and the tape equation needs both." +
-                                        neckProvenance(state)
-
-                                else ->
-                                    "Your waist measured %.1f cm and your neck %.1f cm. "
-                                        .format(waist, neck) +
-                                        "Retake it with your chin level."
-                            }
-                        }
-                        ).takeIf { state.tape == null },
+    // Save and retake stay in reach while the result scrolls beneath them.
+    Row(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background),
                 ),
             )
-            }
-        }
-
-        // What the AI made of each muscle group, read against the user's goal. Straight after
-        // the figure because it is the other half of the same look at the photograph.
-        state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique) }
-
-        if (state.withheld.isNotEmpty()) WithheldCard(state.withheld, state.photoIssues)
-
-        if (state.photoIssues.isNotEmpty()) RetakeCard(onRetake)
-
-        // **Directly under the headline, and only when the outline could not answer.**
-        //
-        // This section spent its life at the foot of the screen, after the weight field,
-        // labelled "optional" and introduced as something that "checks the rest". On a scan
-        // that resolved, that is exactly right. On a scan that did not, it was the app
-        // offering its most accurate remaining instrument as a footnote to its least: ±5
-        // against a ±9 bound that is the same constant for every body that reaches it.
-        //
-        // The user reading that screen saw a figure in display type, the words "not resolved
-        // by the photo" beneath it, and six cards of advice before reaching the one question
-        // that would have resolved it. Position was the whole of the problem; the instrument
-        // was already built, already fused into the saved record, and already better.
-        if (bounded) {
-            state.profile?.let { profile ->
-                VisualMatchSection(
-                    sex = profile.sex,
-                    selected = visualPercent,
-                    onSelect = { visualPercent = if (visualPercent == it) null else it },
-                    measured = null,
-                    resolving = true,
-                )
-            }
-        }
-
-        // Said before the advice, because it changes what the advice is for. A trunk scan is
-        // not a degraded full-body scan — it is the framing the shape figure actually wants,
-        // and the only thing it gives up is a set of centimetres the figure never used.
-        if (state.framing == ScanFraming.TORSO) {
-            InfoCard(
-                if (state.scaleFromTrunk) {
-                    // It used to end "so this scan does not produce them", and that refusal
-                    // cost the whole measurement: no centimetres meant no waist, no waist
-                    // meant the tape equation never ran, and what was left was the outline's
-                    // bound — a constant, printed under the words "not resolved by the
-                    // photo" on a photograph that had the waist and the neck in it.
-                    "Read from your upper body."
-                } else {
-                    "Read from your upper body."
-                },
-            )
-        }
-
-        // Said plainly rather than left for the interval to imply. This reading came off the
-        // weaker of the two denominators, and the honest phrasing of that is not "less
-        // accurate" but "measured against your shoulders, and your arms are attached to
-        // those" — which also tells the user what to change.
-        if (state.framing == ScanFraming.UPPER_BODY) {
-            InfoCard(
-                "Get your hips in next time for a sharper read.",
-            )
-        }
-
-        // The abdominal reading gets its own line rather than being folded silently into the
-        // headline, because it answers a different question from the outline above it and
-        // was measured on a different axis. Where they disagree, that disagreement is
-        // information: the front view reads width, this reads depth, and a body can be
-        // narrow and deep.
-        state.abdominalBodyFatPercent?.let { percent ->
-            InfoCard(
-                "From your side profile: about %.0f%%. This is your abdomen measured " +
-                    "against your own ribcage, the axis abdominal fat actually moves " +
-                    "along, and the one a front photo cannot see."
-                    .format(percent),
-            )
-        } ?: InfoCard(
-            "Add a side photo for a sharper read.",
-        )
-
-        // Above the lighting note, because it is the bigger error and the easier fix. An arm
-        // resting against the waist does not blur the reading, it replaces it: the app cuts
-        // the arm off using a skeleton-derived bound, and what it then measures is that
-        // bound. Two different bodies come back with nearly the same number.
-        state.poseAdvice?.let { InfoCard(it) }
-
-        // Only ever present when something is wrong with the light, and when it is, it is
-        // the reason to distrust the figure directly above it.
-        state.lightingAdvice?.let { InfoCard(it) }
-
-        MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
-
-        KnownBodyFatCard(knownPercent) { knownPercent = it }
-
-        // The cross-check position, for a scan the outline did resolve. When it did not, this
-        // has already appeared directly under the headline instead.
-        if (!bounded) {
-            state.profile?.let { profile ->
-                VisualMatchSection(
-                    sex = profile.sex,
-                    selected = visualPercent,
-                    onSelect = { visualPercent = if (visualPercent == it) null else it },
-                    measured = shape?.percent,
-                    resolving = false,
-                )
-            }
-        }
-
-        AccuracyDisclaimer()
-
+            .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         Button(
-            // The AI's reading is stored in the appearance column when the user has not
-            // picked a band: it is an appearance reading, it carries the same ±5, and the
-            // repository already folds that column into the saved figure. A band the user
-            // picked wins, because it is their own call on their own body.
+            // A band the user picked wins over the AI's reading: their own call on their body.
             onClick = {
                 onSave(
                     c,
@@ -1343,14 +1153,19 @@ private fun ResultStep(
                     knownPercent.toCm(),
                 )
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f).height(54.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         ) {
-            Text("Save")
+            Text("Save", fontWeight = FontWeight.ExtraBold)
         }
-
-        OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) {
-            Text("Scan again")
+        OutlinedButton(
+            onClick = onRetake,
+            modifier = Modifier.height(54.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        ) {
+            androidx.compose.material3.Text("↺", fontWeight = FontWeight.ExtraBold)
         }
+    }
     }
 }
 

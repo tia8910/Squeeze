@@ -35,6 +35,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,104 +75,259 @@ fun MachineScanScreen(
         uri?.let(viewModel::onPicked)
     }
 
+    val shoot = {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) camera.launch(null) else permission.launch(Manifest.permission.CAMERA)
+    }
+    val pick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFF050B18))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Scan a machine", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Point at any machine. Learn it, with sets and reps for your goal.",
-            style = MaterialTheme.typography.bodyMedium,
+        Text("Scan a machine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+
+        ViewFinder(
+            photo = state.photo,
+            searching = state.analysing,
+            hint = when {
+                state.analysing -> "Identifying…"
+                state.selected != null -> "Found it ✓"
+                else -> "Frame the whole machine"
+            },
+            onClick = shoot,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                        PackageManager.PERMISSION_GRANTED
-                    if (granted) camera.launch(null) else permission.launch(Manifest.permission.CAMERA)
-                },
-                modifier = Modifier.weight(1f),
-            ) { Text("Take photo") }
-            OutlinedButton(
-                onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                modifier = Modifier.weight(1f),
-            ) { Text("From gallery") }
-        }
 
-        state.photo?.let { photo ->
-            val image = remember(photo) { photo.asImageBitmap() }
-            Image(
-                image,
-                contentDescription = com.squeeze.app.i18n.tr("The machine photographed"),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+        // Gallery, shutter, retake: the camera's own layout.
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundIcon("🖼️", onClick = pick)
+            Box(
+                Modifier
+                    .size(78.dp)
+                    .border(4.dp, Color.White, CircleShape)
+                    .padding(8.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(Color(0xFFFDBA74), Color(0xFFF97316))))
+                    .clickable(onClick = shoot),
             )
+            RoundIcon("↺", onClick = shoot)
         }
 
-        if (state.analysing) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.padding(4.dp))
-                Text("Identifying the machine…", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        state.error?.let { Text(it, color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodySmall) }
 
         state.match?.let { match ->
-            val top = match.candidates.firstOrNull()
-            val headline = when {
-                match.noMachine -> "No machine found. Frame the whole machine, or pick it below."
-                match.confident && top != null -> "Identified: ${top.first.name} (${(top.second * 100).toInt()}% sure). Not this one? Pick below."
-                top != null -> "Best guess: ${top.first.name} (${(top.second * 100).toInt()}%). Not this one? Pick below."
-                else -> null
+            if (match.noMachine) {
+                Text(
+                    "No machine found. Frame the whole machine, or pick one below.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFC9D6F0),
+                )
             }
-            headline?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                match.candidates.forEach { (guide, p) ->
-                    FilterChip(
-                        selected = state.selected == guide,
-                        onClick = { viewModel.select(guide) },
-                        label = { Text("${guide.name} · ${(p * 100).toInt()}%") },
-                    )
+            if (match.candidates.size > 1 || match.noMachine) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    match.candidates.forEach { (guide, _) ->
+                        val on = state.selected == guide
+                        Text(
+                            guide.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = if (on) Color(0xFF2A1205) else Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (on) Color(0xFFFDBA74) else Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                                .clickable { viewModel.select(guide) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        )
+                    }
                 }
             }
         }
 
         state.selected?.let { guide ->
-            GuideCard(guide, state)
+            val confidence = state.match?.candidates?.firstOrNull { it.first == guide }?.second
+            GuideCard(guide, state, confidence)
             WorkoutOnMachine(guide, state, viewModel, onOpenLog = { viewModel.prepareLog(); onLog() })
         }
     }
 }
 
+/** The framed photo area: corner brackets, a sweeping line while it looks, the hint on top. */
 @Composable
-private fun GuideCard(guide: MachineGuide, state: MachineScanUiState) {
-    var steps by androidx.compose.runtime.saveable.rememberSaveable(guide.id) { androidx.compose.runtime.mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(guide.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text("Works: ${guide.muscles}", style = MaterialTheme.typography.bodyMedium)
-            if (state.weakPoint) {
-                Text(
-                    "★ A priority for you. One extra set included.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
+private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint: String, onClick: () -> Unit) {
+    val sweep = androidx.compose.animation.core.rememberInfiniteTransition(label = "sweep")
+    val y by sweep.animateFloat(
+        initialValue = 0.08f,
+        targetValue = 0.88f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.tween(1800),
+            androidx.compose.animation.core.RepeatMode.Reverse,
+        ),
+        label = "y",
+    )
+    val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(380.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF3B2A20), Color(0xFF15100C))))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
+            .clickable { if (photo != null) viewer.open = photo else onClick() },
+    ) {
+        if (photo != null) {
+            val image = remember(photo) { photo.asImageBitmap() }
+            Image(
+                image,
+                contentDescription = com.squeeze.app.i18n.tr("The machine photographed"),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            androidx.compose.material3.Text("🏋️", fontSize = 120.sp, modifier = Modifier.align(Alignment.Center).alpha(0.35f))
+        }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(22.dp)) {
+            val l = 44.dp.toPx()
+            val w = 4.dp.toPx()
+            val c = Color.White
+            val cap = androidx.compose.ui.graphics.StrokeCap.Round
+            // Four corners.
+            drawLine(c, Offset(0f, 0f), Offset(l, 0f), w, cap); drawLine(c, Offset(0f, 0f), Offset(0f, l), w, cap)
+            drawLine(c, Offset(size.width, 0f), Offset(size.width - l, 0f), w, cap); drawLine(c, Offset(size.width, 0f), Offset(size.width, l), w, cap)
+            drawLine(c, Offset(0f, size.height), Offset(l, size.height), w, cap); drawLine(c, Offset(0f, size.height), Offset(0f, size.height - l), w, cap)
+            drawLine(c, Offset(size.width, size.height), Offset(size.width - l, size.height), w, cap); drawLine(c, Offset(size.width, size.height), Offset(size.width, size.height - l), w, cap)
+            if (searching || photo == null) {
+                val yy = size.height * y
+                drawLine(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFF97316), Color.Transparent)),
+                    Offset(size.width * 0.05f, yy),
+                    Offset(size.width * 0.95f, yy),
+                    2.dp.toPx(),
                 )
             }
-            Text(guide.setup, style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.TextButton(onClick = { steps = !steps }) {
-                Text(if (steps) "Hide how-to" else "How to do it · mistakes to avoid")
+        }
+        Text(
+            hint,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 18.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0x99050B18))
+                .padding(horizontal = 14.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
+private fun RoundIcon(icon: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.White.copy(alpha = 0.1f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Text(icon, fontSize = 20.sp, color = Color.White) }
+}
+
+@Composable
+private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence: Double?) {
+    var mistakes by androidx.compose.runtime.saveable.rememberSaveable(guide.id) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF0E1628))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFF7C2D12)))),
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Text(if (guide.cardio) "🚴" else "🏋️", fontSize = 26.sp) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(guide.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                Text(guide.muscles, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D6F0))
             }
-            if (steps) {
-                guide.steps.forEachIndexed { i, step -> Text("${i + 1}. $step", style = MaterialTheme.typography.bodyMedium) }
-                guide.mistakes.forEach { Text("✗ $it", style = MaterialTheme.typography.bodySmall) }
+            confidence?.let {
+                Text(
+                    "${(it * 100).toInt()}% match",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF4ADE80),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x2922C55E)).padding(horizontal = 9.dp, vertical = 5.dp),
+                )
             }
         }
+        if (state.weakPoint) {
+            Text(
+                "★ A priority for you. One extra set included.",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFDBA74),
+            )
+        }
+        state.prescription?.let { p ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MachineStat("${p.sets} × ${p.reps.first}–${p.reps.last}", "for your goal", Modifier.weight(1f))
+                MachineStat("${p.restSeconds}s", "rest", Modifier.weight(1f))
+            }
+        }
+        Text(guide.setup, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D6F0))
+        guide.steps.forEachIndexed { i, step ->
+            Row(verticalAlignment = Alignment.Top) {
+                Box(
+                    Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x33F97316)),
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFDBA74)) }
+                Text(step, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(start = 10.dp))
+            }
+        }
+        if (guide.mistakes.isNotEmpty()) {
+            Text(
+                if (mistakes) "Hide mistakes" else "Mistakes to avoid",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF8DB3FF),
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { mistakes = !mistakes }.padding(vertical = 4.dp),
+            )
+            if (mistakes) guide.mistakes.forEach { Text("✗ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFCA5A5)) }
+        }
+    }
+}
+
+@Composable
+private fun MachineStat(value: String, label: String, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.07f)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+        ) {
+            androidx.compose.material3.Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
     }
 }
 

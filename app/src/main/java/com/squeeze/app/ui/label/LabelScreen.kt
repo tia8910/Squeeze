@@ -1,6 +1,7 @@
 package com.squeeze.app.ui.label
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -105,6 +106,7 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
 
             else -> {
                 val subject = state.subject!!
+                val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
 
                 Image(
                     bitmap = subject.bitmap.asImageBitmap(),
@@ -113,7 +115,8 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
-                        .clip(RoundedCornerShape(20.dp)),
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { viewer.open = subject.bitmap },
                 )
 
                 Text(

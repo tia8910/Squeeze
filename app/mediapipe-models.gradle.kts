@@ -30,6 +30,17 @@ val visionModels = listOf(
             "pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
         sha256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
     ),
+    /**
+     * The full pose model, for still scans. Larger and slower than lite, which stays for the
+     * live form coach where speed matters; on a single photograph it places shoulders,
+     * elbows and hips more exactly, and every muscle crop is cut from those points.
+     */
+    VisionModel(
+        fileName = "pose_landmarker_full.task",
+        url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/" +
+            "pose_landmarker_full/float16/1/pose_landmarker_full.task",
+        sha256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+    ),
     VisionModel(
         fileName = "selfie_segmenter.tflite",
         url = "https://storage.googleapis.com/mediapipe-models/image_segmenter/" +

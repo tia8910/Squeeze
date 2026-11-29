@@ -34,6 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -107,7 +111,7 @@ fun CelebrationScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Scan saved",
+                text = "Logged",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -116,7 +120,7 @@ fun CelebrationScreen(
             val next = java.time.LocalDate.now().plusDays(7)
             Text(
                 text = (if (entries <= 1) "Your starting point is set. " else "Another check in on the record. ") +
-                    "Next check in on " +
+                    "Next photo " +
                     next.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale())) + ".",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (LocalIsDarkTheme.current) Brand.DarkSub else Brand.Sub,
@@ -153,6 +157,7 @@ fun CelebrationScreen(
         }
         BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Text("🔔", fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
                 Text("Remind me next week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Switch(
                     checked = remind,
@@ -165,36 +170,16 @@ fun CelebrationScreen(
             }
         }
 
-        BrandCard(
-            Modifier
-                .fillMaxWidth()
-                .alpha(contentAlpha.value),
-        ) {
-            Text(
-                text = "Consistency is everything.",
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = "You're in control. Keep going.",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-
-            // One reading is a dot, not a trend. Reserving the chart's height for it left a
-            // tall band of empty card that reads as a rendering fault — the same defect the
-            // home screen had, which was fixed there and missed here.
-            if (trend.size >= 2) {
-                Sparkline(
-                    values = trend,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
+        if (trend.size >= 2) {
+            BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
+                Sparkline(values = trend)
             }
         }
 
+        Spacer(Modifier.height(6.dp))
+
         Column(
-            modifier = Modifier.alpha(contentAlpha.value),
+            modifier = Modifier.fillMaxWidth().alpha(contentAlpha.value),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (onOpenPro != null) {
@@ -204,34 +189,60 @@ fun CelebrationScreen(
                     detail = "Pro turns it into your training week and meals.",
                     onOpenPro = onOpenPro,
                 )
-                androidx.compose.material3.TextButton(onClick = onViewProgress) { com.squeeze.app.ui.i18n.Text("View progress") }
             } else if (nextStep != null) {
                 // The domino: finishing one step hands straight to the next.
-                PrimaryButton(text = "Next: ${nextStep.title}", onClick = onNextStep)
-                androidx.compose.material3.TextButton(onClick = onViewProgress) { com.squeeze.app.ui.i18n.Text("View progress") }
-            } else {
-                PrimaryButton(text = "View progress", onClick = onViewProgress)
+                NextStepCard(nextStep.title, onNextStep)
             }
-            SecondaryButton(
-                text = "Share",
-                onClick = { shareProgress(context, bodyFatPercent, entries, daysTracked) },
-            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(text = "See progress", onClick = onViewProgress, modifier = Modifier.weight(1f))
+                SecondaryButton(
+                    text = "Share",
+                    onClick = { shareProgress(context, bodyFatPercent, entries, daysTracked) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
-/** A green ring that fills as the screen arrives, with a check in the middle. */
+/** The journey's next step as a card, so the main buttons stay progress and share. */
+@Composable
+private fun NextStepCard(title: String, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x401F5BFF), Color(0x0D1F5BFF))))
+            .border(1.dp, Color(0x408DB3FF), shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text("➜", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("NEXT STEP", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        }
+        androidx.compose.material3.Text("›", fontSize = 22.sp)
+    }
+}
+
+/** A filled green circle with a soft glow and a check, landing as the screen arrives. */
 @Composable
 private fun SavedRing(progress: Float, modifier: Modifier = Modifier) {
-    val track = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
     val green = Color(0xFF16A34A)
-    Box(modifier.size(120.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(120.dp)) {
-            val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(track, 0f, 360f, useCenter = false, style = stroke)
-            drawArc(green, -90f, 360f * progress, useCenter = false, style = stroke)
+    Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(170.dp)) {
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(listOf(green.copy(alpha = 0.35f * progress), Color.Transparent)),
+            )
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4ADE80), green)),
+                radius = 54.dp.toPx(),
+            )
         }
-        Text("✓", color = green, fontSize = 44.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        Text("✓", color = Color.White, fontSize = 52.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
     }
 }
 

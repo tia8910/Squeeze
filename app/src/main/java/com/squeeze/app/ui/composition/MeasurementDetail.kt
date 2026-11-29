@@ -256,6 +256,7 @@ private fun HeroCard(bodyFatPercent: Double?, band: String?, photo: Bitmap?, pho
             }
         }
 
+        val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
         if (photo != null || photoLoading) {
             Box(
                 Modifier
@@ -265,7 +266,7 @@ private fun HeroCard(bodyFatPercent: Double?, band: String?, photo: Bitmap?, pho
                     .width(140.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF0B1A3E))
-                    .clickable { shown = !shown },
+                    .clickable { shown = true; photo?.let { viewer.open = it } },
                 contentAlignment = Alignment.Center,
             ) {
                 photo?.let {

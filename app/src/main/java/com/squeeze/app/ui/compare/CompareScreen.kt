@@ -33,6 +33,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -165,12 +167,20 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
         // The slider and the split it moves are drawn from the left, so they keep left to right
         // in Arabic too: then on the left, today on the right, the way time reads on a chart.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .height(440.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF0B1B3F))
+                .pointerInput(split, state.beforePhoto, state.afterPhoto) {
+                    // Tap a side to see that photo full size.
+                    detectTapGestures { pos ->
+                        val photo = if (pos.x < size.width * split) state.beforePhoto else state.afterPhoto
+                        photo?.let { viewer.open = it }
+                    }
+                }
                 .semantics { contentDescription = com.squeeze.app.i18n.tr("Then and now. Drag to compare.") },
         ) {
             state.beforePhoto?.let {

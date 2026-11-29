@@ -122,6 +122,29 @@ object PhysiqueRegions {
         return out
     }
 
+    /**
+     * The same crop three ways: as found, a little tighter, and a little looser.
+     *
+     * One crop is one framing, and the model's reading moves with framing: a box that
+     * catches an extra hand's width of background reads the same arm a few points lower.
+     * Averaging the read across nearby framings (and, on the phone, their mirror images)
+     * keeps what the muscle looks like and averages out where the box happened to land.
+     * Each variant keeps the original's centre, so it never drifts onto another group.
+     */
+    fun augment(region: CropRegion): List<CropRegion> {
+        val cx = (region.left + region.right) / 2.0
+        val cy = (region.top + region.bottom) / 2.0
+        val hw = (region.right - region.left) / 2.0
+        val hh = (region.bottom - region.top) / 2.0
+        return listOf(1.0, TIGHTER, LOOSER).mapNotNull { k ->
+            if (k == 1.0) region else box(cx - hw * k, cy - hh * k, cx + hw * k, cy + hh * k)
+        }
+    }
+
+    /** How much tighter and looser the extra framings are. */
+    const val TIGHTER = 0.88
+    const val LOOSER = 1.12
+
     private fun PosePoint.inFrame() = x in 0.0..1.0 && y in 0.0..1.0
 
     private fun box(left: Double, top: Double, right: Double, bottom: Double): CropRegion? {
@@ -209,6 +232,45 @@ object MuscleScorer {
     private fun dot(a: DoubleArray, b: DoubleArray) = a.indices.sumOf { a[it] * b[it] }
 }
 
+/** Which side of the body, as the person stands (their left, not the photo's). */
+enum class BodySide(val label: String) { LEFT("left"), RIGHT("right") }
+
+/**
+ * One side of a pair reading behind the other.
+ *
+ * @param gap the difference on the 0 to 1 scale
+ */
+data class MuscleBalance(val group: MuscleGroup, val weaker: BodySide, val gap: Double) {
+    /** Whole points behind, for the copy. */
+    val points: Int get() = kotlin.math.round(gap * 100).toInt()
+
+    val text: String
+        get() = if (weaker == BodySide.LEFT) {
+            "Your left arm reads $points points behind your right. Lead with it on single arm work."
+        } else {
+            "Your right arm reads $points points behind your left. Lead with it on single arm work."
+        }
+}
+
+/**
+ * Left against right, from each side's own crop.
+ *
+ * A gap is named only when it is larger than what two photos of the same arm differ by;
+ * smaller ones are lighting and angle, and a lifter told to fix those chases nothing.
+ */
+object MuscleBalanceAnalysis {
+
+    /** Below this the two sides are within the read's own noise. */
+    const val NOTABLE_GAP = 0.15
+
+    fun pair(group: MuscleGroup, left: Double?, right: Double?): MuscleBalance? {
+        if (left == null || right == null || !left.isFinite() || !right.isFinite()) return null
+        val gap = kotlin.math.abs(left - right)
+        if (gap < NOTABLE_GAP) return null
+        return MuscleBalance(group, if (left < right) BodySide.LEFT else BodySide.RIGHT, gap)
+    }
+}
+
 /** One group's reading. [score] runs 0 to 1: how much the model sides with "developed". */
 data class MuscleScore(val group: MuscleGroup, val score: Double, val development: Development)
 
@@ -239,6 +301,8 @@ data class PhysiqueReport(
     val strengthEvidence: Map<MuscleGroup, String> = emptyMap(),
     /** What the measurements add to a weak point, when they agree with the AI. */
     val weaknessEvidence: Map<MuscleGroup, String> = emptyMap(),
+    /** Left and right reading clearly apart. */
+    val symmetry: List<MuscleBalance> = emptyList(),
 )
 
 /**
@@ -332,6 +396,7 @@ object PhysiqueAnalysis {
         female: Boolean = false,
         measuredFromPhoto: Boolean = false,
         readsBlended: Int = 1,
+        symmetry: List<MuscleBalance> = emptyList(),
     ): PhysiqueReport? {
         // Averaging n reads shrinks the noise by the square root of n, so a smaller gap is
         // already a real difference once several scans agree.
@@ -432,6 +497,7 @@ object PhysiqueAnalysis {
                         "underneath, they appear around ${if (female) "18 to 20" else "10 to 12"}%."
                 },
             )).filterKeys { it in weaknesses },
+            symmetry = symmetry.filter { it.group !in hidden },
         )
     }
 

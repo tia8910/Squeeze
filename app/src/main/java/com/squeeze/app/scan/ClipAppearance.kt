@@ -85,6 +85,8 @@ class ClipAppearance @Inject constructor(
         regions: Map<MuscleGroup, List<CropRegion>>,
         onGroup: (MuscleGroup) -> Unit = {},
         onScored: (MuscleGroup, Double) -> Unit = { _, _ -> },
+        /** Filled with each crop's own score, in crop order, so paired sides can be compared. */
+        perCrop: MutableMap<MuscleGroup, List<Double>>? = null,
     ): Map<MuscleGroup, Double> {
         if (unavailable) return emptyMap()
         return runCatching {
@@ -93,21 +95,37 @@ class ClipAppearance @Inject constructor(
             regions.mapNotNull { (group, boxes) ->
                 val wordings = pairs[group] ?: return@mapNotNull null
                 onGroup(group)
-                val embeddings = boxes.mapNotNull { box ->
-                    val input = crop(photo, box) ?: return@mapNotNull null
-                    try {
-                        embed(loaded, input)
-                    } finally {
-                        if (input !== photo) input.recycle()
+                // Every crop at three framings, and the original also mirrored: four looks at
+                // the same muscle, so where one box happened to land cannot move the read.
+                // Mirroring only the original keeps the added time to about a second a group.
+                val perBox = boxes.map { box ->
+                    com.squeeze.core.scan.PhysiqueRegions.augment(box).flatMapIndexed { i, framed ->
+                        val input = crop(photo, framed) ?: return@flatMapIndexed emptyList()
+                        val mirrored = if (i == 0) mirror(input) else null
+                        try {
+                            listOfNotNull(embed(loaded, input), mirrored?.let { embed(loaded, it) })
+                        } finally {
+                            mirrored?.recycle()
+                            if (input !== photo) input.recycle()
+                        }
                     }
                 }
-                MuscleScorer.score(embeddings, wordings)?.let {
+                perCrop?.let { out ->
+                    val each = perBox.map { MuscleScorer.score(it, wordings) }
+                    if (each.all { it != null }) out[group] = each.filterNotNull()
+                }
+                MuscleScorer.score(perBox.flatten(), wordings)?.let {
                     onScored(group, it)
                     group to it
                 }
             }.toMap()
         }.getOrElse { emptyMap() }
     }
+
+    private fun mirror(source: Bitmap): Bitmap? = runCatching {
+        val flip = android.graphics.Matrix().apply { preScale(-1f, 1f) }
+        Bitmap.createBitmap(source, 0, 0, source.width, source.height, flip, true)
+    }.getOrNull()
 
     private fun readMusclePrompts(): Map<MuscleGroup, List<MusclePromptPair>> {
         val json = context.assets.open(MUSCLES_ASSET).bufferedReader().use { it.readText() }

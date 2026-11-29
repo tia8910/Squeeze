@@ -37,6 +37,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.model.BodyFatEstimate
 import com.squeeze.core.scan.PhotoIssue
@@ -44,102 +59,228 @@ import com.squeeze.core.scan.PhotoIssue
 private val HeroGradient = Brush.linearGradient(listOf(Color(0xFF2F8CFF), Color(0xFF0E4BD8), Color(0xFF081C45)))
 
 /**
- * The answer, first and large: body fat today, its category, and how sure it is.
- *
- * The range is drawn, not only written, on a 3 to 40% scale, so a wide interval looks wide.
- * Everything about how the number was reached sits behind "How this was worked out" below it.
+ * The answer, first and large: body fat as a ring, its category, the likely range, and the
+ * photo beside it behind a veil until tapped. Tapping it again opens it full size.
  */
 @Composable
 internal fun ResultHero(
     estimate: BodyFatEstimate,
     category: String?,
     source: String,
+    photo: android.graphics.Bitmap? = null,
 ) {
     val low = (estimate.percent - estimate.standardErrorPercent)
         .coerceAtLeast(estimate.floorPercent ?: 3.0)
         .coerceAtMost(estimate.percent)
     val high = estimate.percent + estimate.standardErrorPercent
+    val sweep = remember { Animatable(0f) }
+    LaunchedEffect(estimate.percent) {
+        sweep.animateTo(((estimate.percent - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)).coerceIn(0.03, 1.0).toFloat(), tween(1200))
+    }
+    var shown by rememberSaveable { mutableStateOf(false) }
+    val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
 
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(HeroGradient)
-            .padding(18.dp),
+            .height(206.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(HeroGradient),
     ) {
-        Text(
-            "BODY FAT · TODAY",
-            color = Color.White.copy(alpha = 0.85f),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.3.sp,
-        )
-        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-            Text(
-                "%.1f%%".format(estimate.percent),
-                color = Color.White,
-                fontSize = 52.sp,
-                lineHeight = 56.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
+        photo?.let { bmp ->
+            val image = remember(bmp) { bmp.asImageBitmap() }
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(12.dp)
+                    .fillMaxHeight()
+                    .width(124.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF0B1A3E))
+                    .clickable { if (shown) viewer.open = bmp else shown = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    image,
+                    contentDescription = com.squeeze.app.i18n.tr("Your photo"),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().then(if (shown) Modifier else Modifier.blur(16.dp)),
+                )
+                if (!shown) {
+                    Box(Modifier.fillMaxSize().background(Color(0xCC081226)), contentAlignment = Alignment.Center) {
+                        Text("Tap to view", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
+                }
+            }
+        }
+        Column(Modifier.padding(18.dp)) {
+            Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(108.dp)) {
+                    val stroke = 10.dp.toPx()
+                    val inset = stroke / 2
+                    val arc = Size(size.width - stroke, size.height - stroke)
+                    drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+                    drawArc(Color.White, -90f, 360f * sweep.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Text(
+                        "%.1f%%".format(estimate.percent),
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text("body fat", color = Color(0xFFC9D6F0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
             category?.let {
                 Text(
                     it,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF86EFAC),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier
-                        .padding(start = 10.dp, bottom = 12.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(top = 12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x2E4ADE80))
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                 )
             }
-        }
-
-        // The likely range on a fixed scale.
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp)
-                .height(18.dp),
-        ) {
-            fun at(p: Double) = ((p - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)).coerceIn(0.0, 1.0).toFloat()
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxWidth()
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.2f)),
-            )
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = maxWidth * at(low))
-                    .width(maxWidth * (at(high) - at(low)).coerceAtLeast(0.02f))
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = 0.55f)),
-            )
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = maxWidth * at(estimate.percent) - 2.dp)
-                    .size(width = 4.dp, height = 18.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.White),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(
                 "Likely between %.0f and %.0f%%".format(low, high),
-                color = Color.White.copy(alpha = 0.85f),
+                color = Color(0xFFC9D6F0),
                 fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(top = 6.dp),
             )
-            Text(source, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+            Text(source, color = Color(0xFFC9D6F0).copy(alpha = 0.8f), fontSize = 11.sp)
         }
+    }
+}
+
+/** The first tip for the next photo in one amber line; tap to see the rest. */
+@Composable
+internal fun TipLine(tips: List<String>) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val dark = LocalIsDarkTheme.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (dark) Color(0x1AF97316) else Color(0xFFFFF7ED))
+            .border(1.dp, Color(0x40F97316), RoundedCornerShape(18.dp))
+            .clickable(enabled = tips.size > 1, role = Role.Button) { open = !open }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Text("💡", fontSize = 16.sp)
+            Text(
+                tips.first(),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (dark) Color(0xFFFDBA74) else Color(0xFF9A3412),
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            )
+            if (tips.size > 1) androidx.compose.material3.Text(if (open) "−" else "+", fontWeight = FontWeight.ExtraBold, color = Color(0xFFF97316))
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                tips.drop(1).forEach {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** Areas this photo could not read, as quiet tags: they are what the next photo adds. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun NextPhotoTags(sites: List<String>) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            "Next photo:",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = muted,
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        sites.forEach { site ->
+            Text(
+                site,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = muted,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .border(1.dp, muted.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        }
+    }
+}
+
+/** Weight, a lab number and the look picker, folded into one row until wanted. */
+@Composable
+internal fun FineTune(summary: String?, openAtStart: Boolean, content: @Composable () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(openAtStart) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button) { open = !open }
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Fine tune", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+            if (!open) summary?.let {
+                Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+            }
+            Icon(
+                if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = if (open) "Hide" else "Show",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        AnimatedVisibility(open) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+/** A dashed invitation to add the side view. */
+@Composable
+internal fun SidePhotoChip(onClick: () -> Unit) {
+    val blue = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .border(1.dp, blue.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text("📷", fontSize = 16.sp)
+        Text(
+            "Add a side photo for a sharper read",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = blue,
+            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+        )
+        androidx.compose.material3.Text("+", fontWeight = FontWeight.ExtraBold, color = blue)
     }
 }
 

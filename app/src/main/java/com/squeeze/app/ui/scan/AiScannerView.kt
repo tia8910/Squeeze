@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -704,6 +705,8 @@ fun PhysiqueCard(
     previous: Pair<Long, Map<MuscleGroup, Double>>? = null,
     /** Whole-body findings from the measurements — waist-to-height, body fat, lean mass. */
     measured: List<com.squeeze.core.bodycomp.BodyFinding> = emptyList(),
+    /** Shoulder and hip level from the pose, shown under the groups. */
+    posture: List<com.squeeze.core.scan.PostureFinding> = emptyList(),
 ) {
     val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
     val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
@@ -739,7 +742,14 @@ fun PhysiqueCard(
                                     .background(tone.color),
                             )
                         }
-                        Column(Modifier.width(84.dp).padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                        androidx.compose.material3.Text(
+                            "${(score.score * 100).toInt()}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = tone.color,
+                            modifier = Modifier.width(34.dp).padding(start = 8.dp),
+                        )
+                        Column(Modifier.width(84.dp).padding(start = 4.dp), horizontalAlignment = Alignment.End) {
                             StatusTag(
                                 if (score.group == MuscleGroup.ABS && score.development == Development.LAGGING &&
                                     score.group in report.weaknessEvidence
@@ -768,7 +778,8 @@ fun PhysiqueCard(
                                 .clip(RoundedCornerShape(50))
                                 .background(track),
                         )
-                        Column(Modifier.width(84.dp).padding(start = 8.dp), horizontalAlignment = Alignment.End) {
+                        Box(Modifier.width(34.dp))
+                        Column(Modifier.width(84.dp).padding(start = 4.dp), horizontalAlignment = Alignment.End) {
                             StatusTag("Not judged", muted)
                         }
                     }
@@ -799,7 +810,9 @@ fun PhysiqueCard(
                     }
                     Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(advice.group.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                        Text(advice.how, style = MaterialTheme.typography.bodySmall)
+                        Text(advice.why, style = MaterialTheme.typography.bodySmall, color = muted)
+                        report.weaknessEvidence[advice.group]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+                        Text(advice.how, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -817,6 +830,37 @@ fun PhysiqueCard(
                     }
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(group.label, style = MaterialTheme.typography.titleSmall)
+                        report.strengthEvidence[group]?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = muted)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (report.symmetry.isNotEmpty()) {
+            Text("BALANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            report.symmetry.forEach { finding ->
+                Row(verticalAlignment = Alignment.Top) {
+                    androidx.compose.material3.Text("⚖️", fontSize = 16.sp)
+                    Text(finding.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
+                }
+            }
+        }
+
+        if (posture.isNotEmpty()) {
+            Text("POSTURE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            val notable = posture.filter { it.notable }
+            if (notable.isEmpty()) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                    Text("Shoulders and hips sit level.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
+                }
+            } else {
+                notable.forEach { finding ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text("!", color = FocusAmber, fontWeight = FontWeight.ExtraBold)
+                        Text(finding.interpretation, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                     }
                 }
             }
