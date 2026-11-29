@@ -183,7 +183,7 @@ private fun Overview(streak: Int, onStart: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Header(streak)
-        Text("Wake up your core", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
+        Text("Activate your core", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp))
         Text(
             "Five moves, about $TotalMinutes minutes. Put the phone down and follow the voice.",
             color = Color(0xFFC9D6F0),
@@ -347,7 +347,7 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
             ) { Text("Skip", color = Color.White) }
             PrimaryButton(text = if (paused) "Resume" else "Pause", onClick = { paused = !paused }, modifier = Modifier.weight(1f))
         }
-        Text("Nothing is filmed. Follow the voice with the phone on the floor.", color = Color(0xFF8FA6D1), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("Phone on the floor. Follow your coach's voice.", color = Color(0xFF8FA6D1), fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -364,7 +364,7 @@ private fun Finished(streak: Int, onDone: () -> Unit) {
         ) { Text("🔥", fontSize = 48.sp) }
         Text("Day $streak", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
         Text(
-            if (streak <= 1) "Routine done. Same time tomorrow starts a streak." else "Routine done, $streak mornings in a row.",
+            if (streak <= 1) "Done. Same time tomorrow." else "Routine done, $streak mornings in a row.",
             color = Color(0xFFC9D6F0),
             fontSize = 15.sp,
             textAlign = TextAlign.Center,

@@ -145,8 +145,8 @@ private fun PickStep(selected: FormExercise, onPick: (FormExercise) -> Unit, onS
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("TRAIN · FORM COACH", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("What are you doing?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text("The camera counts reps and a voice coaches your form.", style = MaterialTheme.typography.bodyMedium, color = muted)
+        Text("Choose your exercise", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("Your coach counts every rep and corrects your form.", style = MaterialTheme.typography.bodyMedium, color = muted)
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FormExercise.entries.forEach { ex ->
@@ -183,14 +183,14 @@ private fun PickStep(selected: FormExercise, onPick: (FormExercise) -> Unit, onS
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("SET UP FOR ${selected.label.uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            Text("1. Prop your phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
+            Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
             Text("2. ${if (selected.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Start when you hear \"Ready\". Earbuds work best.", style = MaterialTheme.typography.bodyMedium)
+            Text("3. Begin on \"Ready\". Earbuds recommended.", style = MaterialTheme.typography.bodyMedium)
         }
 
         PrimaryButton(text = "Start camera", onClick = onStart)
         Text(
-            "Runs on this phone. No video is saved or sent.",
+            "Runs on your phone. Nothing is recorded.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             textAlign = TextAlign.Center,
@@ -316,7 +316,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, o
             }
         } else {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Camera access is needed for the form coach.", color = Color.White, textAlign = TextAlign.Center)
+                Text("The form coach needs the camera.", color = Color.White, textAlign = TextAlign.Center)
                 TextButton(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
             }
         }
@@ -425,7 +425,7 @@ private fun DoneStep(
                 Text(" form", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
             Text(
-                if (reps == 0) "No full reps counted. Make sure your whole body is in the picture."
+                if (reps == 0) "No full reps yet. Keep your whole body in frame."
                 else when {
                     reps > clean && clean == 1 -> "1 clean rep, ${reps - clean} with a slip."
                     reps > clean -> "$clean clean reps, ${reps - clean} with a slip."
@@ -452,7 +452,7 @@ private fun DoneStep(
 
         Text("FOR THE NEXT SET", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
         Text(
-            tip ?: "Clean set. Keep the same tempo next time.",
+            tip ?: "Clean set. Same tempo next time.",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .fillMaxWidth()
@@ -475,7 +475,7 @@ private fun DoneStep(
         val kg = weight.latinDigits().toDoubleOrNull() ?: 0.0
         PrimaryButton(text = "Start set ${set + 1}", onClick = { onNextSet(kg) })
         OutlinedButton(onClick = { onFinish(kg) }, modifier = Modifier.fillMaxWidth()) { Text("Save and finish") }
-        Text("Each set is saved to your workout log.", style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("Every set is saved to your log.", style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 

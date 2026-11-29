@@ -252,14 +252,14 @@ private fun IntroStep(onStart: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("SET UP ONCE, SAME EVERY WEEK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            Text("1. Prop your phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
-            Text("2. Same spot, same light, fitted clothes or shorts.", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Turn your sound up or wear earbuds, and follow the voice.", style = MaterialTheme.typography.bodyMedium)
+            Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
+            Text("2. Same spot, same light, fitted clothes.", style = MaterialTheme.typography.bodyMedium)
+            Text("3. Sound up or earbuds in. Follow your coach.", style = MaterialTheme.typography.bodyMedium)
         }
 
         PrimaryButton(text = "Start", onClick = onStart)
         Text(
-            "Photos are encrypted and stay on this phone. They are never uploaded.",
+            "Photos are encrypted and never leave this phone.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             textAlign = TextAlign.Center,
@@ -433,7 +433,7 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
             }
         } else {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Camera access is needed for the physique check.", color = Color.White, textAlign = TextAlign.Center)
+                Text("The physique check needs the camera.", color = Color.White, textAlign = TextAlign.Center)
                 TextButton(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
             }
         }
@@ -539,7 +539,7 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
                     )
                 }
                 Text(
-                    if (start == null) "Get into the pose and the countdown starts by itself." else "Hold still, the photo takes itself.",
+                    if (start == null) "Strike the pose. The countdown starts itself." else "Hold still. The photo takes itself.",
                     color = Color(0xFFC9D6F0),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(start = 14.dp).weight(1f),
@@ -581,7 +581,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
                 fontWeight = FontWeight.ExtraBold,
             )
             Text(
-                "Same poses, same distance every week, so the comparison is fair.",
+                "Same poses, same distance, every week.",
                 color = Color.White.copy(alpha = 0.9f),
                 fontSize = 13.sp,
             )
@@ -635,7 +635,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("🔒")
-            Text("Encrypted and saved on this phone only. Never uploaded. Only you see these photos.", style = MaterialTheme.typography.bodySmall)
+            Text("Encrypted on this phone. Only you can see them.", style = MaterialTheme.typography.bodySmall)
         }
 
         PrimaryButton(text = "Done", onClick = onDone)
