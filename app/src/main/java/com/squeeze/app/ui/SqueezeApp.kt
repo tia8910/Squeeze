@@ -166,17 +166,14 @@ fun SqueezeApp(
     // settings screen a user might never open — a scan that fails for a missing height
     // fails after they have undressed and framed a photograph.
     if (state.profile == null) {
-        OnboardingScreen(
-            onToggleTheme = toggleTheme,
-            onComplete = { heightCm, birthYear, sex, goal, targetBodyFat, targetWeight, day ->
+        com.squeeze.app.ui.onboarding.NewOnboardingScreen(
+            onComplete = { heightCm, birthYear, sex, goal, days ->
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
                     sex = sex,
                     goal = goal,
-                    targetBodyFatPercent = targetBodyFat,
-                    targetWeightKg = targetWeight,
-                    targetEpochDay = day,
+                    trainingDaysPerWeek = days,
                 )
             },
         )

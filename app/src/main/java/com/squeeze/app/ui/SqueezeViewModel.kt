@@ -118,6 +118,7 @@ class SqueezeViewModel @Inject constructor(
         targetBodyFatPercent: Double? = null,
         targetWeightKg: Double? = null,
         targetEpochDay: Long? = null,
+        trainingDaysPerWeek: Int? = null,
     ) {
         if (heightCm == null || birthYear == null || sex == null) return
         if (heightCm !in 100.0..250.0) return
@@ -140,7 +141,7 @@ class SqueezeViewModel @Inject constructor(
                         ?: existing?.targetBodyFatPercent,
                     targetWeightKg = targetWeightKg ?: existing?.targetWeightKg,
                     targetEpochDay = targetEpochDay ?: existing?.targetEpochDay,
-                    trainingDaysPerWeek = existing?.trainingDaysPerWeek,
+                    trainingDaysPerWeek = trainingDaysPerWeek ?: existing?.trainingDaysPerWeek,
                     disciplines = existing?.disciplines,
                     favouriteFoods = existing?.favouriteFoods,
                     trainingTime = existing?.trainingTime,
