@@ -19,9 +19,21 @@ data class NutritionUiState(
     /** Foods ticked on the page, saved when the user builds their meals. */
     val favourites: Set<String> = emptySet(),
     val favouritesDirty: Boolean = false,
-    val selectedDay: Int = 0,
+    /** The day shown on Today; null opens on today itself. */
+    val selectedDay: Int? = null,
     /** Today's plan meals ticked as eaten, by name. */
     val eaten: List<com.squeeze.app.data.db.MealLogEntity> = emptyList(),
+    /** What the user typed in "Add your food", and what the finder made of it. */
+    val foodQuery: String = "",
+    val foodMatches: List<com.squeeze.core.nutrition.FoodMatch> = emptyList(),
+    /** A food already in the app that the query names; it is ticked rather than added. */
+    val foodBuiltIn: String? = null,
+    /** True once a search has run and found nothing, so the label form shows. */
+    val foodNotFound: Boolean = false,
+    /** The foods the user added themselves. */
+    val customFoods: List<String> = emptyList(),
+    /** One line confirming the last add, cleared on the next search. */
+    val foodAdded: String? = null,
 )
 
 /**
@@ -46,6 +58,7 @@ class NutritionViewModel @Inject constructor(
                 context = coach.nutritionPlan(),
                 favourites = coach.favouriteFoods(),
                 favouritesDirty = false,
+                customFoods = coach.customFoods().map { it.name },
                 eaten = coach.mealsEatenToday(),
             )
         }
@@ -84,6 +97,60 @@ class NutritionViewModel @Inject constructor(
             coach.setMealEaten(meal, !eaten)
             _state.value = _state.value.copy(eaten = coach.mealsEatenToday())
         }
+    }
+
+    /** Looks the typed food up on the phone: the app's own foods first, then the catalogue. */
+    fun findFood(query: String) {
+        val builtIn = com.squeeze.core.nutrition.FoodFinder.builtIn(query) { com.squeeze.app.i18n.tr(it) }
+        val matches = if (builtIn == null) com.squeeze.core.nutrition.FoodFinder.matches(query) else emptyList()
+        _state.value = _state.value.copy(
+            foodQuery = query,
+            foodBuiltIn = builtIn?.name,
+            foodMatches = matches,
+            foodNotFound = query.isNotBlank() && builtIn == null && matches.isEmpty(),
+            foodAdded = null,
+        )
+    }
+
+    /** Ticks a food that was already in the app and rebuilds the meals around it. */
+    fun tickBuiltIn(name: String) {
+        _state.value = _state.value.copy(favourites = _state.value.favourites + name, foodAdded = name)
+        resetSearch()
+        buildMeals()
+    }
+
+    /** Adds a catalogue food to the user's own and rebuilds the meals around it. */
+    fun addMatch(reference: com.squeeze.core.nutrition.ReferenceFood) =
+        add(com.squeeze.core.nutrition.FoodFinder.toFood(reference))
+
+    /** Adds a food typed from its label, per 100 g. False when the numbers cannot be a food. */
+    fun addFromLabel(name: String, group: com.squeeze.core.nutrition.FoodGroup, protein: Double?, carbs: Double?, fat: Double?): Boolean {
+        val food = com.squeeze.core.nutrition.FoodFinder.fromLabel(name, group, protein ?: 0.0, carbs ?: 0.0, fat ?: 0.0)
+            ?: return false
+        add(food)
+        return true
+    }
+
+    fun removeCustomFood(name: String) {
+        viewModelScope.launch {
+            coach.removeCustomFood(name)
+            refresh()
+        }
+    }
+
+    private fun add(food: com.squeeze.core.nutrition.Food) {
+        viewModelScope.launch {
+            // Ticks already made on the page are kept: save them first, then the new food.
+            coach.saveFavouriteFoods(_state.value.favourites)
+            coach.addCustomFood(food)
+            resetSearch()
+            _state.value = _state.value.copy(foodAdded = food.name)
+            refresh()
+        }
+    }
+
+    private fun resetSearch() {
+        _state.value = _state.value.copy(foodQuery = "", foodMatches = emptyList(), foodBuiltIn = null, foodNotFound = false)
     }
 
     fun selectDay(index: Int) {

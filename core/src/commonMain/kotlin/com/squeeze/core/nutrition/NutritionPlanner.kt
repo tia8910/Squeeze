@@ -161,14 +161,15 @@ object NutritionPlanner {
         val female = input.sex == Sex.FEMALE
 
         // ── Where the numbers come from ──────────────────────────────────────────────────
-        val weightAge = input.weightDaysOld?.let {
-            when (it) {
-                0L -> "today"
-                1L -> "yesterday"
-                else -> "$it days ago"
-            }
+        // Every reasoning line is one whole sentence for each case, never assembled from
+        // optional pieces: a sentence built from fragments has no translation of its own, and
+        // came out half English in Arabic.
+        reasoning += when (input.weightDaysOld) {
+            null -> "You weigh ${w.fixed(1)} kg."
+            0L -> "You weigh ${w.fixed(1)} kg, logged today."
+            1L -> "You weigh ${w.fixed(1)} kg, logged yesterday."
+            else -> "You weigh ${w.fixed(1)} kg, logged ${input.weightDaysOld} days ago."
         }
-        reasoning += "Weight ${w.fixed(1)} kg" + (weightAge?.let { ", logged $it" } ?: "") + "."
         if ((input.weightDaysOld ?: 0) > 14) {
             warnings += "Your last weight is ${input.weightDaysOld} days old. A scan check-in " +
                 "updates it and the plan recalculates."
@@ -176,10 +177,8 @@ object NutritionPlanner {
 
         val leanMass = input.bodyFatPercent?.takeIf { it in 3.0..60.0 }?.let { w * (1 - it / 100.0) }
         val bmr = if (leanMass != null) {
-            reasoning += "Body fat ${input.bodyFatPercent!!.fixed(1)}%" +
-                (input.bodyFatSource?.let { " ($it)" } ?: "") +
-                " → lean mass ${leanMass.fixed(1)} kg. Resting burn from lean mass " +
-                "(Katch–McArdle)."
+            reasoning += "Body fat ${input.bodyFatPercent!!.fixed(1)}%, so lean mass is " +
+                "${leanMass.fixed(1)} kg. Your resting burn is worked out from it."
             370.0 + 21.6 * leanMass
         } else {
             warnings += "No body-fat reading yet, so resting burn is estimated from height, " +
@@ -197,23 +196,19 @@ object NutritionPlanner {
             input.trainingDaysPerWeek.coerceIn(0, 7)
         }
         val maintenance = if (logged != null) {
-            reasoning += "You logged ${input.loggedSessions} sessions in the last two weeks, " +
-                "burning about ${logged.roundToInt()} kcal a day above rest → maintenance about " +
+            reasoning += "You logged ${input.loggedSessions} sessions in two weeks, about " +
+                "${logged.roundToInt()} kcal a day. Your daily burn is about " +
                 "${(bmr * BASE_ACTIVITY + logged).roundToInt()} kcal."
             bmr * BASE_ACTIVITY + logged
         } else if (input.plannedExerciseKcalPerDay != null) {
             val planned = input.plannedExerciseKcalPerDay
-            reasoning += "Your week" + (input.plannedSummary?.let { " ($it)" } ?: "") +
-                " plans about ${planned.roundToInt()} kcal a day of exercise above rest → maintenance " +
-                "about ${(bmr * BASE_ACTIVITY + planned).roundToInt()} kcal. Log your sessions and it " +
-                "switches to what you actually did."
+            reasoning += "Your training week burns about ${planned.roundToInt()} kcal a day. " +
+                "Your daily burn is about ${(bmr * BASE_ACTIVITY + planned).roundToInt()} kcal."
             bmr * BASE_ACTIVITY + planned
         } else {
             val activity = BASE_ACTIVITY + 0.05 * days
-            reasoning += "$days training days a week" +
-                (if (input.trainingDaysFromProgramme) " (from your programme)" else "") +
-                " → activity ×${activity.fixed(2)}, maintenance about ${(bmr * activity).roundToInt()} kcal." +
-                " Log your workouts and this switches to what you actually burn."
+            reasoning += "You train $days days a week. Your daily burn is about " +
+                "${(bmr * activity).roundToInt()} kcal."
             bmr * activity
         }
 
@@ -228,14 +223,15 @@ object NutritionPlanner {
             if (abs(gap) > DEAD_BAND_KG_PER_WEEK) {
                 adjustment = (-gap * KCAL_PER_KG / 7.0).roundToInt()
                     .coerceIn(-MAX_ADJUSTMENT_KCAL, MAX_ADJUSTMENT_KCAL)
-                reasoning += "Your weight trend is ${signed(observed)} kg/week against the " +
-                    "plan's ${signed(intended)}, so calories are " +
-                    (if (adjustment < 0) "lowered" else "raised") +
-                    " by ${abs(adjustment)} kcal. This assumes you've been eating to plan, " +
-                    "if not, follow it for two weeks first."
+                reasoning += if (adjustment < 0) {
+                    "Your weight is moving ${signed(observed)} kg a week against ${signed(intended)} " +
+                        "planned, so calories are down ${abs(adjustment)} kcal."
+                } else {
+                    "Your weight is moving ${signed(observed)} kg a week against ${signed(intended)} " +
+                        "planned, so calories are up ${abs(adjustment)} kcal."
+                }
             } else {
-                reasoning += "Your weight trend (${signed(observed)} kg/week) matches the plan, " +
-                    "no correction needed."
+                reasoning += "Your weight is moving ${signed(observed)} kg a week, right on plan."
             }
         }
 
@@ -267,13 +263,12 @@ object NutritionPlanner {
             fat = max(0.2 * calories / 9.0, fat - (50 - carbs) * 4 / 9.0)
             carbs = max(0.0, (calories - protein * 4 - fat * 9) / 4.0)
         }
-        reasoning += "Protein ${protein.roundToInt()} g, " +
-            (if (leanMass != null) "${proteinPerLean.fixed(1)} g per kg of lean mass" else "from bodyweight") +
-            (if (input.goal == Goal.CUT || input.goal == Goal.MAKE_WEIGHT) {
-                ", high because a deficit is when muscle is at risk."
-            } else {
-                "."
-            })
+        reasoning += when {
+            leanMass == null -> "Protein ${protein.roundToInt()} g a day, from your bodyweight."
+            input.goal == Goal.CUT || input.goal == Goal.MAKE_WEIGHT ->
+                "Protein ${protein.roundToInt()} g a day, ${proteinPerLean.fixed(1)} g per kg of lean mass, to keep your muscle in a deficit."
+            else -> "Protein ${protein.roundToInt()} g a day, ${proteinPerLean.fixed(1)} g per kg of lean mass."
+        }
 
         val average = Macros(calories, protein.roundToInt(), carbs.roundToInt(), fat.roundToInt())
 
@@ -295,12 +290,9 @@ object NutritionPlanner {
         val restDay = day(restCarbs)
 
         if (input.priorityGroups.isNotEmpty() && intended >= 0) {
-            reasoning += "Your scan's weak points, ${input.priorityGroups.joinToString()}, are " +
-                "prioritised in your training block; this surplus and protein are what let " +
-                "them grow."
+            reasoning += "Your focus areas get priority in training, and this protein is what grows them."
         } else if (input.priorityGroups.isNotEmpty()) {
-            reasoning += "Your scan's weak points, ${input.priorityGroups.joinToString()}, " +
-                "stay prioritised in training so the deficit takes fat, not muscle, from them."
+            reasoning += "Your focus areas keep priority in training, so the deficit takes fat, not muscle."
         }
 
         // The week's meals, from the user's favourite foods, and the micronutrients they
@@ -316,16 +308,14 @@ object NutritionPlanner {
             )
         }
         if (input.favouriteFoods.isNotEmpty()) {
-            reasoning += "Meals are built from your ${input.favouriteFoods.size} favourite foods, " +
-                "rotated across the week."
+            reasoning += "Your meals rotate through the ${input.favouriteFoods.size} foods you picked."
         }
         input.trainingTime?.let { t ->
-            reasoning += "You train in the ${t.label.lowercase()} (${t.window}), so the around-training meal " +
-                when (t) {
-                    com.squeeze.core.coach.TrainingTime.EARLY_MORNING -> "comes first and breakfast is your recovery meal."
-                    com.squeeze.core.coach.TrainingTime.NIGHT -> "comes last, after dinner, keep it light."
-                    else -> "sits right before your session."
-                }
+            reasoning += when (t) {
+                com.squeeze.core.coach.TrainingTime.EARLY_MORNING -> "You train early, so your workout meal comes first and breakfast is recovery."
+                com.squeeze.core.coach.TrainingTime.NIGHT -> "You train at night, so your workout meal comes last. Keep it light."
+                else -> "Your workout meal sits right before your session."
+            }
         }
 
         return NutritionPlan(
@@ -397,8 +387,8 @@ object NutritionPlanner {
 
         val rate = if (required != null && input.goal != Goal.STRENGTH) {
             val clamped = required.coerceIn(maxLoss, maxGain)
-            reasoning += "Your goal of ${goalWeight!!.fixed(1)} kg in ${weeks!!.fixed(1)} weeks " +
-                "needs ${signed(required)} kg/week."
+            reasoning += "Your goal is ${goalWeight!!.fixed(1)} kg in ${weeks!!.fixed(1)} weeks, " +
+                "${signed(required)} kg a week."
             if (clamped != required) {
                 warnings += "That deadline needs ${signed(required)} kg/week, faster than is " +
                     "safe. The plan uses ${signed(clamped)} kg/week, move the date to keep " +
@@ -410,11 +400,9 @@ object NutritionPlanner {
         }
 
         reasoning += when {
-            rate < -0.01 -> "Target: lose ${abs(rate).fixed(2)} kg a week " +
-                "(${(abs(rate) / w * 100).fixed(2)}% of bodyweight)."
-            rate > 0.01 -> "Target: gain ${rate.fixed(2)} kg a week, the rate new muscle can " +
-                "actually be built at your training age."
-            else -> "Target: hold your weight while composition shifts."
+            rate < -0.01 -> "Pace: lose ${abs(rate).fixed(2)} kg a week, a safe rate for your body."
+            rate > 0.01 -> "Pace: gain ${rate.fixed(2)} kg a week, as fast as muscle is really built."
+            else -> "Pace: same weight, while fat goes down and muscle goes up."
         }
         return rate
     }

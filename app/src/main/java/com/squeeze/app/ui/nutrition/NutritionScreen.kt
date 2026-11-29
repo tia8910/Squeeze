@@ -33,6 +33,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import com.squeeze.core.text.latinDigits
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -95,35 +97,25 @@ fun NutritionScreen(
             context == null -> NeedsScan(onScan)
             else -> {
                 val plan = context.plan
-                SectionHeader(
-                    title = goalLabel(context.goal),
-                    eyebrow = "Your plan",
-                    caption = when {
-                        plan.intendedKgPerWeek < -0.01 -> "Losing ${(-plan.intendedKgPerWeek).fixed(2)} kg a week"
-                        plan.intendedKgPerWeek > 0.01 -> "Gaining ${plan.intendedKgPerWeek.fixed(2)} kg a week"
-                        else -> "Same weight, a leaner body"
+                FuelPills(
+                    goal = goalLabel(context.goal),
+                    pace = when {
+                        plan.intendedKgPerWeek < -0.01 -> "−${(-plan.intendedKgPerWeek).fixed(2)} kg/week"
+                        plan.intendedKgPerWeek > 0.01 -> "+${plan.intendedKgPerWeek.fixed(2)} kg/week"
+                        else -> "Same weight, leaner"
                     },
                 )
                 nextStep?.let { com.squeeze.app.ui.components.NextStepBanner(it, onNextStep) }
 
                 com.squeeze.app.ui.components.SegmentedControl(
-                    options = listOf("Today", "Meals", "Details"),
+                    options = listOf("Today", "Your foods", "Your plan"),
                     selected = tab,
                     onSelect = { tab = it },
                 )
 
                 when (tab) {
-                    0 -> TodayTab(
-                        context,
-                        state.showTrainingDay,
-                        viewModel::showTrainingDay,
-                        eaten = state.eaten,
-                        onToggleEaten = viewModel::toggleEaten,
-                    )
-                    1 -> {
-                        FavouritesSection(state, viewModel)
-                        WeekSection(context, state.selectedDay, viewModel::selectDay)
-                    }
+                    0 -> TodayTab(context, state, viewModel)
+                    1 -> FavouritesSection(state, viewModel)
                     else -> DetailsTab(context, onScan, onOpenTraining, onEditGoal)
                 }
             }
@@ -155,60 +147,53 @@ private fun goalLabel(goal: Goal) = when (goal) {
     Goal.MAKE_WEIGHT -> "Make weight"
 }
 
+/**
+ * Today, or any day of the week: what is left to eat, the macros, the days, and the meals
+ * to tick off. Other days show their targets and meals, with nothing to tick.
+ */
 @Composable
-private fun TodayTab(
-    context: NutritionContext,
-    trainingDay: Boolean,
-    onDayType: (Boolean) -> Unit,
-    eaten: List<com.squeeze.app.data.db.MealLogEntity> = emptyList(),
-    onToggleEaten: (Meal) -> Unit = {},
-) {
+private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewModel: NutritionViewModel) {
     val plan = context.plan
-    val day = if (trainingDay) plan.trainingDay else plan.restDay
+    val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
+    val selected = state.selectedDay ?: todayIndex
+    val dayPlan = plan.week.getOrNull(selected) ?: return
+    val isToday = selected == todayIndex
+    val training = "training" in dayPlan.name
+    val eaten = if (isToday) state.eaten else emptyList()
+    val target = dayPlan.macros
 
-    com.squeeze.app.ui.components.SegmentedControl(
-        options = listOf("Training day", "Rest day"),
-        selected = if (trainingDay) 0 else 1,
-        onSelect = { onDayType(it == 0) },
-    )
-
-    BrandCard(Modifier.fillMaxWidth().entrance(0)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The ring is the day's target against maintenance: full at maintenance, short
-            // of it in a deficit, past it (capped) in a surplus.
-            com.squeeze.app.ui.components.ProgressRing(
-                progress = (day.calories.toFloat() / plan.maintenanceCalories.coerceAtLeast(1)).coerceIn(0f, 1f),
-                size = 124.dp,
-                stroke = 12.dp,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    com.squeeze.app.ui.components.AnimatedNumber(
-                        value = day.calories.toDouble(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text("kcal target", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val total = (day.proteinG * 4f + day.carbsG * 4f + day.fatG * 9f).coerceAtLeast(1f)
-                MacroLine("Protein", day.proteinG, day.proteinG * 4f / total, com.squeeze.app.ui.theme.Brand.IconBlueLight)
-                MacroLine("Carbs", day.carbsG, day.carbsG * 4f / total, MaterialTheme.colorScheme.primary)
-                MacroLine("Fat", day.fatG, day.fatG * 9f / total, com.squeeze.app.ui.theme.Brand.OutlineBlue)
-            }
-        }
-        Text(
-            "Maintenance ≈ %,d kcal".format(plan.maintenanceCalories),
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 12.dp),
+    Box(Modifier.entrance(0)) {
+        FuelHero(
+            target = target.calories,
+            eaten = eaten.sumOf { it.calories },
+            training = training,
+            isToday = isToday,
+            waterLitres = plan.waterLitres,
         )
-        Box(Modifier.height(6.dp))
+    }
+    Box(Modifier.entrance(1)) {
+        MacroTriple(
+            target,
+            if (isToday) Triple(eaten.sumOf { it.proteinG }, eaten.sumOf { it.carbsG }, eaten.sumOf { it.fatG }) else null,
+        )
+    }
+    FuelDays(
+        trainingDays = plan.week.map { "training" in it.name },
+        selected = selected,
+        todayIndex = todayIndex,
+        onSelect = viewModel::selectDay,
+    )
+    val ticked = eaten.map { it.mealName }.toSet()
+    dayPlan.meals.forEach { meal ->
+        FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+    }
+    if (isToday) {
         Text(
-            "Water ${plan.waterLitres} L · Fibre ${plan.fiberG} g · Sodium ${"%,d".format(plan.sodiumMg)} mg",
-            style = MaterialTheme.typography.bodySmall,
+            "Tap a meal once eaten.",
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 
@@ -219,16 +204,6 @@ private fun TodayTab(
     }
     plan.warnings.take(2).forEach { warning ->
         Text("• $warning", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    }
-    // Today's meals, in the order they are eaten, the one around training marked.
-    val today = java.time.LocalDate.now().dayOfWeek.value - 1
-    plan.week.getOrNull(today)?.let { dayPlan ->
-        EatenTodayCard(target = dayPlan.macros, eaten = eaten)
-        MealTimeline(
-            dayPlan.meals,
-            eaten = eaten.map { it.mealName }.toSet(),
-            onToggle = onToggleEaten,
-        )
     }
 
     val gaps = plan.micros.filter { it.short }
@@ -249,7 +224,7 @@ private fun TodayTab(
             )
             Text(
                 "${gap.nutrient.label} is short this week" +
-                    (if (gaps.size > 1) " (and ${gaps.size - 1} more)" else "") + ", see Details for the foods that fix it.",
+                    (if (gaps.size > 1) " (and ${gaps.size - 1} more)" else "") + ", see Your plan for the foods that fix it.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 12.dp),
             )
@@ -398,7 +373,12 @@ private fun MealTimeline(
                         )
                     }
                     Text(
-                        meal.items.joinToString(" · ") { "${it.food} ${it.grams} g".replace(" (not counted)", "") },
+                        // Each name translated on its own: a joined line has no key of its own, so
+                        // only the names that happened to match inside it came out in Arabic.
+                        meal.items.joinToString(" · ") { item ->
+                            val name = if (item.food.startsWith("Vegetables")) com.squeeze.app.i18n.tr("Vegetables") else com.squeeze.app.i18n.tr(item.food)
+                            "\u2068$name ${item.grams} ${com.squeeze.app.i18n.tr("g")}\u2069"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -416,23 +396,27 @@ private fun DetailsTab(
     onEditGoal: () -> Unit,
 ) {
     val plan = context.plan
-    SectionHeader(title = "The numbers behind your plan", caption = "Every number, from your data")
-    BrandCard(Modifier.fillMaxWidth()) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            plan.reasoning.forEachIndexed { i, line ->
-                Row {
-                    Text(
-                        "${i + 1}.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.width(24.dp),
-                    )
-                    Text(line, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f))
+        PlanTile("%,d".format(plan.trainingDay.calories), "Daily target", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
     }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f))
+        PlanTile(
+            (if (plan.intendedKgPerWeek > 0) "+" else "") + plan.intendedKgPerWeek.fixed(2),
+            "kg per week",
+            Modifier.weight(1f),
+        )
+    }
+    Text(
+        "HOW IT IS WORKED OUT",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 1.4.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+    ReasonList(plan.reasoning)
 
     SectionHeader(title = "Micronutrients", caption = "Your average day against your targets")
     BrandCard(Modifier.fillMaxWidth()) {
@@ -536,57 +520,179 @@ private fun MealCard(meal: Meal) {
     }
 }
 
-/** Favourite foods, grouped; the week of meals is built from these. */
+/** Favourite foods by group, as a cloud of chips; the week of meals is built from these. */
 @Composable
 private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewModel) {
-    var editing by rememberSaveable { mutableStateOf(false) }
-    val open = editing || state.favourites.isEmpty() || state.favouritesDirty
-    if (!open) {
-        com.squeeze.app.ui.components.BrandRow(onClick = { editing = true }) {
-            Column(Modifier.weight(1f)) {
-                Text("Built from your ${state.favourites.size} favourite foods", style = MaterialTheme.typography.titleSmall)
-                Text("Your meals rotate through them", style = MaterialTheme.typography.bodySmall)
-            }
-            Text("Edit ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        }
-        return
-    }
-    SectionHeader(
-        title = "Your favourite foods",
-        caption = "Choose what you love. Your meals are built from it.",
+    var group by rememberSaveable { mutableStateOf(FoodGroup.MEAT_POULTRY) }
+    Text(
+        "Pick what you love. Your meals are built from it.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    val foods = FoodLibrary.everything.filter { it.group == group }.map { it.name }
+    FoodPicker(
+        group = group,
+        onGroup = { group = it },
+        foods = foods,
+        picked = state.favourites,
+        onToggle = viewModel::toggleFood,
+        onToggleAll = { viewModel.toggleGroup(foods) },
+    )
+    if (state.favouritesDirty) {
+        PrimaryButton(
+            text = "Build my meals from these (${state.favourites.size})",
+            onClick = viewModel::buildMeals,
+        )
+    }
+    AddFoodCard(state, viewModel)
+}
+
+/**
+ * A favourite the app does not list: typed in English or Arabic, found on the phone, and
+ * built straight into the meals. What the finder does not know is added from its label.
+ */
+@Composable
+private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FoodGroup.entries.forEach { group ->
-                val foods = FoodLibrary.ALL.filter { it.group == group }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(group.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.TextButton(onClick = { viewModel.toggleGroup(foods.map { it.name }) }) {
-                        Text(if (foods.all { it.name in state.favourites }) "Clear" else "All")
-                    }
-                }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    foods.forEach { food ->
-                        FilterChip(
-                            selected = food.name in state.favourites,
-                            onClick = { viewModel.toggleFood(food.name) },
-                            label = { Text(food.name) },
+            Text("Add your own food", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Type it in English or Arabic. It goes straight into your meals.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("e.g. Taameya, mango, halloumi") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.findFood(query) }),
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.Button(
+                    onClick = { viewModel.findFood(query) },
+                    enabled = query.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text("Find") }
+            }
+
+            state.foodAdded?.let { added ->
+                Text("✓ $added is in your meals now.", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.theme.Brand.Success)
+            }
+
+            state.foodBuiltIn?.let { name ->
+                FoodResultRow(
+                    title = name,
+                    detail = "Already in the app",
+                    action = "Add",
+                    onClick = { viewModel.tickBuiltIn(name); query = "" },
+                )
+            }
+
+            state.foodMatches.forEach { match ->
+                val r = match.reference
+                FoodResultRow(
+                    title = r.name,
+                    detail = "Per 100 g: ${r.protein.fmt()} g protein · ${r.carbs.fmt()} g carbs · ${r.fat.fmt()} g fat",
+                    action = "Add",
+                    onClick = { viewModel.addMatch(r); query = "" },
+                )
+            }
+
+            if (state.foodNotFound) LabelForm(state.foodQuery) { name, group, p, c, f ->
+                val ok = viewModel.addFromLabel(name, group, p, c, f)
+                if (ok) query = ""
+                ok
+            }
+
+            if (state.customFoods.isNotEmpty()) {
+                Text("Your own foods", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.customFoods.forEach { name ->
+                        androidx.compose.material3.InputChip(
+                            selected = name in state.favourites,
+                            onClick = { viewModel.toggleFood(name) },
+                            label = { Text(name) },
+                            trailingIcon = {
+                                androidx.compose.material3.Text(
+                                    "✕",
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { viewModel.removeCustomFood(name) }.padding(4.dp),
+                                )
+                            },
                         )
                     }
                 }
             }
         }
     }
-    if (state.favouritesDirty) {
-        PrimaryButton(
-            text = "Build my meals from these (${state.favourites.size})",
-            onClick = { viewModel.buildMeals(); editing = false },
-        )
+}
+
+@Composable
+private fun FoodResultRow(title: String, detail: String, action: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Button(onClick = onClick, shape = RoundedCornerShape(14.dp)) { Text(action) }
     }
 }
+
+/** Not found: the name, its group, and the three numbers from the label, per 100 g. */
+@Composable
+private fun LabelForm(
+    typed: String,
+    onAdd: (String, FoodGroup, Double?, Double?, Double?) -> Boolean,
+) {
+    var name by rememberSaveable(typed) { mutableStateOf(typed) }
+    var group by rememberSaveable { mutableStateOf(FoodGroup.GRAINS) }
+    var protein by rememberSaveable { mutableStateOf("") }
+    var carbs by rememberSaveable { mutableStateOf("") }
+    var fat by rememberSaveable { mutableStateOf("") }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    fun num(s: String) = s.trim().replace(',', '.').latinDigits().toDoubleOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Not in the app yet. Add it from the label, per 100 g.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        androidx.compose.material3.OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Name") },
+            singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FoodGroup.entries.forEach { g ->
+                FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g.label) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("Protein (g)", protein, { v: String -> protein = v }),
+                Triple("Carbs (g)", carbs, { v: String -> carbs = v }),
+                Triple("Fat (g)", fat, { v: String -> fat = v }),
+            ).forEach { (label, value, set) ->
+                androidx.compose.material3.OutlinedTextField(
+                    value = value,
+                    onValueChange = { set(it.take(5)) },
+                    label = { Text(label) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (invalid) Text("Check the numbers: per 100 g they add up to 100 at most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        PrimaryButton(text = "Add to my meals", onClick = { invalid = !onAdd(name, group, num(protein), num(carbs), num(fat)) })
+    }
+}
+
+private fun Double.fmt(): String = if (this == kotlin.math.floor(this)) toInt().toString() else "%.1f".format(this)
 
 /** The seven days of meals. */
 @Composable
