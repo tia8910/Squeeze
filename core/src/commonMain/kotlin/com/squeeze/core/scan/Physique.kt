@@ -331,7 +331,12 @@ object PhysiqueAnalysis {
         bodyFatPercent: Double? = null,
         female: Boolean = false,
         measuredFromPhoto: Boolean = false,
+        readsBlended: Int = 1,
     ): PhysiqueReport? {
+        // Averaging n reads shrinks the noise by the square root of n, so a smaller gap is
+        // already a real difference once several scans agree.
+        val gap = RELATIVE_GAP / sqrt(readsBlended.coerceAtLeast(1).toDouble())
+        val lead = RELATIVE_LEAD / sqrt(readsBlended.coerceAtLeast(1).toDouble())
         val absCap = bodyFatPercent?.takeIf { it.isFinite() }?.let { absCeiling(it, female) }
         val read = scores
             .filterKeys { it !in hidden }
@@ -350,17 +355,14 @@ object PhysiqueAnalysis {
         }
         read.filter {
             it.group != MuscleGroup.ABS && it.group !in evidence &&
-                it.score >= RELATIVE_MIN && it.score >= mean + RELATIVE_LEAD
+                it.score >= RELATIVE_MIN && it.score >= mean + lead
         }.forEach {
             evidence[it.group] = "Ahead of the rest of your physique (${pct(it.score)}/100 against an average of ${pct(mean)})."
         }
         // Girths a photo scan estimated are widths in one picture, and an arm resting against
-        // the ribs widens the chest; they count as a strength only where the AI's own read of
-        // the group does not contradict them. Tape measurements always count.
-        val scoreOfRead = read.associate { it.group to it.score }
-        measuredStrong.filterKeys { g ->
-            g !in hidden && (!measuredFromPhoto || (scoreOfRead[g] ?: 1.0) >= MuscleScorer.AVERAGE_READS)
-        }.forEach { (group, why) ->
+        // the ribs widens the chest by a fifth, so they never make a strength or a weakness.
+        // Only a tape's girths count.
+        measuredStrong.filterKeys { g -> g !in hidden && !measuredFromPhoto }.forEach { (group, why) ->
             evidence[group] = evidence[group]?.let { "$it $why" } ?: why
         }
         val strengths = evidence.keys.toList()
@@ -377,19 +379,43 @@ object PhysiqueAnalysis {
             // What the goal is judged by stays in contention until it reads developed.
             if (importance(goal, r.group) >= 1.0 && (goal == Goal.CUT || goal == Goal.MAKE_WEIGHT)) return@filter true
             val others = read.filter { it.group != r.group }.map { it.score }
-            others.isNotEmpty() && r.score <= others.average() - RELATIVE_GAP
+            others.isNotEmpty() && r.score <= others.average() - gap
         }.map { it.group }
-        // The same caution the other way: a photo girth does not make a group the AI reads
-        // above average into a weak point.
-        val weakMeasured = measuredWeak.filterKeys { g ->
-            !measuredFromPhoto || (scoreOf[g] ?: 0.0) <= MuscleScorer.AVERAGE_READS
-        }
+        val weakMeasured = if (measuredFromPhoto) emptyMap() else measuredWeak
         val candidates = (trailing + weakMeasured.keys).distinct().filter { it !in strengths && it !in hidden }
-        val weaknesses = candidates
+        val ranked = candidates
             .sortedByDescending { g ->
                 importance(goal, g) * (1.0 - (scoreOf[g] ?: 0.4)) + if (g in weakMeasured) 0.1 else 0.0
             }
-            .take(MAX_WEAKNESSES)
+            .toMutableList()
+
+        // Body fat that still covers the abs is the first job of a cut, and a real one in a
+        // recomposition. It is known from the body fat figure, not the photo, so it counts
+        // even when a waistband hid the stomach.
+        val absCovered = absCap != null && absCap < 1.0
+        val extraEvidence = linkedMapOf<MuscleGroup, String>()
+        if (absCovered && MuscleGroup.ABS !in strengths) {
+            ranked.remove(MuscleGroup.ABS)
+            when (goal) {
+                Goal.CUT, Goal.MAKE_WEIGHT -> ranked.add(0, MuscleGroup.ABS)
+                Goal.RECOMP -> ranked.add(minOf(1, ranked.size), MuscleGroup.ABS)
+                else -> Unit
+            }
+        }
+
+        // A coach always has a next priority. When nothing trails clearly, the group this goal
+        // gains most from building, among those not already a strength, is named, and said to
+        // be close rather than behind.
+        if (ranked.none { it != MuscleGroup.ABS } && goal != Goal.CUT && goal != Goal.MAKE_WEIGHT) {
+            read.filter { it.group != MuscleGroup.ABS && it.group !in strengths && it.group !in ranked }
+                .maxByOrNull { importance(goal, it.group) * (1.0 - it.score) }
+                ?.let { next ->
+                    ranked.add(next.group)
+                    extraEvidence[next.group] = "Close to the rest of you, and the part your goal " +
+                        "gains most from building next."
+                }
+        }
+        val weaknesses = ranked.take(MAX_WEAKNESSES)
 
         return PhysiqueReport(
             goal = goal,
@@ -398,9 +424,9 @@ object PhysiqueAnalysis {
             weaknesses = weaknesses,
             focus = weaknesses.map { FocusAdvice(it, why(goal, it), how(goal, it)) },
             summary = summary(goal, weaknesses.isEmpty(), strengths.isEmpty()),
-            hidden = hidden.sortedBy { it.ordinal },
+            hidden = hidden.filter { it !in weaknesses }.sortedBy { it.ordinal },
             strengthEvidence = evidence,
-            weaknessEvidence = (weakMeasured + listOfNotNull(
+            weaknessEvidence = (weakMeasured + extraEvidence + listOfNotNull(
                 bodyFatPercent?.takeIf { absCap != null && absCap < 1.0 }?.let {
                     MuscleGroup.ABS to "At ${(it * 10).toInt() / 10.0}% body fat abs don't show yet, whatever is " +
                         "underneath, they appear around ${if (female) "18 to 20" else "10 to 12"}%."
@@ -408,6 +434,17 @@ object PhysiqueAnalysis {
             )).filterKeys { it in weaknesses },
         )
     }
+
+    /**
+     * Several reads of the same body averaged group by group, so one photo's lighting or angle
+     * cannot name a different weak point every scan. A group missing from a read is averaged
+     * over the reads that saw it.
+     */
+    fun blend(reads: List<Map<MuscleGroup, Double>>): Map<MuscleGroup, Double> =
+        reads.flatMap { it.entries }
+            .filter { it.value.isFinite() }
+            .groupBy({ it.key }, { it.value })
+            .mapValues { (_, v) -> v.average() }
 
     /** The groups a scan's part mask shows too little skin of to judge. */
     fun hiddenGroups(visibility: Map<MuscleGroup, Double>, regions: Set<MuscleGroup>): Set<MuscleGroup> =
