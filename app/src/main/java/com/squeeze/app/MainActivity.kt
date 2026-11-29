@@ -110,6 +110,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android resets the default locale as the screen is created; set the app's again.
+        com.squeeze.app.i18n.Translator.apply(this)
         enableEdgeToEdge()
 
         applyScreenshotPolicy()

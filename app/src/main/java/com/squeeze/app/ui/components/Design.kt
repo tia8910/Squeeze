@@ -421,7 +421,7 @@ fun HeroMetric(
             color = if (dark) Brand.DarkMuted else Brand.Muted,
         )
 
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
             // A number counts up to itself, so a fresh result reads as computed. Anything
             // that is not a plain number ("--", a range) is shown as it is.
             val numeric = value.replace(",", "").latinDigits().toDoubleOrNull()

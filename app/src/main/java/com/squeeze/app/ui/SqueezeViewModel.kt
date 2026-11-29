@@ -297,6 +297,7 @@ class SqueezeViewModel @Inject constructor(
             bodyFatPercent = repository.estimate(profile, entity)?.percent,
             weightKg = entity.weightKg,
             currentYear = LocalDate.now().year,
+            girthsFromPhoto = entity.source.startsWith("PHOTO"),
         )
     }
 

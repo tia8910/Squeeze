@@ -67,27 +67,27 @@ object JourneyPlanner {
     fun plan(f: JourneyFacts): Journey {
         val setup = listOf(
             JourneyStep(
-                StepId.AI_SCAN, "Body scan", "Your weight and one photo, body fat, lean mass and weak points.",
-                "Start scan", "Your calories and training priorities", done = f.daysSinceScan != null,
+                StepId.AI_SCAN, "Body scan", "One photo and your weight. Thirty seconds.",
+                "Start scan", "Your calories and priorities", done = f.daysSinceScan != null,
             ),
             JourneyStep(
-                StepId.CHOOSE_SPORTS, "Choose your sports", "Gym, calisthenics, Pilates, running, one or a mix.",
+                StepId.CHOOSE_SPORTS, "Choose your sports", "Gym, calisthenics, Pilates or running.",
                 "Build my week", "Your weekly programme", done = f.hasWeek,
             ),
             JourneyStep(
-                StepId.PICK_FOODS, "Pick favourite foods", "Your week of meals is built from them.",
+                StepId.PICK_FOODS, "Pick favourite foods", "Your meals are built from them.",
                 "Pick foods", "Your 7-day meal plan", done = f.hasFavourites,
             ),
         )
 
         val next = setup.firstOrNull { !it.done } ?: when {
             f.todaysSession != null && !f.loggedToday -> JourneyStep(
-                StepId.TODAYS_SESSION, f.todaysSession, "Log it as you go, your next session and calories adjust.",
+                StepId.TODAYS_SESSION, f.todaysSession, "Log as you go. Everything adapts.",
                 "Start workout", "Progression and nutrition", done = false,
             )
             (f.daysSinceScan ?: 0) >= CHECK_IN_EVERY_DAYS -> JourneyStep(
                 StepId.WEEKLY_CHECK_IN, "Weekly check-in", "${f.daysSinceScan} days since your last scan, weight and photo.",
-                "Start check-in", "Updated calories and weak points", done = false,
+                "Start check-in", "Fresh calories and focus areas", done = false,
             )
             else -> null
         }

@@ -818,11 +818,16 @@ class ScanViewModel @Inject constructor(
                         .let { (strong, weak) -> (strong - hidden) to (weak - hidden) }
                 // Every body-fat reading this scan has, for the one physical limit on the read:
                 // abs do not show above roughly 12%, whatever the crop looks like.
-                val bodyFat = listOfNotNull(
-                    reading?.percent,
-                    shapeEstimate?.percent,
-                    BodyFatCalculator.navy(profile.toScanProfile(), result.circumferences)?.percent,
-                ).filter { it.isFinite() && it in 3.0..60.0 }.takeIf { it.isNotEmpty() }?.average()
+                // The tape equation on photo girths only when nothing else read the body: an
+                // arm against the ribs widens the waist and puts it ten points high.
+                val bodyFat = (
+                    listOfNotNull(reading?.percent, shapeEstimate?.percent)
+                        .filter { it.isFinite() && it in 3.0..60.0 }
+                        .ifEmpty {
+                            listOfNotNull(BodyFatCalculator.navy(profile.toScanProfile(), result.circumferences)?.percent)
+                                .filter { it.isFinite() && it in 3.0..60.0 }
+                        }
+                    ).takeIf { it.isNotEmpty() }?.average()
                 PhysiqueAnalysis.report(
                     scores, goal, hidden, measuredStrong, measuredWeak,
                     bodyFatPercent = bodyFat,

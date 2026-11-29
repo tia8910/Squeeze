@@ -48,6 +48,19 @@ internal object VoiceClips {
         "Forearms down, body in one straight line. Squeeze your glutes." to "mr_plank",
         "Twenty seconds left." to "mr_plank_half",
         "Done. Great start to the day." to "mr_done",
+        "Auto camera on. Prop your phone up at chest height, then step back so I can see you from head to feet." to "scan_intro_front",
+        "Auto camera on. Turn side-on and step back so I can see you from head to feet." to "scan_intro_side",
+        "Stand upright, facing the camera." to "pos_upright",
+        "Step back. I need to see you from head to feet." to "pos_back_full",
+        "Step back a little, so your feet are in the picture." to "pos_back_feet",
+        "Step back a little. You are right at the edge." to "pos_edge",
+        "Come one step closer." to "pos_closer",
+        "Take a small step to your left." to "pos_left",
+        "Take a small step to your right." to "pos_right",
+        "Relax your arms and lower them. No flexing." to "pos_relax_arms",
+        "Move your arms away from the front of your body." to "pos_arms_front",
+        "Lift your arms a hand's width away from your sides." to "pos_arms_out",
+        "Stand straight, with your shoulders level." to "pos_level",
     )
 
     private val numbers = listOf(
@@ -70,6 +83,8 @@ internal object VoiceClips {
         poseIntro.matchEntire(text)?.let { m ->
             return poseIds.getOrNull(m.groupValues[1].toInt() - 1)?.let(::listOf)
         }
+        // A countdown says the number itself: "3" plays the recorded "Three".
+        text.trimEnd('.').toIntOrNull()?.let { n -> return if (n in 1..20) listOf("num_$n") else null }
         val word = text.trimEnd('.').lowercase()
         numbers.indexOf(word).takeIf { it >= 0 }?.let { return listOf("num_${it + 1}") }
         return null

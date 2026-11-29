@@ -93,6 +93,7 @@ class RecordHeadlineTest {
     @Test
     fun `precision follows magnitude`() {
         assertEquals("0.49", RecordHeadline.format(0.4899, ""))
+        assertEquals("0.094", RecordHeadline.format(0.0944, ""))
         assertEquals("11.6 %", RecordHeadline.format(11.63, "%"))
         assertEquals("2450 kcal/day", RecordHeadline.format(2450.4, "kcal/day"))
         // A resting energy figure is printed whole even below a hundred: the equation has no

@@ -223,7 +223,78 @@ class PhysiqueTest {
             MuscleGroup.ARMS to 0.41,
             MuscleGroup.V_TAPER to 0.38,
         )
-        assertTrue(assertNotNull(PhysiqueAnalysis.report(even, Goal.HYPERTROPHY)).weaknesses.isEmpty())
+        // None is called behind. The coach still names one next priority, and says it is close.
+        val report = assertNotNull(PhysiqueAnalysis.report(even, Goal.HYPERTROPHY))
+        assertEquals(1, report.weaknesses.size)
+        assertTrue(report.weaknessEvidence.getValue(report.weaknesses.single()).startsWith("Close"))
+    }
+
+    @Test
+    fun `strength picks its next priority from what moves the big lifts`() {
+        val even = mapOf(
+            MuscleGroup.ARMS to 0.38,
+            MuscleGroup.CHEST to 0.41,
+            MuscleGroup.LEGS to 0.42,
+            MuscleGroup.V_TAPER to 0.43,
+        )
+        val report = assertNotNull(PhysiqueAnalysis.report(even, Goal.STRENGTH))
+        assertEquals(listOf(MuscleGroup.LEGS), report.weaknesses)
+    }
+
+    @Test
+    fun `a cut at 15 percent starts with the abs even when a waistband hid them`() {
+        val report = assertNotNull(
+            PhysiqueAnalysis.report(
+                mapOf(MuscleGroup.CHEST to 0.42, MuscleGroup.ARMS to 0.40, MuscleGroup.SHOULDERS to 0.41),
+                Goal.CUT,
+                hidden = setOf(MuscleGroup.ABS),
+                bodyFatPercent = 15.4,
+            ),
+        )
+        assertEquals(MuscleGroup.ABS, report.weaknesses.first())
+        assertFalse(MuscleGroup.ABS in report.hidden)
+        assertTrue(report.weaknessEvidence.getValue(MuscleGroup.ABS).contains("15.4"))
+    }
+
+    @Test
+    fun `girths from a photo never make a strength or a weakness`() {
+        val report = assertNotNull(
+            PhysiqueAnalysis.report(
+                mapOf(MuscleGroup.CHEST to 0.6, MuscleGroup.V_TAPER to 0.42, MuscleGroup.ARMS to 0.5),
+                Goal.HYPERTROPHY,
+                measuredStrong = mapOf(MuscleGroup.V_TAPER to "Chest 1.29 times your waist."),
+                measuredWeak = mapOf(MuscleGroup.ARMS to "Arms 30% of chest."),
+                measuredFromPhoto = true,
+            ),
+        )
+        assertFalse(MuscleGroup.V_TAPER in report.strengths)
+        assertFalse(report.weaknessEvidence[MuscleGroup.ARMS]?.contains("30%") == true)
+    }
+
+    @Test
+    fun `reads are averaged group by group, and agreeing reads narrow the gap`() {
+        val blended = PhysiqueAnalysis.blend(
+            listOf(
+                mapOf(MuscleGroup.CHEST to 0.40, MuscleGroup.ARMS to 0.50),
+                mapOf(MuscleGroup.CHEST to 0.44),
+                mapOf(MuscleGroup.CHEST to 0.42, MuscleGroup.ARMS to 0.46),
+            ),
+        )
+        assertEquals(0.42, blended.getValue(MuscleGroup.CHEST), 1e-9)
+        assertEquals(0.48, blended.getValue(MuscleGroup.ARMS), 1e-9)
+
+        // Seven points behind is noise in one photo and a finding across three.
+        val scores = mapOf(
+            MuscleGroup.SHOULDERS to 0.45,
+            MuscleGroup.ARMS to 0.45,
+            MuscleGroup.V_TAPER to 0.45,
+            MuscleGroup.CHEST to 0.38,
+        )
+        val one = assertNotNull(PhysiqueAnalysis.report(scores, Goal.HYPERTROPHY))
+        assertTrue(one.weaknessEvidence.getValue(MuscleGroup.CHEST).startsWith("Close"))
+        val three = assertNotNull(PhysiqueAnalysis.report(scores, Goal.HYPERTROPHY, readsBlended = 3))
+        assertEquals(listOf(MuscleGroup.CHEST), three.weaknesses)
+        assertFalse(three.weaknessEvidence.containsKey(MuscleGroup.CHEST))
     }
 
     @Test

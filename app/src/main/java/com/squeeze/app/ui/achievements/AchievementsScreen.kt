@@ -237,4 +237,4 @@ private fun Medal(emoji: String, size: Int, shine: Boolean, background: Color) {
 }
 
 private fun day(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("MMM d"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern(if (com.squeeze.app.i18n.Translator.arabic) "d MMM" else "MMM d", com.squeeze.app.i18n.Translator.formatLocale()))

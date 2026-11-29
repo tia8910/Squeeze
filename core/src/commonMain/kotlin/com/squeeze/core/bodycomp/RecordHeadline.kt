@@ -82,6 +82,8 @@ object RecordHeadline {
             unit == "kcal/day" -> value.fixed(0)
             abs(value) >= 100 -> value.fixed(0)
             abs(value) >= 10 -> value.fixed(1)
+            // Small indices like ABSI (typically 0.08) need a third digit to say anything.
+            abs(value) < 0.2 && value != 0.0 -> value.fixed(3)
             else -> value.fixed(2)
         }
         return if (unit.isEmpty()) text else "$text $unit"

@@ -430,12 +430,28 @@ class CoachRepository @Inject constructor(
         val goal = runCatching { Goal.valueOf(profile.goal) }.getOrDefault(Goal.HYPERTROPHY)
         val sex = Sex.valueOf(profile.sex)
         val (strong, weak) = com.squeeze.core.bodycomp.MeasuredParts.from(entry.circumferences(), sex)
+        val (scores, reads) = blendedUpTo(entry.epochDay, read.scores)
         return PhysiqueAnalysis.report(
-            read.scores, goal, read.hidden, strong, weak,
+            scores, goal, read.hidden, strong, weak,
             bodyFatPercent = entry.bodyFatPercent(),
             female = sex == Sex.FEMALE,
             measuredFromPhoto = entry.fromPhoto(),
+            readsBlended = reads,
         )
+    }
+
+    /**
+     * [today] averaged with up to two earlier reads from the last six weeks, and how many reads
+     * went in. One photo's light and angle move a group's read by a few points; three reads that
+     * agree are a finding.
+     */
+    private suspend fun blendedUpTo(epochDay: Long, today: Map<MuscleGroup, Double>): Pair<Map<MuscleGroup, Double>, Int> {
+        val earlier = physiqueDao.all()
+            .filter { it.calibrated() && it.epochDay < epochDay && it.epochDay >= epochDay - BLEND_DAYS }
+            .sortedByDescending { it.epochDay }
+            .take(BLEND_READS - 1)
+            .map(::decode)
+        return PhysiqueAnalysis.blend(listOf(today) + earlier) to (1 + earlier.size)
     }
 
     /** The latest read, as a report with the latest measurements folded in. */
@@ -457,8 +473,10 @@ class CoachRepository @Inject constructor(
         } else {
             emptyMap<MuscleGroup, String>() to emptyMap()
         }
+        val (scores, reads) = blendedUpTo(entity.epochDay, decode(entity))
         return PhysiqueAnalysis.report(
-            decode(entity), goal, decodeHidden(entity), strong, weak,
+            scores, goal, decodeHidden(entity), strong, weak,
+            readsBlended = reads,
             bodyFatPercent = all.sortedByDescending { it.epochDay }.firstNotNullOfOrNull { it.bodyFatPercent() },
             female = profile?.sex == Sex.FEMALE.name,
             measuredFromPhoto = latest?.fromPhoto() ?: false,
@@ -610,6 +628,8 @@ class CoachRepository @Inject constructor(
 
         /** Marks a read scored with calibrated wordings; see [calibrated]. */
         const val VERSION_KEY = "VERSION"
+        const val BLEND_DAYS = 42L
+        const val BLEND_READS = 3
         const val CALIBRATED_VERSION = "2"
 
         /** Used for calorie estimates only until a first weight is logged. */

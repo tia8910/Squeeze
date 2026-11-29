@@ -215,7 +215,11 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
         if (before != null && after != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Delta("Body fat", bodyFat(before), bodyFat(after), "%", good = -1, Modifier.weight(1f))
-                Delta("Waist", before.waistCm, after.waistCm, " cm", good = -1, Modifier.weight(1f))
+                // A photo's waist is an estimate, so the change is shown only between two tape
+                // measurements.
+                if (!before.source.startsWith("PHOTO") && !after.source.startsWith("PHOTO")) {
+                    Delta("Waist", before.waistCm, after.waistCm, " cm", good = -1, Modifier.weight(1f))
+                }
                 Delta("Lean mass", lean(before), lean(after), " kg", good = 1, Modifier.weight(1f))
             }
         }
@@ -278,4 +282,4 @@ private fun lean(m: MeasurementEntity): Double? {
 }
 
 private fun day(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("MMM d"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern(if (com.squeeze.app.i18n.Translator.arabic) "d MMM" else "MMM d", com.squeeze.app.i18n.Translator.formatLocale()))

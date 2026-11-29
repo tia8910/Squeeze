@@ -801,7 +801,6 @@ fun PhysiqueCard(
                     }
                     Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(advice.group.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                        Text(report.weaknessEvidence[advice.group] ?: advice.why, style = MaterialTheme.typography.bodySmall, color = muted)
                         Text(advice.how, style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -820,7 +819,6 @@ fun PhysiqueCard(
                     }
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(group.label, style = MaterialTheme.typography.titleSmall)
-                        report.strengthEvidence[group]?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
                     }
                 }
             }
@@ -834,16 +832,9 @@ fun PhysiqueCard(
                         (if (finding.kind == com.squeeze.core.bodycomp.FindingKind.STRENGTH) "✓ " else "! ") + finding.title,
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    Text(finding.detail, style = MaterialTheme.typography.bodySmall, color = muted)
                 }
             }
         }
 
-        Text(
-            "Read on your phone from one front photo, a coach's first look, not a " +
-                "measurement. Flexing or harsh light change it, and it cannot see your back.",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-        )
     }
 }

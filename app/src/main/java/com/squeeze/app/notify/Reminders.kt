@@ -24,11 +24,11 @@ import java.time.temporal.TemporalAdjusters
 
 /** The kinds of notification the user can switch on and off one by one. */
 enum class ReminderKind(val title: String, val detail: String, val channel: String, val channelName: String) {
-    TRAINING("Training reminder", "A daily nudge to train, plus a scan check-in on Sundays.", "reminders", "Training reminders"),
-    MEALS("Meal reminders", "Lunch and dinner from your Fuel plan, once you have built one.", "meals", "Meal reminders"),
-    PROGRESS("Progress", "Monday recap, goal countdown and new personal records.", "progress", "Progress and records"),
-    COMEBACK("Comeback", "A nudge after 3 and 7 days away, then nothing more.", "comeback", "Comeback reminders"),
-    COACH("Coach", "Morning routine at 7:30 until it is done, and a physique check on Saturdays.", "coach", "Coach reminders"),
+    TRAINING("Training reminder", "Daily training, and a scan every Sunday.", "reminders", "Training reminders"),
+    MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals", "Meal reminders"),
+    PROGRESS("Progress", "Monday recap, countdown and new records.", "progress", "Progress and records"),
+    COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback", "Comeback reminders"),
+    COACH("Coach", "Morning routine at 7:30, physique check on Saturdays.", "coach", "Coach reminders"),
 }
 
 /**
@@ -90,19 +90,19 @@ object Reminders {
 
     /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
-        Triple("Time to train", "Your plan for today is ready. Show up and it adds up.", null),
-        Triple("Your coach is ready", "Prop your phone up and let the form coach count your reps and call your form.", "form"),
+        Triple("Time to train", "Today's plan is ready.", null),
+        Triple("Your coach is ready", "Prop your phone up. Your coach counts every rep.", "form"),
         Triple("Keep the streak going", "One good session today beats a perfect one next week.", null),
-        Triple("Small wins count", "Even 20 minutes moves you forward. Open today's workout.", null),
-        Triple("Every rep counts", "Train with the form coach today. It tells you when a rep is clean.", "form"),
+        Triple("Small wins count", "Twenty minutes still counts.", null),
+        Triple("Every rep counts", "Train with your coach today. Every rep, called.", "form"),
         Triple("Nobody does it for you", "You show up, you do the work. Today's session is waiting.", null),
         Triple("Your future self says thanks", "Today's session is the one that counts. Let's go.", null),
     )
 
     private val routine = listOf(
-        "Good morning" to "5 minutes to wake up your core. Your morning routine is ready.",
-        "Start with your core" to "Stomach vacuum, plank and stretches, talked through by your coach. 5 minutes.",
-        "Rise and move" to "Put the phone on the floor and follow the voice. 5 minutes.",
+        "Good morning" to "Five minutes to wake your core.",
+        "Start with your core" to "Vacuum, plank and stretches, coached. Five minutes.",
+        "Rise and move" to "Phone on the floor. Follow the voice. Five minutes.",
     )
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -307,15 +307,15 @@ object Reminders {
             }
 
             ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
-                post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Take your scan today and see what changed this week.")
+                post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.")
             }
 
             ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Lunch")) {
-                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Today's lunch from your Fuel plan is ready. Eat for your goal.")
+                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Lunch is planned. Eat for your goal.")
             }
 
             ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Dinner")) {
-                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Finish the day on plan. Your dinner is in Fuel.")
+                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Dinner is ready in Fuel.")
             }
 
             ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH)) {
@@ -341,7 +341,7 @@ object Reminders {
                     post(
                         context, ReminderKind.COACH, PHYSIQUE_ID,
                         "Physique check day",
-                        "Four poses, hands free. Same spot as last week so the photos compare fairly.",
+                        "Four poses, hands free. Same spot as last week.",
                         "physique",
                     )
                 }
@@ -365,8 +365,8 @@ object Reminders {
             val text = when {
                 days >= 4 -> "Last week: $days training days. Strong week. Keep it rolling."
                 days >= 2 -> "Last week: $days training days. Solid. One more this week makes it great."
-                days == 1 -> "Last week: 1 training day. Every week is a new start. Aim for 2 or more."
-                else -> "New week, fresh start. Your first session is waiting."
+                days == 1 -> "Last week: 1 session. Let's make it 2."
+                else -> "New week. First session is waiting."
             }
             return Triple(ReminderKind.PROGRESS, "Your week in review", text)
         }
@@ -387,8 +387,8 @@ object Reminders {
         val lastOpen = prefs(context).getLong(KEY_LAST_OPEN, Long.MIN_VALUE)
         if (enabled(context, ReminderKind.COMEBACK) && lastOpen != Long.MIN_VALUE) {
             when (today.toEpochDay() - lastOpen) {
-                3L -> return Triple(ReminderKind.COMEBACK, "We saved your spot", "3 days off is fine. A short session today gets you back on track.")
-                7L -> return Triple(ReminderKind.COMEBACK, "Ready when you are", "It has been a week. Start small: one session, 20 minutes.")
+                3L -> return Triple(ReminderKind.COMEBACK, "We saved your spot", "Three days off. One short session and you're back.")
+                7L -> return Triple(ReminderKind.COMEBACK, "Ready when you are", "A week away. Twenty minutes gets you back.")
             }
         }
         return null

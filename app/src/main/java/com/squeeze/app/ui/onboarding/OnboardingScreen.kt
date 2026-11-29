@@ -251,7 +251,7 @@ fun OnboardingScreen(
             }
 
             if (submitted && !complete && pager.currentPage == 1) {
-                NoticePill(text = "Fill in all three to continue", modifier = Modifier.padding(bottom = 10.dp))
+                NoticePill(text = "Fill in all three", modifier = Modifier.padding(bottom = 10.dp))
             }
 
             val last = pager.currentPage == STEPS.lastIndex
@@ -276,7 +276,7 @@ fun OnboardingScreen(
                     Spacer(Modifier.width(1.dp))
                 }
                 Text(
-                    "Change any of this later in Profile.",
+                    "You can change this any time.",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
                     modifier = Modifier.align(Alignment.CenterVertically),
@@ -289,9 +289,9 @@ fun OnboardingScreen(
 private class Step(val title: String, val subtitle: String)
 
 private val STEPS = listOf(
-    Step("Welcome to Squeeze", "Your private body coach. Here's exactly what happens to your data."),
-    Step("Your body", "Three details every measurement is worked out from."),
-    Step("Your goal", "It shapes your training, your food and your coaching."),
+    Step("Welcome to Squeeze", "Your photos stay on this phone. Always."),
+    Step("Your body", "Three details. That's all."),
+    Step("Your goal", "Everything is built around it."),
 )
 
 /** Step 1: the animated scan, and Google sign-in with restore. */
@@ -337,19 +337,33 @@ private fun PrivacyCard(modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrivacyPoint(Icons.Rounded.PhoneAndroid, "Photos are analysed on this phone", "The analysis runs on your phone. Your photos are never uploaded, not to us, not to Google.")
-            PrivacyPoint(Icons.Rounded.Lock, "Encrypted on your phone", "Everything is stored encrypted, and locked behind your fingerprint or face when your phone has one set up.")
-            PrivacyPoint(Icons.Rounded.CloudDone, "Backup only if you want it", "Sign in and your numbers back up to a hidden folder in your own Google Drive. Photos stay here.")
-            PrivacyPoint(Icons.Rounded.Block, "No ads, no tracking, no selling", "There are no analytics or ad networks in this app.")
+            PrivacyPoint(Icons.Rounded.PhoneAndroid, "Photos are analysed on this phone", "Your photos never leave this phone.")
+            PrivacyPoint(Icons.Rounded.Lock, "Encrypted on your phone", "Encrypted, and locked with your fingerprint.")
+            PrivacyPoint(Icons.Rounded.CloudDone, "Google Drive backup, if you want it", "Your numbers, in your own Drive. Photos stay here.", logo = com.squeeze.app.R.drawable.ic_google_drive)
+            PrivacyPoint(Icons.Rounded.Block, "No ads, no tracking, no selling", "No ads. No tracking. Ever.")
         }
     }
 }
 
 @Composable
-private fun PrivacyPoint(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
+private fun PrivacyPoint(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String,
+    @androidx.annotation.DrawableRes logo: Int? = null,
+) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     Row {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+        if (logo != null) {
+            // A service's own mark keeps its own colours.
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(logo),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).padding(top = 2.dp),
+            )
+        } else {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+        }
         Column(Modifier.padding(start = 10.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
@@ -390,8 +404,7 @@ private fun BodyStep(
         BrandCard(Modifier.fillMaxWidth().entrance(0)) {
             Text("Height", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "The scan has no depth sensor, so it uses your height to turn the " +
-                    "photo into centimetres. Every measurement scales with it, be exact.",
+                text = "Be exact. Everything is measured from it.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -409,13 +422,6 @@ private fun BodyStep(
         }
         BrandCard(Modifier.fillMaxWidth().entrance(1)) {
             Text("Year of birth", style = MaterialTheme.typography.titleSmall)
-            Text(
-                text = "The equations are age-dependent, body composition at the same " +
-                    "measurements means something different at 25 and at 55.",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-            )
             OutlinedTextField(
                 value = yearText,
                 onValueChange = onYear,
@@ -429,14 +435,6 @@ private fun BodyStep(
         }
         BrandCard(Modifier.fillMaxWidth().entrance(2)) {
             Text("Measured as", style = MaterialTheme.typography.titleSmall)
-            Text(
-                // Said explicitly, because the field is unavoidable and its purpose is
-                // narrow. It picks a formula; it is not a question about identity.
-                text = "Picks which validated body fat formula is used. Nothing else.",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Sex.entries.forEach { option ->
                     FilterChip(
@@ -448,7 +446,7 @@ private fun BodyStep(
             }
             if (sexMissing) {
                 Text(
-                    text = "Pick one to continue",
+                    text = "Choose one",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 8.dp),
@@ -492,9 +490,7 @@ private fun GoalPrompt(
     BrandCard(Modifier.fillMaxWidth().entrance(0)) {
         Text("Your goal, optional", style = MaterialTheme.typography.titleSmall)
         Text(
-            text = "A target with a date is what lets the app tell you whether what you are " +
-                "doing is working, rather than only showing you a number. Skip it if you do " +
-                "not know yet, you can set one any time in Profile.",
+            text = "Set a target and a date, or skip for now.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
@@ -567,8 +563,7 @@ private fun GoalPrompt(
                 }
             }
             Text(
-                text = "By ${deadline.dayOfMonth} ${deadline.month.name.lowercase()
-                    .replaceFirstChar { it.uppercase() }} ${deadline.year}.",
+                text = "By ${deadline.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()))}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(top = 8.dp),

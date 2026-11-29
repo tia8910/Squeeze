@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- Coach voice clips are recorded per language and may land in res/raw-ar before their
+         English twin. VoiceGuide checks which language a clip resolves to and never opens one
+         that is missing in the current language, so a one-sided clip cannot crash. -->
+    <issue id="MissingDefaultResource">
+        <ignore path="src/main/res/raw-ar/vo_*" />
+    </issue>
+</lint>

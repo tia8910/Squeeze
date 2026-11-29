@@ -76,7 +76,7 @@ fun SqueezeWordmark(
     ) {
         SqueezeMark(size = markSize)
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
             Text(
                 text = "squeeze",
                 fontSize = fontSize,
@@ -114,7 +114,7 @@ fun SqueezeLockup(
     ) {
         SqueezeMark(size = markSize)
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
             Text(
                 text = "squeeze",
                 style = MaterialTheme.typography.displayMedium,

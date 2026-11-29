@@ -560,7 +560,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var comparing by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val format = remember { DateTimeFormatter.ofPattern("d MMM") }
+    val format = remember { DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),

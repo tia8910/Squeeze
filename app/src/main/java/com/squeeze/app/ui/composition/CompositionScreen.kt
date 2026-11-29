@@ -126,8 +126,7 @@ fun CompositionScreen(
         if (!pro && latest != null) {
             com.squeeze.app.ui.pro.ProTeaserCard(
                 headline = "Turn your scan into a plan",
-                detail = "A training week and meals built around your body and goal, " +
-                    "with coaching set by set.",
+                detail = "Your week of training and meals, shaped around your body.",
                 onOpenPro = onOpenPro,
             )
         }
@@ -135,9 +134,9 @@ fun CompositionScreen(
         if (trialDaysLeft != null && trialDaysLeft <= 1) {
             InfoCard(
                 if (trialDaysLeft == 0) {
-                    "Your free trial ends today. Your plan continues automatically; you can cancel in Google Play."
+                    "Your free week ends today."
                 } else {
-                    "Your free trial ends tomorrow. Your plan continues automatically; you can cancel in Google Play."
+                    "Your free week ends tomorrow."
                 },
             )
         }
@@ -255,8 +254,7 @@ private fun FilteredTrend(
 
     if (factor == null) {
         InfoCard(
-            "Scan or weigh in once more and the trend appears here. One reading is a " +
-                "point, the direction only exists once there are two.",
+            "One more scan or weigh-in and your trend appears.",
         )
         return
     }
@@ -331,7 +329,7 @@ private fun HeroCard(
                 stroke = 10.dp,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
                         com.squeeze.app.ui.components.AnimatedNumber(
                             value = latest.level,
                             decimals = 1,
@@ -357,7 +355,7 @@ private fun HeroCard(
                 val chip = if (latest.isChangeSignificant) {
                     "%s%.2f pts / week".format(if (latest.weeklyChange < 0) "−" else "+", abs(latest.weeklyChange))
                 } else {
-                    "No confirmed change yet"
+                    "Holding steady"
                 }
                 Text(
                     chip,
@@ -373,9 +371,9 @@ private fun HeroCard(
         }
         Text(
             text = if (calibration.isActive) {
-                "Calibrated to your own scan results."
+                "Tuned to your body."
             } else {
-                "Uncalibrated, add a DEXA or BodPod result to anchor it to your body."
+                "Add a DEXA result to make it exact."
             },
             style = MaterialTheme.typography.bodySmall,
             color = muted,
@@ -393,7 +391,7 @@ private fun Greeting() {
         in 12..17 -> "Good afternoon"
         else -> "Good evening"
     }
-    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
+    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale()))
     Column(Modifier.padding(top = 6.dp).entrance(0)) {
         Text(
             date,
@@ -430,10 +428,10 @@ private fun HistorySection(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         SectionHeader(
-            eyebrow = "Every entry, oldest kept",
+            eyebrow = "Every scan, every weigh-in",
             title = "History",
             caption = if (measurements.size == 1) {
-                "One measurement so far. A trend needs three before it will say anything."
+                "Two more scans and your trend appears."
             } else {
                 "${measurements.size} measurements. Tap one to see what it was made of."
             },
@@ -470,7 +468,7 @@ private fun HistorySection(
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = com.squeeze.app.i18n.tr("Open this measurement"),
+                    contentDescription = com.squeeze.app.i18n.tr("Open"),
                     tint = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
                 )
             }
@@ -502,7 +500,7 @@ private fun HistorySection(
 }
 
 private fun formatDate(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()))
 
 private fun daysTracked(measurements: List<MeasurementEntity>): Long =
     (measurements.maxOf { it.epochDay } - measurements.minOf { it.epochDay }) + 1
@@ -527,8 +525,10 @@ private fun entryFigures(entry: MeasurementEntity): String? {
     val parts = buildList {
         entry.referenceBodyFatPercent?.let { add("DEXA %.1f%%".format(it)) }
         entry.weightKg?.let { add("%.1f kg".format(it)) }
-        entry.waistCm?.let { add("waist %.1f".format(it)) }
-        entry.neckCm?.let { add("neck %.1f".format(it)) }
+        if (!entry.source.startsWith("PHOTO")) {
+            entry.waistCm?.let { add("waist %.1f".format(it)) }
+            entry.neckCm?.let { add("neck %.1f".format(it)) }
+        }
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
@@ -586,6 +586,7 @@ private fun EmptyState(
             if (blocked) Row(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left,
             ) {
                 Text(
                     text = "--",
@@ -602,20 +603,15 @@ private fun EmptyState(
 
             Text(
                 text = when {
-                    !blocked -> "Take your first measurement and this becomes your number."
+                    !blocked -> "Your first scan sets your number."
                     !hasNeck && !hasWaist ->
-                        "Your entry is saved, but it has neither a neck nor a waist " +
-                            "measurement, and the equation needs both."
+                        "Saved. Add your waist and neck to see body fat."
                     !hasNeck ->
-                        "Your entry is saved and has a waist, but no neck. The equation " +
-                            "works on the gap between the two, so it cannot run without it. " +
-                            "A tape around the narrowest part of your neck is all it takes."
+                        "Saved. Add your neck to see body fat."
                     !hasWaist ->
-                        "Your entry is saved and has a neck, but no waist. The equation " +
-                            "works on the gap between the two, so it cannot run without it."
+                        "Saved. Add your waist to see body fat."
                     else ->
-                        "Your entry is saved, but the values it holds are outside the range " +
-                            "the equation is defined for. Open it from History to check them."
+                        "Saved. One value looks off, open it in History."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = subColour,
@@ -625,13 +621,13 @@ private fun EmptyState(
             Spacer(Modifier.height(14.dp))
 
             NoticePill(
-                text = if (blocked) "Missing a measurement" else "No measurements yet",
+                text = if (blocked) "One measurement short" else "Your first scan starts here",
             )
         }
 
         if (showScan) {
             PrimaryButton(
-                text = "Scan with camera or photos",
+                text = "Scan now",
                 onClick = onStartScan,
                 leading = {
                     Icon(Icons.Default.CameraAlt, contentDescription = null, Modifier.size(18.dp))
@@ -639,7 +635,7 @@ private fun EmptyState(
             )
         }
         androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth()) {
-            Text("Prefer a tape measure? Enter measurements instead")
+            Text("Prefer a tape? Enter it here")
         }
     }
 }
@@ -650,7 +646,7 @@ private fun RepeatabilityCard(score: RepeatabilityScore) {
 
     BrandCard(Modifier.fillMaxWidth()) {
         Text(
-            text = "Your measurement precision",
+            text = "Precision",
             style = MaterialTheme.typography.labelLarge,
             color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
         )
@@ -683,8 +679,7 @@ private fun RepeatabilityCard(score: RepeatabilityScore) {
             // Precision is the one error source the user directly controls, so coaching
             // protocol improves every future reading more than any algorithm change would.
             Text(
-                text = "Measure at the same time of day, before eating, with the tape at the " +
-                    "same tension. This is the fastest way to make your trend readable.",
+                text = "Same time, same tape, before breakfast.",
                 style = MaterialTheme.typography.bodySmall,
                 color = subColour,
                 modifier = Modifier.padding(top = 8.dp),

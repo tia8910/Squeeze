@@ -318,6 +318,71 @@
    "id": "num_20",
    "en": "Twenty.",
    "ar": "عشرين."
+  },
+  {
+   "id": "scan_intro_front",
+   "en": "Auto camera on. Prop your phone up at chest height, then step back so I can see you from head to feet.",
+   "ar": "الكاميرا الأوتوماتيك شغالة. سند موبايلك على مستوى صدرك، وارجع لورا لحد ما أشوفك من راسك لرجلك."
+  },
+  {
+   "id": "scan_intro_side",
+   "en": "Auto camera on. Turn side-on and step back so I can see you from head to feet.",
+   "ar": "الكاميرا الأوتوماتيك شغالة. لف بجنبك وارجع لورا لحد ما أشوفك من راسك لرجلك."
+  },
+  {
+   "id": "pos_upright",
+   "en": "Stand upright, facing the camera.",
+   "ar": "اقف مفرود، ووشك للكاميرا."
+  },
+  {
+   "id": "pos_back_full",
+   "en": "Step back. I need to see you from head to feet.",
+   "ar": "ارجع لورا. عايز أشوفك من راسك لرجلك."
+  },
+  {
+   "id": "pos_back_feet",
+   "en": "Step back a little, so your feet are in the picture.",
+   "ar": "ارجع لورا شوية، عشان رجليك تبان في الصورة."
+  },
+  {
+   "id": "pos_edge",
+   "en": "Step back a little. You are right at the edge.",
+   "ar": "ارجع لورا شوية. انت على الطرف خالص."
+  },
+  {
+   "id": "pos_closer",
+   "en": "Come one step closer.",
+   "ar": "قرّب خطوة."
+  },
+  {
+   "id": "pos_left",
+   "en": "Take a small step to your left.",
+   "ar": "خد خطوة صغيرة على شمالك."
+  },
+  {
+   "id": "pos_right",
+   "en": "Take a small step to your right.",
+   "ar": "خد خطوة صغيرة على يمينك."
+  },
+  {
+   "id": "pos_relax_arms",
+   "en": "Relax your arms and lower them. No flexing.",
+   "ar": "ريّح دراعاتك ونزّلهم. من غير ما تشد."
+  },
+  {
+   "id": "pos_arms_front",
+   "en": "Move your arms away from the front of your body.",
+   "ar": "بعّد دراعاتك من قدام جسمك."
+  },
+  {
+   "id": "pos_arms_out",
+   "en": "Lift your arms a hand's width away from your sides.",
+   "ar": "بعّد دراعاتك عن جنبك قد كف."
+  },
+  {
+   "id": "pos_level",
+   "en": "Stand straight, with your shoulders level.",
+   "ar": "اقف مستقيم، وكتافك مستوية."
   }
  ],
  "model": {
