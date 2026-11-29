@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-/** Only counts and a trend line: what the card is allowed to show. No photos, no weight. */
+/** Counts and a trend line. Never a weight; a photo only when the user adds one. */
 data class ShareStats(
     val weeks: Int,
     val bodyFatChange: Double?,
@@ -84,10 +84,26 @@ data class ShareStats(
 class ShareViewModel @Inject constructor(
     private val coach: CoachRepository,
     private val measurements: MeasurementDao,
+    private val photos: com.squeeze.app.data.photo.ScanPhotoStore,
 ) : ViewModel() {
 
     private val _stats = MutableStateFlow<ShareStats?>(null)
     val stats: StateFlow<ShareStats?> = _stats.asStateFlow()
+
+    /** The latest scan photo, decrypted only once the user chooses to put it on the card. */
+    private val _photo = MutableStateFlow<Bitmap?>(null)
+    val photo: StateFlow<Bitmap?> = _photo.asStateFlow()
+    private val _hasPhoto = MutableStateFlow(false)
+    val hasPhoto: StateFlow<Boolean> = _hasPhoto.asStateFlow()
+
+    fun loadPhoto() {
+        if (_photo.value != null) return
+        viewModelScope.launch {
+            val id = measurements.since(Long.MIN_VALUE).filter { it.photoId != null }.maxByOrNull { it.epochDay }?.photoId
+                ?: return@launch
+            _photo.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.load(id) }
+        }
+    }
 
     fun load() {
         viewModelScope.launch {
@@ -95,6 +111,7 @@ class ShareViewModel @Inject constructor(
             val readings = measurements.since(Long.MIN_VALUE).mapNotNull { m ->
                 (m.referenceBodyFatPercent ?: m.visualBodyFatPercent ?: m.shapeBodyFatPercent)?.let { m.epochDay to it }
             }
+            _hasPhoto.value = measurements.since(Long.MIN_VALUE).any { it.photoId != null }
             val firstDay = (inputs.scanDays + inputs.workoutDays).minOrNull()
             val today = java.time.LocalDate.now().toEpochDay()
             _stats.value = ShareStats(
@@ -120,8 +137,8 @@ private val Styles = listOf(
 /**
  * A branded progress image to post or send, drawn on the phone.
  *
- * It never includes a photo or a weight: only how long, how often, and optionally the body fat
- * change, which the user can switch off before sharing.
+ * It never includes a weight. The body fat change and the user's latest photo are each the
+ * user's choice: the photo is off until they turn it on, and is only decrypted then.
  */
 @Composable
 fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
@@ -130,8 +147,13 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var style by remember { mutableIntStateOf(0) }
     var showFat by remember { mutableStateOf(true) }
+    // Off until the user turns it on: a progress card is private by default.
+    var withPhoto by remember { mutableStateOf(false) }
+    val photo by viewModel.photo.collectAsStateWithLifecycle()
+    val hasPhoto by viewModel.hasPhoto.collectAsStateWithLifecycle()
     val s = stats ?: return
-    val card = remember(s, style, showFat) { renderCard(context, s, style, showFat && s.bodyFatChange != null) }
+    val shown = photo?.takeIf { withPhoto }
+    val card = remember(s, style, showFat, shown) { renderCard(context, s, style, showFat && s.bodyFatChange != null, shown) }
 
     Column(
         Modifier
@@ -181,10 +203,25 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             }
         }
 
+        if (hasPhoto) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Include my photo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Switch(checked = withPhoto, onCheckedChange = { withPhoto = it; if (it) viewModel.loadPhoto() })
+            }
+        }
+
         PrimaryButton(text = "Share", onClick = { share(context, card) })
         OutlinedButton(onClick = { save(context, card) }, modifier = Modifier.fillMaxWidth()) { Text("Save to Photos") }
         Text(
-            "Never shows your photos or weight.",
+            if (shown != null) "Your latest photo is on this card. Your weight never is." else "Your photo stays private unless you add it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -197,7 +234,7 @@ private const val CARD_W = 1080
 private const val CARD_H = 1350
 
 /** Draws the card at post size with plain Android drawing, so it is the same image everywhere. */
-private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat: Boolean): Bitmap {
+private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat: Boolean, photo: Bitmap? = null): Bitmap {
     val arabic = com.squeeze.app.i18n.Translator.arabic
     val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
@@ -251,6 +288,25 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
     c.drawText(big, start(pad, bigWidth), 440f, bp)
     c.drawText(unit, start(pad + bigWidth + 24f, up.measureText(unit)), 440f, up)
 
+    // With the user's photo, it takes the chart's place: cropped to fill, rounded like the tiles.
+    if (photo != null) {
+        val r = RectF(pad, 500f, CARD_W - pad, 860f)
+        val scale = maxOf(r.width() / photo.width, r.height() / photo.height)
+        val srcW = r.width() / scale
+        val srcH = r.height() / scale
+        val left = (photo.width - srcW) / 2f
+        // Keep the head and shoulders in the crop rather than the middle of the body.
+        val topSrc = ((photo.height - srcH) * 0.2f).coerceAtLeast(0f)
+        val src = android.graphics.Rect(left.toInt(), topSrc.toInt(), (left + srcW).toInt(), (topSrc + srcH).toInt())
+        c.save()
+        c.clipPath(Path().apply { addRoundRect(r, 36f, 36f, Path.Direction.CW) })
+        c.drawBitmap(photo, src, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        c.restore()
+        drawTiles(c, s, pad, arabic, ::text)
+        c.drawText("squeeze.fit", pad, 1240f, text(34f, false, 190))
+        return bmp
+    }
+
     // Trend line, or a gentle rising line before there is a trend to draw.
     val top = 520f
     val bottom = 800f
@@ -287,7 +343,13 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
     })
     c.drawCircle(points.last().first, points.last().second, 16f, text(1f, false))
 
-    // Three stat tiles.
+    drawTiles(c, s, pad, arabic, ::text)
+    c.drawText("squeeze.fit", pad, 1240f, text(34f, false, 190))
+    return bmp
+}
+
+/** Three stat tiles along the bottom of the card. */
+private fun drawTiles(c: Canvas, s: ShareStats, pad: Float, arabic: Boolean, text: (Float, Boolean, Int) -> Paint) {
     val tiles = listOf(
         "🔥 ${s.streakWeeks}" to com.squeeze.app.i18n.tr("week streak"),
         "${s.workouts}" to com.squeeze.app.i18n.tr("workouts"),
@@ -299,13 +361,11 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         val left = pad + i * (w + gap)
         val r = RectF(left, 900f, left + w, 1110f)
         c.drawRoundRect(r, 36f, 36f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF })
-        val vp = text(64f, true)
+        val vp = text(64f, true, 255)
         c.drawText(value, r.centerX() - vp.measureText(value) / 2, 1005f, vp)
         val lp = text(32f, false, 215)
         c.drawText(label, r.centerX() - lp.measureText(label) / 2, 1065f, lp)
     }
-    c.drawText("squeeze.fit", pad, 1240f, text(34f, false, 190))
-    return bmp
 }
 
 private fun cardFile(context: Context, bmp: Bitmap): File {

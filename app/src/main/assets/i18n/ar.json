@@ -2524,5 +2524,8 @@
  "Allow Google Drive to turn on backup.": "اسمح لـ Google Drive عشان تشغّل النسخ.",
  "Tap Reconnect to restore your backup.": "دوس إعادة الاتصال عشان النسخ يرجع.",
  "Google sign-in isn't available in this build.": "تسجيل الدخول بـ Google مش متاح في النسخة دي.",
- "Your numbers and logs are backed up. Photos stay here.": "أرقامك وسجلك بيتحفظوا. والصور بتفضل هنا."
+ "Your numbers and logs are backed up. Photos stay here.": "أرقامك وسجلك بيتحفظوا. والصور بتفضل هنا.",
+ "Include my photo": "ضيف صورتي",
+ "Your latest photo is on this card. Your weight never is.": "آخر صورة ليك على الكارت. ووزنك عمره ما بيظهر.",
+ "Your photo stays private unless you add it.": "صورتك بتفضل خاصة إلا لو ضفتها."
 }
