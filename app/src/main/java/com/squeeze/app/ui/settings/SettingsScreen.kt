@@ -155,7 +155,7 @@ fun SettingsScreen(
                 Text("📤", style = MaterialTheme.typography.titleMedium)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text("Share progress", style = MaterialTheme.typography.titleSmall)
-                    Text("A progress card. Never your photos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("A progress card, your way.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -359,7 +359,7 @@ private fun ReminderCard() {
             title = "Notifications",
             detail = when {
                 on && !allowed -> "Notifications are off. Tap to turn them on."
-                on -> "Choose below. Your body data never shows on the lock screen."
+                on -> "Choose what reaches you."
                 else -> "Training, meals, progress and gentle nudges."
             },
             checked = on && allowed,
