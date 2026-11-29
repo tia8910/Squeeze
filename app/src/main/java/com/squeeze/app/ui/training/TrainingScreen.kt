@@ -91,9 +91,8 @@ fun TrainingScreen(
     ) {
         if (state.profileMissing) {
             InfoCard(
-                title = "Set your profile first",
-                body = "Training volume is scaled by your training age and goal, both set in " +
-                    "Settings.",
+                title = "Complete your profile first",
+                body = "Volume is matched to your experience and goal.",
             )
             return@Column
         }
@@ -106,7 +105,7 @@ fun TrainingScreen(
             SectionHeader(
                 title = if (week == null) "Build your week" else "Edit your week",
                 eyebrow = "Train",
-                caption = "Pick your sports and days, the plan does the rest",
+                caption = "Choose your sport and days. Your coach does the rest.",
             )
             BrandCard(Modifier.fillMaxWidth()) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -159,14 +158,14 @@ fun TrainingScreen(
                 ActionTile(
                     icon = androidx.compose.material.icons.Icons.Rounded.TrendingUp,
                     title = "Your progress",
-                    detail = "Overload on every lift",
+                    detail = "Progression on every lift",
                     onClick = onProgress,
                     modifier = Modifier.weight(1f),
                 )
                 ActionTile(
                     icon = androidx.compose.material.icons.Icons.Rounded.CenterFocusWeak,
                     title = "Scan a machine",
-                    detail = "How to use it, sets & reps",
+                    detail = "Technique, sets and reps",
                     onClick = onScanMachine,
                     modifier = Modifier.weight(1f),
                 )
@@ -174,7 +173,7 @@ fun TrainingScreen(
             ActionTile(
                 icon = androidx.compose.material.icons.Icons.Rounded.Mic,
                 title = "Form coach",
-                detail = "Counts reps and coaches your form out loud",
+                detail = "Counts every rep and corrects your form",
                 onClick = onFormCoach,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -188,35 +187,35 @@ fun TrainingScreen(
                 )
                 ActionTile(
                     icon = androidx.compose.material.icons.Icons.Rounded.WbSunny,
-                    title = "Morning routine",
-                    detail = "5 minutes, voice led",
+                    title = "Morning activation",
+                    detail = "Five minutes, fully coached",
                     onClick = onMorningRoutine,
                     modifier = Modifier.weight(1f),
                 )
             }
             SecondaryButton(text = "Log any workout", onClick = onLog)
 
-            Expandable("How your week was built") {
+            Expandable("Your week, explained") {
                 week.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                 state.plannedKcalPerDay?.let {
                     Text("Burns about $it kcal a day on average, already in your nutrition plan.", style = MaterialTheme.typography.bodySmall)
                 }
-                androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open nutrition ›") }
+                androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel ›") }
             }
         }
 
         // The optional multi-week gym block, folded away: most people never need it, and
         // the week above already covers the gym days.
         if (week != null && !editing && Discipline.GYM in state.disciplines) {
-            Expandable("Advanced: 6-week gym progression block") {
+            Expandable("Advanced: 6-week progression block") {
                 Text(
-                    "Volume climbs week to week, then a deload, built from the same goal and weak points.",
+                    "Volume builds week by week, then a planned deload.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 androidx.compose.material3.OutlinedButton(onClick = viewModel::generate, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.mesocycle == null) "Generate gym block" else "Regenerate gym block")
+                    Text(if (state.mesocycle == null) "Build my block" else "Rebuild my block")
                 }
-                state.adjustmentRationale?.let { InfoCard(title = "Adjusted from your measurements", body = it) }
+                state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
                 if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
                 MesocycleView(state, viewModel)
             }
@@ -250,7 +249,7 @@ private fun MesocycleView(state: TrainingUiState, viewModel: TrainingViewModel) 
                         Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Text("How to run this", style = MaterialTheme.typography.titleSmall)
+                        Text("How to run it", style = MaterialTheme.typography.titleSmall)
                         mesocycle.notes.forEach {
                             Text("• $it", style = MaterialTheme.typography.bodySmall)
                         }
@@ -314,8 +313,7 @@ private fun WeekDetail(week: TrainingWeek) {
         if (week.isDeload) {
             InfoCard(
                 title = "Deload week",
-                body = "Volume drops to maintenance and effort backs off. This is scheduled, " +
-                    "not earned: waiting until you feel you need one costs two weeks of progress.",
+                body = "A planned lighter week. It protects your progress.",
             )
         }
 
@@ -387,7 +385,7 @@ private fun Goal.label(): String = when (this) {
     Goal.HYPERTROPHY -> "Muscle"
     Goal.STRENGTH -> "Strength"
     Goal.CUT -> "Cut"
-    Goal.RECOMP -> "Recomp"
+    Goal.RECOMP -> "Recomposition"
     Goal.MAKE_WEIGHT -> "Make weight"
 }
 
@@ -412,7 +410,7 @@ private fun WeakPointCard(weakPoints: List<WeakPoint>) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "Prioritised from your measurements",
+                text = "Prioritised for your body",
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
@@ -448,7 +446,7 @@ private fun WeakPointCard(weakPoints: List<WeakPoint>) {
 @Composable
 private fun SportsSection(state: TrainingUiState, viewModel: TrainingViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Your sports, pick one or combine several", style = MaterialTheme.typography.titleSmall)
+        Text("Your sports. Choose one or combine.", style = MaterialTheme.typography.titleSmall)
         Discipline.entries.chunked(4).forEach { row ->
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -485,7 +483,7 @@ private fun TrainingTimeSection(state: TrainingUiState, viewModel: TrainingViewM
         }
         Text(
             state.trainingTime?.let { "${it.window}, your pre- and post-workout meals are timed around it." }
-                ?: "Your meals and daily tips are timed around it.",
+                ?: "Your meals and coaching are timed around it.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -543,7 +541,7 @@ private fun TodayCard(day: PlannedDay, onStart: (PlannedSession) -> Unit) {
         if (day.rest) {
             Text("TODAY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text("Rest day", style = MaterialTheme.typography.headlineSmall)
-            Text("Recovery is where training turns into results. Walk, stretch, sleep well.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text("Recovery builds the results. Walk, stretch, sleep well.", style = MaterialTheme.typography.bodySmall, color = muted)
             return@BrandCard
         }
         day.sessions.forEachIndexed { s, session ->
@@ -692,7 +690,7 @@ private fun PlannedSessionView(session: PlannedSession, onLog: (PlannedSession) 
             session.items.forEach { item ->
                 Column(Modifier.padding(start = 8.dp)) {
                     Text(
-                        item.name + if (item.weakPoint) "  ★ weak point" else "",
+                        item.name + if (item.weakPoint) "  ★ priority" else "",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(item.detail, style = MaterialTheme.typography.bodySmall)
@@ -709,7 +707,7 @@ private fun VolumeCard(rows: List<VolumeRow>) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("This week's sets", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Logged since Monday against your plan. ★ marks your scan's weak points.",
+                "This week against your plan. ★ marks your priorities.",
                 style = MaterialTheme.typography.bodySmall,
             )
             rows.forEach { row ->

@@ -60,13 +60,13 @@ object Achievements {
 
         return listOf(
             count("first_scan", "First scan", "Your starting point is set.", "📸", scans, 1),
-            count("scans_5", "5 scans", "A real trend needs repeat readings.", "📈", scans, 5),
+            count("scans_5", "5 scans", "Your trend is taking shape.", "📈", scans, 5),
             count("scans_10", "10 scans", "Ten check ins on the record.", "🏅", scans, 10),
             count("side_photo", "Side photo pro", "Added a side photo for the sharpest read.", "⭐", input.sideScanDays.sorted(), 1),
-            count("first_workout", "First workout", "The first session is the hardest.", "💪", workouts, 1),
+            count("first_workout", "First workout", "The first session is done.", "💪", workouts, 1),
             count("workouts_10", "10 workouts", "Ten sessions done.", "🏋️", workouts, 10),
             count("workouts_25", "25 workouts", "Twenty five sessions done.", "🔥", workouts, 25),
-            count("workouts_50", "50 workouts", "Fifty sessions. This is a habit now.", "🚀", workouts, 50),
+            count("workouts_50", "50 workouts", "Fifty sessions. This is who you are now.", "🚀", workouts, 50),
             count("first_record", "New personal record", "Beat your best on a lift.", "🥇", input.recordDays.sorted(), 1),
             streak("streak_4", "4 week streak", "Trained every week for a month.", "🗓️", weeks, 4),
             streak("streak_12", "12 week streak", "Trained every week for three months.", "👑", weeks, 12),

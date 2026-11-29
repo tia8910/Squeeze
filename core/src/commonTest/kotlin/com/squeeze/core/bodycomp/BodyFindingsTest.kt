@@ -53,7 +53,7 @@ class BodyFindingsTest {
         // that is the honest weak point, and it is the one thing on the screen that moves
         // slowly enough to be worth naming today.
         assertTrue(
-            findings.any { it.title == "Lean mass is the lever here" },
+            findings.any { it.title == "Build lean mass" },
             titles(findings).toString(),
         )
     }
@@ -73,7 +73,7 @@ class BodyFindingsTest {
             Sex.MALE,
         )
 
-        val waist = findings.single { it.title == "Waist is over half your height" }
+        val waist = findings.single { it.title == "Waist above half your height" }
         assertEquals(FindingKind.WEAKNESS, waist.kind)
         assertTrue(waist.detail.contains("0.57"), waist.detail)
     }
@@ -119,7 +119,7 @@ class BodyFindingsTest {
         // congratulate the user on it.
         val findings = BodyFindings.from(panel(bodyFatPercent = 4.0), Sex.MALE)
 
-        val fat = findings.single { it.title == "Below the fat your body needs" }
+        val fat = findings.single { it.title == "Below essential body fat" }
         assertEquals(FindingKind.WEAKNESS, fat.kind)
         assertFalse(
             findings.any { it.kind == FindingKind.STRENGTH && it.detail.contains("4.00") },
@@ -135,7 +135,7 @@ class BodyFindingsTest {
             Sex.MALE,
         )
 
-        val ffmi = findings.single { it.title == "This reading needs checking" }
+        val ffmi = findings.single { it.title == "Retake this reading" }
         assertEquals(FindingKind.WEAKNESS, ffmi.kind)
     }
 

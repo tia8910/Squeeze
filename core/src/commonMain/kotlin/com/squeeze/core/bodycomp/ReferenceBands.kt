@@ -131,7 +131,7 @@ object ReferenceBands {
 
             else -> ReferenceBand(
                 BandPosition.HIGH,
-                "Exceptional, check your inputs",
+                "Exceptional. Check your inputs.",
                 "Above the level usually considered attainable drug-free. Before celebrating, " +
                     "check your weight and body fat: this figure is derived from both, and an " +
                     "underestimated body fat inflates it directly.",
@@ -210,7 +210,7 @@ object ReferenceBands {
 
         value < 30.0 -> ReferenceBand(
             BandPosition.HIGH,
-            "Overweight by BMI",
+            "Above range by BMI",
             "BMI cannot separate muscle from fat, so a lean, muscular person lands here " +
                 "routinely. Read your body fat and waist-to-height before drawing anything " +
                 "from this.",

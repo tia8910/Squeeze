@@ -145,7 +145,7 @@ private fun ExerciseCard(exercise: ExerciseEntry, state: WorkoutLogUiState, view
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                exercise.name + if (exercise.weakPoint) "  ★ weak point" else "",
+                exercise.name + if (exercise.weakPoint) "  ★ priority" else "",
                 style = MaterialTheme.typography.titleSmall,
             )
             com.squeeze.app.ui.progress.SetLogger(

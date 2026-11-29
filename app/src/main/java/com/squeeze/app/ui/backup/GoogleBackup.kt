@@ -95,7 +95,7 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
     fun onConsent(data: android.content.Intent?) {
         val granted = backup.onConsentResult(data)
         if (granted == null) {
-            _ui.value = _ui.value.copy(busy = false, error = "Drive access wasn't granted, so nothing can be backed up.")
+            _ui.value = _ui.value.copy(busy = false, error = "Allow Google Drive to turn on backup.")
             return
         }
         viewModelScope.launch { proceed(granted) }
@@ -171,10 +171,10 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             }
             Text(
                 if (status.configured) {
-                    if (compact) "Already used Squeeze? Sign in to restore your backup. New here? Sign in and your data backs up to your own Google Drive automatically."
-                    else "Back up all your data to your own Google Drive automatically."
+                    if (compact) "Sign in to restore, or to back up automatically to your own Drive."
+                    else "Automatic backup to your own Google Drive."
                 } else {
-                    "Google sign-in isn't set up in this build yet."
+                    "Google sign-in isn't available in this build."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,7 +183,7 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             Text("Signed in as ${status.email}", style = MaterialTheme.typography.titleSmall)
             Text(
                 when {
-                    status.needsReconnect -> "Google Drive needs your permission again. Tap Reconnect and allow Google Drive."
+                    status.needsReconnect -> "Tap Reconnect to restore your backup."
                     status.lastBackupMs != null -> "Backs up automatically · last backup " +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(status.lastBackupMs!!))
                     else -> "Backs up automatically once you have data."
@@ -203,7 +203,7 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             }
         }
         Text(
-            "Photos never leave this phone, only your numbers, logs and settings are backed up.",
+            "Your numbers and logs are backed up. Photos stay here.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -144,8 +144,8 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             ) {
                 Text("Two scans needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (state.photoScans == 0) "Take your first scan. Next week, take another in the same spot and you can compare them here."
-                    else "You have one scan. Take another in a week, same spot and same light, to see the change.",
+                    if (state.photoScans == 0) "Take your first photo. Next week, one more, and compare here."
+                    else "One photo so far. Next week, same spot, same light.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = muted,
                 )
@@ -171,7 +171,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
                 .height(440.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(0xFF0B1B3F))
-                .semantics { contentDescription = com.squeeze.app.i18n.tr("Your scan photos, then and today. Drag the slider below to compare.") },
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Then and now. Drag to compare.") },
         ) {
             state.beforePhoto?.let {
                 Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

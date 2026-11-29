@@ -101,7 +101,7 @@ fun NutritionScreen(
                     caption = when {
                         plan.intendedKgPerWeek < -0.01 -> "Losing ${(-plan.intendedKgPerWeek).fixed(2)} kg a week"
                         plan.intendedKgPerWeek > 0.01 -> "Gaining ${plan.intendedKgPerWeek.fixed(2)} kg a week"
-                        else -> "Holding weight while composition shifts"
+                        else -> "Same weight, a leaner body"
                     },
                 )
                 nextStep?.let { com.squeeze.app.ui.components.NextStepBanner(it, onNextStep) }
@@ -136,12 +136,11 @@ private fun NeedsScan(onScan: () -> Unit) {
     SectionHeader(
         title = "Your nutrition plan",
         eyebrow = "Nutrition",
-        caption = "Built from your own body, it starts with one scan.",
+        caption = "Built from your body. It starts with one photo.",
     )
     BrandCard(Modifier.fillMaxWidth()) {
         Text(
-            "The scan asks your weight and reads your body fat from a photo. From those, your " +
-                "goal and your training, every number here is worked out for you.",
+            "One photo and your weight. Every number here is built from them.",
             style = MaterialTheme.typography.bodyMedium,
         )
     }
@@ -331,7 +330,7 @@ private fun EatenTodayCard(target: com.squeeze.core.nutrition.Macros, eaten: Lis
             }
         }
         Text(
-            "Tick each meal below once you have eaten it.",
+            "Tick each meal once eaten.",
             color = Color.White.copy(alpha = 0.8f),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(top = 10.dp),
@@ -417,7 +416,7 @@ private fun DetailsTab(
     onEditGoal: () -> Unit,
 ) {
     val plan = context.plan
-    SectionHeader(title = "Why these numbers", caption = "Each one traced back to your data")
+    SectionHeader(title = "The numbers behind your plan", caption = "Every number, from your data")
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             plan.reasoning.forEachIndexed { i, line ->
@@ -435,7 +434,7 @@ private fun DetailsTab(
         }
     }
 
-    SectionHeader(title = "Micronutrients", caption = "An average day of your meals against your targets")
+    SectionHeader(title = "Micronutrients", caption = "Your average day against your targets")
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             plan.micros.forEach { MicroRow(it) }
@@ -443,15 +442,13 @@ private fun DetailsTab(
         }
     }
 
-    SectionHeader(title = "Change the plan", caption = "It follows these, update them and it updates")
+    SectionHeader(title = "Change the plan", caption = "Update these and your plan follows")
     SecondaryButton(text = if (context.hasPhysique) "Scan check-in (weight + photo)" else "Body scan (weight + photo)", onClick = onScan)
     SecondaryButton(text = "Training · ${context.trainingDaysPerWeek} days a week", onClick = onOpenTraining)
     SecondaryButton(text = "Goal & deadline", onClick = onEditGoal)
 
     Text(
-        "General guidance for healthy adults, not medical advice. If you have a medical " +
-            "condition, are pregnant, or have a history of disordered eating, check with a " +
-            "doctor or dietitian before changing how you eat.",
+        "General guidance for healthy adults. If you have a medical condition or are pregnant, consult your doctor first.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -548,7 +545,7 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
         com.squeeze.app.ui.components.BrandRow(onClick = { editing = true }) {
             Column(Modifier.weight(1f)) {
                 Text("Built from your ${state.favourites.size} favourite foods", style = MaterialTheme.typography.titleSmall)
-                Text("Meals rotate through them across the week", style = MaterialTheme.typography.bodySmall)
+                Text("Your meals rotate through them", style = MaterialTheme.typography.bodySmall)
             }
             Text("Edit ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
@@ -556,7 +553,7 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
     }
     SectionHeader(
         title = "Your favourite foods",
-        caption = "Tick what you like to eat, your meals are built from them",
+        caption = "Choose what you love. Your meals are built from it.",
     )
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MonitorWeight
@@ -102,11 +104,14 @@ private enum class Destination(
     val route: String,
     val label: String,
     val icon: ImageVector,
+    /** False for a screen reached from Today rather than from the bar. */
+    val inBar: Boolean = true,
 ) {
-    COMPOSITION("composition", "Body", Icons.Default.MonitorWeight),
+    TODAY("today", "Today", Icons.Default.Home),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
-    NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
-    SETTINGS("settings", "Profile", Icons.Default.Person),
+    COMPOSITION("composition", "Progress", Icons.AutoMirrored.Filled.ShowChart),
+    SETTINGS("settings", "You", Icons.Default.Person),
+    NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant, inBar = false),
 }
 
 /**
@@ -236,8 +241,10 @@ fun SqueezeApp(
                         currentRoute == ROUTE_PRO -> Text("Squeeze Pro")
                         // The wordmark is the title on the home tab; a text label there
                         // would waste the one place the brand is always visible.
-                        activeTab == Destination.COMPOSITION ->
+                        activeTab == Destination.TODAY ->
                             SqueezeWordmark(markSize = 34.dp, fontSize = 18.sp)
+
+                        activeTab == Destination.COMPOSITION -> Text("Progress")
 
                         activeTab == Destination.TRAINING -> Text("Training")
                         activeTab == Destination.NUTRITION -> Text("Nutrition")
@@ -315,14 +322,14 @@ fun SqueezeApp(
         val celebrate: () -> Unit = {
             viewModel.refresh()
             navController.navigate(ROUTE_CELEBRATION) {
-                popUpTo(Destination.COMPOSITION.route)
+                popUpTo(Destination.TODAY.route)
             }
         }
 
         Box(Modifier.padding(padding)) {
             NavHost(
                 navController = navController,
-                startDestination = Destination.COMPOSITION.route,
+                startDestination = Destination.TODAY.route,
                 // Short fade with a slight rise: enough that a screen change registers,
                 // short enough that navigation never feels slower for it.
                 enterTransition = {
@@ -333,6 +340,27 @@ fun SqueezeApp(
                 popEnterTransition = { fadeIn(tween(220)) },
                 popExitTransition = { fadeOut(tween(120)) },
             ) {
+                composable(Destination.TODAY.route) {
+                    com.squeeze.app.ui.today.TodayScreen(
+                        summary = state.summary?.let { if (isPro) it else it.copy(tips = emptyList()) },
+                        bodyFatTrend = state.bodyFatTrend,
+                        lastPhotoEpochDay = state.measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay },
+                        pro = isPro,
+                        actions = com.squeeze.app.ui.today.TodayActions(
+                            onStep = { goToStep(it.id) },
+                            onTrain = { goToTab(Destination.TRAINING) },
+                            onFuel = { goToTab(Destination.NUTRITION) },
+                            onPhoto = { navController.navigate(ROUTE_SCAN) },
+                            onFormCoach = { navController.navigate(ROUTE_FORM) },
+                            onPhysique = { navController.navigate(ROUTE_PHYSIQUE) },
+                            onMorning = { navController.navigate(ROUTE_MORNING) },
+                            onMachine = { navController.navigate(ROUTE_MACHINE) },
+                            onCompare = { navController.navigate(ROUTE_COMPARE) },
+                            onAwards = { navController.navigate(ROUTE_ACHIEVEMENTS) },
+                        ),
+                    )
+                }
+
                 composable(Destination.COMPOSITION.route) {
                     CompositionScreen(
                         trend = state.bodyFatTrend,
@@ -394,7 +422,7 @@ fun SqueezeApp(
                         // Back to the dashboard, where the next step is waiting.
                         onDone = {
                             viewModel.refresh()
-                            navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
+                            navController.popBackStack(Destination.TODAY.route, inclusive = false)
                         },
                         onProgress = { navController.navigate(ROUTE_PROGRESS) },
                     )
@@ -427,8 +455,8 @@ fun SqueezeApp(
                 composable(ROUTE_MORNING) {
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
-                            "Morning routine",
-                            "Five moves in five minutes, talked through by voice, with the stomach vacuum at its centre.",
+                            "Morning activation",
+                            "Five moves in five minutes, fully coached by voice.",
                             openPro,
                         )
                         return@composable
@@ -567,19 +595,19 @@ fun SqueezeApp(
                         nextStep = nextStep,
                         onOpenPro = if (isPro) null else {
                             {
-                                navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
+                                navController.popBackStack(Destination.TODAY.route, inclusive = false)
                                 openPro()
                             }
                         },
                         onNextStep = {
                             nextStep?.let { step ->
-                                navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
+                                navController.popBackStack(Destination.TODAY.route, inclusive = false)
                                 goToStep(step.id)
                             }
                         },
                         onViewProgress = {
                             navController.popBackStack(
-                                route = Destination.COMPOSITION.route,
+                                route = Destination.TODAY.route,
                                 inclusive = false,
                             )
                         },
@@ -629,7 +657,7 @@ private fun BrandNavBar(active: Destination?, onScan: () -> Unit, onSelect: (Des
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Scan sits in the middle, filled: the one action the whole app starts from.
-            val tabs = Destination.entries
+            val tabs = Destination.entries.filter { it.inBar }
             tabs.forEachIndexed { index, destination ->
                 if (index == tabs.size / 2) ScanButton(onScan)
                 val selected = destination == active

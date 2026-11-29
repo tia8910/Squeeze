@@ -184,7 +184,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
         PrimaryButton(text = "Share", onClick = { share(context, card) })
         OutlinedButton(onClick = { save(context, card) }, modifier = Modifier.fillMaxWidth()) { Text("Save to Photos") }
         Text(
-            "Never includes your photos or your weight.",
+            "Never shows your photos or weight.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -323,7 +323,7 @@ private fun share(context: Context, bmp: Bitmap) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send, com.squeeze.app.i18n.tr("Share progress")))
-    }.onFailure { Toast.makeText(context, com.squeeze.app.i18n.tr("Could not share the card."), Toast.LENGTH_SHORT).show() }
+    }.onFailure { Toast.makeText(context, com.squeeze.app.i18n.tr("Couldn't share the card."), Toast.LENGTH_SHORT).show() }
 }
 
 /** Saves to Pictures/Squeeze. Needs no permission on Android 10 and later. */
