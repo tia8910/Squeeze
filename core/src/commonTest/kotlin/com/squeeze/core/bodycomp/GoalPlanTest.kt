@@ -118,7 +118,7 @@ class GoalPlanTest {
 
         assertNotNull(progress)
         assertEquals(GoalVerdict.TOO_EARLY, progress.verdict)
-        assertTrue(progress.actions.any { it.contains("Measure") })
+        assertTrue(progress.actions.any { it.contains("check-ins") })
     }
 
     @Test
