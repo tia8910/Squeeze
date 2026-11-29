@@ -109,9 +109,10 @@ private enum class Destination(
 ) {
     TODAY("today", "Today", Icons.Default.Home),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
-    COMPOSITION("composition", "Progress", Icons.AutoMirrored.Filled.ShowChart),
+    NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
     SETTINGS("settings", "You", Icons.Default.Person),
-    NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant, inBar = false),
+    // Reached from Today's body fat and from You, so Fuel can have the fourth place in the bar.
+    COMPOSITION("composition", "Progress", Icons.AutoMirrored.Filled.ShowChart, inBar = false),
 }
 
 /**
@@ -354,6 +355,7 @@ fun SqueezeApp(
                             onMachine = { navController.navigate(ROUTE_MACHINE) },
                             onCompare = { navController.navigate(ROUTE_COMPARE) },
                             onAwards = { navController.navigate(ROUTE_ACHIEVEMENTS) },
+                            onProgress = { goToTab(Destination.COMPOSITION) },
                         ),
                     )
                 }
@@ -563,6 +565,7 @@ fun SqueezeApp(
                         onOpenAchievements = { navController.navigate(ROUTE_ACHIEVEMENTS) },
                         onOpenCompare = { navController.navigate(ROUTE_COMPARE) },
                         onOpenShare = { navController.navigate(ROUTE_SHARE) },
+                        onOpenProgress = { goToTab(Destination.COMPOSITION) },
                         stats = buildList {
                             state.summary?.let { add("${it.sessionsDone}" to "sessions this week") }
                             add("${state.measurements.size}" to "check-ins")

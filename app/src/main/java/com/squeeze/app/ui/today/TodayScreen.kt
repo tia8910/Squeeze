@@ -64,6 +64,7 @@ class TodayActions(
     val onMachine: () -> Unit,
     val onCompare: () -> Unit,
     val onAwards: () -> Unit,
+    val onProgress: () -> Unit,
 )
 
 /**
@@ -118,7 +119,7 @@ fun TodayScreen(
         val latest = bodyFatTrend.lastOrNull()?.level
         val previous = bodyFatTrend.dropLast(1).lastOrNull()?.level
         Row(Modifier.padding(top = 10.dp).entrance(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("Body fat", latest?.let { "%.1f".format(it) } ?: "--", "%", delta = if (latest != null && previous != null) latest - previous else null, Modifier.weight(1f))
+            Stat("Body fat", latest?.let { "%.1f".format(it) } ?: "--", "%", delta = if (latest != null && previous != null) latest - previous else null, Modifier.weight(1f), onClick = actions.onProgress)
             Stat("Protein", summary?.fuel?.proteinG?.toString() ?: "--", "g", null, Modifier.weight(1f), onClick = actions.onFuel)
             Stat("Calories", summary?.fuel?.calories?.let { "%,d".format(it) } ?: "--", "", null, Modifier.weight(1f), onClick = actions.onFuel)
         }
@@ -170,8 +171,12 @@ fun TodayScreen(
         SectionTitle("Your day")
         Column(Modifier.padding(top = 4.dp)) {
             DayItem("🌅", "Morning activation", "Five minutes", "Start", actions.onMorning)
-            summary?.todaysTraining?.let { DayItem("🏋️", it, "Coach on", "Start", actions.onTrain, highlight = true) }
-                ?: DayItem("🧘", "Rest day", "Recover well", null, null)
+            // A rest day is a rest day, with nothing to start, whatever the plan calls it.
+            if (summary?.trainingToday == true && summary.todaysTraining != null) {
+                DayItem("🏋️", summary.todaysTraining, "Coach on", "Start", actions.onTrain, highlight = true)
+            } else {
+                DayItem("🧘", "Rest day", "Recover well", null, null)
+            }
             summary?.fuelToday?.let { DayItem("🍽️", "Meals", it, "Log", actions.onFuel) }
             WaterItem()
         }
