@@ -179,7 +179,49 @@ class CoachRepository @Inject constructor(
         profileDao.upsert(existing.copy(disciplines = chosen.joinToString(",") { it.name }))
     }
 
-    suspend fun favouriteFoods(): Set<String> = profileDao.get()?.favouriteFoods
+    /**
+     * The foods the user added themselves, loaded into the planner's library so a favourite
+     * that is not built in still makes it into the meals. Kept on the phone, one per line.
+     */
+    fun customFoods(): List<com.squeeze.core.nutrition.Food> {
+        val raw = context.getSharedPreferences(FOODS_PREFS, android.content.Context.MODE_PRIVATE)
+            .getString(KEY_CUSTOM_FOODS, null).orEmpty()
+        val foods = raw.lines().mapNotNull { line ->
+            val f = line.split('\t')
+            if (f.size != 5) return@mapNotNull null
+            val group = runCatching { com.squeeze.core.nutrition.FoodGroup.valueOf(f[1]) }.getOrNull() ?: return@mapNotNull null
+            com.squeeze.core.nutrition.FoodFinder.fromLabel(
+                f[0], group, f[2].toDoubleOrNull() ?: return@mapNotNull null,
+                f[3].toDoubleOrNull() ?: return@mapNotNull null, f[4].toDoubleOrNull() ?: return@mapNotNull null,
+            )
+        }
+        FoodLibrary.custom = foods
+        return foods
+    }
+
+    /** Adds the user's own food, ticks it as a favourite, and saves both. */
+    suspend fun addCustomFood(food: com.squeeze.core.nutrition.Food) {
+        val clean = food.name.replace('\t', ' ').replace('\n', ' ').trim()
+        val kept = customFoods().filter { it.name != clean } +
+            com.squeeze.core.nutrition.FoodFinder.build(clean, food.group, food.protein, food.carbs, food.fat)
+        context.getSharedPreferences(FOODS_PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putString(KEY_CUSTOM_FOODS, kept.joinToString("\n") { "${it.name}\t${it.group.name}\t${it.protein}\t${it.carbs}\t${it.fat}" })
+            .apply()
+        FoodLibrary.custom = kept
+        saveFavouriteFoods(favouriteFoods() + clean)
+    }
+
+    /** Removes one of the user's own foods, and its favourite tick. */
+    suspend fun removeCustomFood(name: String) {
+        val kept = customFoods().filter { it.name != name }
+        context.getSharedPreferences(FOODS_PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putString(KEY_CUSTOM_FOODS, kept.joinToString("\n") { "${it.name}\t${it.group.name}\t${it.protein}\t${it.carbs}\t${it.fat}" })
+            .apply()
+        FoodLibrary.custom = kept
+        saveFavouriteFoods(favouriteFoods() - name)
+    }
+
+    suspend fun favouriteFoods(): Set<String> = customFoods().let { profileDao.get()?.favouriteFoods }
         ?.split("|")
         ?.filter { FoodLibrary.byName(it) != null }
         ?.toSet()
@@ -540,6 +582,7 @@ class CoachRepository @Inject constructor(
      * logged weight — a plan built on an invented weight would be precise and wrong.
      */
     suspend fun nutritionPlan(): NutritionContext? {
+        customFoods()
         val stored = profileDao.get() ?: return null
         val profile = stored.toDomain()
         val today = LocalDate.now().toEpochDay()
@@ -622,6 +665,8 @@ class CoachRepository @Inject constructor(
     }
 
     private companion object {
+        const val FOODS_PREFS = "squeeze_foods"
+        const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
 
         const val HIDDEN = "hidden"

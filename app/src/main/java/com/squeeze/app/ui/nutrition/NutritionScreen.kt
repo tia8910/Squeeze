@@ -33,6 +33,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import com.squeeze.core.text.latinDigits
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -398,7 +399,12 @@ private fun MealTimeline(
                         )
                     }
                     Text(
-                        meal.items.joinToString(" · ") { "${it.food} ${it.grams} g".replace(" (not counted)", "") },
+                        // Each name translated on its own: a joined line has no key of its own, so
+                        // only the names that happened to match inside it came out in Arabic.
+                        meal.items.joinToString(" · ") { item ->
+                            val name = if (item.food.startsWith("Vegetables")) com.squeeze.app.i18n.tr("Vegetables") else com.squeeze.app.i18n.tr(item.food)
+                            "\u2068$name ${item.grams} ${com.squeeze.app.i18n.tr("g")}\u2069"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -549,6 +555,7 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
             }
             Text("Edit ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
+        AddFoodCard(state, viewModel)
         return
     }
     SectionHeader(
@@ -558,7 +565,7 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FoodGroup.entries.forEach { group ->
-                val foods = FoodLibrary.ALL.filter { it.group == group }
+                val foods = FoodLibrary.everything.filter { it.group == group }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(group.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     androidx.compose.material3.TextButton(onClick = { viewModel.toggleGroup(foods.map { it.name }) }) {
@@ -586,7 +593,155 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
             onClick = { viewModel.buildMeals(); editing = false },
         )
     }
+    AddFoodCard(state, viewModel)
 }
+
+/**
+ * A favourite the app does not list: typed in English or Arabic, found on the phone, and
+ * built straight into the meals. What the finder does not know is added from its label.
+ */
+@Composable
+private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    BrandCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Add your own food", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Type it in English or Arabic. It goes straight into your meals.", style = MaterialTheme.typography.bodySmall, color = muted)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("e.g. Taameya, mango, halloumi") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.findFood(query) }),
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.Button(
+                    onClick = { viewModel.findFood(query) },
+                    enabled = query.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
+                ) { Text("Find") }
+            }
+
+            state.foodAdded?.let { added ->
+                Text("✓ $added is in your meals now.", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.theme.Brand.Success)
+            }
+
+            state.foodBuiltIn?.let { name ->
+                FoodResultRow(
+                    title = name,
+                    detail = "Already in the app",
+                    action = "Add",
+                    onClick = { viewModel.tickBuiltIn(name); query = "" },
+                )
+            }
+
+            state.foodMatches.forEach { match ->
+                val r = match.reference
+                FoodResultRow(
+                    title = r.name,
+                    detail = "Per 100 g: ${r.protein.fmt()} g protein · ${r.carbs.fmt()} g carbs · ${r.fat.fmt()} g fat",
+                    action = "Add",
+                    onClick = { viewModel.addMatch(r); query = "" },
+                )
+            }
+
+            if (state.foodNotFound) LabelForm(state.foodQuery) { name, group, p, c, f ->
+                val ok = viewModel.addFromLabel(name, group, p, c, f)
+                if (ok) query = ""
+                ok
+            }
+
+            if (state.customFoods.isNotEmpty()) {
+                Text("Your own foods", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.customFoods.forEach { name ->
+                        androidx.compose.material3.InputChip(
+                            selected = name in state.favourites,
+                            onClick = { viewModel.toggleFood(name) },
+                            label = { Text(name) },
+                            trailingIcon = {
+                                androidx.compose.material3.Text(
+                                    "✕",
+                                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { viewModel.removeCustomFood(name) }.padding(4.dp),
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoodResultRow(title: String, detail: String, action: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Button(onClick = onClick, shape = RoundedCornerShape(14.dp)) { Text(action) }
+    }
+}
+
+/** Not found: the name, its group, and the three numbers from the label, per 100 g. */
+@Composable
+private fun LabelForm(
+    typed: String,
+    onAdd: (String, FoodGroup, Double?, Double?, Double?) -> Boolean,
+) {
+    var name by rememberSaveable(typed) { mutableStateOf(typed) }
+    var group by rememberSaveable { mutableStateOf(FoodGroup.GRAINS) }
+    var protein by rememberSaveable { mutableStateOf("") }
+    var carbs by rememberSaveable { mutableStateOf("") }
+    var fat by rememberSaveable { mutableStateOf("") }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    fun num(s: String) = s.trim().replace(',', '.').latinDigits().toDoubleOrNull()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Not in the app yet. Add it from the label, per 100 g.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+        androidx.compose.material3.OutlinedTextField(
+            value = name, onValueChange = { name = it }, label = { Text("Name") },
+            singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+        )
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FoodGroup.entries.forEach { g ->
+                FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g.label) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                Triple("Protein (g)", protein, { v: String -> protein = v }),
+                Triple("Carbs (g)", carbs, { v: String -> carbs = v }),
+                Triple("Fat (g)", fat, { v: String -> fat = v }),
+            ).forEach { (label, value, set) ->
+                androidx.compose.material3.OutlinedTextField(
+                    value = value,
+                    onValueChange = { set(it.take(5)) },
+                    label = { Text(label) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        if (invalid) Text("Check the numbers: per 100 g they add up to 100 at most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        PrimaryButton(text = "Add to my meals", onClick = { invalid = !onAdd(name, group, num(protein), num(carbs), num(fat)) })
+    }
+}
+
+private fun Double.fmt(): String = if (this == kotlin.math.floor(this)) toInt().toString() else "%.1f".format(this)
 
 /** The seven days of meals. */
 @Composable

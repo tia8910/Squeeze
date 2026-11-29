@@ -174,7 +174,17 @@ object FoodLibrary {
             maxGrams = 60),
     )
 
-    fun byName(name: String): Food? = ALL.firstOrNull { it.name == name }
+    /**
+     * Foods the user added themselves, found by [FoodFinder] or typed from a label. Set by the
+     * app whenever they change; replaced whole, never mutated, so a reader mid-plan sees one
+     * list or the other.
+     */
+    var custom: List<Food> = emptyList()
+
+    /** The built-in foods and the user's own. */
+    val everything: List<Food> get() = ALL + custom.filter { c -> ALL.none { it.name == c.name } }
+
+    fun byName(name: String): Food? = everything.firstOrNull { it.name == name }
 
     /** Mixed vegetables — broccoli, spinach, peppers — counted for micronutrients only. */
     val VEGETABLES = m(
@@ -287,7 +297,7 @@ object MealBuilder {
     }
 
     private fun pick(slot: MealSlot, role: FoodRole, favourites: Set<String>, rotation: Int): Food? {
-        val liked = FoodLibrary.ALL.filter { it.name in favourites && it.role == role }
+        val liked = FoodLibrary.everything.filter { it.name in favourites && it.role == role }
         val pool = liked.filter { slot in it.slots }.ifEmpty { liked }
         if (pool.isNotEmpty()) return pool[rotation % pool.size]
         // The around-training meal takes no added fat, and that is a choice, not a gap.
