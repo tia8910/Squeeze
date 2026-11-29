@@ -331,7 +331,7 @@ private fun HeroCard(
                 stroke = 10.dp,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
                         com.squeeze.app.ui.components.AnimatedNumber(
                             value = latest.level,
                             decimals = 1,
@@ -393,7 +393,7 @@ private fun Greeting() {
         in 12..17 -> "Good afternoon"
         else -> "Good evening"
     }
-    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM"))
+    val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale()))
     Column(Modifier.padding(top = 6.dp).entrance(0)) {
         Text(
             date,
@@ -586,6 +586,7 @@ private fun EmptyState(
             if (blocked) Row(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left,
             ) {
                 Text(
                     text = "--",

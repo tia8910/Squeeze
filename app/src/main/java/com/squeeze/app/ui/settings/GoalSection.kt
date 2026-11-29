@@ -229,8 +229,7 @@ fun GoalSection(
         }
 
         Text(
-            text = "That is ${deadline.dayOfMonth} ${deadline.month.name.lowercase()
-                .replaceFirstChar { it.uppercase() }} ${deadline.year}.",
+            text = "That is ${deadline.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()))}.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.padding(top = 8.dp),

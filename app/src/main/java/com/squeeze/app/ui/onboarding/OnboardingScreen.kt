@@ -567,8 +567,7 @@ private fun GoalPrompt(
                 }
             }
             Text(
-                text = "By ${deadline.dayOfMonth} ${deadline.month.name.lowercase()
-                    .replaceFirstChar { it.uppercase() }} ${deadline.year}.",
+                text = "By ${deadline.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()))}.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(top = 8.dp),

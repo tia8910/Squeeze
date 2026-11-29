@@ -117,7 +117,7 @@ fun CelebrationScreen(
             Text(
                 text = (if (entries <= 1) "Your starting point is set. " else "Another check in on the record. ") +
                     "Next check in on " +
-                    next.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM")) + ".",
+                    next.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale())) + ".",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (LocalIsDarkTheme.current) Brand.DarkSub else Brand.Sub,
                 textAlign = TextAlign.Center,

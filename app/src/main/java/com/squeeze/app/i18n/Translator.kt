@@ -83,6 +83,13 @@ object Translator {
         Locale.setDefault(Locale.Category.FORMAT, format)
     }
 
+    /**
+     * The locale to format dates with: Arabic month and day names with Western digits in Arabic,
+     * English otherwise. Passed explicitly, because Android resets the default locale whenever
+     * a screen is created, which would put English dates on an Arabic screen.
+     */
+    fun formatLocale(): Locale = if (arabic) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.ENGLISH
+
     /** The locale for resources that come in an Arabic version, like the coach's voice clips. */
     fun resourceLocale(): Locale = if (arabic) Locale("ar") else Locale.ENGLISH
 
