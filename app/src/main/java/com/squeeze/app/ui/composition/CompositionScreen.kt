@@ -527,8 +527,10 @@ private fun entryFigures(entry: MeasurementEntity): String? {
     val parts = buildList {
         entry.referenceBodyFatPercent?.let { add("DEXA %.1f%%".format(it)) }
         entry.weightKg?.let { add("%.1f kg".format(it)) }
-        entry.waistCm?.let { add("waist %.1f".format(it)) }
-        entry.neckCm?.let { add("neck %.1f".format(it)) }
+        if (!entry.source.startsWith("PHOTO")) {
+            entry.waistCm?.let { add("waist %.1f".format(it)) }
+            entry.neckCm?.let { add("neck %.1f".format(it)) }
+        }
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

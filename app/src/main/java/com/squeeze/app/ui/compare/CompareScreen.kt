@@ -215,7 +215,11 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
         if (before != null && after != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Delta("Body fat", bodyFat(before), bodyFat(after), "%", good = -1, Modifier.weight(1f))
-                Delta("Waist", before.waistCm, after.waistCm, " cm", good = -1, Modifier.weight(1f))
+                // A photo's waist is an estimate, so the change is shown only between two tape
+                // measurements.
+                if (!before.source.startsWith("PHOTO") && !after.source.startsWith("PHOTO")) {
+                    Delta("Waist", before.waistCm, after.waistCm, " cm", good = -1, Modifier.weight(1f))
+                }
                 Delta("Lean mass", lean(before), lean(after), " kg", good = 1, Modifier.weight(1f))
             }
         }

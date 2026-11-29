@@ -204,7 +204,10 @@ fun MeasurementDetailDialog(
                     ),
                 )
 
-                DetailGroup(
+                // Girths a photo estimated are not shown as figures: an arm resting against
+                // the body reads as waist, and a centimetre number looks more certain than it
+                // is. Only a tape's own numbers are printed.
+                if (!entry.source.startsWith("PHOTO")) DetailGroup(
                     title = "Circumferences",
                     rows = listOfNotNull(
                         entry.neckCm?.let { "Neck" to "%.1f cm".format(it) },

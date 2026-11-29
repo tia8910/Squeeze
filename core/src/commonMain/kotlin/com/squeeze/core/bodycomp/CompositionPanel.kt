@@ -77,13 +77,22 @@ data class CompositionPanel(
  */
 object CompositionAnalyser {
 
+    /**
+     * @param girthsFromPhoto true when the circumferences were estimated from a photograph.
+     *   Those are good enough to feed the body fat blend, which weighs them by their error,
+     *   but not to print as figures of their own: an arm resting against the body reads as
+     *   waist. So every figure built on a girth alone is left out, and no girth is asked for.
+     */
     fun analyse(
         profile: Profile,
         circumferences: Circumferences,
         bodyFatPercent: Double?,
         weightKg: Double?,
         currentYear: Int,
+        girthsFromPhoto: Boolean = false,
     ): CompositionPanel {
+        @Suppress("NAME_SHADOWING")
+        val circumferences = if (girthsFromPhoto) Circumferences() else circumferences
         val heightM = profile.heightCm / 100.0
         val age = profile.ageAt(currentYear)
 
@@ -286,6 +295,23 @@ object CompositionAnalyser {
                 detail = "The V-taper. Rises when you build your upper back and chest, and " +
                     "when you lose from the waist, so it moves for two different good reasons.",
             )
+        }
+
+        if (girthsFromPhoto) {
+            missing.removeAll { it.input == "Arm, thigh and calf measurements" || it.input == "A waist measurement" }
+            if (weightKg != null) {
+                val bmi = weightKg / (heightM * heightM)
+                shape += Metric(
+                    name = "BMI",
+                    value = bmi,
+                    unit = "",
+                    confidence = Confidence.DIRECT,
+                    detail = "Included for reference only. BMI cannot tell muscle from fat, " +
+                        "which is why a lean, muscular person is routinely classed overweight " +
+                        "by it. The figures above are better answers to the same question.",
+                    band = ReferenceBands.bmi(bmi),
+                )
+            }
         }
 
         // --- Energy ----------------------------------------------------------------------
