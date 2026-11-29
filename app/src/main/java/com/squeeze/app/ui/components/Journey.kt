@@ -111,7 +111,7 @@ fun JourneyCard(
             HeroButton(text = next.action, onClick = { onStep(next.id) })
         }
     } else {
-        NoticePill("You're all caught up today ✓")
+        NoticePill("All done today ✓")
     }
 
     // Today, as tiles: what to eat, how much protein, and what the AI says to focus on —
