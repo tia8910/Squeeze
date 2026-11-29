@@ -129,6 +129,8 @@ data class ScanUiState(
     val proportions: List<Proportion> = emptyList(),
     /** Alignment read from pose landmarks the scan produced anyway. */
     val posture: List<PostureFinding> = emptyList(),
+    /** The front photo the result was read from, for the hero; never leaves the phone. */
+    val resultPhoto: Bitmap? = null,
     /** Needed on the result screen to preview body fat as the user corrects a value. */
     val profile: Profile? = null,
     /**
@@ -798,10 +800,12 @@ class ScanViewModel @Inject constructor(
             ?.takeIf { isMale && reading != null && muscleRegions.isNotEmpty() }
             ?.let { bitmap ->
                 live?.let(::showScanner)
+                val perCrop = mutableMapOf<MuscleGroup, List<Double>>()
                 val scores = withContext(Dispatchers.Default) {
                     appearanceModel.readMuscles(
                         bitmap,
                         muscleRegions,
+                        perCrop = perCrop,
                         onGroup = { group ->
                             live = live?.copy(activeGroup = group)
                             live?.let(::showScanner)
@@ -833,6 +837,12 @@ class ScanViewModel @Inject constructor(
                     bodyFatPercent = bodyFat,
                     female = !isMale,
                     measuredFromPhoto = true,
+                    // Both upper arms in frame give two crops, the person's left first.
+                    symmetry = listOfNotNull(
+                        perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }?.let { (left, right) ->
+                            com.squeeze.core.scan.SymmetryAnalysis.pair(MuscleGroup.ARMS, left, right)
+                        },
+                    ),
                 )
             }
 
@@ -848,6 +858,7 @@ class ScanViewModel @Inject constructor(
         _state.value = _state.value.copy(
             step = ScanStep.RESULT,
             scanner = null,
+            resultPhoto = frontBitmap,
             physique = physique,
             withheld = girthCheck.withheld,
             photoIssues = girthCheck.issues,

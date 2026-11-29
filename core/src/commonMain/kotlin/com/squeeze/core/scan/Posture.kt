@@ -102,8 +102,14 @@ object PostureAnalysis {
                 interpretation = describeTilt(
                     tilt = shoulderTilt,
                     level = "Shoulders sit level.",
-                    tilted = "One shoulder sits higher. Common, and often just how you " +
-                        "stood, worth a look if it repeats across scans.",
+                    // Smaller y is higher in the photo; left and right are the person's own.
+                    tilted = if (geometry.shoulderLeft.y < geometry.shoulderRight.y) {
+                        "Your left shoulder sits higher. Often just how you stood; if it repeats, " +
+                            "add single arm rows and carries on the lower side."
+                    } else {
+                        "Your right shoulder sits higher. Often just how you stood; if it repeats, " +
+                            "add single arm rows and carries on the lower side."
+                    },
                 ),
                 notable = abs(shoulderTilt) >= NOTABLE_DEGREES,
             ),
@@ -119,8 +125,13 @@ object PostureAnalysis {
                 interpretation = describeTilt(
                     tilt = hipTilt,
                     level = "Hips sit level.",
-                    tilted = "One hip sits higher. Most often weight resting on one leg; " +
-                        "persistent tilt across scans is worth attention.",
+                    tilted = if (geometry.hipLeft.y < geometry.hipRight.y) {
+                        "Your left hip sits higher. Most often weight on one leg; if it repeats, " +
+                            "add single leg work like split squats."
+                    } else {
+                        "Your right hip sits higher. Most often weight on one leg; if it repeats, " +
+                            "add single leg work like split squats."
+                    },
                 ),
                 notable = abs(hipTilt) >= NOTABLE_DEGREES,
             ),

@@ -697,7 +697,7 @@ class BodyDetector @Inject constructor(
     }
 
     private companion object {
-        const val POSE_MODEL_ASSET = "pose_landmarker_lite.task"
+        const val POSE_MODEL_ASSET = "pose_landmarker_full.task"
         const val SEGMENTER_MODEL_ASSET = "selfie_segmenter.tflite"
         const val PART_SEGMENTER_MODEL_ASSET = "selfie_multiclass_256x256.tflite"
 

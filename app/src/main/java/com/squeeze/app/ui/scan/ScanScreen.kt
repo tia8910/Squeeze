@@ -1082,7 +1082,7 @@ private fun ResultStep(
                 estimate = h,
                 category = category,
                 source = if (state.abdominalBodyFatPercent != null) "Front and side photos" else "Front photo only",
-                photo = state.scanner?.photo,
+                photo = state.resultPhoto,
             )
         }
 
@@ -1106,7 +1106,7 @@ private fun ResultStep(
         if (tips.isNotEmpty()) TipLine(tips)
 
         // What the AI made of each muscle group, read against the user's goal.
-        state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique) }
+        state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique, posture = state.posture) }
 
         if (state.withheld.isNotEmpty()) NextPhotoTags(state.withheld.keys.toList())
 
