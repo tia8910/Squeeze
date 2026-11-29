@@ -152,6 +152,12 @@ fun ScanScreen(
             !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
     }
 
+    // Android's own question appears once when the scan opens, instead of a button to ask
+    // for it. Saying no leaves uploading a photo, which needs no camera.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
     // Coming back from the settings page with the camera allowed should just work.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     androidx.compose.runtime.DisposableEffect(lifecycle) {
@@ -165,9 +171,6 @@ fun ScanScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-
-    // Deliberately not requested on entry: uploading needs no camera, and a reflexive denial
-    // would block the capture path permanently.
 
     LaunchedEffect(state.saved) { if (state.saved) onFinished() }
 
@@ -780,10 +783,6 @@ private fun CaptureStep(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
-                Button(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = null, Modifier.size(18.dp))
-                    Text(if (cameraBlocked) "  Open settings" else "  Use the camera")
-                }
             }
 
             if (!hasCameraPermission) OutlinedButton(
@@ -856,7 +855,6 @@ private fun CameraPermissionRequired(onRequest: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onRequest) { Text("Allow camera") }
     }
 }
 
