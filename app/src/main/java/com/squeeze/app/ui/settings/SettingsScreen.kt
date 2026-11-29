@@ -83,6 +83,7 @@ fun SettingsScreen(
     onOpenAchievements: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
     onOpenShare: () -> Unit = {},
+    onOpenProgress: () -> Unit = {},
     /** Three numbers for the profile card, value to label. */
     stats: List<Pair<String, String>> = emptyList(),
 ) {
@@ -115,6 +116,8 @@ fun SettingsScreen(
 
         GroupLabel("YOUR PROGRESS")
         GroupCard {
+            NavRow("📈", Color(0xFF22C55E), "Progress", "Body trend and history", onOpenProgress)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             NavRow("🏅", Color(0xFFEAB308), "Awards", "Milestones, private to you", onOpenAchievements)
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             NavRow("⇆", Color(0xFF36A0FF), "Compare photos", "Then and now, side by side", onOpenCompare)

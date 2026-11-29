@@ -64,6 +64,7 @@ class TodayActions(
     val onMachine: () -> Unit,
     val onCompare: () -> Unit,
     val onAwards: () -> Unit,
+    val onProgress: () -> Unit,
 )
 
 /**
@@ -118,7 +119,7 @@ fun TodayScreen(
         val latest = bodyFatTrend.lastOrNull()?.level
         val previous = bodyFatTrend.dropLast(1).lastOrNull()?.level
         Row(Modifier.padding(top = 10.dp).entrance(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("Body fat", latest?.let { "%.1f".format(it) } ?: "--", "%", delta = if (latest != null && previous != null) latest - previous else null, Modifier.weight(1f))
+            Stat("Body fat", latest?.let { "%.1f".format(it) } ?: "--", "%", delta = if (latest != null && previous != null) latest - previous else null, Modifier.weight(1f), onClick = actions.onProgress)
             Stat("Protein", summary?.fuel?.proteinG?.toString() ?: "--", "g", null, Modifier.weight(1f), onClick = actions.onFuel)
             Stat("Calories", summary?.fuel?.calories?.let { "%,d".format(it) } ?: "--", "", null, Modifier.weight(1f), onClick = actions.onFuel)
         }
@@ -170,8 +171,12 @@ fun TodayScreen(
         SectionTitle("Your day")
         Column(Modifier.padding(top = 4.dp)) {
             DayItem("🌅", "Morning activation", "Five minutes", "Start", actions.onMorning)
-            summary?.todaysTraining?.let { DayItem("🏋️", it, "Coach on", "Start", actions.onTrain, highlight = true) }
-                ?: DayItem("🧘", "Rest day", "Recover well", null, null)
+            // A rest day is a rest day, with nothing to start, whatever the plan calls it.
+            if (summary?.trainingToday == true && summary.todaysTraining != null) {
+                DayItem("🏋️", summary.todaysTraining, "Coach on", "Start", actions.onTrain, highlight = true)
+            } else {
+                DayItem("🧘", "Rest day", "Recover well", null, null)
+            }
             summary?.fuelToday?.let { DayItem("🍽️", "Meals", it, "Log", actions.onFuel) }
             WaterItem()
         }
@@ -223,6 +228,9 @@ private fun SectionTitle(text: String) {
     )
 }
 
+/** Short Arabic day names, Monday to Sunday; single letters are ambiguous in Arabic. */
+private val AR_DAYS = listOf("اتنين", "تلات", "أربع", "خميس", "جمعة", "سبت", "حد")
+
 /** Monday to Sunday, today in white; the count of sessions this week beside it. */
 @Composable
 private fun WeekStrip(today: LocalDate, summary: DashboardSummary?, modifier: Modifier) {
@@ -235,7 +243,7 @@ private fun WeekStrip(today: LocalDate, summary: DashboardSummary?, modifier: Mo
                 val isToday = day == today
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Text(
-                        text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, Translator.formatLocale()),
+                        text = if (Translator.arabic) AR_DAYS[i] else day.dayOfWeek.getDisplayName(TextStyle.SHORT, java.util.Locale.ENGLISH),
                         style = MaterialTheme.typography.labelSmall,
                         color = if (isToday) MaterialTheme.colorScheme.onBackground else muted,
                     )
@@ -245,11 +253,7 @@ private fun WeekStrip(today: LocalDate, summary: DashboardSummary?, modifier: Mo
                             .size(32.dp)
                             .clip(CircleShape)
                             .background(
-                                when {
-                                    isToday -> MaterialTheme.colorScheme.primary
-                                    day.isBefore(today) -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                    else -> Color.Transparent
-                                },
+                                if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
                             )
                             .border(1.dp, if (isToday) Color.Transparent else muted.copy(alpha = 0.25f), CircleShape),
                         contentAlignment = Alignment.Center,
@@ -327,7 +331,7 @@ private fun Stat(label: String, value: String, unit: String, delta: Double?, mod
         Text(label, style = MaterialTheme.typography.labelSmall, color = muted)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Absolute.Left, modifier = Modifier.padding(top = 4.dp)) {
             androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            if (unit.isNotEmpty()) androidx.compose.material3.Text(unit, style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(bottom = 3.dp, start = 1.dp))
+            if (unit.isNotEmpty() && value != "--") Text(unit, style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(bottom = 3.dp, start = 1.dp))
         }
         delta?.let {
             val down = it < 0
