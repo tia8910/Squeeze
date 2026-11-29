@@ -249,11 +249,6 @@ private fun FindingGroup(heading: String, findings: List<BodyFinding>, accent: C
                         fontWeight = FontWeight.SemiBold,
                         color = if (dark) Brand.DarkInk else Brand.Navy,
                     )
-                    Text(
-                        text = finding.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (dark) Brand.DarkMuted else Brand.Muted,
-                    )
                 }
             }
         }

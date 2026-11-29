@@ -137,21 +137,6 @@ private fun MetricGroup(title: String, metrics: List<Metric>) {
                     ConfidenceTag(metric.confidence)
                 }
 
-                metric.band?.let { band ->
-                    Text(
-                        text = band.detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = muted,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
-                }
-
-                Text(
-                    text = metric.detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = muted,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             }
         }
     }

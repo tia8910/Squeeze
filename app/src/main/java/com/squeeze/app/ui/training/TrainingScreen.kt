@@ -689,7 +689,6 @@ private fun PlannedSessionView(session: PlannedSession, onLog: (PlannedSession) 
             androidx.compose.material3.TextButton(onClick = { open = !open }) { Text(if (open) "Hide" else "Details") }
         }
         if (open) {
-            Text(session.why, style = MaterialTheme.typography.bodySmall)
             session.items.forEach { item ->
                 Column(Modifier.padding(start = 8.dp)) {
                     Text(
