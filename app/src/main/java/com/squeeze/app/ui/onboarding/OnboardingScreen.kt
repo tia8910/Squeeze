@@ -339,17 +339,31 @@ private fun PrivacyCard(modifier: Modifier = Modifier) {
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             PrivacyPoint(Icons.Rounded.PhoneAndroid, "Photos are analysed on this phone", "Your photos never leave this phone.")
             PrivacyPoint(Icons.Rounded.Lock, "Encrypted on your phone", "Encrypted, and locked with your fingerprint.")
-            PrivacyPoint(Icons.Rounded.CloudDone, "Backup only if you want it", "Back up your numbers to your own Google Drive. Photos stay here.")
+            PrivacyPoint(Icons.Rounded.CloudDone, "Google Drive backup, if you want it", "Your numbers, in your own Drive. Photos stay here.", logo = com.squeeze.app.R.drawable.ic_google_drive)
             PrivacyPoint(Icons.Rounded.Block, "No ads, no tracking, no selling", "No ads. No tracking. Ever.")
         }
     }
 }
 
 @Composable
-private fun PrivacyPoint(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String) {
+private fun PrivacyPoint(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    detail: String,
+    @androidx.annotation.DrawableRes logo: Int? = null,
+) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     Row {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+        if (logo != null) {
+            // A service's own mark keeps its own colours.
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(logo),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp).padding(top = 2.dp),
+            )
+        } else {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp).padding(top = 2.dp))
+        }
         Column(Modifier.padding(start = 10.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)

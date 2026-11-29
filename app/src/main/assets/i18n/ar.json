@@ -286,7 +286,6 @@
  "Backs up automatically once you have data.": "هيتحفظ أوتوماتيك أول ما يبقى عندك بيانات.",
  "Backs up automatically · last backup ": "بيتحفظ أوتوماتيك · آخر نسخة ",
  "Backup failed: {0}": "النسخ الاحتياطي فشل: {0}",
- "Backup only if you want it": "النسخ الاحتياطي لو انت عايز بس",
  "Badges for showing up, private to you": "شارات على الالتزام، خاصة بيك",
  "Balanced": "متوازن",
  "Balanced for building size, keep progressing every group.": "متوازن لبناء الحجم، خلّي كل مجموعة تتقدم.",
@@ -2466,7 +2465,6 @@
  "Fill in all three": "كمّل التلاتة",
  "Everything is built around it.": "كل حاجة بتتبني عليه.",
  "Choose one": "اختار واحد",
- "Back up your numbers to your own Google Drive. Photos stay here.": "احفظ أرقامك على Google Drive بتاعك. الصور بتفضل هنا.",
  "Your photos never leave this phone.": "صورك مش بتسيب الموبايل ده.",
  "Be exact. Everything is measured from it.": "خلّيه بالظبط. كل حاجة بتتقاس منه.",
  "No ads. No tracking. Ever.": "مفيش إعلانات ولا تتبع. أبدا.",
@@ -2504,5 +2502,7 @@
  "Try a plainer background.": "جرّب خلفية أبسط.",
  "Try a plainer background and softer light.": "جرّب خلفية أبسط ونور أهدى.",
  "Pick the line that matches your midsection.": "اختار اللي شبه بطنك.",
- "Retake with your waist in frame.": "صوّر تاني ووسطك في الكادر."
+ "Retake with your waist in frame.": "صوّر تاني ووسطك في الكادر.",
+ "Google Drive backup, if you want it": "نسخة احتياطية على Google Drive، لو حابب",
+ "Your numbers, in your own Drive. Photos stay here.": "أرقامك على Drive بتاعك. الصور بتفضل هنا."
 }
