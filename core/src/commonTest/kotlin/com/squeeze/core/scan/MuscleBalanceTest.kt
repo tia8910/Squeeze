@@ -7,30 +7,30 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class SymmetryTest {
+class MuscleBalanceTest {
 
     @Test
     fun `a gap inside the read's noise is not named`() {
-        assertNull(SymmetryAnalysis.pair(MuscleGroup.ARMS, 0.60, 0.70))
+        assertNull(MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, 0.60, 0.70))
     }
 
     @Test
     fun `a clear gap names the weaker side and its points`() {
-        val finding = assertNotNull(SymmetryAnalysis.pair(MuscleGroup.ARMS, 0.45, 0.70))
-        assertEquals(Side.LEFT, finding.weaker)
+        val finding = assertNotNull(MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, 0.45, 0.70))
+        assertEquals(BodySide.LEFT, finding.weaker)
         assertEquals(25, finding.points)
         assertTrue(finding.text.startsWith("Your left arm"))
     }
 
     @Test
     fun `a missing side gives no finding`() {
-        assertNull(SymmetryAnalysis.pair(MuscleGroup.ARMS, null, 0.7))
-        assertNull(SymmetryAnalysis.pair(MuscleGroup.ARMS, 0.3, Double.NaN))
+        assertNull(MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, null, 0.7))
+        assertNull(MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, 0.3, Double.NaN))
     }
 
     @Test
     fun `symmetry for a hidden group is dropped from the report`() {
-        val finding = assertNotNull(SymmetryAnalysis.pair(MuscleGroup.ARMS, 0.3, 0.7))
+        val finding = assertNotNull(MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, 0.3, 0.7))
         val report = assertNotNull(
             PhysiqueAnalysis.report(
                 mapOf(MuscleGroup.CHEST to 0.5, MuscleGroup.ARMS to 0.5),

@@ -233,19 +233,19 @@ object MuscleScorer {
 }
 
 /** Which side of the body, as the person stands (their left, not the photo's). */
-enum class Side(val label: String) { LEFT("left"), RIGHT("right") }
+enum class BodySide(val label: String) { LEFT("left"), RIGHT("right") }
 
 /**
  * One side of a pair reading behind the other.
  *
  * @param gap the difference on the 0 to 1 scale
  */
-data class SymmetryFinding(val group: MuscleGroup, val weaker: Side, val gap: Double) {
+data class MuscleBalance(val group: MuscleGroup, val weaker: BodySide, val gap: Double) {
     /** Whole points behind, for the copy. */
     val points: Int get() = (gap * 100).toInt()
 
     val text: String
-        get() = if (weaker == Side.LEFT) {
+        get() = if (weaker == BodySide.LEFT) {
             "Your left arm reads $points points behind your right. Lead with it on single arm work."
         } else {
             "Your right arm reads $points points behind your left. Lead with it on single arm work."
@@ -258,16 +258,16 @@ data class SymmetryFinding(val group: MuscleGroup, val weaker: Side, val gap: Do
  * A gap is named only when it is larger than what two photos of the same arm differ by;
  * smaller ones are lighting and angle, and a lifter told to fix those chases nothing.
  */
-object SymmetryAnalysis {
+object MuscleBalanceAnalysis {
 
     /** Below this the two sides are within the read's own noise. */
     const val NOTABLE_GAP = 0.15
 
-    fun pair(group: MuscleGroup, left: Double?, right: Double?): SymmetryFinding? {
+    fun pair(group: MuscleGroup, left: Double?, right: Double?): MuscleBalance? {
         if (left == null || right == null || !left.isFinite() || !right.isFinite()) return null
         val gap = kotlin.math.abs(left - right)
         if (gap < NOTABLE_GAP) return null
-        return SymmetryFinding(group, if (left < right) Side.LEFT else Side.RIGHT, gap)
+        return MuscleBalance(group, if (left < right) BodySide.LEFT else BodySide.RIGHT, gap)
     }
 }
 
@@ -302,7 +302,7 @@ data class PhysiqueReport(
     /** What the measurements add to a weak point, when they agree with the AI. */
     val weaknessEvidence: Map<MuscleGroup, String> = emptyMap(),
     /** Left and right reading clearly apart. */
-    val symmetry: List<SymmetryFinding> = emptyList(),
+    val symmetry: List<MuscleBalance> = emptyList(),
 )
 
 /**
@@ -396,7 +396,7 @@ object PhysiqueAnalysis {
         female: Boolean = false,
         measuredFromPhoto: Boolean = false,
         readsBlended: Int = 1,
-        symmetry: List<SymmetryFinding> = emptyList(),
+        symmetry: List<MuscleBalance> = emptyList(),
     ): PhysiqueReport? {
         // Averaging n reads shrinks the noise by the square root of n, so a smaller gap is
         // already a real difference once several scans agree.

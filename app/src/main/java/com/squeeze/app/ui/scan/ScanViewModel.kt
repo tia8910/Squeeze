@@ -840,7 +840,7 @@ class ScanViewModel @Inject constructor(
                     // Both upper arms in frame give two crops, the person's left first.
                     symmetry = listOfNotNull(
                         perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }?.let { (left, right) ->
-                            com.squeeze.core.scan.SymmetryAnalysis.pair(MuscleGroup.ARMS, left, right)
+                            com.squeeze.core.scan.MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, left, right)
                         },
                     ),
                 )
