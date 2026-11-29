@@ -178,7 +178,7 @@ fun TrendChart(
 }
 
 private fun shortDate(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()))
 
 /**
  * Horizontal rules at the extremes and midpoint, with their values.

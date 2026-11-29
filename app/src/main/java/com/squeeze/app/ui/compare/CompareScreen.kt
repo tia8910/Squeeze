@@ -278,4 +278,4 @@ private fun lean(m: MeasurementEntity): Double? {
 }
 
 private fun day(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("MMM d"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern(if (com.squeeze.app.i18n.Translator.arabic) "d MMM" else "MMM d", com.squeeze.app.i18n.Translator.formatLocale()))

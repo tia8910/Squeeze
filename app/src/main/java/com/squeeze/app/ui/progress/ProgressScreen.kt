@@ -129,7 +129,7 @@ private fun ExerciseCard(p: ExerciseProgress) {
             if (open) {
                 p.sessions.asReversed().forEach { s ->
                     Text(
-                        LocalDate.ofEpochDay(s.epochDay).format(DateTimeFormatter.ofPattern("d MMM")) + " · " +
+                        LocalDate.ofEpochDay(s.epochDay).format(DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())) + " · " +
                             s.sets.joinToString(", ") { "${kg(it.weightKg)}×${it.reps}" } +
                             " · %,d kg".format(s.volume.roundToInt()),
                         style = MaterialTheme.typography.bodySmall,

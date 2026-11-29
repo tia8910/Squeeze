@@ -124,7 +124,7 @@ fun MeasurementDetailDialog(
                 }
                 Text(
                     text = LocalDate.ofEpochDay(entry.epochDay)
-                        .format(DateTimeFormatter.ofPattern("d MMMM yyyy")),
+                        .format(DateTimeFormatter.ofPattern("d MMMM yyyy", com.squeeze.app.i18n.Translator.formatLocale())),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.weight(1f),

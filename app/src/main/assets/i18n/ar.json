@@ -2504,5 +2504,7 @@
  "☀️ MORNING ROUTINE · {0} MIN": "☀️ روتين الصبح · {0} دقايق",
  "★ Your scan flagged this area as a weak point, one extra set is built in.": "★ السكان بتاعك علّم المنطقة دي كنقطة ضعف، فيه مجموعة زيادة محسوبة.",
  "🏆 New best": "🏆 رقم جديد",
- "🔥 Day {0}": "🔥 اليوم {0}"
+ "🔥 Day {0}": "🔥 اليوم {0}",
+ "kcal/day": "سعر/يوم",
+ "{0} → {1}": "{0} ← {1}"
 }

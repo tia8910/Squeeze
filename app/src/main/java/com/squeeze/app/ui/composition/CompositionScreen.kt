@@ -502,7 +502,7 @@ private fun HistorySection(
 }
 
 private fun formatDate(epochDay: Long): String =
-    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+    LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()))
 
 private fun daysTracked(measurements: List<MeasurementEntity>): Long =
     (measurements.maxOf { it.epochDay } - measurements.minOf { it.epochDay }) + 1

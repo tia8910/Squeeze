@@ -136,7 +136,10 @@ object Translator {
     fun tr(text: String): String {
         if (!arabic || text.isBlank()) return text
         cache.get(text)?.let { return it }
-        val result = translate(text, 0)
+        var result = translate(text, 0)
+        // A percentage reads "15.4%" in both languages: kept together, left to right, so the
+        // sign never jumps to the other side of the number in an Arabic line.
+        if (PERCENT.matches(result)) result = "\u2066" + result.replace(" %", "%") + "\u2069"
         cache.put(text, result)
         return result
     }
@@ -153,6 +156,17 @@ object Translator {
             if (inner != core) return text.substring(0, start) + inner + text.substring(start + core.length)
         }
         if (core.isEmpty() || core.none { it.isLetter() }) return text
+
+        // A mark in front of a line, like "✓ " or "! ", stays and the words after it are
+        // translated on their own.
+        val lead = core.indexOfFirst { it.isLetterOrDigit() || it in KEEP_LEAD }
+        if (lead > 0 && core.substring(0, lead).isNotBlank()) {
+            val start = text.indexOf(core)
+            val inner = translate(core.substring(lead), depth)
+            if (inner != core.substring(lead)) {
+                return text.substring(0, start + lead) + inner + text.substring(start + core.length)
+            }
+        }
 
         if (depth < MAX_DEPTH) {
             for ((regex, value) in templates) {
@@ -192,6 +206,8 @@ object Translator {
 
     private val SLOT = Regex("""\{\d+\}""")
     private const val MAX_DEPTH = 3
+    private const val KEEP_LEAD = "{+-−$€£"
+    private val PERCENT = Regex("""[+\-−]?\d[\d.,]*\s?%""")
     private const val WRAP = "\"“”'‘’()"
     private val SEPARATORS = listOf("\n", " · ", " • ", " | ", " / ", ", ")
     private val SENTENCE = Regex("""(?<=[.!?])\s+(?=\S)""")
