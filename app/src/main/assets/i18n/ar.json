@@ -2376,12 +2376,10 @@
  "Your next weight, every session": "وزنك الجاي في كل تمرينة",
  "Analysed on your phone. Photos are encrypted and never uploaded.": "بيتحلل على موبايلك. الصور متشفرة وعمرها ما بتترفع.",
  "Your priorities, trained first": "أولوياتك بتتمرن الأول",
- "A progress card. Never your photos.": "كارت تقدّم. من غير صورك أبدا.",
  "Also hides the app in recent apps.": "وبيخفي التطبيق من التطبيقات الأخيرة.",
  "Analysed on this phone, encrypted, never uploaded.": "بتتحلل على الموبايل، متشفرة، وعمرها ما بتترفع.",
  "Automatic Google Drive backup comes with Pro.": "النسخ التلقائي على Google Drive مع Pro.",
  "Milestones, private to you": "إنجازاتك، ليك إنت بس",
- "Choose below. Your body data never shows on the lock screen.": "اختار تحت. بياناتك عمرها ما بتظهر على شاشة القفل.",
  "Encrypted with a key held in your phone's secure chip.": "متشفر بمفتاح محفوظ في شريحة الأمان في موبايلك.",
  "Never plays over your own music.": "عمرها ما بتشتغل فوق المزيكا بتاعتك.",
  "Manage your plan": "إدارة اشتراكك",
@@ -2526,6 +2524,8 @@
  "Google sign-in isn't available in this build.": "تسجيل الدخول بـ Google مش متاح في النسخة دي.",
  "Your numbers and logs are backed up. Photos stay here.": "أرقامك وسجلك بيتحفظوا. والصور بتفضل هنا.",
  "Include my photo": "ضيف صورتي",
- "Your latest photo is on this card. Your weight never is.": "آخر صورة ليك على الكارت. ووزنك عمره ما بيظهر.",
- "Your photo stays private unless you add it.": "صورتك بتفضل خاصة إلا لو ضفتها."
+ "A progress card, your way.": "كارت تقدّم على ذوقك.",
+ "Choose what reaches you.": "اختار اللي يوصلك.",
+ "Show my weight": "اعرض وزني",
+ "kg": "كجم"
 }

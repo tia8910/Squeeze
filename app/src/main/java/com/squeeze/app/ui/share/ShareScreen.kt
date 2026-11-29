@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
-/** Counts and a trend line. Never a weight; a photo only when the user adds one. */
+/** Counts and a trend line; the photo and the weight only when the user adds them. */
 data class ShareStats(
     val weeks: Int,
     val bodyFatChange: Double?,
@@ -78,6 +78,8 @@ data class ShareStats(
     val streakWeeks: Int,
     val workouts: Int,
     val awards: Int,
+    /** The latest weight, shown only when the user chooses to. */
+    val weightKg: Double? = null,
 )
 
 @HiltViewModel
@@ -121,6 +123,7 @@ class ShareViewModel @Inject constructor(
                 streakWeeks = Achievements.weekStreakDays(inputs.workoutDays).second,
                 workouts = inputs.workoutDays.size,
                 awards = Achievements.all(inputs).count { it.earned },
+                weightKg = measurements.since(Long.MIN_VALUE).filter { it.weightKg != null }.maxByOrNull { it.epochDay }?.weightKg,
             )
         }
     }
@@ -137,8 +140,8 @@ private val Styles = listOf(
 /**
  * A branded progress image to post or send, drawn on the phone.
  *
- * It never includes a weight. The body fat change and the user's latest photo are each the
- * user's choice: the photo is off until they turn it on, and is only decrypted then.
+ * The body fat change, the user's latest photo and their weight are each the user's choice.
+ * The photo and the weight are off until they turn them on; the photo is only decrypted then.
  */
 @Composable
 fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
@@ -149,11 +152,13 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
     var showFat by remember { mutableStateOf(true) }
     // Off until the user turns it on: a progress card is private by default.
     var withPhoto by remember { mutableStateOf(false) }
+    var withWeight by remember { mutableStateOf(false) }
     val photo by viewModel.photo.collectAsStateWithLifecycle()
     val hasPhoto by viewModel.hasPhoto.collectAsStateWithLifecycle()
     val s = stats ?: return
     val shown = photo?.takeIf { withPhoto }
-    val card = remember(s, style, showFat, shown) { renderCard(context, s, style, showFat && s.bodyFatChange != null, shown) }
+    val weight = s.weightKg?.takeIf { withWeight }
+    val card = remember(s, style, showFat, shown, weight) { renderCard(context, s, style, showFat && s.bodyFatChange != null, shown, weight) }
 
     Column(
         Modifier
@@ -218,15 +223,23 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             }
         }
 
+        if (s.weightKg != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Show my weight", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Switch(checked = withWeight, onCheckedChange = { withWeight = it })
+            }
+        }
+
         PrimaryButton(text = "Share", onClick = { share(context, card) })
         OutlinedButton(onClick = { save(context, card) }, modifier = Modifier.fillMaxWidth()) { Text("Save to Photos") }
-        Text(
-            if (shown != null) "Your latest photo is on this card. Your weight never is." else "Your photo stays private unless you add it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 }
 
@@ -234,7 +247,7 @@ private const val CARD_W = 1080
 private const val CARD_H = 1350
 
 /** Draws the card at post size with plain Android drawing, so it is the same image everywhere. */
-private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat: Boolean, photo: Bitmap? = null): Bitmap {
+private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat: Boolean, photo: Bitmap? = null, weightKg: Double? = null): Bitmap {
     val arabic = com.squeeze.app.i18n.Translator.arabic
     val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
@@ -302,7 +315,7 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         c.clipPath(Path().apply { addRoundRect(r, 36f, 36f, Path.Direction.CW) })
         c.drawBitmap(photo, src, r, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         c.restore()
-        drawTiles(c, s, pad, arabic, ::text)
+        drawTiles(c, s, pad, arabic, ::text, weightKg)
         c.drawText("squeeze.fit", pad, 1240f, text(34f, false, 190))
         return bmp
     }
@@ -343,17 +356,18 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
     })
     c.drawCircle(points.last().first, points.last().second, 16f, text(1f, false))
 
-    drawTiles(c, s, pad, arabic, ::text)
+    drawTiles(c, s, pad, arabic, ::text, weightKg)
     c.drawText("squeeze.fit", pad, 1240f, text(34f, false, 190))
     return bmp
 }
 
 /** Three stat tiles along the bottom of the card. */
-private fun drawTiles(c: Canvas, s: ShareStats, pad: Float, arabic: Boolean, text: (Float, Boolean, Int) -> Paint) {
+private fun drawTiles(c: Canvas, s: ShareStats, pad: Float, arabic: Boolean, text: (Float, Boolean, Int) -> Paint, weightKg: Double?) {
     val tiles = listOf(
         "🔥 ${s.streakWeeks}" to com.squeeze.app.i18n.tr("week streak"),
         "${s.workouts}" to com.squeeze.app.i18n.tr("workouts"),
-        "${s.awards}" to com.squeeze.app.i18n.tr("awards"),
+        // The weight takes the awards tile only when the user chose to show it.
+        if (weightKg != null) "%.1f".format(weightKg) to com.squeeze.app.i18n.tr("kg") else "${s.awards}" to com.squeeze.app.i18n.tr("awards"),
     ).let { if (arabic) it.reversed() else it }
     val gap = 24f
     val w = (CARD_W - 2 * pad - 2 * gap) / 3
