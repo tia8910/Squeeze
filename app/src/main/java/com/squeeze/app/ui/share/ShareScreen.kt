@@ -169,6 +169,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
     ) {
         Text("Share your progress", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
 
+        val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
         Image(
             card.asImageBitmap(),
             contentDescription = null,
@@ -176,6 +177,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                 .fillMaxWidth()
                 .aspectRatio(CARD_W.toFloat() / CARD_H)
                 .clip(RoundedCornerShape(24.dp))
+                .clickable { viewer.open = card }
                 .semantics { contentDescription = com.squeeze.app.i18n.tr("Preview of your progress card") },
         )
 

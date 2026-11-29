@@ -650,8 +650,13 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
 
 @Composable
 private fun PhotoTile(photo: Bitmap?, label: String, modifier: Modifier = Modifier) {
+    val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
     Box(
-        modifier.aspectRatio(0.75f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B1A3E)),
+        modifier
+            .aspectRatio(0.75f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0B1A3E))
+            .then(if (photo != null) Modifier.clickable { viewer.open = photo } else Modifier),
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (photo != null) {

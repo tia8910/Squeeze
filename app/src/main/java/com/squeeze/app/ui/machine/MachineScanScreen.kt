@@ -176,6 +176,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
         ),
         label = "y",
     )
+    val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
     Box(
         Modifier
             .fillMaxWidth()
@@ -183,7 +184,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
             .clip(RoundedCornerShape(30.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF3B2A20), Color(0xFF15100C))))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
-            .clickable(onClick = onClick),
+            .clickable { if (photo != null) viewer.open = photo else onClick() },
     ) {
         if (photo != null) {
             val image = remember(photo) { photo.asImageBitmap() }
