@@ -1,0 +1,442 @@
+package com.squeeze.app.ui.nutrition
+
+import android.content.Context
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.squeeze.app.i18n.tr
+import com.squeeze.app.ui.i18n.Text
+import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.theme.LocalIsDarkTheme
+import com.squeeze.core.nutrition.FoodGroup
+import com.squeeze.core.nutrition.Macros
+import com.squeeze.core.nutrition.Meal
+
+@Composable
+private fun fuelMuted() = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
+
+@Composable
+private fun fuelCard() = if (LocalIsDarkTheme.current) Brand.DarkCard else Brand.Card
+
+@Composable
+private fun fuelLine() = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
+
+/** Goal and pace as two pills under the screen title. */
+@Composable
+internal fun FuelPills(goal: String, pace: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "🎯 ${tr(goal)}",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = Brand.Success,
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Success.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 6.dp),
+        )
+        Text(
+            pace,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = fuelMuted(),
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(fuelCard()).border(1.dp, fuelLine(), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp),
+        )
+    }
+}
+
+/**
+ * The day at a glance, in green: calories left as a ring, eaten against the target, and
+ * water a glass at a time (shared with the Today screen's water row).
+ */
+@Composable
+internal fun FuelHero(target: Int, eaten: Int, training: Boolean, isToday: Boolean, waterLitres: Double) {
+    val left = (target - eaten).coerceAtLeast(0)
+    val sweep by animateFloatAsState((eaten.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "kcal")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF0E7A4A), Color(0xFF062B1C))))
+            .padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(124.dp)) {
+                val stroke = 13.dp.toPx()
+                val inset = stroke / 2
+                val arc = Size(size.width - stroke, size.height - stroke)
+                drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+                drawArc(Color.White, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.Text("${if (isToday) left else target}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text(if (isToday) "kcal left" else "kcal target", color = Color(0xFFBBF7D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(
+                if (training) "TRAINING DAY" else "REST DAY",
+                color = Color(0xFFBBF7D0),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.2.sp,
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
+                    androidx.compose.material3.Text("$eaten", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFDCFCE7), fontSize = 13.sp)
+                }
+            }
+            if (isToday) WaterRow(waterLitres)
+        }
+    }
+}
+
+@Composable
+private fun WaterRow(waterLitres: Double) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("squeeze_water", Context.MODE_PRIVATE) }
+    val key = "ml_${java.time.LocalDate.now().toEpochDay()}"
+    var ml by remember(key) { mutableIntStateOf(prefs.getInt(key, 0)) }
+    val goal = (waterLitres * 1000).toInt().coerceAtLeast(1000)
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            androidx.compose.material3.Text(
+                "💧 ${"%.1f".format(ml / 1000.0)} / ${"%.1f".format(goal / 1000.0)} L",
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x4D050B18)).padding(horizontal = 9.dp, vertical = 7.dp),
+            )
+        }
+        androidx.compose.material3.Text(
+            "+",
+            color = Color(0xFF064E3B),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White)
+                .clickable {
+                    ml = (ml + 250).coerceAtMost(goal * 2)
+                    prefs.edit().putInt(key, ml).apply()
+                }
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        )
+    }
+}
+
+/** Protein, carbs and fat: eaten against the day's target when it is today, else the target. */
+@Composable
+internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(fuelCard())
+            .border(1.dp, fuelLine(), RoundedCornerShape(22.dp))
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        listOf(
+            Triple("Protein", target.proteinG to (eaten?.first), Color(0xFFF97316)),
+            Triple("Carbs", target.carbsG to (eaten?.second), Brand.IconBlueLight),
+            Triple("Fat", target.fatG to (eaten?.third), Color(0xFFFACC15)),
+        ).forEach { (label, values, colour) ->
+            val (goal, got) = values
+            val fill by animateFloatAsState(((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "macro")
+            Column(Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        androidx.compose.material3.Text("${got ?: goal}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        if (got != null) androidx.compose.material3.Text(" /${goal}${tr("g")}", fontSize = 11.sp, color = fuelMuted())
+                        else androidx.compose.material3.Text(" ${tr("g")}", fontSize = 11.sp, color = fuelMuted())
+                    }
+                }
+                Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fuelMuted())
+                Box(
+                    Modifier.padding(top = 6.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+                ) {
+                    Box(Modifier.fillMaxWidth(fill.coerceAtLeast(0.02f)).height(7.dp).clip(RoundedCornerShape(50)).background(colour))
+                }
+            }
+        }
+    }
+}
+
+/** Monday to Sunday with each day's kind; today is where the strip opens. */
+@Composable
+internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: Int, onSelect: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        trainingDays.forEachIndexed { i, training ->
+            val on = i == selected
+            Column(
+                Modifier
+                    .width(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (on) MaterialTheme.colorScheme.onBackground else fuelCard())
+                    .border(1.dp, if (on) Color.Transparent else fuelLine(), RoundedCornerShape(16.dp))
+                    .clickable { onSelect(i) }
+                    .padding(vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.material3.Text(
+                    com.squeeze.app.ui.training.dayShort(i),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    color = when {
+                        on -> MaterialTheme.colorScheme.background
+                        i == todayIndex -> MaterialTheme.colorScheme.primary
+                        else -> fuelMuted()
+                    },
+                )
+                androidx.compose.material3.Text(if (training) "🏋️" else "😴", fontSize = 15.sp, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+    }
+}
+
+private fun mealLook(name: String): Pair<String, List<Color>> = when (name) {
+    "Breakfast" -> "🥣" to listOf(Color(0xFFFDBA74), Color(0xFFC2410C))
+    "Lunch" -> "🍗" to listOf(Color(0xFF4ADE80), Color(0xFF15803D))
+    "Around training" -> "⚡" to listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8))
+    else -> "🍽️" to listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
+}
+
+/** One meal: icon, foods in short words, kcal and protein, and a circle to tick it eaten. */
+@Composable
+internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
+    val training = meal.name == "Around training"
+    val (icon, colours) = mealLook(meal.name)
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .alpha(if (done == true) 0.7f else 1f)
+            .clip(shape)
+            .background(
+                if (training) Brush.linearGradient(listOf(Color(0x381F5BFF), Color(0x0F1F5BFF)))
+                else Brush.linearGradient(listOf(fuelCard(), fuelCard())),
+            )
+            .border(1.dp, if (training) Color(0x5960A5FA) else fuelLine(), shape)
+            .then(if (done != null) Modifier.clickable(onClick = onToggle) else Modifier)
+            .padding(13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(colours)),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Text(icon, fontSize = 22.sp) }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(meal.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                if (training) {
+                    Text(
+                        "WORKOUT",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Brand.IconBlueLight,
+                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Color(0x333B82F6)).padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            androidx.compose.material3.Text(
+                meal.items.joinToString(" · ") { item ->
+                    val name = if (item.food.startsWith("Vegetables")) tr("Vegetables") else tr(item.food)
+                    "⁨$name ${item.grams} ${tr("g")}⁩"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = fuelMuted(),
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                androidx.compose.material3.Text(
+                    tr("${meal.macros.calories} kcal · ${meal.macros.proteinG} g P"),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+        if (done != null) {
+            Box(
+                Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(if (done) Brand.Success else Color.Transparent)
+                    .border(2.dp, if (done) Brand.Success else fuelLine(), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { if (done) androidx.compose.material3.Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold) }
+        }
+    }
+}
+
+/** Food groups as pills; the chosen group's foods as a cloud of chips beneath. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FoodPicker(
+    group: FoodGroup,
+    onGroup: (FoodGroup) -> Unit,
+    foods: List<String>,
+    picked: Set<String>,
+    onToggle: (String) -> Unit,
+    onToggleAll: () -> Unit,
+) {
+    val emoji = mapOf(
+        FoodGroup.MEAT_POULTRY to "🍗", FoodGroup.FISH_SEAFOOD to "🐟", FoodGroup.DAIRY_EGGS to "🥚",
+        FoodGroup.PLANT_PROTEIN to "🫘", FoodGroup.GRAINS to "🍞", FoodGroup.STARCHY_VEG to "🥔",
+        FoodGroup.FRUIT to "🍌", FoodGroup.NUTS_SEEDS to "🥜", FoodGroup.FATS to "🥑",
+    )
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FoodGroup.entries.forEach { g ->
+            val on = g == group
+            Text(
+                "${emoji[g]} ${tr(g.label)}",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                color = if (on) MaterialTheme.colorScheme.background else fuelMuted(),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (on) MaterialTheme.colorScheme.onBackground else fuelCard())
+                    .border(1.dp, if (on) Color.Transparent else fuelLine(), RoundedCornerShape(16.dp))
+                    .clickable { onGroup(g) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(fuelCard())
+            .border(1.dp, fuelLine(), RoundedCornerShape(24.dp))
+            .padding(16.dp),
+    ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            foods.forEach { name ->
+                val on = name in picked
+                Text(
+                    (if (on) "✓ " else "") + tr(name),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (on) Brand.Success else fuelMuted(),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (on) Brand.Success.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(1.dp, if (on) Brand.Success.copy(alpha = 0.5f) else fuelLine(), RoundedCornerShape(50))
+                        .clickable { onToggle(name) }
+                        .padding(horizontal = 13.dp, vertical = 9.dp),
+                )
+            }
+        }
+        Text(
+            if (foods.isNotEmpty() && foods.all { it in picked }) "Clear" else "All",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).clickable(onClick = onToggleAll).padding(vertical = 4.dp),
+        )
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brand.Success.copy(alpha = 0.1f))
+            .border(1.dp, Brand.Success.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text("✨", fontSize = 18.sp)
+        Text(
+            "${picked.size} foods picked · meals tuned to them",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = Brand.Success,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+}
+
+/** A number and what it is, in a tile. */
+@Composable
+internal fun PlanTile(value: String, label: String, modifier: Modifier, accent: Color? = null) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(fuelCard())
+            .border(1.dp, fuelLine(), RoundedCornerShape(20.dp))
+            .padding(13.dp),
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            androidx.compose.material3.Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = accent ?: MaterialTheme.colorScheme.onBackground)
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fuelMuted())
+    }
+}
+
+/** The reasons behind the plan, one line each with an icon. */
+@Composable
+internal fun ReasonList(lines: List<String>) {
+    val icons = listOf("⚖️", "🔥", "🏋️", "🥩", "🎯", "📈", "🥗", "💧")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(fuelCard())
+            .border(1.dp, fuelLine(), RoundedCornerShape(22.dp))
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        lines.forEachIndexed { i, line ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fuelLine()))
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
+                androidx.compose.material3.Text(icons[i % icons.size], fontSize = 18.sp)
+                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
+}

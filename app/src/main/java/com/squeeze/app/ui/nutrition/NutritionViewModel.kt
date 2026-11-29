@@ -19,7 +19,8 @@ data class NutritionUiState(
     /** Foods ticked on the page, saved when the user builds their meals. */
     val favourites: Set<String> = emptySet(),
     val favouritesDirty: Boolean = false,
-    val selectedDay: Int = 0,
+    /** The day shown on Today; null opens on today itself. */
+    val selectedDay: Int? = null,
     /** Today's plan meals ticked as eaten, by name. */
     val eaten: List<com.squeeze.app.data.db.MealLogEntity> = emptyList(),
     /** What the user typed in "Add your food", and what the finder made of it. */
