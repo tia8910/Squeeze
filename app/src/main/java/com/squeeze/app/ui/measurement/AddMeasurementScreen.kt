@@ -71,8 +71,7 @@ fun AddMeasurementScreen(
 
             if (!form.canEstimateBodyFat) {
                 Text(
-                    text = "Neck and waist are both needed for a body fat estimate. Without " +
-                        "them these measurements are still tracked individually.",
+                    text = "Add neck and waist for body fat.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -88,8 +87,7 @@ fun AddMeasurementScreen(
             Text(
                 // The single highest-value thing a user can enter, so it gets an explanation
                 // rather than sitting unlabelled at the bottom of a form.
-                text = "Entering even one scan result calibrates every future measurement to " +
-                    "your body, removing the fixed offset every population equation carries.",
+                text = "One DEXA result tunes every future reading to your body.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -128,9 +126,7 @@ private fun GuidanceCard() {
             Text(
                 // Protocol advice beats algorithm advice here: consistency is the single
                 // biggest lever the user controls over whether their trend is readable.
-                text = "First thing in the morning, before eating or drinking, tape snug but " +
-                    "not compressing. Waist at the navel, neck below the larynx. Consistency " +
-                    "matters more than getting the absolute number right.",
+                text = "Morning, before breakfast. Waist at the navel, neck below the Adam's apple. Snug, not tight.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }

@@ -41,17 +41,17 @@ object CoachTips {
             if (c.trainingToday) {
                 when (c.trainingTime) {
                     TrainingTime.EARLY_MORNING ->
-                        add("Training early: a banana or a small yogurt 30 minutes before is enough, save the big breakfast for after.")
+                        add("Training early: a banana 30 minutes before, breakfast after.")
                     TrainingTime.MORNING, TrainingTime.AFTERNOON ->
-                        add("Eat your carb-and-protein meal 1–2 hours before training, and protein within 2 hours after.")
+                        add("Carbs and protein 1 to 2 hours before training, protein within 2 hours after.")
                     TrainingTime.EVENING ->
-                        add("Evening session: a carb-and-protein snack around 4 pm keeps you fuelled; dinner after is your recovery meal.")
+                        add("Evening session: a snack at 4 pm, dinner after for recovery.")
                     TrainingTime.NIGHT ->
-                        add("Training late: skip caffeine after about 4 pm so you can still sleep, sleep is when the session pays off.")
-                    null -> add("Set your usual training time in Train and your meals will be timed around it.")
+                        add("Training late: no caffeine after 4 pm. Sleep is where it pays off.")
+                    null -> add("Set your training time in Train. Your meals will follow.")
                 }
             } else {
-                add("Rest day: keep protein the same, carbs a little lower, and walk, recovery is part of the plan.")
+                add("Rest day: same protein, slightly fewer carbs, and a walk.")
             }
             c.weakPoints.firstOrNull()?.let {
                 if (c.trainingToday) add("Train your ${it.lowercase()} first today, while you're fresh, it's your focus area.")
@@ -68,34 +68,34 @@ object CoachTips {
         return when (c.goal) {
             Goal.CUT -> listOf(
                 "Spread $protein over 3–4 meals, it protects muscle in a deficit and keeps hunger down.",
-                "Keep lifting heavy while you cut. The weight on the bar is the signal to keep your muscle.",
-                "Aim for 8–10k steps a day: the easiest calories to burn without eating into recovery.",
-                "Judge the cut by the weekly trend, not the daily scale, water swings 1–2 kg day to day.",
-                "Fill half your plate with vegetables: volume for the stomach, micronutrients for the body.",
+                "Keep lifting heavy while you cut. It protects your muscle.",
+                "8 to 10 thousand steps a day. The easiest calories you'll burn.",
+                "Judge your cut by the weekly trend, not the daily scale.",
+                "Half your plate, vegetables.",
             )
             Goal.HYPERTROPHY -> listOf(
-                "Muscle grows from progressive overload: beat last time by a rep or the smallest plate.",
-                "Sleep 7–9 hours. It's the cheapest muscle-building supplement there is.",
-                "A small surplus builds muscle; a big one mostly builds fat. Trust the plan's numbers.",
+                "Beat last time by one rep or the smallest plate.",
+                "Sleep 7 to 9 hours. The best supplement there is.",
+                "A small surplus builds muscle. Trust the plan's numbers.",
                 "Get $protein across 4 meals, each meal is a chance to start building.",
-                "Take most sets within 1–2 reps of failure. Easy sets don't send the growth signal.",
+                "Finish most sets 1 to 2 reps from failure.",
             )
             Goal.STRENGTH -> listOf(
-                "Rest 3–5 minutes between heavy sets, strength recovers slower than breath.",
-                "Practise the big lifts often with clean reps; technique is strength you already have.",
-                "Carbs before training power heavy sets. Don't train strength on an empty tank.",
-                "Log every top set. A stalled lift is fixed by changing something, and the log shows what.",
+                "Rest 3 to 5 minutes between heavy sets.",
+                "Practise the big lifts often. Clean technique is free strength.",
+                "Carbs before training power your heavy sets.",
+                "Log every top set. Your log shows what to change.",
             )
             Goal.RECOMP -> listOf(
-                "Recomposition is slow and the scale may not move, trust the scan and the tape.",
+                "The scale may hold still. Trust your photos and the tape.",
                 "Hit $protein every day; it's what lets you build muscle at maintenance calories.",
-                "Train hard and progressively, recomp works when the training gives the body a reason.",
-                "Keep calories steady day to day; recomp rewards consistency over intensity.",
+                "Train hard and progress every week.",
+                "Steady calories every day. Consistency wins the recomp.",
             )
             Goal.MAKE_WEIGHT -> listOf(
-                "Lose weight gradually toward the date, rapid water cuts cost strength and are risky.",
+                "Lose weight gradually toward the date. Rapid cuts cost strength.",
                 "Keep $protein high and training heavy so the weight that comes off is not muscle.",
-                "Weigh at the same time each morning; the trend is what tells you you're on track.",
+                "Weigh in at the same time each morning.",
             )
         }
     }

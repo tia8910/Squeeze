@@ -106,7 +106,7 @@ private fun ScannerHeader(stage: ScannerStage) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "Running on this phone · your photo never leaves it",
+                text = "On your phone · your photo never leaves it",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -319,7 +319,7 @@ private fun StageList(scanner: AiScanner) {
         add(
             StageLine(
                 "Finding your body",
-                "Pose landmarks and body-part segmentation",
+                "Mapping your body",
                 ScannerStage.FINDING_BODY,
             ),
         )
@@ -335,7 +335,7 @@ private fun StageList(scanner: AiScanner) {
                 add(
                     StageLine(
                         "Reading your physique",
-                        "Vision-language model, comparing you with five reference bodies",
+                        "Comparing you with five reference physiques",
                         ScannerStage.AI_READING,
                     ),
                 )
@@ -438,16 +438,14 @@ private fun AiVerdict(scanner: AiScanner) {
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        "Abdominal definition, how the lower stomach sits, how much muscle " +
-                            "shows through, what a coach reads at a glance.",
+                        "Abdominal definition, read like a coach.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
 
                 reading == null -> Text(
-                    "The scan could not read this photograph, so the result comes from your " +
-                        "measurements alone.",
+                    "This photo couldn't be read. Your result comes from your measurements.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
 
@@ -549,7 +547,7 @@ fun AiLiveBadge(hint: String?, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
-                    hint ?: "Framing looks good, hold still.",
+                    hint ?: "Perfect framing. Hold still.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -777,7 +775,7 @@ fun PhysiqueCard(
                 }
                 if (MuscleGroup.V_TAPER in report.hidden) {
                     Text(
-                        "Back width needs a back photo, so it is not scored from the front.",
+                        "Back width needs a back photo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )
@@ -788,7 +786,7 @@ fun PhysiqueCard(
         if (report.focus.isNotEmpty()) {
             Text("YOUR FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
         } else {
-            Text("Nothing is lagging for this goal, keep every group progressing.", style = MaterialTheme.typography.bodyMedium)
+            Text("Balanced for your goal. Keep progressing.", style = MaterialTheme.typography.bodyMedium)
         }
         report.focus.forEachIndexed { index, advice ->
             com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {

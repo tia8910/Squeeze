@@ -57,29 +57,28 @@ enum class GoalOption(
     LOSE_FAT(
         Goal.CUT,
         "Lose fat",
-        "Bring body fat down while defending the muscle you have.",
+        "Lose fat, keep every bit of muscle.",
         wantsBodyFat = true,
         wantsWeight = false,
     ),
     BUILD_MUSCLE(
         Goal.HYPERTROPHY,
         "Build muscle",
-        "Add size, accepting some fat gain. Judged on the scale and on your lean mass.",
+        "Add size and strength.",
         wantsBodyFat = false,
         wantsWeight = true,
     ),
     RECOMP(
         Goal.RECOMP,
         "Recomposition",
-        "Same weight, less fat, more muscle. Slower than either alone, and the only goal " +
-            "that needs both numbers to be checkable.",
+        "Same weight, less fat, more muscle.",
         wantsBodyFat = true,
         wantsWeight = true,
     ),
     REACH_WEIGHT(
         Goal.MAKE_WEIGHT,
         "Reach a weight",
-        "A number on the scale by a date, up or down.",
+        "A target weight by a date.",
         wantsBodyFat = false,
         wantsWeight = true,
     ),
@@ -150,8 +149,7 @@ fun GoalSection(
         Text("Your goal", style = MaterialTheme.typography.titleSmall)
 
         Text(
-            text = "A target with a date is what lets the app tell you whether what you are " +
-                "doing is working. Without one it can only show you a number.",
+            text = "Set a target and a date to track your pace.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),

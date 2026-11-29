@@ -148,7 +148,7 @@ object GoalPlanner {
                 actions = if (abs(current - goalValue) < 1.0) {
                     emptyList()
                 } else {
-                    listOf("Set a new date, there is not enough time left to change this much.")
+                    listOf("Set a later date for this target.")
                 },
             )
         }
@@ -174,10 +174,9 @@ object GoalPlanner {
                     "Move the date out by about ${weeksNeeded - weeksRemaining.roundToInt()} " +
                         "weeks, or set a less ambitious target.",
                     if (gap < 0) {
-                        "Going faster than this costs muscle, which raises your body fat " +
-                            "percentage even as the scale falls, the opposite of the goal."
+                        "Faster than this costs muscle."
                     } else {
-                        "Gaining faster than this adds fat rather than muscle."
+                        "Faster than this adds fat, not muscle."
                     },
                 ),
             )
@@ -238,10 +237,9 @@ object GoalPlanner {
         actualRatePerWeek = null,
         projectedValue = null,
         daysRemaining = target.targetEpochDay - todayEpochDay,
-        headline = "Not enough measurements yet to say whether you are on track.",
+        headline = "A few more check-ins and your pace appears.",
         actions = listOf(
-            "Measure two or three more times over the next fortnight. A rate needs a run of " +
-                "readings, a single scan cannot have a direction.",
+            "Two or three more check-ins and your pace appears.",
         ),
     )
 
@@ -312,12 +310,11 @@ object GoalPlanner {
                     add("Add about $dailySurplus kcal a day.")
                 }
             }
-            add("Add sets to the lifts you are trying to grow before you add food.")
+            add("Add sets before you add food.")
         }
 
         add(
-            "Measure at the same time of day, in the same state, a trend built from mixed " +
-                "conditions can read as behind when nothing has actually changed.",
+            "Same time, same conditions, every check-in.",
         )
     }
 

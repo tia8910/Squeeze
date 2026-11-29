@@ -135,7 +135,7 @@ object BodyFindings {
                 )
 
                 "Increased", "High" -> findings += weakness(
-                    "Waist is over half your height",
+                    "Waist above half your height",
                     "${metric.formatted()} against a 0.5 target. Of everything on this " +
                         "screen, this is the number most worth moving.",
                 )
@@ -155,13 +155,13 @@ object BodyFindings {
                 )
 
                 "Above average" -> findings += weakness(
-                    "Body fat above the typical range",
+                    "Body fat above range",
                     "${metric.formatted()}. Read it next to your waist-to-height, which says " +
                         "where the fat sits rather than how much of it there is.",
                 )
 
                 "Below essential" -> findings += weakness(
-                    "Below the fat your body needs",
+                    "Below essential body fat",
                     "${metric.formatted()}. This is not a target, it is a level competitors " +
                         "hold briefly and on purpose. Check the scan before acting on it.",
                 )
@@ -171,14 +171,14 @@ object BodyFindings {
         byName["Waist-to-hip"]?.let { metric ->
             when (metric.band?.label) {
                 "Low risk" -> findings += strength(
-                    "Fat is not carried centrally",
+                    "Fat is evenly distributed",
                     "Waist-to-hip ${metric.formatted()}. Both numbers come from one photo at " +
                         "one scale, so scale error cancels, this is among the most " +
                         "trustworthy things a scan produces.",
                 )
 
                 "High" -> findings += weakness(
-                    "Fat sits around the middle",
+                    "Fat concentrated at the waist",
                     "Waist-to-hip ${metric.formatted()}. This pattern matters more for " +
                         "metabolic risk than the total does.",
                 )
@@ -198,7 +198,7 @@ object BodyFindings {
                 ).copy(part = true)
 
                 metric.value < flat -> findings += weakness(
-                    "Little taper through the torso",
+                    "Build your V-taper",
                     "Chest ${metric.formatted()} times your waist. Upper-back and shoulder " +
                         "work moves this faster than anything done at the waist.",
                 ).copy(part = true)
@@ -212,20 +212,20 @@ object BodyFindings {
             val band = metric.band
             when (band?.label) {
                 "Well trained", "Above average" -> findings += strength(
-                    "Lean mass above the untrained norm",
+                    "Lean mass above average",
                     "FFMI ${metric.formatted()}. ${band.detail}",
                 )
 
                 "Below average", "Average" -> findings += weakness(
-                    "Lean mass is the lever here",
+                    "Build lean mass",
                     "FFMI ${metric.formatted()}, " +
                         band.detail.replaceFirstChar { it.lowercase() } +
                         " Resistance training moves this more reliably than anything else, " +
                         "and it moves slowly enough to be worth starting now.",
                 )
 
-                "Exceptional, check your inputs" -> findings += weakness(
-                    "This reading needs checking",
+                "Exceptional. Check your inputs." -> findings += weakness(
+                    "Retake this reading",
                     "FFMI ${metric.formatted()}, above the level usually considered " +
                         "attainable drug-free. It is derived from your weight and your body " +
                         "fat, and an underestimated body fat inflates it directly.",

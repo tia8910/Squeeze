@@ -253,7 +253,7 @@ private fun LandingContent(
                 )
             }
             Text(
-                "Body fat and every muscle group from one photo, then a plan built around it.",
+                "Body fat and every muscle group from one photo, then a plan built for you.",
                 color = Mist,
                 fontSize = 15.sp,
                 lineHeight = 22.sp,

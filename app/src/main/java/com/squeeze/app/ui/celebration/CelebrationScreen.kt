@@ -176,7 +176,7 @@ fun CelebrationScreen(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Keep going, you're in control.",
+                text = "You're in control. Keep going.",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
                 modifier = Modifier.padding(top = 4.dp),
@@ -200,8 +200,8 @@ fun CelebrationScreen(
             if (onOpenPro != null) {
                 // Free users: the scan is saved, and Pro is what turns it into a plan.
                 com.squeeze.app.ui.pro.ProTeaserCard(
-                    headline = "Your scan is saved",
-                    detail = "Squeeze Pro turns it into a training week and meals for your goal.",
+                    headline = "Saved",
+                    detail = "Pro turns it into your training week and meals.",
                     onOpenPro = onOpenPro,
                 )
                 androidx.compose.material3.TextButton(onClick = onViewProgress) { com.squeeze.app.ui.i18n.Text("View progress") }
