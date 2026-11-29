@@ -69,27 +69,29 @@ fun SqueezeWordmark(
     markSize: Dp = 34.dp,
     fontSize: TextUnit = 18.sp,
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // The brand reads left to right in every language: mark first, then "squeeze.fit".
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
     ) {
-        SqueezeMark(size = markSize)
-
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
-            Text(
-                text = "squeeze",
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Absolute.spacedBy(8.dp),
+        ) {
+            SqueezeMark(size = markSize)
+            val primary = MaterialTheme.colorScheme.primary
+            androidx.compose.material3.Text(
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    append("squeeze")
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = primary))
+                    append(".fit")
+                    pop()
+                },
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.6).sp,
                 color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = ".fit",
-                fontSize = fontSize,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.6).sp,
-                color = MaterialTheme.colorScheme.primary,
+                style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
             )
         }
     }
