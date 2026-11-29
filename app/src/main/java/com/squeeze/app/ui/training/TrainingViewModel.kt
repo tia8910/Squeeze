@@ -59,6 +59,10 @@ data class TrainingUiState(
     val plannedKcalPerDay: Int? = null,
     /** When the user usually trains; times meals and tips. */
     val trainingTime: com.squeeze.core.coach.TrainingTime? = null,
+    /** Sessions logged since Monday. */
+    val sessionsDone: Int = 0,
+    /** Days this week (0 is Monday) with at least one session logged. */
+    val doneDays: Set<Int> = emptySet(),
 )
 
 /**
@@ -150,7 +154,13 @@ class TrainingViewModel @Inject constructor(
         viewModelScope.launch {
             val week = coach.week()
             val weight = measurementDao.latestWeightKg() ?: 75.0
+            val today = java.time.LocalDate.now()
+            val monday = today.with(java.time.DayOfWeek.MONDAY).toEpochDay()
+            val logged = coach.recentSessions((today.dayOfWeek.value - 1).toLong())
+                .filter { it.epochDay >= monday }
             _state.value = _state.value.copy(
+                sessionsDone = logged.size,
+                doneDays = logged.map { (it.epochDay - monday).toInt() }.toSet(),
                 week = week,
                 volume = coach.weeklyVolume(),
                 plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
