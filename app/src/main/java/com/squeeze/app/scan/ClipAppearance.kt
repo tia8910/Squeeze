@@ -60,13 +60,21 @@ class ClipAppearance @Inject constructor(
         return runCatching {
             val loaded = session ?: load() ?: return null
             val sets = prompts ?: return null
-            val input = region?.let { crop(photo, it) } ?: photo
-            val embedding = try {
-                embed(loaded, input)
-            } finally {
-                if (input !== photo) input.recycle()
-            } ?: return null
-            AppearanceEstimator.read(embedding, sets)
+            // Four looks at the torso: the crop, a tighter and a looser framing, and the crop
+            // mirrored. Read together they steady the figure; read apart they say whether
+            // this photograph can be trusted. See AppearanceEstimator.readSteady.
+            val framings = region?.let { com.squeeze.core.scan.PhysiqueRegions.augment(it) } ?: listOf(null)
+            val looks = framings.flatMapIndexed { i, framed ->
+                val input = framed?.let { crop(photo, it) } ?: photo
+                val mirrored = if (i == 0) mirror(input) else null
+                try {
+                    listOfNotNull(embed(loaded, input), mirrored?.let { embed(loaded, it) })
+                } finally {
+                    mirrored?.recycle()
+                    if (input !== photo) input.recycle()
+                }
+            }
+            AppearanceEstimator.readSteady(looks, sets)
         }.getOrNull()
     }
 

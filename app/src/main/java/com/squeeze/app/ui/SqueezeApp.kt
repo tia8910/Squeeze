@@ -218,13 +218,15 @@ fun SqueezeApp(
         currentRoute == ROUTE_MACHINE ||
         currentRoute == ROUTE_PROGRESS ||
         currentRoute == ROUTE_PRO ||
-        currentRoute == ROUTE_PLAN_OFFER
+        currentRoute == ROUTE_PLAN_OFFER ||
+        currentRoute == ROUTE_PHYSIQUE
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER) return@Scaffold
+            // The physique check is a camera, edge to edge, with its own close button.
+            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PHYSIQUE) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(

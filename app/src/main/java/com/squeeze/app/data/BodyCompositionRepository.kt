@@ -128,6 +128,26 @@ class BodyCompositionRepository @Inject constructor(
     }
 
     /**
+     * What a new photo scan is judged against: the user's own correction for the photo read,
+     * fitted from any lab result they entered, and every earlier reading as the Body tab shows
+     * it. The scan result applies the first so it prints the figure the record will carry,
+     * and checks itself against the second.
+     */
+    suspend fun scanContext(profile: Profile): ScanContext {
+        val measurements = measurementDao.since(EPOCH_DAY_ALL)
+        val calibration = fitCalibration(profile, measurements)
+        val readings = measurements.mapNotNull { entity ->
+            val estimate = estimate(profile, entity) ?: return@mapNotNull null
+            val fitted = calibration[estimate.method] ?: PersonalCalibration.none()
+            entity.epochDay to fitted.apply(estimate).percent
+        }
+        return ScanContext(
+            photoCalibration = calibration[EstimationMethod.VISUAL_ASSESSMENT] ?: PersonalCalibration.none(),
+            readings = readings,
+        )
+    }
+
+    /**
      * Picks the strongest equation the measurement's inputs support.
      *
      * Skinfolds beat circumferences when present, and both beat the BMI fallback. The
@@ -528,4 +548,13 @@ private fun MeasurementEntity.toSkinfolds() = Skinfolds(
     thighMm = thighMm,
     tricepsMm = tricepsMm,
     suprailiacMm = suprailiacMm,
+)
+
+/**
+ * @param photoCalibration the correction for the photo read; inactive until a lab result exists
+ * @param readings every earlier record's figure, as epoch day to percent
+ */
+data class ScanContext(
+    val photoCalibration: PersonalCalibration,
+    val readings: List<Pair<Long, Double>>,
 )

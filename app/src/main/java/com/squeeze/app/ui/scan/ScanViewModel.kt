@@ -283,6 +283,16 @@ data class ScanUiState(
      */
     val appearance: BodyFatEstimate? = null,
     /**
+     * [appearance] as the record will show it: the user's own lab correction applied, and the
+     * interval widened when the model's looks at the photograph disagreed. [appearance] stays
+     * raw because that is what is saved, and the correction is applied again on reading.
+     */
+    val appearanceShown: BodyFatEstimate? = null,
+    /** The model read this photograph differently at each framing: worth a second photo. */
+    val unsteadyRead: Boolean = false,
+    /** The last scan this one sits further from than a body can move in the time between. */
+    val jump: com.squeeze.core.bodycomp.ScanConsistency.Jump? = null,
+    /**
      * Share of the midsection the part model found to be bare skin, 0.0 to 1.0.
      *
      * Null when no part mask was produced. Below [BodyPartMap.MIN_BARE_ABDOMEN] the definition
@@ -346,6 +356,7 @@ class ScanViewModel @Inject constructor(
     private val photoStore: ScanPhotoStore,
     private val coach: CoachRepository,
     private val appReview: com.squeeze.app.play.AppReview,
+    private val composition: com.squeeze.app.data.BodyCompositionRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(ScanUiState())
@@ -777,6 +788,21 @@ class ScanViewModel @Inject constructor(
                 standardErrorPercent = AppearanceEstimator.STANDARD_ERROR_PERCENT,
             )
         }
+        // The figure the Body tab will print for this record, so the result and the history
+        // never disagree, and the history this one is checked against.
+        val context = runCatching { composition.scanContext(profile.toScanProfile()) }.getOrNull()
+        val appearanceShown = reading?.let { r ->
+            val steadied = appearance!!.copy(standardErrorPercent = AppearanceEstimator.standardError(r))
+            context?.photoCalibration?.apply(steadied) ?: steadied
+        }
+        val jump = appearanceShown?.let { shown ->
+            com.squeeze.core.bodycomp.ScanConsistency.check(
+                today = LocalDate.now().toEpochDay(),
+                percent = shown.percent,
+                previous = context?.readings.orEmpty(),
+                repeatability = EstimationMethod.VISUAL_ASSESSMENT.repeatabilityPercent,
+            )
+        }
 
         // Then each muscle group on a crop of its own, read against the goal the user set.
         // The scanner follows along: the group being judged is outlined on the photograph,
@@ -864,6 +890,9 @@ class ScanViewModel @Inject constructor(
             photoIssues = girthCheck.issues,
             previousPhysique = physique?.let { coach.physiqueBefore(LocalDate.now().toEpochDay()) },
             appearance = appearance,
+            appearanceShown = appearanceShown,
+            unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
+            jump = jump,
             profile = profile.toScanProfile(),
             result = result.copy(warnings = relevantWarnings),
             // Ratios divide two measurements from the same photograph, so scale error
