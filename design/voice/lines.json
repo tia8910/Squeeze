@@ -6,152 +6,152 @@
  "lines": [
   {
    "id": "form_ready",
-   "en": "Ready when you are. Start your first rep.",
-   "ar": "جاهز وقت ما تجهز. يلا أول عدّة.",
+   "en": "Alright, let's go. Start your first rep when you're ready.",
+   "ar": "يلا يا بطل، جاهز؟ ابدأ أول عدّة.",
    "screen": "Ready. Start your first rep when you are in position."
   },
   {
    "id": "form_deeper",
-   "en": "Go a little deeper.",
-   "ar": "انزل شوية كمان.",
+   "en": "A bit deeper. That's it.",
+   "ar": "انزل كمان شوية. أيوه كده.",
    "screen": "Go a little deeper."
   },
   {
    "id": "form_chest_up",
-   "en": "Chest up.",
-   "ar": "صدرك لفوق.",
+   "en": "Chest up, champ.",
+   "ar": "ارفع صدرك يا بطل.",
    "screen": "Chest up."
   },
   {
    "id": "form_lower_chest",
-   "en": "A little lower with the chest.",
-   "ar": "نزّل صدرك شوية كمان.",
+   "en": "A bit lower with the chest. You've got it.",
+   "ar": "نزّل صدرك كمان شوية. تقدر.",
    "screen": "Lower your chest a little more."
   },
   {
    "id": "form_hips_line",
-   "en": "Keep your hips in line.",
-   "ar": "خلّي وسطك على خط واحد.",
+   "en": "Hips in line. Brace your core.",
+   "ar": "وسطك على خط واحد. شد بطنك.",
    "screen": "Keep your hips in line with your body."
   },
   {
    "id": "form_curl_up",
-   "en": "All the way up.",
-   "ar": "طلّع على الآخر.",
+   "en": "All the way up, and squeeze.",
+   "ar": "طلّع لفوق خالص، وشد.",
    "screen": "Curl all the way up."
   },
   {
    "id": "form_no_swing",
-   "en": "Nice and still, no swinging.",
-   "ar": "ثابت كده، من غير مرجحة.",
+   "en": "No swinging. Stay steady.",
+   "ar": "من غير مرجحة. خليك ثابت.",
    "screen": "Keep your body still, no swinging."
   },
   {
    "id": "form_elbows",
-   "en": "Elbows by your sides.",
-   "ar": "كوعك جنبك.",
+   "en": "Elbows in. That's better.",
+   "ar": "كوعك جنبك. كده أحسن.",
    "screen": "Keep your elbows by your sides."
   },
   {
    "id": "form_step_back",
-   "en": "Step back so I can see all of you.",
+   "en": "Step back a bit so I can see all of you.",
    "ar": "ارجع لورا شوية عشان أشوفك كلك.",
    "screen": "Step back so I can see your whole body."
   },
   {
    "id": "form_good_rep",
-   "en": "Good rep!",
-   "ar": "حلو أوي!",
+   "en": "Great rep!",
+   "ar": "عاش يا بطل!",
    "screen": "Good rep."
   },
   {
    "id": "pose_front",
-   "en": "Pose one. Face the camera, arms a little away from your sides.",
-   "ar": "الوضع الأول. بص للكاميرا، ودراعاتك بعيد عن جسمك شوية.",
+   "en": "Pose one. Face the camera, arms a little away from your sides. Let's go.",
+   "ar": "الوضع الأول. بص للكاميرا، ودراعاتك بعيد عن جسمك شوية. يلا بينا.",
    "screen": "Pose one. Front. Face the camera, arms a little away from your sides."
   },
   {
    "id": "pose_quarter",
-   "en": "Pose two. Turn a quarter to your right.",
-   "ar": "الوضع التاني. لف ربع لفة على يمينك.",
+   "en": "Pose two. Turn a quarter to your right. Nice.",
+   "ar": "الوضع التاني. لف ربع لفة على يمينك. حلو كده.",
    "screen": "Pose two. Quarter turn. Turn a quarter to your right, about halfway to side on."
   },
   {
    "id": "pose_side",
-   "en": "Pose three. Side on, arms relaxed.",
-   "ar": "الوضع التالت. لف جنب، ودراعاتك مرتاحة.",
+   "en": "Pose three. Side on, arms relaxed. Stand tall.",
+   "ar": "الوضع التالت. لف جنب، ودراعاتك مرتاحة. اقف مفرود.",
    "screen": "Pose three. Side. Turn side on to the camera, arms relaxed."
   },
   {
    "id": "pose_back",
-   "en": "Pose four. Back to the camera, arms a little away.",
-   "ar": "الوضع الرابع. ضهرك للكاميرا، ودراعاتك بعيد شوية.",
+   "en": "Last one, pose four. Back to the camera, arms a little away.",
+   "ar": "آخر واحد، الوضع الرابع. ضهرك للكاميرا، ودراعاتك بعيد شوية.",
    "screen": "Pose four. Back. Turn your back to the camera, arms a little away from your sides."
   },
   {
    "id": "pc_step_in",
    "en": "Step into the picture.",
-   "ar": "ادخل في الصورة.",
+   "ar": "ادخل الصورة يا بطل.",
    "screen": "Step into the picture so I can see you."
   },
   {
    "id": "pc_whole_body",
-   "en": "Step back, I need to see all of you.",
-   "ar": "ارجع لورا، عايز أشوفك كلك.",
+   "en": "Step back a bit, I need to see all of you.",
+   "ar": "ارجع لورا شوية، عايز أشوفك كلك.",
    "screen": "Step back so I can see your whole body."
   },
   {
    "id": "pc_feet",
-   "en": "Step back a little so your feet are in.",
-   "ar": "ارجع شوية عشان رجليك تبان.",
+   "en": "One more step back so your feet are in.",
+   "ar": "ارجع خطوة كمان عشان رجليك تبان.",
    "screen": "Step back a little so I can see your feet."
   },
   {
    "id": "pc_head",
-   "en": "Step back a little, your head is cut off.",
+   "en": "Step back a bit, your head's cut off.",
    "ar": "ارجع شوية، راسك مش باينة.",
    "screen": "Step back a little so your head is in the picture."
   },
   {
    "id": "pc_closer",
    "en": "Come a little closer.",
-   "ar": "قرّب شوية.",
+   "ar": "قرّب مني شوية.",
    "screen": "Come a little closer to the camera."
   },
   {
    "id": "pc_middle",
-   "en": "Move to the middle.",
-   "ar": "اتحرك للنص.",
+   "en": "Come to the middle.",
+   "ar": "تعالى في النص.",
    "screen": "Move to the middle of the picture."
   },
   {
    "id": "pc_face",
-   "en": "Turn to face me.",
+   "en": "Turn and face me.",
    "ar": "لف وبص لي.",
    "screen": "Turn to face the camera."
   },
   {
    "id": "pc_back_square",
-   "en": "Back square to the camera.",
+   "en": "Back straight to the camera.",
    "ar": "ضهرك للكاميرا على طول.",
    "screen": "Turn your back square to the camera."
   },
   {
    "id": "pc_turn_more_quarter",
-   "en": "A little more, halfway to side on.",
-   "ar": "لف شوية كمان، لنص المسافة.",
+   "en": "Turn a little more, about halfway.",
+   "ar": "لف كمان شوية، لحد نص المسافة.",
    "screen": "Turn a little more, about halfway to side on."
   },
   {
    "id": "pc_turn_back",
-   "en": "Turn back a little toward me.",
-   "ar": "لف ناحيتي شوية.",
+   "en": "Turn back a little towards me.",
+   "ar": "ارجع لفة صغيرة ناحيتي.",
    "screen": "Turn back a little toward the camera."
   },
   {
    "id": "pc_turn_more_side",
    "en": "A little more, all the way side on.",
-   "ar": "لف شوية كمان، جنب خالص.",
+   "ar": "لف كمان، لحد ما تبأى جنب خالص.",
    "screen": "Turn a little more, side on to the camera."
   },
   {
@@ -162,26 +162,26 @@
   },
   {
    "id": "pc_hold",
-   "en": "Perfect. Hold still.",
-   "ar": "مظبوط. اثبت كده.",
+   "en": "That's it, exactly. Hold.",
+   "ar": "أيوه كده بالظبط. اثبت.",
    "screen": "Perfect. Hold still."
   },
   {
    "id": "pc_got_it",
-   "en": "Got it.",
-   "ar": "تمام.",
+   "en": "Got it. Looking good.",
+   "ar": "تمام. حلو أوي.",
    "screen": "Got it."
   },
   {
    "id": "pc_all_four",
-   "en": "Got it. That is all four.",
-   "ar": "تمام. كده الأربعة خلصوا.",
+   "en": "Well done, that's all four.",
+   "ar": "برافو عليك، الأربع أوضاع خلصوا.",
    "screen": "Got it. That is all four."
   },
   {
    "id": "pc_done",
-   "en": "All done. Nice work. See you next week.",
-   "ar": "خلصنا. شغل حلو. نتقابل الأسبوع الجاي.",
+   "en": "All done, great work. See you next week, even better.",
+   "ar": "خلصنا يا بطل، شغل عالي. نشوفك الأسبوع الجاي وانت أحسن.",
    "screen": "All done. Great work."
   },
   {
@@ -192,32 +192,32 @@
   },
   {
    "id": "mr_cat_cow_half",
-   "en": "Keep it slow. Four more.",
-   "ar": "بالراحة. أربعة كمان.",
+   "en": "Nice. Four more, nice and slow.",
+   "ar": "حلو. أربعة كمان، وبالراحة.",
    "screen": "Keep it slow. Four more."
   },
   {
    "id": "mr_vac_out",
-   "en": "Stand tall. Breathe all the way out.",
-   "ar": "اقف مفرود. طلّع النفس كله.",
+   "en": "Stand tall and breathe all the way out.",
+   "ar": "اقف مفرود، وطلّع النفس كله.",
    "screen": "Stand tall. Breathe all the way out."
   },
   {
    "id": "mr_vac_in",
-   "en": "Now pull your belly in, up under your ribs. Hold.",
-   "ar": "دلوقتي اسحب بطنك لجوه وتحت ضلوعك. اثبت.",
+   "en": "Now pull your belly in, up under your ribs, and hold.",
+   "ar": "دلوقتي اسحب بطنك لجوه تحت ضلوعك، واثبت.",
    "screen": "Now pull your belly in, up under your ribs. Hold."
   },
   {
    "id": "mr_vac_half",
-   "en": "Ten seconds. Keep it in.",
-   "ar": "عشر ثواني. خليها لجوه.",
+   "en": "Ten seconds. Keep going, you're doing great.",
+   "ar": "عشر ثواني. كمّل، انت جامد.",
    "screen": "Ten seconds. Keep it in."
   },
   {
    "id": "mr_vac_release",
-   "en": "And release. Breathe normally.",
-   "ar": "وسيب. اتنفس عادي.",
+   "en": "And release. Breathe easy.",
+   "ar": "وسيب. خد نفسك براحتك.",
    "screen": "And release. Breathe normally."
   },
   {
@@ -228,38 +228,38 @@
   },
   {
    "id": "mr_hip_left",
-   "en": "Switch sides. Left knee down, right foot forward.",
-   "ar": "بدّل. ركبتك الشمال على الأرض، ورجلك اليمين قدام.",
+   "en": "Good. Switch sides now.",
+   "ar": "حلو. بدّل الناحية التانية.",
    "screen": "Switch sides. Left knee down, right foot forward."
   },
   {
    "id": "mr_squat",
-   "en": "Sit down into a deep squat. Chest up, heels down.",
-   "ar": "انزل في سكوات عميق. صدرك لفوق، وكعبك على الأرض.",
+   "en": "Down into a deep squat. Chest up, heels down.",
+   "ar": "انزل سكوات عميق. صدرك لفوق، وكعبك على الأرض.",
    "screen": "Sit down into a deep squat. Chest up, heels down."
   },
   {
    "id": "mr_squat_half",
-   "en": "Halfway. Keep breathing.",
-   "ar": "نص الوقت. خد نفسك.",
+   "en": "Halfway. Keep breathing, you're doing well.",
+   "ar": "نص الوقت. خد نفسك، انت ماشي كويس.",
    "screen": "Halfway. Breathe."
   },
   {
    "id": "mr_plank",
-   "en": "Forearms down, body in one straight line. Squeeze your glutes.",
-   "ar": "دراعاتك على الأرض، وجسمك خط واحد. شد المؤخرة.",
+   "en": "Forearms down, body in one straight line. Squeeze your core and glutes.",
+   "ar": "دراعاتك على الأرض، وجسمك خط واحد. شد بطنك والمؤخرة.",
    "screen": "Forearms down, body in one straight line. Squeeze your glutes."
   },
   {
    "id": "mr_plank_half",
-   "en": "Twenty seconds left. You've got this.",
-   "ar": "فاضل عشرين ثانية. تقدر.",
+   "en": "Just twenty seconds. Stay with it.",
+   "ar": "عشرين ثانية بس. كمّل، انت قدها.",
    "screen": "Twenty seconds left."
   },
   {
    "id": "mr_done",
-   "en": "Done. Great start to the day.",
-   "ar": "خلصنا. صباح جامد.",
+   "en": "Well done, morning routine finished. Have a great day.",
+   "ar": "برافو عليك، خلصت روتين الصبح. يومك حلو يا بطل.",
    "screen": "Done. Great start to the day."
   },
   {
@@ -370,8 +370,8 @@
   },
   {
    "id": "scan_intro_side",
-   "en": "Auto camera on. Turn side on and step back until I can see you head to feet.",
-   "ar": "الكاميرا الأوتوماتيك شغالة. لف جنب وارجع لحد ما أشوفك من راسك لرجلك.",
+   "en": "Now turn side on and step back so I can see you head to feet.",
+   "ar": "دلوقتي لف جنب، وارجع لحد ما أشوفك من راسك لرجلك.",
    "screen": "Auto camera on. Turn side-on and step back so I can see you from head to feet."
   },
   {
@@ -388,13 +388,13 @@
   },
   {
    "id": "pos_back_feet",
-   "en": "Step back a little so your feet are in.",
+   "en": "Step back a bit so your feet are in.",
    "ar": "ارجع شوية عشان رجليك تبان.",
    "screen": "Step back a little, so your feet are in the picture."
   },
   {
    "id": "pos_edge",
-   "en": "Step back a little, you're at the edge.",
+   "en": "Step back a bit, you're at the edge.",
    "ar": "ارجع شوية، انت على الطرف.",
    "screen": "Step back a little. You are right at the edge."
   },
@@ -419,7 +419,7 @@
   {
    "id": "pos_relax_arms",
    "en": "Relax your arms, no flexing for this one.",
-   "ar": "ريّح دراعاتك، من غير شدّ المرة دي.",
+   "ar": "ريّح دراعاتك، من غير ما تشد المرة دي.",
    "screen": "Relax your arms and lower them. No flexing."
   },
   {
@@ -466,26 +466,26 @@
   },
   {
    "id": "turn_keep",
-   "en": "Keep going, nice and slow.",
-   "ar": "كمّل، بالراحة.",
+   "en": "Keep going, nice and slow. Good.",
+   "ar": "كمّل كده بالراحة. حلو.",
    "screen": "Keep going, nice and slow"
   },
   {
    "id": "turn_half",
-   "en": "Halfway there.",
-   "ar": "نص اللفة.",
+   "en": "Halfway. Great, keep going.",
+   "ar": "نص اللفة. ممتاز، كمّل.",
    "screen": "Halfway, keep turning"
   },
   {
    "id": "turn_almost",
-   "en": "Almost there.",
-   "ar": "خلاص قرّبت.",
+   "en": "Almost there, a little more.",
+   "ar": "خلاص قربت، شوية كمان.",
    "screen": "Almost there"
   },
   {
    "id": "turn_done",
-   "en": "Done. Hold still.",
-   "ar": "خلصنا. اثبت مكانك.",
+   "en": "Well done. Hold still a second.",
+   "ar": "برافو. اثبت مكانك ثانية.",
    "screen": "Done, hold still"
   },
   {
@@ -502,8 +502,8 @@
   },
   {
    "id": "vc_intro",
-   "en": "Six poses, about a minute. I'll tell you when each one is done.",
-   "ar": "ست أوضاع، حوالي دقيقة. هقولك لما كل واحد يخلص.",
+   "en": "Six poses in about a minute. I'll tell you when each one's done. Let's go.",
+   "ar": "ست أوضاع في حوالي دقيقة. أنا هقولك امتى كل واحد يخلص. يلا بينا.",
    "screen": "Six poses, about a minute. I will tell you when each one is locked in."
   },
   {
@@ -514,8 +514,8 @@
   },
   {
    "id": "vc_front_flexed",
-   "en": "Now flex your arms and chest, and hold.",
-   "ar": "دلوقتي شد دراعاتك وصدرك، واثبت.",
+   "en": "Now flex your arms and chest. Show me what you've got, and hold.",
+   "ar": "دلوقتي شد دراعاتك وصدرك. وريني القوة، واثبت.",
    "screen": "Flex your arms and chest, and hold"
   },
   {
@@ -532,32 +532,32 @@
   },
   {
    "id": "vc_back",
-   "en": "Back to the camera. Spread your back and squeeze.",
-   "ar": "ضهرك للكاميرا. افرد ضهرك وشد.",
+   "en": "Back to the camera. Spread your back and squeeze hard.",
+   "ar": "ضهرك للكاميرا. افرد ضهرك وشد جامد.",
    "screen": "Back to the camera, spread your back and squeeze"
   },
   {
    "id": "vc_turn",
-   "en": "Arms on your chest. Turn slowly, all the way round.",
-   "ar": "دراعاتك على صدرك. لف بالراحة لفة كاملة.",
+   "en": "Last one. Arms on your chest, turn slowly all the way round.",
+   "ar": "آخر واحد. دراعاتك على صدرك، ولف بالراحة لفة كاملة.",
    "screen": "Arms crossed on your chest, turn slowly all the way round"
   },
   {
    "id": "vc_hold_it",
-   "en": "Hold it.",
-   "ar": "اثبت كده.",
+   "en": "Hold it, nice.",
+   "ar": "اثبت كده، حلو.",
    "screen": "Hold it"
   },
   {
    "id": "vc_locked",
-   "en": "That's it.",
-   "ar": "هو ده.",
+   "en": "That's it, perfect.",
+   "ar": "أيوه كده، تمام.",
    "screen": "That is it, hold"
   },
   {
    "id": "vc_done",
-   "en": "All six done. Nice work. Reading your video now.",
-   "ar": "الست أوضاع خلصوا. شغل حلو. بقرا الفيديو دلوقتي.",
+   "en": "Well done, all six done. One moment while I read your video.",
+   "ar": "برافو يا بطل، الست أوضاع خلصوا. ثانية وأقرا الفيديو.",
    "screen": "All six done. Analysing your video now."
   }
  ],
@@ -566,5 +566,5 @@
   "ar": "eleven_turbo_v2_5",
   "ar_numbers": "eleven_v3"
  },
- "style": "Natural, warm, short. Talk like a real coach next to you. Encouragement at the end of a set or session, not in every cue. Numbers stay plain."
+ "style": "Natural Egyptian gym coach. Short, warm, encouraging: a quick word of praise after a good rep, a held pose or a finished step. Numbers stay plain."
 }
