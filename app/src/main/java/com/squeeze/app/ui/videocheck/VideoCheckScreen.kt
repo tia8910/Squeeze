@@ -111,6 +111,16 @@ fun VideoCheckScreen(
     val voice = remember { VoiceGuide(context) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     LaunchedEffect(state.cue, state.stage) { if (state.stage == CheckStage.RECORDING) voice.say(state.cue) }
+    LaunchedEffect(state.stage) {
+        when (state.stage) {
+            CheckStage.INTRO -> {
+                kotlinx.coroutines.delay(600)
+                voice.say("Six poses, about a minute. I will tell you when each one is locked in.", force = true)
+            }
+            CheckStage.ANALYSING -> voice.say("All six done. Analysing your video now.", force = true)
+            else -> Unit
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.stage) {

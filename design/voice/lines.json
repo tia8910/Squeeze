@@ -383,6 +383,106 @@
    "id": "pos_level",
    "en": "Stand straight, with your shoulders level.",
    "ar": "اقف مستقيم، وكتافك مستوية."
+  },
+  {
+   "id": "turn_intro",
+   "en": "Prop your phone at waist height and step back. Cross your arms high on your chest, then turn slowly, all the way round.",
+   "ar": "سند الموبايل على ارتفاع وسطك وارجع لورا. شبّك دراعاتك فوق على صدرك، وبعدين لف بالراحة، لفة كاملة."
+  },
+  {
+   "id": "turn_hold",
+   "en": "Face the camera and hold",
+   "ar": "بص للكاميرا واثبت."
+  },
+  {
+   "id": "turn_start",
+   "en": "Face the camera, then turn slowly to your right",
+   "ar": "بص للكاميرا، وبعدين لف بالراحة على يمينك."
+  },
+  {
+   "id": "turn_right",
+   "en": "Turn slowly to your right",
+   "ar": "لف بالراحة على يمينك."
+  },
+  {
+   "id": "turn_keep",
+   "en": "Keep going, nice and slow",
+   "ar": "كمّل، بالراحة كده."
+  },
+  {
+   "id": "turn_half",
+   "en": "Halfway, keep turning",
+   "ar": "نص اللفة، كمّل."
+  },
+  {
+   "id": "turn_almost",
+   "en": "Almost there",
+   "ar": "خلاص قرّبت."
+  },
+  {
+   "id": "turn_done",
+   "en": "Done, hold still",
+   "ar": "تمام كده، اثبت مكانك."
+  },
+  {
+   "id": "turn_step_back",
+   "en": "Step back until your head and feet are in view",
+   "ar": "ارجع لورا لحد ما راسك ورجليك يبانوا."
+  },
+  {
+   "id": "turn_step_in",
+   "en": "Step into view, head to feet",
+   "ar": "ادخل الكادر، من راسك لرجليك."
+  },
+  {
+   "id": "vc_intro",
+   "en": "Six poses, about a minute. I will tell you when each one is locked in.",
+   "ar": "ست أوضاع، حوالي دقيقة. هقولك لما كل وضع يتقفل."
+  },
+  {
+   "id": "vc_front",
+   "en": "Face the camera, arms a hand away",
+   "ar": "بص للكاميرا، ودراعاتك بعيد عن جسمك شبر."
+  },
+  {
+   "id": "vc_front_flexed",
+   "en": "Flex your arms and chest, and hold",
+   "ar": "شد دراعاتك وصدرك، واثبت."
+  },
+  {
+   "id": "vc_quarter",
+   "en": "Turn a quarter to your right, and hold",
+   "ar": "لف ربع لفة على يمينك، واثبت."
+  },
+  {
+   "id": "vc_side",
+   "en": "Keep turning until you are side on",
+   "ar": "كمّل لف لحد ما تبأى جنب."
+  },
+  {
+   "id": "vc_back",
+   "en": "Back to the camera, spread your back and squeeze",
+   "ar": "ضهرك للكاميرا، افرد ضهرك وشد."
+  },
+  {
+   "id": "vc_turn",
+   "en": "Arms crossed on your chest, turn slowly all the way round",
+   "ar": "شبّك دراعاتك على صدرك، ولف بالراحة لفة كاملة."
+  },
+  {
+   "id": "vc_hold_it",
+   "en": "Hold it",
+   "ar": "اثبت كده."
+  },
+  {
+   "id": "vc_locked",
+   "en": "That is it, hold",
+   "ar": "هو ده، اثبت."
+  },
+  {
+   "id": "vc_done",
+   "en": "All six done. Analysing your video now.",
+   "ar": "الست أوضاع خلصوا. بحلل الفيديو دلوقتي."
   }
  ],
  "model": {
