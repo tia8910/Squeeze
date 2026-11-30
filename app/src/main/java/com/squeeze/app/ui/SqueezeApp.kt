@@ -98,6 +98,7 @@ private const val ROUTE_COMPARE = "compare"
 private const val ROUTE_SHARE = "share"
 private const val ROUTE_FORM = "form_coach"
 private const val ROUTE_PHYSIQUE = "physique_check"
+private const val ROUTE_TURN_SCAN = "turn_scan"
 private const val ROUTE_MORNING = "morning_routine"
 
 private enum class Destination(
@@ -219,14 +220,15 @@ fun SqueezeApp(
         currentRoute == ROUTE_PROGRESS ||
         currentRoute == ROUTE_PRO ||
         currentRoute == ROUTE_PLAN_OFFER ||
-        currentRoute == ROUTE_PHYSIQUE
+        currentRoute == ROUTE_PHYSIQUE ||
+        currentRoute == ROUTE_TURN_SCAN
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // The physique check is a camera, edge to edge, with its own close button.
-            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PHYSIQUE) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -580,7 +582,21 @@ fun SqueezeApp(
                 }
 
                 composable(ROUTE_SCAN) {
-                    ScanScreen(onFinished = celebrate)
+                    ScanScreen(
+                        onFinished = celebrate,
+                        onTurnScan = { kg ->
+                            com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            navController.navigate(ROUTE_TURN_SCAN) { popUpTo(ROUTE_SCAN) { inclusive = true } }
+                        },
+                    )
+                }
+
+                composable(ROUTE_TURN_SCAN) {
+                    com.squeeze.app.ui.turn.TurnScanScreen(
+                        onFinished = celebrate,
+                        onClose = { navController.popBackStack() },
+                        weightKg = com.squeeze.app.ui.turn.TurnScanHandoff.weightKg,
+                    )
                 }
 
                 composable(ROUTE_ADD_MEASUREMENT) {

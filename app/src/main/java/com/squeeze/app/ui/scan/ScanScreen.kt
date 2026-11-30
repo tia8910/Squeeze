@@ -125,6 +125,7 @@ import kotlin.coroutines.resume
 @Composable
 fun ScanScreen(
     onFinished: () -> Unit,
+    onTurnScan: ((Double?) -> Unit)? = null,
     viewModel: ScanViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -179,6 +180,7 @@ fun ScanScreen(
         ScanStep.WEIGHT -> WeightStep(
             knownWeightKg = state.knownWeightKg,
             onConfirm = viewModel::confirmWeight,
+            onTurnScan = onTurnScan,
         )
 
         ScanStep.OPTIONAL_EXTRAS -> OptionalExtrasStep(
@@ -237,7 +239,11 @@ fun ScanScreen(
  * scan without a weight is worse than one with it and much better than one not taken.
  */
 @Composable
-private fun WeightStep(knownWeightKg: Double?, onConfirm: (Double?) -> Unit) {
+private fun WeightStep(
+    knownWeightKg: Double?,
+    onConfirm: (Double?) -> Unit,
+    onTurnScan: ((Double?) -> Unit)? = null,
+) {
     var weight by remember(knownWeightKg) {
         mutableStateOf(knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
     }
@@ -277,6 +283,34 @@ private fun WeightStep(knownWeightKg: Double?, onConfirm: (Double?) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Skip, scan without it")
+        }
+
+        // The 360° scan: one slow turn instead of photos, girths read all the way round.
+        onTurnScan?.let { open ->
+            androidx.compose.foundation.layout.Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                    .background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(androidx.compose.ui.graphics.Color(0xFF0E1628), androidx.compose.ui.graphics.Color(0xFF143A6B)),
+                        ),
+                    )
+                    .clickable { open(weight.toCm()) }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Text("↻", fontSize = 28.sp, color = androidx.compose.ui.graphics.Color.White)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text("New: 360° scan", fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+                    Text(
+                        "Turn once instead of photos. Measured all the way round.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.ui.graphics.Color(0xFF93A3C4),
+                    )
+                }
+                androidx.compose.material3.Text("›", fontSize = 24.sp, color = androidx.compose.ui.graphics.Color.White)
+            }
         }
     }
 }
