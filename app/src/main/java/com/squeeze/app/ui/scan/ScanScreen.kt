@@ -86,6 +86,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -978,6 +979,37 @@ private fun neckProvenance(state: ScanUiState): String {
     }
 }
 
+/** Below this share of bare skin at the midsection, the body is under clothing. */
+private const val COVERED_BELOW = 0.25
+
+@Composable
+private fun CoveredResult(onRetake: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.material3.Text("👕", fontSize = 56.sp)
+        Text(
+            "Your body is under clothing",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            "A body read needs your midsection in view. Shorts, top off or lifted, whole body in frame, arms a hand away from your sides.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Button(
+            onClick = onRetake,
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+        ) { Text("Retake", fontWeight = FontWeight.ExtraBold) }
+    }
+}
+
 @Composable
 private fun ResultStep(
     state: ScanUiState,
@@ -985,6 +1017,13 @@ private fun ResultStep(
     onRetake: () -> Unit,
 ) {
     val result = state.result ?: return
+    // A body under clothing gives no number at all. Every method here reads the outline or
+    // the skin, and through a hoodie both are the hoodie's: a reading would be a guess dressed
+    // as a measurement, so the screen asks for the retake instead of offering to save one.
+    if ((state.bareAbdomenFraction ?: 1.0) < COVERED_BELOW) {
+        CoveredResult(onRetake)
+        return
+    }
     // Hoisted above the layout: the fields scroll, but the pinned Save bar reads them too.
     val c = result.circumferences
 

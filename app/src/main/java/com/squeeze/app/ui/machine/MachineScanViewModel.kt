@@ -52,6 +52,8 @@ data class MachineScanUiState(
     /** Today's whole workout against last time, shown once anything is logged. */
     val summary: WorkoutSummary? = null,
     val saved: String? = null,
+    /** True once the user has said which machine it is; until then the guess is only asked. */
+    val confirmed: Boolean = false,
 )
 
 /**
@@ -81,6 +83,8 @@ class MachineScanViewModel @Inject constructor(
             _state.value = _state.value.copy(analysing = false, match = match)
             // The best guess's guide is always shown — a coach who is 55% sure it is a lat
             // pulldown still tells you how to use it, and offers the other options.
+            // The guess is offered, not announced: the screen asks "is this it?" and the guide
+            // opens once the user confirms or picks another.
             if (!match.noMachine) match.candidates.firstOrNull()?.let { select(it.first) }
         }
     }
@@ -94,6 +98,12 @@ class MachineScanViewModel @Inject constructor(
                 onPhoto(bitmap)
             }
         }
+    }
+
+    /** The user's answer: this machine. Opens its guide and the workout on it. */
+    fun confirm(guide: MachineGuide) {
+        select(guide)
+        _state.value = _state.value.copy(confirmed = true)
     }
 
     fun select(guide: MachineGuide) {

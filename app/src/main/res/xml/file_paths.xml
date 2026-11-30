@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the share card is ever handed to another app, from this one cache folder. -->
+<!-- The share card goes out to the app the user picks; the camera app writes one machine
+     photo in. Nothing else is ever exposed. -->
 <paths>
     <cache-path name="shared" path="shared/" />
+    <cache-path name="camera" path="camera/" />
 </paths>

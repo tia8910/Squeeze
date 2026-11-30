@@ -65,11 +65,19 @@ fun MachineScanScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
-        bitmap?.let(viewModel::onPhoto)
+    // The full photo, not the camera's thumbnail: the preview contract hands back a few
+    // hundred pixels, which the viewfinder showed blown up and blocky.
+    val shot = remember {
+        java.io.File(context.cacheDir, "camera").apply { mkdirs() }.let { java.io.File(it, "machine.jpg") }
+    }
+    val shotUri = remember {
+        androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", shot)
+    }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        if (taken) viewModel.onPicked(shotUri)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) camera.launch(null)
+        if (granted) camera.launch(shotUri)
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::onPicked)
@@ -78,7 +86,7 @@ fun MachineScanScreen(
     val shoot = {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted) camera.launch(null) else permission.launch(Manifest.permission.CAMERA)
+        if (granted) camera.launch(shotUri) else permission.launch(Manifest.permission.CAMERA)
     }
     val pick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
@@ -90,14 +98,14 @@ fun MachineScanScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Scan a machine", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
 
         ViewFinder(
             photo = state.photo,
             searching = state.analysing,
             hint = when {
                 state.analysing -> "Identifying…"
-                state.selected != null -> "Found it ✓"
+                state.selected != null && state.confirmed -> "Found it ✓"
+                state.match != null -> "Is this it?"
                 else -> "Frame the whole machine"
             },
             onClick = shoot,
@@ -125,6 +133,59 @@ fun MachineScanScreen(
         state.error?.let { Text(it, color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodySmall) }
 
         state.match?.let { match ->
+            // A guess is asked, never announced: the model picks the nearest gym machine even
+            // for an office chair, and a confident how-to for the wrong thing is worse than
+            // a question.
+            val guess = match.candidates.firstOrNull()
+            if (!match.noMachine && guess != null && !state.confirmed) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFF0E1628))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        "Is this a ${guess.first.name}?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                    Text(
+                        "Best guess, ${(guess.second * 100).toInt()}% sure. Not a gym machine? Retake it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFC9D6F0),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Yes, that's it",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF2A1205),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Brush.horizontalGradient(listOf(Color(0xFFFDBA74), Color(0xFFF97316))))
+                                .clickable { viewModel.confirm(guess.first) }
+                                .padding(vertical = 13.dp),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Text(
+                            "Retake",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.1f))
+                                .clickable(onClick = shoot)
+                                .padding(vertical = 13.dp, horizontal = 18.dp),
+                        )
+                    }
+                }
+            }
             if (match.noMachine) {
                 Text(
                     "No machine found. Frame the whole machine, or pick one below.",
@@ -133,6 +194,11 @@ fun MachineScanScreen(
                 )
             }
             if (match.candidates.size > 1 || match.noMachine) {
+                Text(
+                    if (state.confirmed) "Not this one? Pick another." else "Or pick it here:",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF93A3C4),
+                )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -148,7 +214,7 @@ fun MachineScanScreen(
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(if (on) Color(0xFFFDBA74) else Color.White.copy(alpha = 0.08f))
                                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
-                                .clickable { viewModel.select(guide) }
+                                .clickable { viewModel.confirm(guide) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         )
                     }
@@ -156,7 +222,7 @@ fun MachineScanScreen(
             }
         }
 
-        state.selected?.let { guide ->
+        state.selected?.takeIf { state.confirmed }?.let { guide ->
             val confidence = state.match?.candidates?.firstOrNull { it.first == guide }?.second
             GuideCard(guide, state, confidence)
             WorkoutOnMachine(guide, state, viewModel, onOpenLog = { viewModel.prepareLog(); onLog() })

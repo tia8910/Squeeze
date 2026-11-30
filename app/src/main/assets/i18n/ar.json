@@ -959,7 +959,7 @@
  "Lifting the elbows off the pad": "رفع الكوع من على المخدة",
  "Lifting with the arms": "الرفع بالدراعات",
  "Light": "فاتح",
- "Likely between {0} and {1}%": "غالبا بين {0} و{1}%",
+ "Likely between {0} and {1}%": "غالبا بين ⁦{0}%⁩ و ⁦{1}%⁩",
  "Line your knee joint up with the machine's pivot. The ankle pad sits just above your shoes.": "خلّي مفصل ركبتك على محور الجهاز. مخدة الكاحل فوق الجزمة على طول.",
  "Live form coach": "مدرب الأداء المباشر",
  "Load light plates; grip on the angled parts, palms up.": "حمّل طارات خفيفة؛ امسك على الأجزاء المايلة، والكفوف لفوق.",
@@ -2772,5 +2772,13 @@
  "Every muscle scored live, refreshed as you hold": "كل عضلة ليها درجة مباشرة، بتتحدث وإنت ثابت",
  "Four photos that take themselves, same every week": "أربع صور بتتاخد لوحدها، نفس الشكل كل أسبوع",
  "Left against right, and which shoulder sits higher": "الشمال قصاد اليمين، وأنهي كتف أعلى",
- "● PHYSIQUE CHECK · LIVE": "● فحص الجسم · مباشر"
+ "● PHYSIQUE CHECK · LIVE": "● فحص الجسم · مباشر",
+ "A body read needs your midsection in view. Shorts, top off or lifted, whole body in frame, arms a hand away from your sides.": "قراءة الجسم محتاجة وسطك يبان. شورت، والتيشيرت مقلوع أو مرفوع، وجسمك كله في الكادر، ودراعاتك بعيد عن جنبك قد كف.",
+ "Best guess, {0}% sure. Not a gym machine? Retake it.": "أقرب تخمين، متأكدين {0}%. مش جهاز جيم؟ صوّره تاني.",
+ "Is this a {0}?": "ده {0}؟",
+ "Is this it?": "هو ده؟",
+ "Not this one? Pick another.": "مش ده؟ اختار غيره.",
+ "Or pick it here:": "أو اختاره من هنا:",
+ "Yes, that's it": "أيوه، هو ده",
+ "Your body is under clothing": "جسمك مستخبي تحت اللبس"
 }
