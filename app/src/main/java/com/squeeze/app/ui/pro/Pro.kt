@@ -617,8 +617,8 @@ private val STORIES = listOf(
         com.squeeze.app.ui.form.CoachView.QUARTER,
     ),
     Story(
-        "Physique check", "Hands-free progress photos",
-        "Match the coach and hold. Same pose every week, real change.",
+        "Physique check", "Your physique, read live",
+        "Every muscle scored as you pose, with symmetry and posture. Same poses every week, real change.",
         com.squeeze.app.ui.form.CoachView.FRONT,
     ),
     Story(

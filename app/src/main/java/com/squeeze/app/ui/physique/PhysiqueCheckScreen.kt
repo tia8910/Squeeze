@@ -122,10 +122,74 @@ data class PhysiqueState(
 class PhysiqueCheckViewModel @Inject constructor(
     private val checks: PhysiqueCheckDao,
     private val photos: ScanPhotoStore,
+    private val clip: com.squeeze.app.scan.ClipAppearance,
+    private val coach: com.squeeze.app.data.CoachRepository,
+    private val profiles: com.squeeze.app.data.db.ProfileDao,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PhysiqueState())
     val state: StateFlow<PhysiqueState> = _state.asStateFlow()
+
+    /**
+     * The live muscle read: the on-device model on the latest frame, every second or two, for
+     * the groups the current pose shows. Empty until the first read lands, and for anyone the
+     * muscle wordings were not calibrated on.
+     */
+    private val _live = MutableStateFlow<Map<com.squeeze.core.scan.MuscleGroup, Double>>(emptyMap())
+    val live: StateFlow<Map<com.squeeze.core.scan.MuscleGroup, Double>> = _live.asStateFlow()
+
+    /** Whether the muscle read runs at all; the wordings were calibrated on men's physiques. */
+    private val _readsMuscles = MutableStateFlow(false)
+    val readsMuscles: StateFlow<Boolean> = _readsMuscles.asStateFlow()
+
+    @Volatile private var reading = false
+
+    init {
+        viewModelScope.launch {
+            _readsMuscles.value = withContext(Dispatchers.IO) { profiles.get()?.sex == "MALE" }
+        }
+    }
+
+    /** One read of the frame; dropped when the last is still running, so reads never queue. */
+    fun readLive(frame: Bitmap, joints: Map<Int, Joint>, pose: PhysiquePose) {
+        if (reading || !_readsMuscles.value) return
+        val groups = com.squeeze.core.physique.LiveRead.groupsFor(pose)
+        if (groups.isEmpty()) return
+        val geometry = com.squeeze.core.physique.LiveRead.geometry(joints) ?: return
+        reading = true
+        viewModelScope.launch(Dispatchers.Default) {
+            try {
+                val regions = com.squeeze.core.scan.PhysiqueRegions
+                    .regions(geometry, frame.width.toDouble() / frame.height)
+                    .filterKeys { it in groups }
+                val scores = clip.readMuscles(frame, regions, augment = false)
+                if (scores.isNotEmpty()) _live.value = _live.value.filterKeys { it in groups } + scores
+            } finally {
+                reading = false
+            }
+        }
+    }
+
+    /** A new pose starts with a clean read, so last pose's numbers never show under this one. */
+    fun clearLive() {
+        _live.value = emptyMap()
+    }
+
+    /**
+     * Keeps the front pose's live read as today's physique read, so strengths and focus areas
+     * follow it. Only a relaxed read is kept: flexing reads every group higher, and a week of
+     * flexed reads against relaxed ones would show progress that is not there.
+     */
+    fun keepFrontRead() {
+        val scores = _live.value
+        if (scores.isEmpty()) return
+        viewModelScope.launch {
+            val goal = withContext(Dispatchers.IO) { profiles.get()?.goal }
+                ?.let { runCatching { com.squeeze.core.model.Goal.valueOf(it) }.getOrNull() }
+                ?: com.squeeze.core.model.Goal.HYPERTROPHY
+            coach.savePhysique(today, goal, scores)
+        }
+    }
 
     private val today get() = LocalDate.now().toEpochDay()
 
@@ -193,6 +257,7 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
     when (stage) {
         Stage.INTRO -> IntroStep(onStart = { stage = Stage.LIVE })
         Stage.LIVE -> LiveStep(
+            viewModel = viewModel,
             onCaptured = { pose, photo ->
                 viewModel.save(pose, photo)
                 com.squeeze.app.notify.Reminders.notePhysiqueCheck(context)
@@ -219,8 +284,8 @@ private fun IntroStep(onStart: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("TRAIN · PHYSIQUE CHECK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Four poses, hands free", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text("Match the coach and hold. The photo takes itself.", style = MaterialTheme.typography.bodyMedium, color = muted)
+        Text("Your physique, read live", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text("Every muscle scored as you pose, with symmetry and posture. Hold, and the photo takes itself.", style = MaterialTheme.typography.bodyMedium, color = muted)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PhysiquePose.entries.forEach { pose ->
@@ -269,7 +334,7 @@ private fun IntroStep(onStart: () -> Unit) {
 }
 
 @Composable
-private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () -> Unit) {
+private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var allowed by remember {
@@ -289,6 +354,12 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
     var captured by remember { mutableStateOf(false) }
     // Matching waits until the instructions for a new pose have been said.
     var listenFrom by remember { mutableStateOf(0L) }
+    // Relaxed or flexed: said on screen beside the read, and only a relaxed read is kept.
+    var flexed by remember { mutableStateOf(false) }
+    val live by viewModel.live.collectAsStateWithLifecycle()
+    val readsMuscles by viewModel.readsMuscles.collectAsStateWithLifecycle()
+    val currentPose by androidx.compose.runtime.rememberUpdatedState(pose)
+    var lastRead by remember { mutableStateOf(0L) }
 
     val voice = remember { VoiceGuide(context) }
     val detector = remember { LivePose(context) }
@@ -313,6 +384,7 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
         captured = false
         holdFrom = null
         count = 0
+        viewModel.clearLive()
         delay(if (index == 0) 900 else 1500)
         voice.say("Pose ${index + 1}. ${pose.label}. ${pose.intro}", force = true)
         listenFrom = SystemClock.elapsedRealtime() + 3500
@@ -362,6 +434,7 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
         if (now - start >= HOLD_SECONDS * 1000L) {
             captured = true
             takePhoto()
+            if (pose == PhysiquePose.FRONT && !flexed) viewModel.keepFrontRead()
             voice.say(if (index < PhysiquePose.entries.lastIndex) "Got it." else "Got it. That is all four.", force = true)
         }
     }
@@ -396,6 +469,12 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
                     ContextCompat.getMainExecutor(context).execute {
                         frameAspect = upright.width.toFloat() / upright.height
                         joints = found
+                        // The muscle read, every second and a half on the latest frame.
+                        val t = SystemClock.elapsedRealtime()
+                        if (t - lastRead >= LIVE_READ_MS && found.isNotEmpty()) {
+                            lastRead = t
+                            viewModel.readLive(upright, found, currentPose)
+                        }
                     }
                 }
                 provider.unbindAll()
@@ -519,9 +598,30 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEB0A1222), Color(0xFF0A1222))))
                 .padding(18.dp),
         ) {
+            val metrics = remember(joints, match) {
+                com.squeeze.core.physique.LiveRead.metrics(joints, match?.ok == true)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                listOf(false to "Relaxed", true to "💪 Flexed").forEach { (isFlex, label) ->
+                    val on = flexed == isFlex
+                    Text(
+                        label,
+                        color = if (on) Color(0xFF050B18) else Color(0xFFC9D6F0),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (on) Color.White else Color(0x99050B18))
+                            .border(1.dp, if (on) Color.Transparent else Color(0x33FFFFFF), RoundedCornerShape(50))
+                            .clickable { flexed = isFlex }
+                            .padding(horizontal = 13.dp, vertical = 7.dp),
+                    )
+                }
+            }
+            LiveReadCard(metrics = metrics, live = live, readsMuscles = readsMuscles, pose = pose)
             val start = holdFrom
             val progress = if (captured) 1f else if (start == null) 0f else ((SystemClock.elapsedRealtime() - start) / (HOLD_SECONDS * 1000f)).coerceIn(0f, 1f)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         drawCircle(Color(0x26FFFFFF), style = Stroke(6.dp.toPx()))
@@ -554,6 +654,102 @@ private fun LiveStep(onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () ->
 }
 
 private const val HOLD_SECONDS = 3
+
+/** How often the muscle read runs: often enough to feel live, rare enough to keep the phone cool. */
+private const val LIVE_READ_MS = 1500L
+
+/**
+ * The live read: four numbers from the pose on every frame, and each muscle's score from the
+ * on-device model as it lands.
+ */
+@Composable
+private fun LiveReadCard(
+    metrics: com.squeeze.core.physique.LiveMetrics,
+    live: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+    readsMuscles: Boolean,
+    pose: PhysiquePose,
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xEB0E1628))
+            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
+            .padding(12.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LiveTile("${metrics.match}%", "pose match", if (metrics.match >= 90) Color(0xFF4ADE80) else Color(0xFFFDBA74), Modifier.weight(1f))
+            LiveTile(metrics.symmetry?.let { "$it%" } ?: "--", "symmetry", Color.White, Modifier.weight(1f))
+            LiveTile(metrics.shoulderToHip?.let { "%.2f".format(it) } ?: "--", "shoulder/hip", Color.White, Modifier.weight(1f))
+            LiveTile(
+                when (metrics.level) {
+                    true -> com.squeeze.app.i18n.tr("Level")
+                    false -> com.squeeze.app.i18n.tr(if ((metrics.shoulderTiltDegrees ?: 0.0) > 0) "Left high" else "Right high")
+                    null -> "--"
+                },
+                "posture",
+                if (metrics.level == false) Color(0xFFFDBA74) else Color.White,
+                Modifier.weight(1f),
+            )
+        }
+        val groups = com.squeeze.core.physique.LiveRead.groupsFor(pose)
+        if (readsMuscles && groups.isNotEmpty()) {
+            Text(
+                "LIVE READ",
+                color = Color(0xFF7F8FB2),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.4.sp,
+                modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+            )
+            com.squeeze.core.scan.MuscleGroup.entries.filter { it in groups }.forEach { group ->
+                val score = live[group]
+                val value = ((score ?: 0.0) * 100).toInt()
+                val colour = when {
+                    score == null -> Color(0x33FFFFFF)
+                    value >= 65 -> Color(0xFF4ADE80)
+                    value >= 45 -> Color(0xFF60A5FA)
+                    else -> Color(0xFFFDBA74)
+                }
+                val fill by androidx.compose.animation.core.animateFloatAsState((score ?: 0.0).toFloat(), tween(600), label = "live")
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
+                    Text(group.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(84.dp))
+                    Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)).background(Color(0x1AFFFFFF))) {
+                        Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(colour))
+                    }
+                    androidx.compose.material3.Text(
+                        score?.let { "$value" } ?: "…",
+                        color = colour,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(30.dp),
+                    )
+                }
+            }
+        } else if (readsMuscles) {
+            Text(
+                "Muscles are read from the front and back. This pose is for the photo.",
+                color = Color(0xFF93A3C4),
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveTile(value: String, label: String, colour: Color, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0x12FFFFFF))
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        androidx.compose.material3.Text(value, color = colour, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        Text(label, color = Color(0xFF93A3C4), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
 
 @Composable
 private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {

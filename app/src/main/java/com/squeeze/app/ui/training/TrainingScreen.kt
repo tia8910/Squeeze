@@ -229,7 +229,7 @@ fun TrainingScreen(
             ToolTile("📈", "Your progress", "Every lift", listOf(Color(0xFF0E7A4A), Color(0xFF062B1C)), onProgress, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("🧍", "Physique check", "Four poses", listOf(Color(0xFF0891B2), Color(0xFF082F3A)), onPhysiqueCheck, Modifier.weight(1f))
+            ToolTile("🧍", "Physique check", "Live read, four poses", listOf(Color(0xFF0891B2), Color(0xFF082F3A)), onPhysiqueCheck, Modifier.weight(1f))
             ToolTile("☀️", "Morning activation", "Five minutes", listOf(Color(0xFFD97706), Color(0xFF3A2208)), onMorningRoutine, Modifier.weight(1f))
         }
 
