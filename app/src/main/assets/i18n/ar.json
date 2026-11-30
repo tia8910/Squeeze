@@ -2745,5 +2745,22 @@
  "Your weight is moving {0} kg a week against {1} planned, so calories are down {2} kcal.": "وزنك ماشي {0} كجم في الأسبوع والخطة {1}، فالسعرات نزلت {2}.",
  "Your weight is moving {0} kg a week against {1} planned, so calories are up {2} kcal.": "وزنك ماشي {0} كجم في الأسبوع والخطة {1}، فالسعرات زادت {2}.",
  "Your weight is moving {0} kg a week, right on plan.": "وزنك ماشي {0} كجم في الأسبوع، مظبوط على الخطة.",
- "Your workout meal sits right before your session.": "وجبة التمرين قبل التمرين على طول."
+ "Your workout meal sits right before your session.": "وجبة التمرين قبل التمرين على طول.",
+ "LIVE READ": "قراءة مباشرة",
+ "Left high": "الشمال أعلى",
+ "Right high": "اليمين أعلى",
+ "Level": "مستوية",
+ "Muscles are read from the front and back. This pose is for the photo.": "العضلات بتتقري من قدام ومن ورا. الوقفة دي للصورة بس.",
+ "Relaxed": "مرتاح",
+ "pose match": "مطابقة الوقفة",
+ "💪 Flexed": "💪 مشدود",
+ "symmetry": "تماثل",
+ "shoulder/hip": "كتف/وسط",
+ "posture": "الوقفة",
+ "Live read, four poses": "قراءة مباشرة، أربع وقفات",
+ "Live read": "قراءة مباشرة",
+ "A live read of every muscle as you pose: symmetry, posture and your frame, then four photos that take themselves.": "قراءة مباشرة لكل عضلة وإنت واقف: التماثل، الوقفة، وشكل جسمك، وبعدها أربع صور بتتاخد لوحدها.",
+ "Your physique, read live": "جسمك، متقري مباشرة",
+ "Every muscle scored as you pose, with symmetry and posture. Hold, and the photo takes itself.": "كل عضلة ليها درجة وإنت واقف، مع التماثل والوقفة. اثبت، والصورة بتتاخد لوحدها.",
+ "Every muscle scored as you pose, with symmetry and posture. Same poses every week, real change.": "كل عضلة ليها درجة وإنت واقف، مع التماثل والوقفة. نفس الوقفات كل أسبوع، وتغيير حقيقي."
 }

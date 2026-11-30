@@ -87,6 +87,11 @@ class ClipAppearance @Inject constructor(
         onScored: (MuscleGroup, Double) -> Unit = { _, _ -> },
         /** Filled with each crop's own score, in crop order, so paired sides can be compared. */
         perCrop: MutableMap<MuscleGroup, List<Double>>? = null,
+        /**
+         * False for the live physique read: one look per crop, so a read lands every second or
+         * two. The saved scan keeps the four looks, where steadiness matters more than speed.
+         */
+        augment: Boolean = true,
     ): Map<MuscleGroup, Double> {
         if (unavailable) return emptyMap()
         return runCatching {
@@ -99,9 +104,9 @@ class ClipAppearance @Inject constructor(
                 // the same muscle, so where one box happened to land cannot move the read.
                 // Mirroring only the original keeps the added time to about a second a group.
                 val perBox = boxes.map { box ->
-                    com.squeeze.core.scan.PhysiqueRegions.augment(box).flatMapIndexed { i, framed ->
+                    (if (augment) com.squeeze.core.scan.PhysiqueRegions.augment(box) else listOf(box)).flatMapIndexed { i, framed ->
                         val input = crop(photo, framed) ?: return@flatMapIndexed emptyList()
-                        val mirrored = if (i == 0) mirror(input) else null
+                        val mirrored = if (i == 0 && augment) mirror(input) else null
                         try {
                             listOfNotNull(embed(loaded, input), mirrored?.let { embed(loaded, it) })
                         } finally {

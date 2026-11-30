@@ -443,7 +443,7 @@ fun SqueezeApp(
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
                             "Physique check",
-                            "Four poses led by the coach. A voice gets you into each one and the photo takes itself.",
+                            "A live read of every muscle as you pose: symmetry, posture and your frame, then four photos that take themselves.",
                             openPro,
                         )
                         return@composable
