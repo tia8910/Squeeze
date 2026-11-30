@@ -419,6 +419,8 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (!m.ok) {
             holdFrom = null
             count = 0
+            // Out of the pose, the last read no longer describes what is in frame.
+            viewModel.clearLive()
             m.cue?.let { voice.say(it) }
             return@LaunchedEffect
         }
@@ -471,7 +473,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                         joints = found
                         // The muscle read, every second and a half on the latest frame.
                         val t = SystemClock.elapsedRealtime()
-                        if (t - lastRead >= LIVE_READ_MS && found.isNotEmpty()) {
+                        // Only once the pose matches: with half the body out of frame the crops
+                        // land on the wall and the room, and read as muscles that are not there.
+                        if (t - lastRead >= LIVE_READ_MS && found.isNotEmpty() && match?.ok == true) {
                             lastRead = t
                             viewModel.readLive(upright, found, currentPose)
                         }
@@ -595,7 +599,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEB0A1222), Color(0xFF0A1222))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x400A1222), Color(0x800A1222))))
                 .padding(18.dp),
         ) {
             val metrics = remember(joints, match) {
@@ -673,7 +677,8 @@ private fun LiveReadCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Color(0xEB0E1628))
+            // Glass, not a wall: the body stays visible behind the read.
+            .background(Color(0x590E1628))
             .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
             .padding(12.dp),
     ) {
@@ -702,7 +707,15 @@ private fun LiveReadCard(
                 letterSpacing = 1.4.sp,
                 modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
             )
-            com.squeeze.core.scan.MuscleGroup.entries.filter { it in groups }.forEach { group ->
+            if (live.isEmpty()) {
+                Text(
+                    "Step back until the coach matches you. The read starts then.",
+                    color = Color(0xFFC9D6F0),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+            if (live.isNotEmpty()) com.squeeze.core.scan.MuscleGroup.entries.filter { it in groups }.forEach { group ->
                 val score = live[group]
                 val value = ((score ?: 0.0) * 100).toInt()
                 val colour = when {
@@ -743,7 +756,7 @@ private fun LiveTile(value: String, label: String, colour: Color, modifier: Modi
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0x12FFFFFF))
+            .background(Color(0x1FFFFFFF))
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         androidx.compose.material3.Text(value, color = colour, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
