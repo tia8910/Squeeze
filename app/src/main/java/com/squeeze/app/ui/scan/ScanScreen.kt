@@ -1102,7 +1102,7 @@ private fun ResultStep(
         // was checked against those girths read small: one scan put a man the model read at
         // about 15% on 10.3%. A band the user picks on the ladder still overrides it, because
         // that is their own call on their own body.
-        val ai = state.appearance
+        val ai = state.appearanceShown ?: state.appearance
         val headline = visual.takeIf { bounded } ?: ai ?: state.tape ?: shape
         val fromAi = ai != null && headline === ai
 
@@ -1120,13 +1120,22 @@ private fun ResultStep(
             ResultHero(
                 estimate = h,
                 category = category,
-                source = if (state.abdominalBodyFatPercent != null) "Front and side photos" else "Front photo only",
+                source = when {
+                    h.calibrated -> "Tuned to your lab result"
+                    state.abdominalBodyFatPercent != null -> "Front and side photos"
+                    else -> "Front photo only"
+                },
                 photo = state.resultPhoto,
             )
         }
 
         // One line of coaching for the next photo, the rest a tap away.
         val tips = listOfNotNull(
+            // The two that question this reading come first: it is worth a second photo.
+            state.jump?.takeIf { fromAi }?.let {
+                "Far from your last scan of %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
+            },
+            "Read differently at each angle. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
             when {
                 com.squeeze.core.scan.PhotoIssue.ARM_RAISED in state.photoIssues ||
                     com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in state.photoIssues ->

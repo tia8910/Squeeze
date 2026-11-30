@@ -2780,5 +2780,8 @@
  "Not this one? Pick another.": "مش ده؟ اختار غيره.",
  "Or pick it here:": "أو اختاره من هنا:",
  "Yes, that's it": "أيوه، هو ده",
- "Your body is under clothing": "جسمك مستخبي تحت اللبس"
+ "Your body is under clothing": "جسمك مستخبي تحت اللبس",
+ "Far from your last scan of {0}%. Retake in the same spot and light to confirm.": "بعيد عن آخر قراية ليك ⁦{0}%⁩. صوّر تاني في نفس المكان ونفس الإضاءة عشان نتأكد.",
+ "Read differently at each angle. Retake facing the light, arms a hand away.": "القراية اختلفت من زاوية لزاوية. صوّر تاني ووشك للنور، ودراعاتك بعيد عن جسمك شبر.",
+ "Tuned to your lab result": "متظبطة على نتيجة التحليل بتاعك"
 }

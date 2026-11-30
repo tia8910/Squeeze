@@ -128,6 +128,49 @@ object AppearanceEstimator {
     }
 
     /**
+     * One reading from several looks at the same photograph: the torso crop, a tighter and a
+     * looser framing of it, and the crop mirrored.
+     *
+     * The looks are averaged as unit embeddings and read once, which is the usual way to steady
+     * a CLIP reading: where one box happened to land, or which way the light fell, cannot move
+     * the figure on its own. Each look is also read alone, and how far those readings spread is
+     * kept with the answer, so a photograph the model reads differently at every framing is
+     * known to be unsteady rather than printed with the same confidence as one it agrees on.
+     *
+     * @param looks the model's embedding of each look, the plain crop first
+     * @return null when no look can be read
+     */
+    fun readSteady(looks: List<DoubleArray>, sets: List<PromptSet>): AppearanceReading? {
+        val units = looks.mapNotNull { look ->
+            if (look.isEmpty() || look.any { !it.isFinite() }) return@mapNotNull null
+            val norm = sqrt(look.sumOf { it * it })
+            if (norm == 0.0) null else DoubleArray(look.size) { look[it] / norm }
+        }
+        if (units.isEmpty()) return null
+        val size = units.first().size
+        val same = units.filter { it.size == size }
+        val mean = DoubleArray(size) { i -> same.sumOf { it[i] } / same.size }
+        val combined = read(mean, sets) ?: return null
+        if (same.size < 2) return combined
+        val each = same.mapNotNull { read(it, sets)?.percent }
+        val spread = if (each.size >= 2) each.max() - each.min() else null
+        return AppearanceReading(combined.percent, combined.anchors, combined.weights, spread)
+    }
+
+    /**
+     * The interval for a steadied reading: the model's own, widened when its looks disagreed.
+     * Half the spread is added in quadrature, so looks within a few points of each other cost
+     * almost nothing and a photograph read ten points apart carries a visibly wider range.
+     */
+    fun standardError(reading: AppearanceReading): Double {
+        val half = (reading.spread ?: 0.0) / 2.0
+        return sqrt(STANDARD_ERROR_PERCENT * STANDARD_ERROR_PERCENT + half * half)
+    }
+
+    /** Looks further apart than this and the photograph is worth retaking. */
+    const val UNSTEADY_SPREAD = 6.0
+
+    /**
      * The part of a front photograph the model is shown: head to just below the hips, twice
      * the shoulder width across.
      *
@@ -191,6 +234,8 @@ class AppearanceReading(
     val percent: Double,
     val anchors: DoubleArray?,
     val weights: DoubleArray?,
+    /** Highest minus lowest reading across the looks, in points; null for a single look. */
+    val spread: Double? = null,
 )
 
 /** A rectangle in 0..1 fractions of a photograph, the same units the pose landmarks use. */
