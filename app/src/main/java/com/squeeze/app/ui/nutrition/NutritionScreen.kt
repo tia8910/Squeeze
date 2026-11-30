@@ -60,14 +60,13 @@ import com.squeeze.core.text.fixed
 /**
  * Nutrition, in three places instead of one long page:
  *
- *  - **Today** — the only numbers most people need: calories and macros for a training or rest
- *    day.
- *  - **Meals** — the week of meals and the favourite foods it is built from.
- *  - **Details** — why each number is what it is, micronutrients, and the links to change the
- *    inputs.
+ *  - **Today** — calories left, the macros, the days of the week and the meals to tick off.
+ *  - **Your foods** — the favourite foods the meals are built from, and the user's own.
+ *  - **Your plan** — the numbers, how they are worked out, micronutrients, and the links to
+ *    change the inputs.
  *
- * Nothing is typed in here. Weight and body fat come from the scan, activity from the week of
- * sports, and the meals from the favourite foods.
+ * Weight and body fat come from the scan, activity from the week of sports, and the meals from
+ * the favourite foods. The only thing typed here is a food the app does not list.
  */
 @Composable
 fun NutritionScreen(
@@ -233,162 +232,6 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
 }
 
 @Composable
-private fun MacroLine(label: String, grams: Int, share: Float, colour: androidx.compose.ui.graphics.Color) {
-    val fill by androidx.compose.animation.core.animateFloatAsState(share, androidx.compose.animation.core.tween(900), label = "macro")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row {
-            Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text("$grams g", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Box(
-            Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.outline),
-        ) {
-            Box(Modifier.fillMaxWidth(fill.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(colour))
-        }
-    }
-}
-
-/** Calories and macros eaten so far today, against today's plan. */
-@Composable
-private fun EatenTodayCard(target: com.squeeze.core.nutrition.Macros, eaten: List<com.squeeze.app.data.db.MealLogEntity>) {
-    val kcal = eaten.sumOf { it.calories }
-    val protein = eaten.sumOf { it.proteinG }
-    val carbs = eaten.sumOf { it.carbsG }
-    val fat = eaten.sumOf { it.fatG }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(Color(0xFF2F8CFF), Color(0xFF0E4BD8), Color(0xFF081C45)),
-                ),
-            )
-            .padding(16.dp),
-    ) {
-        Row(Modifier.fillMaxWidth()) {
-            Text("Eaten today", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            Text("Target %,d kcal".format(target.calories), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall)
-        }
-        Text(
-            "%,d kcal".format(kcal),
-            color = Color.White,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-        )
-        Box(
-            Modifier
-                .padding(top = 8.dp)
-                .fillMaxWidth()
-                .height(10.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White.copy(alpha = 0.2f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth((kcal.toFloat() / target.calories.coerceAtLeast(1)).coerceIn(0f, 1f))
-                    .height(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.White),
-            )
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            listOf(
-                Triple("Protein", protein, target.proteinG),
-                Triple("Carbs", carbs, target.carbsG),
-                Triple("Fat", fat, target.fatG),
-            ).forEach { (name, got, goal) ->
-                Column(Modifier.weight(1f)) {
-                    Text("$got g", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("$name of $goal", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-        Text(
-            "Tick each meal once eaten.",
-            color = Color.White.copy(alpha = 0.8f),
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(top = 10.dp),
-        )
-    }
-}
-
-/** A day's meals as a timeline: a dot per meal, the line joining them, cards beside. */
-@Composable
-private fun MealTimeline(
-    meals: List<Meal>,
-    /** Today's ticked meals; null on other days, where there is nothing to tick. */
-    eaten: Set<String>? = null,
-    onToggle: (Meal) -> Unit = {},
-) {
-    val line = MaterialTheme.colorScheme.outline
-    Column {
-        meals.forEachIndexed { i, meal ->
-            val training = meal.name == "Around training"
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-                Column(Modifier.width(22.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .padding(top = 18.dp)
-                            .size(14.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(if (training) MaterialTheme.colorScheme.primary else line),
-                    )
-                    if (i < meals.lastIndex) {
-                        Box(Modifier.width(2.dp).weight(1f).background(line))
-                    }
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(start = 10.dp, bottom = 8.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            if (training) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-                        )
-                        .border(1.dp, if (training) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else line, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (eaten != null) {
-                            val done = meal.name in eaten
-                            Box(
-                                Modifier
-                                    .padding(end = 10.dp)
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (done) Color(0xFF16A34A) else Color.Transparent)
-                                    .border(2.dp, if (done) Color(0xFF16A34A) else line, RoundedCornerShape(12.dp))
-                                    .clickable(onClickLabel = if (done) "Mark not eaten" else "Mark eaten") { onToggle(meal) },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (done) Text("✓", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Text(if (training) "Pre/post-workout" else meal.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text(
-                            "${meal.macros.calories} kcal · ${meal.macros.proteinG} g P",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (training) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        // Each name translated on its own: a joined line has no key of its own, so
-                        // only the names that happened to match inside it came out in Arabic.
-                        meal.items.joinToString(" · ") { item ->
-                            val name = if (item.food.startsWith("Vegetables")) com.squeeze.app.i18n.tr("Vegetables") else com.squeeze.app.i18n.tr(item.food)
-                            "\u2068$name ${item.grams} ${com.squeeze.app.i18n.tr("g")}\u2069"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun DetailsTab(
     context: NutritionContext,
     onScan: () -> Unit,
@@ -438,31 +281,6 @@ private fun DetailsTab(
     )
 }
 
-/** Protein, carbs and fat as shares of the day's calories, in one bar. */
-@Composable
-private fun MacroBar(day: Macros) {
-    val p = day.proteinG * 4f
-    val c = day.carbsG * 4f
-    val f = day.fatG * 9f
-    val total = (p + c + f).coerceAtLeast(1f)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(10.dp)
-            .clip(RoundedCornerShape(5.dp)),
-    ) {
-        Box(Modifier.weight((p / total).coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-        Box(Modifier.weight((c / total).coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.tertiary))
-        Box(Modifier.weight((f / total).coerceAtLeast(0.001f)).fillMaxHeight().background(MaterialTheme.colorScheme.secondary))
-    }
-    Text(
-        "Protein ${(p / total * 100).toInt()}% · Carbs ${(c / total * 100).toInt()}% · Fat ${(f / total * 100).toInt()}%",
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp),
-    )
-}
-
 private fun amount(nutrient: Micronutrient, value: Double): String = when {
     value >= 100 -> "%,d".format(value.toInt())
     value >= 10 -> value.fixed(0)
@@ -490,32 +308,6 @@ private fun MicroRow(coverage: MicroCoverage) {
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colour))
-        }
-    }
-}
-
-@Composable
-private fun MealCard(meal: Meal) {
-    BrandCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                meal.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "${meal.macros.calories} kcal · ${meal.macros.proteinG}P ${meal.macros.carbsG}C ${meal.macros.fatG}F",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Box(Modifier.height(6.dp))
-        meal.items.forEach { item ->
-            Row {
-                Text(item.food, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("${item.grams} g", style = MaterialTheme.typography.bodyMedium)
-            }
         }
     }
 }
@@ -693,26 +485,3 @@ private fun LabelForm(
 }
 
 private fun Double.fmt(): String = if (this == kotlin.math.floor(this)) toInt().toString() else "%.1f".format(this)
-
-/** The seven days of meals. */
-@Composable
-private fun WeekSection(context: NutritionContext, selected: Int, onSelect: (Int) -> Unit) {
-    val week = context.plan.week
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        week.forEachIndexed { i, day ->
-            FilterChip(selected = selected == i, onClick = { onSelect(i) }, label = { Text(day.name.substringBefore(" ·")) })
-        }
-    }
-    week.getOrNull(selected)?.let { day ->
-        val m = day.macros
-        Text(
-            "${day.name.substringAfter("· ", "")} day · ${m.calories} kcal · ${m.proteinG} g protein · ${m.carbsG} g carbs · ${m.fatG} g fat",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        MealTimeline(day.meals)
-    }
-}

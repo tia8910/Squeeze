@@ -26,7 +26,14 @@ import javax.inject.Singleton
  * leaves the database as it was rather than half-overwritten.
  */
 @Singleton
-class BackupCodec @Inject constructor(private val db: SqueezeDatabase) {
+class BackupCodec @Inject constructor(
+    private val db: SqueezeDatabase,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
+) {
+
+    /** The foods the user added themselves, kept beside the database (see CoachRepository). */
+    private val foods get() = context.getSharedPreferences("squeeze_foods", android.content.Context.MODE_PRIVATE)
+
 
     suspend fun export(): String {
         val root = JSONObject()
@@ -39,6 +46,8 @@ class BackupCodec @Inject constructor(private val db: SqueezeDatabase) {
         root.put("physique", JSONArray(db.physiqueDao().all().map { it.toJson() }))
         root.put("mesocycles", JSONArray(db.mesocycleDao().all().map { it.toJson() }))
         root.put("labels", JSONArray(db.definitionLabelDao().all().map { it.toJson() }))
+        // Names and numbers only, like everything else here. An older app ignores the field.
+        foods.getString(KEY_CUSTOM_FOODS, null)?.takeIf { it.isNotBlank() }?.let { root.put("customFoods", it) }
         return root.toString()
     }
 
@@ -74,10 +83,14 @@ class BackupCodec @Inject constructor(private val db: SqueezeDatabase) {
             // Last, because the app leaves onboarding the moment a profile exists.
             profile?.let { db.profileDao().upsert(it) }
         }
+        // Kept when the backup predates the field, so restoring an old backup never wipes
+        // foods added since; replaced when the backup has its own list.
+        root.s("customFoods")?.let { foods.edit().putString(KEY_CUSTOM_FOODS, it).apply() }
     }
 
     private companion object {
         const val FORMAT = 1
+        const val KEY_CUSTOM_FOODS = "custom_foods"
     }
 }
 
