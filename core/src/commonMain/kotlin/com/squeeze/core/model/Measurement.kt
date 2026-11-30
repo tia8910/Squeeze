@@ -34,6 +34,12 @@ enum class MeasurementSource {
      */
     PHOTO_TRUNK_SCALED,
 
+    /**
+     * Neck, waist and hip measured all the way round from a person turning once in front of
+     * the camera. See [com.squeeze.core.scan.TurnScan].
+     */
+    PHOTO_TURN,
+
     /** Bioimpedance scale, imported via Health Connect. Highly hydration sensitive. */
     BIA_SCALE,
 
@@ -228,4 +234,16 @@ enum class EstimationMethod(
      * is the flatness: unlike every front-view index tried here, this one moves.
      */
     PHOTO_ABDOMINAL_PROFILE(5.5, 1.0, "Abdominal profile"),
+
+    /**
+     * The circumference equation on girths measured all the way round from one turn in front
+     * of the camera, rather than on a width with an assumed depth.
+     *
+     * The equation's own scatter against a lab scan is about 3.5 points with a tape; girths
+     * from a turn carry a little more, from the scale and from where each level was placed,
+     * so the interval is wider than a careful tape and narrower than any single photograph.
+     * Not yet measured against lab results on this app's own users: calibration from a
+     * reference scan corrects the offset for each person.
+     */
+    PHOTO_TURN_SCAN(4.0, 1.2, "360° scan"),
 }

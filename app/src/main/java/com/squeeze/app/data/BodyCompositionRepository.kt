@@ -148,6 +148,17 @@ class BodyCompositionRepository @Inject constructor(
     }
 
     /**
+     * The figure [entity] would show on the Body tab once saved: its own estimate with the
+     * user's correction for that method applied. Lets a result screen print exactly what the
+     * record will carry.
+     */
+    suspend fun preview(profile: Profile, entity: MeasurementEntity): BodyFatEstimate? {
+        val estimate = estimate(profile, entity) ?: return null
+        val calibration = fitCalibration(profile, measurementDao.since(EPOCH_DAY_ALL))
+        return (calibration[estimate.method] ?: PersonalCalibration.none()).apply(estimate)
+    }
+
+    /**
      * Picks the strongest equation the measurement's inputs support.
      *
      * Skinfolds beat circumferences when present, and both beat the BMI fallback. The
@@ -236,6 +247,12 @@ class BodyCompositionRepository @Inject constructor(
                         )
                     }
 
+                    // Girths measured round the body from a turn: no assumed depth.
+                    MeasurementSource.PHOTO_TURN.name -> navy.copy(
+                        method = EstimationMethod.PHOTO_TURN_SCAN,
+                        standardErrorPercent = EstimationMethod.PHOTO_TURN_SCAN.standardErrorPercent,
+                    )
+
                     else -> navy
                 }
             }
@@ -315,7 +332,9 @@ class BodyCompositionRepository @Inject constructor(
         // Tape and skinfold entries keep it, because there it is what it was always
         // documented to be — a first-run placeholder before anything has been measured, on a
         // record that never claimed to have read a photograph.
-        if (!fromPhoto) {
+        // A 360° scan is a camera's answer too: no height-and-weight figure stands in for it.
+        val fromTurn = entity.source == MeasurementSource.PHOTO_TURN.name
+        if (!fromPhoto && !fromTurn) {
             entity.weightKg
                 ?.let { BodyFatCalculator.deurenbergBmi(profile, it, age) }
                 ?.let { candidates += it }
@@ -431,6 +450,14 @@ class BodyCompositionRepository @Inject constructor(
                 it.method == EstimationMethod.REFERENCE_SCAN
         }
         if (fromPhoto && !photoDerived) return null
+        // The turn's girths and the appearance read are fused: two routes to the answer that
+        // share no input, one measured round the body and one from how it looks.
+        if (fromTurn && candidates.none {
+                it.method == EstimationMethod.PHOTO_TURN_SCAN ||
+                    it.method == EstimationMethod.VISUAL_ASSESSMENT ||
+                    it.method == EstimationMethod.REFERENCE_SCAN
+            }
+        ) return null
 
         val plausible = LeanMassPlausibility.filter(candidates, profile, entity.weightKg)
 
