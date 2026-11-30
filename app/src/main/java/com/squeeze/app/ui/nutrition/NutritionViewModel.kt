@@ -15,7 +15,6 @@ data class NutritionUiState(
     val loading: Boolean = true,
     /** Null when there is no profile or no logged weight yet. */
     val context: NutritionContext? = null,
-    val showTrainingDay: Boolean = true,
     /** Foods ticked on the page, saved when the user builds their meals. */
     val favourites: Set<String> = emptySet(),
     val favouritesDirty: Boolean = false,
@@ -157,7 +156,4 @@ class NutritionViewModel @Inject constructor(
         _state.value = _state.value.copy(selectedDay = index)
     }
 
-    fun showTrainingDay(training: Boolean) {
-        _state.value = _state.value.copy(showTrainingDay = training)
-    }
 }
