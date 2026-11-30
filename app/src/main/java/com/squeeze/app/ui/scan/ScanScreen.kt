@@ -126,6 +126,7 @@ import kotlin.coroutines.resume
 fun ScanScreen(
     onFinished: () -> Unit,
     onTurnScan: ((Double?) -> Unit)? = null,
+    onVideoCheck: ((Double?) -> Unit)? = null,
     viewModel: ScanViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -181,6 +182,7 @@ fun ScanScreen(
             knownWeightKg = state.knownWeightKg,
             onConfirm = viewModel::confirmWeight,
             onTurnScan = onTurnScan,
+            onVideoCheck = onVideoCheck,
         )
 
         ScanStep.OPTIONAL_EXTRAS -> OptionalExtrasStep(
@@ -239,10 +241,35 @@ fun ScanScreen(
  * scan without a weight is worse than one with it and much better than one not taken.
  */
 @Composable
+private fun ScanModeCard(icon: String, title: String, sub: String, onClick: () -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(androidx.compose.ui.graphics.Color(0xFF0E1628), androidx.compose.ui.graphics.Color(0xFF143A6B)),
+                ),
+            )
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Text(icon, fontSize = 28.sp, color = androidx.compose.ui.graphics.Color.White)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF93A3C4))
+        }
+        androidx.compose.material3.Text("›", fontSize = 24.sp, color = androidx.compose.ui.graphics.Color.White)
+    }
+}
+
+@Composable
 private fun WeightStep(
     knownWeightKg: Double?,
     onConfirm: (Double?) -> Unit,
     onTurnScan: ((Double?) -> Unit)? = null,
+    onVideoCheck: ((Double?) -> Unit)? = null,
 ) {
     var weight by remember(knownWeightKg) {
         mutableStateOf(knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
@@ -283,6 +310,11 @@ private fun WeightStep(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Skip, scan without it")
+        }
+
+        // The coached video check: six poses recorded, one report, kept with its video.
+        onVideoCheck?.let { open ->
+            ScanModeCard("🎬", "Coached video check", "Six poses on video, one full report. Saved to your records.") { open(weight.toCm()) }
         }
 
         // The 360° scan: one slow turn instead of photos, girths read all the way round.

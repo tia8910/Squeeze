@@ -105,6 +105,12 @@ fun TurnScanScreen(
 
     val voice = remember { VoiceGuide(context) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    LaunchedEffect(state.step) {
+        if (state.step == TurnStep.INTRO) {
+            kotlinx.coroutines.delay(600)
+            voice.say(TURN_INTRO, force = true)
+        }
+    }
     LaunchedEffect(state.cue, state.step) {
         if (state.step == TurnStep.HOLD || state.step == TurnStep.TURNING) voice.say(state.cue)
     }
@@ -455,3 +461,7 @@ private fun Failed(why: String, onAgain: () -> Unit) {
         )
     }
 }
+
+/** Spoken when the 360° scan opens; recorded as turn_intro. */
+private const val TURN_INTRO =
+    "Prop your phone at waist height and step back. Cross your arms high on your chest, then turn slowly, all the way round."

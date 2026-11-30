@@ -99,6 +99,8 @@ private const val ROUTE_SHARE = "share"
 private const val ROUTE_FORM = "form_coach"
 private const val ROUTE_PHYSIQUE = "physique_check"
 private const val ROUTE_TURN_SCAN = "turn_scan"
+private const val ROUTE_VIDEO_CHECK = "video_check"
+private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
 
 private enum class Destination(
@@ -221,14 +223,16 @@ fun SqueezeApp(
         currentRoute == ROUTE_PRO ||
         currentRoute == ROUTE_PLAN_OFFER ||
         currentRoute == ROUTE_PHYSIQUE ||
-        currentRoute == ROUTE_TURN_SCAN
+        currentRoute == ROUTE_TURN_SCAN ||
+        currentRoute == ROUTE_VIDEO_CHECK ||
+        currentRoute == ROUTE_VIDEO_RECORDS
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // The physique check is a camera, edge to edge, with its own close button.
-            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -588,6 +592,36 @@ fun SqueezeApp(
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
                             navController.navigate(ROUTE_TURN_SCAN) { popUpTo(ROUTE_SCAN) { inclusive = true } }
                         },
+                        onVideoCheck = { kg ->
+                            com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            navController.navigate(ROUTE_VIDEO_CHECK) { popUpTo(ROUTE_SCAN) { inclusive = true } }
+                        },
+                    )
+                }
+
+                composable(ROUTE_VIDEO_CHECK) {
+                    if (!isPro) {
+                        com.squeeze.app.ui.pro.ProLocked(
+                            "Video check",
+                            "The coach leads six poses while your phone records, then one report with your video and photos.",
+                            openPro,
+                        )
+                        return@composable
+                    }
+                    com.squeeze.app.ui.videocheck.VideoCheckScreen(
+                        onSaved = {
+                            navController.navigate(ROUTE_VIDEO_RECORDS) { popUpTo(ROUTE_VIDEO_CHECK) { inclusive = true } }
+                        },
+                        onClose = { navController.popBackStack() },
+                        onRecords = { navController.navigate(ROUTE_VIDEO_RECORDS) },
+                        weightKg = com.squeeze.app.ui.turn.TurnScanHandoff.weightKg,
+                    )
+                }
+
+                composable(ROUTE_VIDEO_RECORDS) {
+                    com.squeeze.app.ui.videocheck.VideoRecordsScreen(
+                        onClose = { navController.popBackStack() },
+                        onNew = { navController.navigate(ROUTE_VIDEO_CHECK) },
                     )
                 }
 

@@ -81,6 +81,7 @@ camera-core = { module = "androidx.camera:camera-core", version.ref = "cameraX" 
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "cameraX" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "cameraX" }
 camera-view = { module = "androidx.camera:camera-view", version.ref = "cameraX" }
+camera-video = { module = "androidx.camera:camera-video", version.ref = "cameraX" }
 
 # Gallery photos carry their rotation in EXIF rather than in the pixels. Without applying
 # it, a portrait shot is analysed sideways and pose detection simply fails.
