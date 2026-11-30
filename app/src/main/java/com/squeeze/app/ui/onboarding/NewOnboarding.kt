@@ -385,14 +385,15 @@ private fun ValueSlider(label: String, value: String, unit: String, current: Flo
 @Composable
 private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit) {
     Title(null, "What does your week look like?", "Tap the days you can train.")
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+    // The week follows the language: Monday first on the right in Arabic, as it is read.
+    run {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             DayOfWeek.entries.forEach { day ->
                 val on = day in days
                 val bg by animateColorAsState(if (on) Color(0xFFA855F7) else Color.White.copy(alpha = 0.06f), label = "day")
                 Box(
                     Modifier
-                        .size(42.dp, 54.dp)
+                        .size(44.dp, 54.dp)
                         .graphicsLayer { translationY = if (on) -6f else 0f }
                         .clip(RoundedCornerShape(14.dp))
                         .background(bg)
@@ -401,9 +402,12 @@ private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Text(
-                        day.getDisplayName(TextStyle.SHORT, Translator.formatLocale()).take(3),
+                        // Whole short names: Arabic weekday names cut to three letters were the
+                        // article and a letter, and five of the seven looked the same.
+                        com.squeeze.app.ui.training.dayShort(day.value - 1),
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
+                        maxLines = 1,
                         color = Color.White,
                     )
                 }

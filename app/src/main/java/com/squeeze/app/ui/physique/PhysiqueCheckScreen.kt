@@ -255,7 +255,7 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
     val context = LocalContext.current
     LaunchedEffect(stage) { if (stage != Stage.LIVE) viewModel.load() }
     when (stage) {
-        Stage.INTRO -> IntroStep(onStart = { stage = Stage.LIVE })
+        Stage.INTRO -> IntroStep(onStart = { stage = Stage.LIVE }, onClose = onDone)
         Stage.LIVE -> LiveStep(
             viewModel = viewModel,
             onCaptured = { pose, photo ->
@@ -276,60 +276,155 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
     }
 }
 
-@Composable
-private fun IntroStep(onStart: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("TRAIN · PHYSIQUE CHECK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text("Your physique, read live", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Text("Every muscle scored as you pose, with symmetry and posture. Hold, and the photo takes itself.", style = MaterialTheme.typography.bodyMedium, color = muted)
+/**
+ * The pose's name on screen. "Back" alone is the app's word for going back, and in Arabic that
+ * is a different word from the back of the body, so the pose gets a name of its own.
+ */
+private fun PhysiquePose.shown(): String = if (this == PhysiquePose.BACK) "Back view" else label
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PhysiquePose.entries.forEach { pose ->
-                val (view, mirrored) = pose.coach()
-                Box(
-                    Modifier.weight(1f).aspectRatio(0.62f).clip(RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    CoachPhoto(view, Modifier.fillMaxSize(), mirrored = mirrored)
+/**
+ * What the check is, in the same dark glass as the live read it opens: the coach with a sample
+ * of that read over him, the three things it does, the four poses and the one-time setup.
+ */
+@Composable
+private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
+    val glass = Color(0x14FFFFFF)
+    val line = Color(0x1FFFFFFF)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFF050B18))
+            .background(Brush.radialGradient(listOf(Color(0x5236A0FF), Color.Transparent), radius = 900f)),
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "● PHYSIQUE CHECK · LIVE",
+                    color = Color(0xFF8DB3FF),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.Text(
+                    "✕",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(8.dp),
+                )
+            }
+            Text("Your physique, read live", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
+            Text(
+                "Every muscle scored as you pose, with symmetry and posture. Hold, and the photo takes itself.",
+                color = Color(0xFFC9D6F0),
+                fontSize = 14.sp,
+            )
+
+            // The coach, with a sample of the live read laid over him.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(300.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(Color(0xFF0B1A3E)),
+            ) {
+                CoachPhoto(CoachView.FRONT, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC050B18)))))
+                listOf(
+                    Triple("Shoulders 72", Color(0xFF4ADE80), Alignment.TopStart),
+                    Triple("Chest 64", Color(0xFF60A5FA), Alignment.TopEnd),
+                    Triple("Arms 58", Color(0xFF60A5FA), Alignment.CenterStart),
+                    Triple("Abs 41", Color(0xFFFDBA74), Alignment.CenterEnd),
+                ).forEach { (label, colour, at) ->
                     Text(
-                        pose.label,
-                        color = Color.White,
+                        label,
+                        color = colour,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().background(Color(0x99000000)).padding(vertical = 4.dp),
+                        modifier = Modifier
+                            .align(at)
+                            .padding(horizontal = 14.dp, vertical = 40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0x99050B18))
+                            .border(1.dp, line, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
+                Row(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    LiveTile("94%", "pose match", Color(0xFF4ADE80), Modifier.weight(1f))
+                    LiveTile("96%", "symmetry", Color.White, Modifier.weight(1f))
+                    LiveTile(com.squeeze.app.i18n.tr("Level"), "posture", Color.White, Modifier.weight(1f))
+                }
             }
-        }
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("SET UP ONCE, SAME EVERY WEEK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
-            Text("2. Same spot, same light, fitted clothes.", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Sound up or earbuds in. Follow your coach.", style = MaterialTheme.typography.bodyMedium)
-        }
+            listOf(
+                "📊" to "Every muscle scored live, refreshed as you hold",
+                "⚖️" to "Left against right, and which shoulder sits higher",
+                "📸" to "Four photos that take themselves, same every week",
+            ).forEach { (icon, line1) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(glass).border(1.dp, line, RoundedCornerShape(18.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Text(icon, fontSize = 20.sp)
+                    Text(line1, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
 
-        PrimaryButton(text = "Start", onClick = onStart)
-        Text(
-            "Photos are encrypted and never leave this phone.",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhysiquePose.entries.forEach { pose ->
+                    val (view, mirrored) = pose.coach()
+                    Box(
+                        Modifier.weight(1f).aspectRatio(0.66f).clip(RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        CoachPhoto(view, Modifier.fillMaxSize(), mirrored = mirrored)
+                        Text(
+                            pose.shown(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier.fillMaxWidth().background(Color(0x99000000)).padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).border(1.dp, line, RoundedCornerShape(20.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("SET UP ONCE, SAME EVERY WEEK", color = Color(0xFF7F8FB2), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                Text("1. Phone at hip height, 2 to 3 metres away.", color = Color.White, fontSize = 14.sp)
+                Text("2. Same spot, same light, fitted clothes.", color = Color.White, fontSize = 14.sp)
+                Text("3. Sound up or earbuds in. Follow your coach.", color = Color.White, fontSize = 14.sp)
+            }
+
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White)
+                    .clickable(onClick = onStart)
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Start", color = Color(0xFF0B1B3F), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
+            Text(
+                "Photos are encrypted and never leave this phone.",
+                color = Color(0xFF93A3C4),
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            )
+        }
     }
 }
 
@@ -565,7 +660,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
             Text(
-                pose.label,
+                pose.shown(),
                 color = Color.White,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -819,7 +914,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         val shown = PhysiquePose.entries.filter { it in state.today }
         if (comparing) {
             shown.forEach { pose ->
-                Text(pose.label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+                Text(pose.shown().uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PhotoTile(state.before[pose], state.beforeDay?.format(format) ?: "Before", Modifier.weight(1f))
                     PhotoTile(state.today[pose], "Today", Modifier.weight(1f))
@@ -828,7 +923,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         } else {
             shown.chunked(2).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { pose -> PhotoTile(state.today[pose], pose.label, Modifier.weight(1f)) }
+                    row.forEach { pose -> PhotoTile(state.today[pose], pose.shown(), Modifier.weight(1f)) }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
