@@ -102,6 +102,8 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.Executors
+import com.squeeze.app.ui.components.coachClip
+import com.squeeze.app.ui.components.coachPoster
 import javax.inject.Inject
 
 /** Which coach picture leads each pose, and whether it is turned the other way. */
@@ -331,7 +333,11 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFF0B1A3E)),
             ) {
-                CoachPhoto(CoachView.FRONT, Modifier.fillMaxSize())
+                com.squeeze.app.ui.components.CoachClip(
+                    com.squeeze.app.R.raw.coach_pose_front,
+                    Modifier.fillMaxSize(),
+                    poster = com.squeeze.app.R.drawable.coach2_front,
+                )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, Color(0xCC050B18)))))
                 listOf(
                     Triple("Shoulders 72", Color(0xFF4ADE80), Alignment.TopStart),
@@ -379,12 +385,16 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhysiquePose.entries.forEach { pose ->
-                    val (view, mirrored) = pose.coach()
                     Box(
                         Modifier.weight(1f).aspectRatio(0.66f).clip(RoundedCornerShape(16.dp)),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
-                        CoachPhoto(view, Modifier.fillMaxSize(), mirrored = mirrored)
+                        androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(pose.coachPoster()),
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                         Text(
                             pose.shown(),
                             color = Color.White,
@@ -609,6 +619,19 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                 drawCircle(Color(0xFFF59E0B), 14.dp.toPx(), at)
                 drawCircle(Color(0xFFFBBF24).copy(alpha = (2.2f - ring) / 1.2f), 14.dp.toPx() * ring, at, style = Stroke(3.dp.toPx()))
             }
+
+            // The coach showing this pose, beside the camera view.
+            com.squeeze.app.ui.components.CoachClip(
+                pose.coachClip(),
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 12.dp)
+                    .width(84.dp)
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(16.dp)),
+                poster = pose.coachPoster(),
+            )
         } else {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("The physique check needs the camera.", color = Color.White, textAlign = TextAlign.Center)

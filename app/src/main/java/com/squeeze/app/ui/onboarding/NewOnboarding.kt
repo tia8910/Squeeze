@@ -223,12 +223,11 @@ private fun WelcomeStep() {
     LaunchedEffect(Unit) { while (true) { delay(2800); i = (i + 1) % lines.size } }
     val zoom by animateFloatAsState(1f, tween(9000), label = "zoom")
 
-    Box(Modifier.fillMaxWidth().height(330.dp)) {
-        Image(
-            painter = painterResource(R.drawable.coach_front_ghost),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f * zoom; scaleY = 1.08f * zoom },
+    Box(Modifier.fillMaxWidth().height(330.dp).clip(RoundedCornerShape(28.dp))) {
+        com.squeeze.app.ui.components.CoachClip(
+            R.raw.coach_welcome,
+            Modifier.fillMaxSize().graphicsLayer { scaleX = 1.02f * zoom; scaleY = 1.02f * zoom },
+            poster = R.drawable.coach2_front,
         )
     }
     AnimatedContent(targetState = i, label = "headline") { n ->
