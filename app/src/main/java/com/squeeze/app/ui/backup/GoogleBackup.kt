@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -166,8 +167,12 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
                 enabled = !ui.busy && status.configured,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("G", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("   Continue with Google")
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text("Continue with Google", modifier = Modifier.padding(start = 10.dp))
             }
             Text(
                 if (status.configured) {
