@@ -23,12 +23,21 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
 /** The kinds of notification the user can switch on and off one by one. */
-enum class ReminderKind(val title: String, val detail: String, val channel: String, val channelName: String) {
-    TRAINING("Training reminder", "Daily training, and a scan every Sunday.", "reminders", "Training reminders"),
-    MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals", "Meal reminders"),
-    PROGRESS("Progress", "Monday recap, countdown and new records.", "progress", "Progress and records"),
-    COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback", "Comeback reminders"),
-    COACH("Coach", "Morning activation at 7:30, physique check on Saturdays.", "coach", "Coach reminders"),
+enum class ReminderKind(
+    val title: String,
+    val detail: String,
+    val channel: String,
+    val channelName: String,
+    /** Drops down from the top of the screen, for the reminders that ask for something now. */
+    val popUp: Boolean,
+    /** The main button on the notification. */
+    val action: String,
+) {
+    TRAINING("Training reminder", "Daily training, and a scan every Sunday.", "training_v2", "Training reminders", true, "Start session"),
+    MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals_v2", "Meal reminders", true, "Open Fuel"),
+    PROGRESS("Progress", "Monday recap, countdown and new records.", "progress_v2", "Progress and records", false, "Open"),
+    COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback_v2", "Comeback reminders", false, "Open"),
+    COACH("Coach", "Morning activation at 7:30, physique check on Saturdays.", "coach_v2", "Coach reminders", true, "Start"),
 }
 
 /**
@@ -72,6 +81,8 @@ object Reminders {
     internal const val ACTION_ROUTINE = "com.squeeze.app.REMIND_ROUTINE"
     internal const val ACTION_PHYSIQUE = "com.squeeze.app.REMIND_PHYSIQUE"
     internal const val ACTION_TRIAL = "com.squeeze.app.REMIND_TRIAL"
+    internal const val ACTION_LATER = "com.squeeze.app.REMIND_LATER"
+    internal const val EXTRA_ID = "notification_id"
 
     private const val DAILY_ID = 1001
     private const val WEEKLY_ID = 1002
@@ -300,12 +311,23 @@ object Reminders {
 
     private fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        // A channel's importance is fixed once made, so the pop-up channels are new ones; the
+        // old quiet ones go.
+        listOf("reminders", "meals", "progress", "comeback", "coach").forEach { runCatching { manager.deleteNotificationChannel(it) } }
         ReminderKind.entries.forEach { kind ->
             manager.createNotificationChannel(
-                NotificationChannel(kind.channel, com.squeeze.app.i18n.tr(kind.channelName), NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = com.squeeze.app.i18n.tr(kind.detail) },
+                NotificationChannel(
+                    kind.channel,
+                    com.squeeze.app.i18n.tr(kind.channelName),
+                    if (kind.popUp) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply { description = com.squeeze.app.i18n.tr(kind.detail) },
             )
         }
+    }
+
+    /** Dismisses a notification from its Later button. */
+    internal fun dismiss(context: Context, id: Int) {
+        runCatching { NotificationManagerCompat.from(context).cancel(id) }
     }
 
     // ── Deciding what to say ──────────────────────────────────────────────────────────────
@@ -438,9 +460,20 @@ object Reminders {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val later = PendingIntent.getBroadcast(
+            context,
+            id + 50_000,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_LATER).putExtra(EXTRA_ID, id),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val logo = runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.logo_squeeze) }.getOrNull()
         val notification = NotificationCompat.Builder(context, kind.channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF1768FF.toInt())
+            .setLargeIcon(logo)
+            .setPriority(if (kind.popUp) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .addAction(0, com.squeeze.app.i18n.tr(kind.action), open)
+            .addAction(0, com.squeeze.app.i18n.tr("Later"), later)
             .setContentTitle(com.squeeze.app.i18n.tr(title))
             .setContentText(com.squeeze.app.i18n.tr(text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(com.squeeze.app.i18n.tr(text)))
@@ -455,6 +488,10 @@ object Reminders {
 /** Posts a due reminder and books the next, and rebooks everything after a reboot or update. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == Reminders.ACTION_LATER) {
+            Reminders.dismiss(context, intent.getIntExtra(Reminders.EXTRA_ID, 0))
+            return
+        }
         intent.action?.let { Reminders.onAlarm(context, it) }
         Reminders.schedule(context)
     }
