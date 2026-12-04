@@ -1,6 +1,10 @@
 package com.squeeze.app.ui.composition
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -109,7 +113,7 @@ fun CompositionScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
-            .padding(bottom = 28.dp),
+            .padding(top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val latest = trend.lastOrNull()
@@ -120,6 +124,7 @@ fun CompositionScreen(
         // The dashboard is the way into everything, and each finished step knocks over the next.
         if (latest != null) {
             HeroCard(latest, calibration, trend, leanMassTrend.lastOrNull()?.level)
+            RecordsStrip(trend, leanMassTrend, measurements)
         }
 
         // A free user with a scan has the one thing Pro builds on, so this is where it pays.
@@ -184,7 +189,7 @@ fun CompositionScreen(
             )
             StatTile(
                 value = leanMassTrend.lastOrNull()?.let { "%.1f".format(it.level) } ?: "--",
-                label = "Muscle (kg)",
+                label = "Muscle kg",
                 modifier = Modifier.weight(1f),
             )
             // The hero already carries body fat; the third tile is how often you check in.
@@ -212,8 +217,8 @@ fun CompositionScreen(
         // Scanning lives in the centre of the tab bar; tape measurements stay a quiet link.
         androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth()) {
             com.squeeze.app.ui.i18n.Text(
-                "Enter tape measurements instead · ${measurements.size} " +
-                    (if (measurements.size == 1) "entry" else "entries") + " so far",
+                "Add tape measurements",
+                fontWeight = FontWeight.ExtraBold,
             )
         }
 
@@ -295,10 +300,7 @@ private fun FilteredTrend(
         } else {
             // Said rather than left blank. An empty space where a chart belongs reads as a
             // broken feature; naming what is missing turns it into an instruction.
-            InfoCard(
-                "Only one ${factor.label.lowercase()} reading so far. One reading is a " +
-                    "point, the direction only exists once there are two.",
-            )
+            InfoCard("One more reading and your line appears.")
         }
     }
 }
@@ -320,7 +322,16 @@ private fun HeroCard(
     val dark = LocalIsDarkTheme.current
     val subColour = if (dark) Brand.DarkSub else Brand.Sub
     val muted = if (dark) Brand.DarkMuted else Brand.Muted
-    BrandCard(Modifier.fillMaxWidth().entrance(0)) {
+    val heroShape = RoundedCornerShape(26.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .entrance(0)
+            .clip(heroShape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1768FF), androidx.compose.ui.graphics.Color(0xFF0B2A6B), androidx.compose.ui.graphics.Color(0xFF081C45))))
+            .border(1.dp, androidx.compose.ui.graphics.Color(0xA6F5C55E), heroShape)
+            .padding(18.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // The ring is the body-fat scale from 0 to 40%: a picture of where the number sits.
             com.squeeze.app.ui.components.ProgressRing(
@@ -334,21 +345,24 @@ private fun HeroCard(
                             value = latest.level,
                             decimals = 1,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = androidx.compose.ui.graphics.Color.White,
                         )
-                        Text("%", style = MaterialTheme.typography.labelLarge, color = muted, modifier = Modifier.padding(bottom = 4.dp))
+                        Text("%", style = MaterialTheme.typography.labelLarge, color = HeroSoft, modifier = Modifier.padding(bottom = 4.dp))
                     }
-                    Text("body fat", style = MaterialTheme.typography.labelSmall, color = muted)
+                    Text("body fat", style = MaterialTheme.typography.labelSmall, color = HeroSoft)
                 }
             }
             Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("BODY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text(
-                    "± %.1f points".format(latest.levelConfidence95) +
-                        (leanMassKg?.let { " · lean %.1f kg".format(it) } ?: ""),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = subColour,
-                )
+                Text("YOUR BODY NOW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = HeroGold)
+                leanMassKg?.let {
+                    Text(
+                        "⁦%.1f kg⁩".format(it),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = androidx.compose.ui.graphics.Color.White,
+                    )
+                    Text("lean mass", style = MaterialTheme.typography.labelSmall, color = HeroSoft)
+                }
                 if (trend.size >= 2) {
                     Sparkline(values = trend.map { it.level }, modifier = Modifier.padding(vertical = 2.dp), height = 40.dp, strokeWidth = 2.5.dp, dotRadius = 3.5.dp)
                 }
@@ -361,24 +375,103 @@ private fun HeroCard(
                     chip,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = HeroGold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                        .background(HeroGold.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
         }
-        Text(
-            text = if (calibration.isActive) {
-                "Tuned to your body."
-            } else {
-                "Add a DEXA result to make it exact."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+        if (calibration.isActive) {
+            Text("Tuned to your body.", style = MaterialTheme.typography.bodySmall, color = HeroSoft, modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+}
+
+private val HeroGold = androidx.compose.ui.graphics.Color(0xFFF5C55E)
+private val HeroSoft = androidx.compose.ui.graphics.Color(0xFFC9D6F0)
+
+/** One record: what it is, the value, and whether the latest check-in set it. */
+private data class BodyRecord(val label: String, val value: String, val isNew: Boolean)
+
+/**
+ * Your records, side by side under the hero: the lowest body fat, the most muscle, how many
+ * check-ins and how many days. A record set by the latest check-in glows gold.
+ */
+@Composable
+private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurements: List<MeasurementEntity>) {
+    val records = buildList {
+        fat.minByOrNull { it.level }?.let { add(BodyRecord("Lowest body fat", "⁦%.1f%%⁩".format(it.level), fat.size >= 2 && it.epochDay == fat.last().epochDay)) }
+        lean.maxByOrNull { it.level }?.let { add(BodyRecord("Most muscle", "⁦%.1f kg⁩".format(it.level), lean.size >= 2 && it.epochDay == lean.last().epochDay)) }
+        add(BodyRecord("Check-ins", measurements.size.toString(), false))
+        if (measurements.isNotEmpty()) {
+            val days = maxOf(measurements.maxOf { it.epochDay }, LocalDate.now().toEpochDay()) - measurements.minOf { it.epochDay } + 1
+            add(BodyRecord("Days tracked", days.toString(), false))
+        }
+    }
+    Column(Modifier.entrance(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("YOUR RECORDS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            records.forEach { RecordTile(it) }
+        }
+    }
+}
+
+@Composable
+private fun RecordTile(record: BodyRecord) {
+    val dark = LocalIsDarkTheme.current
+    val shape = RoundedCornerShape(20.dp)
+    val glow = if (record.isNew) {
+        val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "record")
+        pulse.animateFloat(0.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1400), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow").value
+    } else {
+        0f
+    }
+    Column(
+        Modifier
+            .width(136.dp)
+            .clip(shape)
+            .background(
+                if (dark) {
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF13213D), androidx.compose.ui.graphics.Color(0xFF0B1B3F)))
+                } else {
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF4F7FD), androidx.compose.ui.graphics.Color(0xFFE6EEFC)))
+                },
+            )
+            .border(
+                if (record.isNew) 1.5.dp else 1.dp,
+                if (record.isNew) HeroGold.copy(alpha = glow) else if (dark) androidx.compose.ui.graphics.Color(0xFF22304A) else androidx.compose.ui.graphics.Color(0xFFD9E1EE),
+                shape,
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    androidx.compose.ui.graphics.Brush.linearGradient(
+                        if (record.isNew) {
+                            listOf(HeroGold, androidx.compose.ui.graphics.Color(0xFF9C6B12))
+                        } else {
+                            listOf(androidx.compose.ui.graphics.Color(0xFF36A0FF), androidx.compose.ui.graphics.Color(0xFF081C45))
+                        },
+                    ),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(com.squeeze.app.ui.components.LineIcons.Award, contentDescription = null, tint = if (record.isNew) androidx.compose.ui.graphics.Color(0xFF1A1408) else androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+        }
+        if (record.isNew) {
+            Text("NEW RECORD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = HeroGold)
+        }
+        Text(record.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (dark) Brand.DarkSub else Brand.Sub, maxLines = 1)
+        Text(record.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
     }
 }
 
