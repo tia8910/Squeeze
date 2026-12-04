@@ -12,14 +12,14 @@ class FuelDayTest {
         val t = FuelDay.mealTimes(4, training = false, time = TrainingTime.EVENING)
         assertEquals("08:00", t.first().clock)
         assertEquals("21:00", t.last().clock)
-        assertTrue(t.all { it.slot == MealSlot.NORMAL })
+        assertTrue(t.all { it.slot == TrainingSlot.NORMAL })
     }
 
     @Test
     fun `an evening session gets a meal before and after it`() {
         val t = FuelDay.mealTimes(4, training = true, time = TrainingTime.EVENING)
-        val pre = t.first { it.slot == MealSlot.BEFORE_TRAINING }
-        val post = t.first { it.slot == MealSlot.AFTER_TRAINING }
+        val pre = t.first { it.slot == TrainingSlot.BEFORE_TRAINING }
+        val post = t.first { it.slot == TrainingSlot.AFTER_TRAINING }
         assertEquals("16:30", pre.clock)
         assertEquals("19:00", post.clock)
         assertTrue(t.zipWithNext().all { (a, b) -> b.minutes > a.minutes }, t.toString())
@@ -28,7 +28,7 @@ class FuelDayTest {
     @Test
     fun `an early session puts the first meal after it`() {
         val t = FuelDay.mealTimes(3, training = true, time = TrainingTime.EARLY_MORNING)
-        assertEquals(MealSlot.AFTER_TRAINING, t.first().slot)
+        assertEquals(TrainingSlot.AFTER_TRAINING, t.first().slot)
         assertEquals("07:30", t.first().clock)
         assertTrue(t.zipWithNext().all { (a, b) -> b.minutes - a.minutes >= 120 }, t.toString())
     }

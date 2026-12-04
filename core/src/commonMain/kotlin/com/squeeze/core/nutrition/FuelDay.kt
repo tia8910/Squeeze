@@ -5,10 +5,10 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Where a meal sits against the day's training. */
-enum class MealSlot { NORMAL, BEFORE_TRAINING, AFTER_TRAINING }
+enum class TrainingSlot { NORMAL, BEFORE_TRAINING, AFTER_TRAINING }
 
 /** A meal's time of day, in minutes after midnight, and its place around training. */
-data class MealTime(val minutes: Int, val slot: MealSlot) {
+data class MealTime(val minutes: Int, val slot: TrainingSlot) {
     val clock: String get() = "${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}"
 }
 
@@ -44,26 +44,26 @@ object FuelDay {
     fun mealTimes(count: Int, training: Boolean, time: TrainingTime?): List<MealTime> {
         if (count <= 0) return emptyList()
         val even = if (count == 1) listOf(13 * 60) else List(count) { i -> FIRST + i * (LAST - FIRST) / (count - 1) }
-        if (!training || time == null || count < 2) return even.map { MealTime(round(it), MealSlot.NORMAL) }
+        if (!training || time == null || count < 2) return even.map { MealTime(round(it), TrainingSlot.NORMAL) }
 
         val session = trainingMinute(time)
         val pre = session - BEFORE
         val post = session + AFTER
-        val slots = MutableList(count) { MealSlot.NORMAL }
+        val slots = MutableList(count) { TrainingSlot.NORMAL }
         val minutes = even.toMutableList()
 
         // Training before breakfast: the first meal is the one after it.
         if (pre < FIRST - 60) {
             minutes[0] = post
-            slots[0] = MealSlot.AFTER_TRAINING
+            slots[0] = TrainingSlot.AFTER_TRAINING
             for (i in 1 until count) minutes[i] = maxOf(minutes[i], minutes[i - 1] + GAP)
         } else {
             // The meal closest to the pre-training time takes it; the next one comes after.
             val p = minutes.indices.minBy { kotlin.math.abs(minutes[it] - pre) }.coerceAtMost(count - 2)
             minutes[p] = pre
-            slots[p] = MealSlot.BEFORE_TRAINING
+            slots[p] = TrainingSlot.BEFORE_TRAINING
             minutes[p + 1] = post
-            slots[p + 1] = MealSlot.AFTER_TRAINING
+            slots[p + 1] = TrainingSlot.AFTER_TRAINING
             for (i in p - 1 downTo 0) minutes[i] = minOf(minutes[i], minutes[i + 1] - GAP)
             for (i in p + 2 until count) minutes[i] = maxOf(minutes[i], minutes[i - 1] + GAP)
         }

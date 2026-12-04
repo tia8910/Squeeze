@@ -201,9 +201,9 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     dayPlan.meals.forEachIndexed { i, meal ->
         val slot = times.getOrNull(i)
         Column {
-            if (slot != null && slot.slot != com.squeeze.core.nutrition.MealSlot.NORMAL) {
+            if (slot != null && slot.slot != com.squeeze.core.nutrition.TrainingSlot.NORMAL) {
                 Text(
-                    if (slot.slot == com.squeeze.core.nutrition.MealSlot.BEFORE_TRAINING) "⚡ Before training" else "💪 After training",
+                    if (slot.slot == com.squeeze.core.nutrition.TrainingSlot.BEFORE_TRAINING) "⚡ Before training" else "💪 After training",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     color = androidx.compose.ui.graphics.Color(0xFFF5C55E),
