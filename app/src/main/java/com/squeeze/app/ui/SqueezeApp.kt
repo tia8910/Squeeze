@@ -627,6 +627,7 @@ fun SqueezeApp(
                         targetWeightKg = state.profile?.targetWeightKg,
                         targetEpochDay = state.profile?.targetEpochDay,
                         onGoalChange = viewModel::setGoal,
+                        currentBodyFatPercent = state.bodyFatTrend.lastOrNull()?.level,
                         onLabelPhotos = { navController.navigate(LABEL_ROUTE) },
                         pro = entitlement,
                         onOpenPro = openPro,

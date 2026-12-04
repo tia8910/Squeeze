@@ -111,6 +111,7 @@ object LineIcons {
     val Target = icon("target", circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), "M12 12h.01")
     val Ruler = icon("ruler", "M3.5 15.5 15.5 3.5l5 5-12 12z", "M7.5 11.5l2 2M10.5 8.5l2 2M13.5 5.5l2 2")
     val Moon = icon("moon", "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z")
+    val Sun = icon("sun", circle(12f, 12f, 4f), "M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8")
     val Globe = icon("globe", circle(12f, 12f, 8.5f), "M3.5 12h17M12 3.5c2.5 2.6 3.5 5.5 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.5-3.5-8.5s1-5.9 3.5-8.5z")
     val Music = icon("music", "M9 18V5.5l10-2V16", circle(6.5f, 18f, 2.5f), circle(16.5f, 16f, 2.5f))
     val Compare = icon("compare", "M8 4v16M16 4v16", "M4.5 8 8 4.5 11.5 8M12.5 16l3.5 3.5 3.5-3.5")
