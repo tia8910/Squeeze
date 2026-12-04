@@ -300,7 +300,7 @@ private fun Hero(eyebrow: String, title: String, detail: String?, action: String
                     it,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1A0F05),
+                    color = Color.White,
                     modifier = Modifier
                         .padding(top = 14.dp)
                         .clip(RoundedCornerShape(99.dp))
