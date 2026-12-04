@@ -113,13 +113,13 @@ private enum class Destination(
     /** False for a screen reached from Today rather than from the bar. */
     val inBar: Boolean = true,
 ) {
-    TODAY("today", "Today", Icons.Default.Home),
+    // The body screen is home: progress first, opened from the first tab of the Orbit.
+    COMPOSITION("composition", "Body", Icons.AutoMirrored.Filled.ShowChart),
+    TODAY("today", "Today", Icons.Default.Home, inBar = false),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
     NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
     INSIGHTS("insights", "Insights", Icons.AutoMirrored.Filled.ShowChart),
     SETTINGS("settings", "You", Icons.Default.Person),
-    // Reached from Today's body fat and from You, so Fuel can have the fourth place in the bar.
-    COMPOSITION("composition", "Progress", Icons.AutoMirrored.Filled.ShowChart, inBar = false),
 }
 
 /**
@@ -241,13 +241,13 @@ fun SqueezeApp(
         orbitOpen = false
         navController.navigate(ROUTE_SCAN)
     }
-    val shownTab = activeTab ?: Destination.TODAY
+    val shownTab = activeTab ?: Destination.COMPOSITION
 
     // Back on Today leaves the app, so the first press only warns; a second within two
     // seconds leaves. Back on any other tab goes to Today first, as navigation already does.
     var lastBack by remember { mutableStateOf(0L) }
     val exitContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.TODAY.route && !orbitOpen) {
+    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route && !orbitOpen) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) {
             (exitContext as? android.app.Activity)?.finish()
@@ -359,14 +359,14 @@ fun SqueezeApp(
         val celebrate: () -> Unit = {
             viewModel.refresh()
             navController.navigate(ROUTE_CELEBRATION) {
-                popUpTo(Destination.TODAY.route)
+                popUpTo(Destination.COMPOSITION.route)
             }
         }
 
         Box(Modifier.padding(padding)) {
             NavHost(
                 navController = navController,
-                startDestination = Destination.TODAY.route,
+                startDestination = Destination.COMPOSITION.route,
                 // Short fade with a slight rise: enough that a screen change registers,
                 // short enough that navigation never feels slower for it.
                 enterTransition = {
@@ -434,7 +434,7 @@ fun SqueezeApp(
                         targetBodyFat = state.profile?.targetBodyFatPercent,
                         pro = isPro,
                         onOpenPro = openPro,
-                        onOpenBody = { navController.navigate(Destination.COMPOSITION.route) },
+                        onOpenBody = { goToTab(Destination.COMPOSITION) },
                         onOpenTraining = { goToTab(Destination.TRAINING) },
                         onScan = { navController.navigate(ROUTE_SCAN) },
                         onSetGoal = { goToTab(Destination.SETTINGS) },
@@ -475,7 +475,7 @@ fun SqueezeApp(
                         // Back to the dashboard, where the next step is waiting.
                         onDone = {
                             viewModel.refresh()
-                            navController.popBackStack(Destination.TODAY.route, inclusive = false)
+                            navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
                         },
                         onProgress = { navController.navigate(ROUTE_PROGRESS) },
                     )
@@ -716,19 +716,19 @@ fun SqueezeApp(
                         nextStep = nextStep,
                         onOpenPro = if (isPro) null else {
                             {
-                                navController.popBackStack(Destination.TODAY.route, inclusive = false)
+                                navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
                                 openPro()
                             }
                         },
                         onNextStep = {
                             nextStep?.let { step ->
-                                navController.popBackStack(Destination.TODAY.route, inclusive = false)
+                                navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
                                 goToStep(step.id)
                             }
                         },
                         onViewProgress = {
                             navController.popBackStack(
-                                route = Destination.TODAY.route,
+                                route = Destination.COMPOSITION.route,
                                 inclusive = false,
                             )
                         },
@@ -739,7 +739,7 @@ fun SqueezeApp(
     }
 
     if (!isFullScreenTask) {
-        val fan = listOf(Destination.TODAY, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS)
+        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS)
         run {
             OrbitOverlay(
                 open = orbitOpen,
@@ -762,6 +762,7 @@ fun SqueezeApp(
 /** Each tab's line icon in the Orbit. */
 private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
     Destination.TODAY -> com.squeeze.app.ui.components.LineIcons.Today
+    Destination.COMPOSITION -> com.squeeze.app.ui.components.LineIcons.Today
     Destination.TRAINING -> com.squeeze.app.ui.components.LineIcons.Train
     Destination.NUTRITION -> com.squeeze.app.ui.components.LineIcons.Fuel
     Destination.INSIGHTS -> com.squeeze.app.ui.components.LineIcons.Insights
