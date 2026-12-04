@@ -250,8 +250,8 @@ fun BoxScope.OrbitOverlay(
                     fontSize = labelSize,
                     lineHeight = labelSize,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    softWrap = false,
+                    // Two short lines when a label needs them, like تحليل الجسم.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
