@@ -71,6 +71,7 @@ object Reminders {
     internal const val ACTION_DINNER = "com.squeeze.app.REMIND_DINNER"
     internal const val ACTION_ROUTINE = "com.squeeze.app.REMIND_ROUTINE"
     internal const val ACTION_PHYSIQUE = "com.squeeze.app.REMIND_PHYSIQUE"
+    internal const val ACTION_TRIAL = "com.squeeze.app.REMIND_TRIAL"
 
     private const val DAILY_ID = 1001
     private const val WEEKLY_ID = 1002
@@ -80,6 +81,7 @@ object Reminders {
     private const val RECORD_ID = 1006
     private const val ROUTINE_ID = 1007
     private const val PHYSIQUE_ID = 1008
+    private const val TRIAL_ID = 1009
     private const val DEFAULT_HOUR = 18
 
     private val MORNING = LocalTime.of(9, 30)
@@ -244,6 +246,10 @@ object Reminders {
             unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
         }
 
+        // Two days before a free trial ends, at ten in the morning, so it never charges by surprise.
+        trialReminderAt(context)?.takeIf { it.isAfter(now) }?.let { book(context, ACTION_TRIAL, TRIAL_ID, it) }
+            ?: unbook(context, ACTION_TRIAL, TRIAL_ID)
+
         if (enabled(context, ReminderKind.MEALS) && prefs(context).getBoolean(KEY_FUEL, false)) {
             book(context, ACTION_LUNCH, LUNCH_ID, next(LUNCH))
             book(context, ACTION_DINNER, DINNER_ID, next(DINNER))
@@ -261,6 +267,15 @@ object Reminders {
         unbook(context, ACTION_DINNER, DINNER_ID)
         unbook(context, ACTION_ROUTINE, ROUTINE_ID)
         unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
+        unbook(context, ACTION_TRIAL, TRIAL_ID)
+    }
+
+    /** When to remind that the trial ends: two days before, at 10:00. Null when no trial runs. */
+    private fun trialReminderAt(context: Context): LocalDateTime? {
+        val ends = context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE).getLong("trial_ends_at", 0L)
+        if (ends == 0L) return null
+        val endDay = java.time.Instant.ofEpochMilli(ends).atZone(ZoneId.systemDefault()).toLocalDate()
+        return endDay.minusDays(2).atTime(10, 0)
     }
 
     private fun book(context: Context, action: String, id: Int, at: LocalDateTime) {
@@ -305,6 +320,13 @@ object Reminders {
                 val (title, text, open) = daily[count % daily.size]
                 post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
             }
+
+            ACTION_TRIAL -> post(
+                context, ReminderKind.PROGRESS, TRIAL_ID,
+                "Your free trial ends in 2 days",
+                "Keep Pro and do nothing, or cancel in Google Play in two taps.",
+                "pro",
+            )
 
             ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
                 post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.")

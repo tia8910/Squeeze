@@ -919,7 +919,7 @@ private fun TrialTimeline(trialDays: Int, modifier: Modifier = Modifier) {
         Text("HOW THE TRIAL WORKS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8DB3FF))
         val steps = listOf(
             Triple(com.squeeze.app.ui.components.LineIcons.Check, "Today", "Everything unlocked"),
-            Triple(com.squeeze.app.ui.components.LineIcons.Bell, "Before day $trialDays", "Cancel in Google Play in two taps and pay nothing"),
+            Triple(com.squeeze.app.ui.components.LineIcons.Bell, "Day ${(trialDays - 2).coerceAtLeast(1)}", "We remind you. Cancel in Google Play in two taps and pay nothing"),
             Triple(com.squeeze.app.ui.components.LineIcons.Crown, "Day $trialDays", "Your plan starts"),
         )
         steps.forEachIndexed { i, (icon, title, detail) ->

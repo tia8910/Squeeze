@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
@@ -35,14 +37,25 @@ import com.squeeze.core.physique.VideoCheck
  * The coach shows each pose and move rather than a still picture. Plain MediaPlayer on a
  * TextureView, like the landing video, so the app needs no video library and the box can be
  * clipped to any shape. A poster still shows until the first frame is ready, and stays if the
- * clip cannot play. Paused with the app, released with the composable.
+ * clip cannot play. Paused with the app and whenever it is scrolled out of sight, released with
+ * the composable. In battery saver only the still shows.
  */
 @Composable
 fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null) {
     key(clip) {
-        Box(modifier) {
+        val context = LocalContext.current
+        val saver = remember {
+            (context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+        }
+        var visible by remember { mutableStateOf(true) }
+        Box(
+            modifier.onGloballyPositioned { coords ->
+                val shown = coords.boundsInWindow()
+                visible = shown.width > 1f && shown.height > 1f
+            },
+        ) {
             var playing by remember { mutableStateOf(false) }
-            ClipPlayer(clip, Modifier.fillMaxSize()) { playing = true }
+            if (!saver || poster == null) ClipPlayer(clip, Modifier.fillMaxSize(), visible) { playing = true }
             if (!playing && poster != null) {
                 Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
@@ -51,7 +64,7 @@ fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes pos
 }
 
 @Composable
-private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, onFirstFrame: () -> Unit) {
+private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, onFirstFrame: () -> Unit) {
     val context = LocalContext.current
     val player = remember {
         runCatching {
@@ -63,14 +76,28 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, onFirstFrame: () -
         }.getOrNull()
     }
     var prepared by remember { mutableStateOf(false) }
+    var resumed by remember { mutableStateOf(true) }
+
+    // Plays only while the app is in front and the clip is on screen.
+    androidx.compose.runtime.LaunchedEffect(prepared, visible, resumed) {
+        if (!prepared || player == null) return@LaunchedEffect
+        runCatching {
+            if (visible && resumed) {
+                if (!player.isPlaying) player.start()
+            } else if (player.isPlaying) {
+                player.pause()
+            }
+            Unit
+        }
+    }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             runCatching {
                 when (event) {
-                    Lifecycle.Event.ON_PAUSE -> if (prepared && player?.isPlaying == true) player.pause()
-                    Lifecycle.Event.ON_RESUME -> if (prepared && player?.isPlaying == false) player.start()
+                    Lifecycle.Event.ON_PAUSE -> resumed = false
+                    Lifecycle.Event.ON_RESUME -> resumed = true
                     else -> Unit
                 }
             }
