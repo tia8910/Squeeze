@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -89,39 +90,96 @@ fun TodayScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
             .padding(bottom = 24.dp),
     ) {
-        Text(
-            text = today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Translator.formatLocale())),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = greeting(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-
-        WeekStrip(today, summary, Modifier.padding(top = 16.dp).entrance(0))
-
         val next = summary?.journey?.next
-        Hero(
-            eyebrow = if (next == null) "TODAY" else "NEXT UP",
-            title = next?.title ?: "All done today ✓",
-            detail = next?.detail,
-            action = next?.action,
-            onClick = next?.let { { actions.onStep(it) } },
-            modifier = Modifier.padding(top = 14.dp).entrance(1),
-        )
-
         val latest = bodyFatTrend.lastOrNull()?.level
         val previous = bodyFatTrend.dropLast(1).lastOrNull()?.level
-        Row(Modifier.padding(top = 10.dp).entrance(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stat("Body fat", latest?.let { "%.1f".format(it) } ?: "--", "%", delta = if (latest != null && previous != null) latest - previous else null, Modifier.weight(1f), onClick = actions.onProgress)
-            Stat("Protein", summary?.fuel?.proteinG?.toString() ?: "--", "g", null, Modifier.weight(1f), onClick = actions.onFuel)
-            Stat("Calories", summary?.fuel?.calories?.let { "%,d".format(it) } ?: "--", "", null, Modifier.weight(1f), onClick = actions.onFuel)
+
+        // The coach live across the top, edge to edge, with today's one thing on glass.
+        Box(Modifier.fillMaxWidth().height(470.dp)) {
+            com.squeeze.app.ui.components.CoachClip(R.raw.coach_welcome, Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+            Box(Modifier.fillMaxSize().background(com.squeeze.app.ui.theme.Golden.Scrim))
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.squeeze.app.ui.brand.SqueezeWordmark(markSize = 30.dp, fontSize = 17.sp)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                summary?.let {
+                    Glass(Modifier) {
+                        Text("🔥 ${it.sessionsDone}/${it.sessionsPlanned ?: it.sessionsDone}", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                    }
+                }
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                Text(
+                    today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Translator.formatLocale())) + " · " + com.squeeze.app.i18n.tr(greeting()),
+                    color = Color(0xFFB9D3FF),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Text(
+                    next?.title ?: "All done today ✓",
+                    color = Color.White,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                next?.detail?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp)) }
+                if (next != null) {
+                    Glass(Modifier.padding(top = 14.dp).fillMaxWidth().clickable { actions.onStep(next) }) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(if (summary?.trainingToday == true) "TODAY'S SESSION" else "NEXT UP", color = com.squeeze.app.ui.theme.Golden.Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    summary?.takeIf { it.trainingToday }?.todaysTraining ?: next.title,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                )
+                            }
+                            Text(
+                                next.action,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(com.squeeze.app.ui.theme.Golden.Action)
+                                    .border(1.dp, com.squeeze.app.ui.theme.Golden.Gold.copy(alpha = 0.8f), RoundedCornerShape(99.dp))
+                                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(Modifier.padding(horizontal = 20.dp)) {
+        // Rings for the day: training this week, protein, the morning routine, and body fat.
+        Rings(summary, latest, previous, actions, Modifier.padding(top = 14.dp).entrance(1))
+
+        // What comes after today's thing, with the coach on a small loop.
+        Row(
+            Modifier
+                .padding(top = 10.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(if (dark) Brand.DarkCard else Brand.Card)
+                .border(1.dp, if (dark) Brand.DarkLine else Brand.Line, RoundedCornerShape(22.dp))
+                .clickable(onClick = actions.onPhysique)
+                .padding(10.dp)
+                .entrance(2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, com.squeeze.app.ui.theme.Golden.Gold.copy(alpha = 0.7f), RoundedCornerShape(16.dp))) {
+                com.squeeze.app.ui.components.CoachClip(R.raw.coach_pose_front_flexed, Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("THIS WEEK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                Text("Physique check", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Four poses, hands free. See what changed.", style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            Text("›", style = MaterialTheme.typography.headlineSmall, color = muted)
         }
 
         summary?.tips?.firstOrNull()?.let { tip ->
@@ -160,12 +218,12 @@ fun TodayScreen(
                 .entrance(4),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            QuickCard("🎯", "Form coach", "Counts every rep", Color(0xFF1F5BFF), Color(0xFF0B1A3E), locked = !pro, onClick = actions.onFormCoach)
-            QuickCard("🧍", "Physique check", "Live read", Color(0xFF0E7A4A), Color(0xFF062B1C), locked = !pro, onClick = actions.onPhysique)
-            QuickCard("🌅", "Morning activation", "Five minutes", Color(0xFF6D28D9), Color(0xFF24104A), locked = !pro, onClick = actions.onMorning)
-            QuickCard("🏋️", "Scan a machine", "Learn any machine", Color(0xFFB4511F), Color(0xFF3A1708), locked = !pro, onClick = actions.onMachine)
-            QuickCard("⇆", "Compare", "Then and now", Color(0xFF1E3A8A), Color(0xFF0B1530), locked = false, onClick = actions.onCompare)
-            QuickCard("🏅", "Awards", "Your badges", Color(0xFFA16207), Color(0xFF3A2604), locked = false, onClick = actions.onAwards)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", "Counts every rep", Color(0xFF1F5BFF), Color(0xFF0B1A3E), locked = !pro, onClick = actions.onFormCoach)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Scan, "Physique check", "Live read", Color(0xFF0E7A4A), Color(0xFF062B1C), locked = !pro, onClick = actions.onPhysique)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Flame, "Morning activation", "Five minutes", Color(0xFF6D28D9), Color(0xFF24104A), locked = !pro, onClick = actions.onMorning)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Train, "Scan a machine", "Learn any machine", Color(0xFFB4511F), Color(0xFF3A1708), locked = !pro, onClick = actions.onMachine)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", "Then and now", Color(0xFF1E3A8A), Color(0xFF0B1530), locked = false, onClick = actions.onCompare)
+            QuickCard(com.squeeze.app.ui.components.LineIcons.Award, "Awards", "Your badges", Color(0xFFA16207), Color(0xFF3A2604), locked = false, onClick = actions.onAwards)
         }
 
         SectionTitle("Your day")
@@ -208,6 +266,80 @@ fun TodayScreen(
                 Text("Same spot, same light", style = MaterialTheme.typography.bodySmall, color = muted)
             }
         }
+    }
+    }
+}
+
+/** A pane of glass over the coach video. */
+@Composable
+private fun Glass(modifier: Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0x8C07101F))
+            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp)),
+    ) { content() }
+}
+
+/** Three rings and the body fat number: the day at a glance, each one tap to its place. */
+@Composable
+private fun Rings(summary: DashboardSummary?, latest: Double?, previous: Double?, actions: TodayActions, modifier: Modifier) {
+    val dark = LocalIsDarkTheme.current
+    val muted = if (dark) Brand.DarkMuted else Brand.Muted
+    val done = summary?.sessionsDone ?: 0
+    val planned = (summary?.sessionsPlanned ?: 0).coerceAtLeast(1)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (dark) Brand.DarkCard else Brand.Card)
+            .border(1.dp, if (dark) Brand.DarkLine else Brand.Line, RoundedCornerShape(22.dp))
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Ring(done / planned.toFloat(), "$done/${summary?.sessionsPlanned ?: 0}", "Training", Color(0xFF36A0FF), actions.onTrain)
+        Ring(if (summary?.fuel != null) 1f else 0f, summary?.fuel?.proteinG?.let { "${it}g" } ?: "·", "Protein", Color(0xFF34D399), actions.onFuel)
+        Ring(0f, "5′", "Morning", com.squeeze.app.ui.theme.Golden.Gold, actions.onMorning)
+        Column(
+            Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = if (latest == null) actions.onPhoto else actions.onProgress).padding(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            androidx.compose.material3.Text(
+                latest?.let { "%.1f%%".format(it) } ?: "Scan",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = com.squeeze.app.ui.theme.Golden.Gold,
+            )
+            if (latest != null && previous != null) {
+                val d = latest - previous
+                androidx.compose.material3.Text(
+                    (if (d <= 0) "▼ " else "▲ ") + "%.1f".format(kotlin.math.abs(d)),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (d <= 0) Color(0xFF22C55E) else Color(0xFFF97316),
+                )
+            }
+            Text("Body fat", style = MaterialTheme.typography.labelSmall, color = muted)
+        }
+    }
+}
+
+@Composable
+private fun Ring(fraction: Float, value: String, label: String, color: Color, onClick: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    val sweep = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(fraction) { sweep.animateTo(fraction.coerceIn(0f, 1f), androidx.compose.animation.core.tween(900)) }
+    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = 6.dp.toPx()
+                drawArc(color.copy(alpha = 0.18f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                drawArc(color, -90f, 360f * sweep.value, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            androidx.compose.material3.Text(value, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (dark) Brand.DarkMuted else Brand.Muted, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -326,8 +458,16 @@ private fun Stat(label: String, value: String, unit: String, delta: Double?, mod
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = muted)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Absolute.Left, modifier = Modifier.padding(top = 4.dp)) {
-            androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-            if (unit.isNotEmpty() && value != "--") Text(unit, style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(bottom = 3.dp, start = 1.dp))
+            val empty = value.firstOrNull()?.isLetter() == true
+            Text(
+                value,
+                style = if (empty) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (empty) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                modifier = Modifier.padding(top = if (empty) 6.dp else 0.dp),
+            )
+            if (unit.isNotEmpty() && !empty) Text(unit, style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(bottom = 3.dp, start = 1.dp))
         }
         delta?.let {
             val down = it < 0
@@ -342,7 +482,7 @@ private fun Stat(label: String, value: String, unit: String, delta: Double?, mod
 }
 
 @Composable
-private fun QuickCard(icon: String, title: String, detail: String, from: Color, to: Color, locked: Boolean, onClick: () -> Unit) {
+private fun QuickCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, from: Color, to: Color, locked: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
             .width(128.dp)
@@ -353,25 +493,14 @@ private fun QuickCard(icon: String, title: String, detail: String, from: Color, 
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.White.copy(alpha = 0.16f))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(14.dp)),
-            contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Text(icon, fontSize = 20.sp) }
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 40.dp)
+        // Pro as a small gold crown, the same mark the rest of the app uses for it.
         if (locked) {
-            androidx.compose.material3.Text(
-                "PRO",
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF3A2604),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Brush.horizontalGradient(listOf(Color(0xFFFDE68A), Color(0xFFF59E0B))))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
+            com.squeeze.app.ui.components.PremiumIcon(
+                com.squeeze.app.ui.components.LineIcons.Crown,
+                Modifier.align(Alignment.TopEnd),
+                size = 24.dp,
+                gold = true,
             )
         }
         Column(Modifier.align(Alignment.BottomStart)) {

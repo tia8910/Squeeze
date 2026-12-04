@@ -298,13 +298,6 @@ private fun WeightStep(
 
         MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
 
-        InfoCard(
-            "A photograph shows your outline, and an outline cannot tell a lean body from a " +
-                "very lean one, what separates them is definition, which a silhouette " +
-                "throws away. Your weight is what turns the scan into a figure about you " +
-                "rather than the leanest figure the method is allowed to claim. It is also " +
-                "what the plausibility check and the lean-mass trend run on.",
-        )
 
         PrimaryButton(
             text = "Continue",

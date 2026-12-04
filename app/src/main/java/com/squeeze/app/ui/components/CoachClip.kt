@@ -57,7 +57,7 @@ fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes pos
             var playing by remember { mutableStateOf(false) }
             if (!saver || poster == null) ClipPlayer(clip, Modifier.fillMaxSize(), visible) { playing = true }
             if (!playing && poster != null) {
-                Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.76f), modifier = Modifier.fillMaxSize())
             }
         }
     }
@@ -145,14 +145,19 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
     )
 }
 
-/** Scales the video to fill the view, cropping the overflow evenly on both sides. */
+/** Where the crop pivots vertically: 0 keeps the very top, 0.5 the middle. */
+private const val FACE_PIVOT = 0.12f
+
+/** Scales the video to fill the view, cropping sideways evenly and from the bottom first. */
 private fun cover(view: TextureView, videoWidth: Int, videoHeight: Int) {
     val w = view.width.toFloat()
     val h = view.height.toFloat()
     if (w == 0f || h == 0f || videoWidth == 0 || videoHeight == 0) return
     val scale = maxOf(w / videoWidth, h / videoHeight)
     val m = Matrix()
-    m.setScale(videoWidth * scale / w, videoHeight * scale / h, w / 2, h / 2)
+    // When the clip is taller than its box, keep the top in view: the coach's face matters
+    // more than his feet. Sideways crops stay centred.
+    m.setScale(videoWidth * scale / w, videoHeight * scale / h, w / 2, h * FACE_PIVOT)
     view.setTransform(m)
 }
 
