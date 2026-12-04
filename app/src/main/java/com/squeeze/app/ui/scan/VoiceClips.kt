@@ -70,17 +70,24 @@ internal object VoiceClips {
         "Almost there" to "turn_almost",
         "Done, hold still" to "turn_done",
         "Step back until your head and feet are in view" to "turn_step_back",
-        "Step into view, head to feet" to "turn_step_in",
         "Six poses, about a minute. I will tell you when each one is locked in." to "vc_intro",
-        "Face the camera, arms a hand away" to "vc_front",
         "Flex your arms and chest, and hold" to "vc_front_flexed",
-        "Turn a quarter to your right, and hold" to "vc_quarter",
-        "Keep turning until you are side on" to "vc_side",
-        "Back to the camera, spread your back and squeeze" to "vc_back",
-        "Arms crossed on your chest, turn slowly all the way round" to "vc_turn",
-        "Hold it" to "vc_hold_it",
-        "That is it, hold" to "vc_locked",
-        "All six done. Analysing your video now." to "vc_done",
+    )
+
+    /**
+     * Lines said with clips already recorded for another screen that say the same thing, so
+     * they speak in the coach's voice without a recording of their own.
+     */
+    private val reused = mapOf(
+        "Step into view, head to feet" to listOf("pc_step_in"),
+        "Face the camera, arms a hand away" to listOf("pc_face", "pc_arms"),
+        "Turn a quarter to your right, and hold" to listOf("pc_turn_more_quarter"),
+        "Keep turning until you are side on" to listOf("pc_turn_more_side"),
+        "Back to the camera, spread your back and squeeze" to listOf("pc_back_square"),
+        "Arms crossed on your chest, turn slowly all the way round" to listOf("turn_right"),
+        "Hold it" to listOf("pc_hold"),
+        "That is it, hold" to listOf("pc_got_it"),
+        "All six done. Analysing your video now." to listOf("pc_done"),
     )
 
     private val numbers = listOf(
@@ -95,6 +102,7 @@ internal object VoiceClips {
     /** The clip ids that say [text], in order, or null when it has no recording. */
     fun idsFor(text: String): List<String>? {
         fixed[text]?.let { return listOf(it) }
+        reused[text]?.let { return it }
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
             // Past twenty the count itself is left to the phone voice.
