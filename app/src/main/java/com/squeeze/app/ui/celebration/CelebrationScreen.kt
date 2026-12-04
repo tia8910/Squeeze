@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.MaterialTheme
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
@@ -94,15 +99,25 @@ fun CelebrationScreen(
         contentAlpha.animateTo(1f, tween(420))
     }
 
+    // Back, the arrow and the close all land on the body screen, where the new scan shows.
+    androidx.activity.compose.BackHandler(onBack = onViewProgress)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
             .padding(horizontal = 22.dp)
-            .padding(top = 50.dp, bottom = 28.dp),
+            .padding(top = 8.dp, bottom = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, onViewProgress)
+            Spacer(Modifier.weight(1f))
+            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, onViewProgress)
+        }
+
         SavedRing(progress = contentAlpha.value, modifier = Modifier.scale(markScale.value))
 
         Column(
@@ -201,7 +216,32 @@ fun CelebrationScreen(
                     modifier = Modifier.weight(1f),
                 )
             }
+            androidx.compose.material3.TextButton(onClick = onViewProgress, modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text("Back home", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+            }
         }
+    }
+}
+
+/** A round glass button for the top row. */
+@Composable
+private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (dark) Color(0xFF101A2C) else Color(0xFFEFF3FA))
+            .border(1.dp, if (dark) Color(0xFF22304A) else Color(0xFFD9E1EE), androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -219,12 +259,12 @@ private fun NextStepCard(title: String, onClick: () -> Unit) {
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text("➜", fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text("NEXT STEP", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
         }
-        androidx.compose.material3.Text("›", fontSize = 22.sp)
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(22.dp))
     }
 }
 

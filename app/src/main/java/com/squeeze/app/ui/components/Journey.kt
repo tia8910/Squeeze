@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.WaterDrop
@@ -127,7 +128,7 @@ fun JourneyCard(
                     label = if (summary.trainingToday) "EAT · TRAINING DAY" else "EAT TODAY",
                     value = "%,d".format(it.calories),
                     unit = "kcal",
-                    detail = "${it.carbsG} C · ${it.fatG} F",
+                    detail = com.squeeze.app.i18n.tr("Carbs {0} g · fat {1} g").replace("{0}", "⁦${it.carbsG}⁩").replace("{1}", "⁦${it.fatG}⁩"),
                     onClick = onOpenNutrition,
                     modifier = Modifier.weight(1f),
                 )
@@ -169,7 +170,7 @@ fun JourneyCard(
                         Text("Strong: ${summary.strengths.joinToString()}", style = MaterialTheme.typography.bodySmall, color = muted)
                     }
                 }
-                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             }
         }
     }

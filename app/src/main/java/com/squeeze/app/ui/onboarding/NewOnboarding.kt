@@ -89,6 +89,8 @@ private const val STEPS = 5
 @Composable
 fun NewOnboardingScreen(
     onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?) -> Unit,
+    themeMode: com.squeeze.app.ui.theme.ThemeMode = com.squeeze.app.ui.theme.ThemeMode.DARK,
+    onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit = {},
 ) {
     var step by remember { mutableIntStateOf(0) }
     var option by remember { mutableStateOf(GoalOption.BUILD_MUSCLE) }
@@ -119,7 +121,7 @@ fun NewOnboardingScreen(
                             1 -> GoalStep(option) { option = it }
                             2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it })
                             3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
-                            4 -> AccountStep()
+                            4 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value.size)
                         }
                     }
@@ -348,7 +350,7 @@ private fun Header(step: Int, onBack: () -> Unit) {
                     1 -> "Tell me where you want to get, I will handle the rest."
                     2 -> "I need these to get your meals and training right."
                     3 -> "Pick the days you can really keep."
-                    4 -> "Keep your progress safe."
+                    4 -> "Pick your look, and keep your progress safe."
                     else -> "Done, your plan is ready!"
                 },
             ) + "”",
@@ -536,11 +538,45 @@ private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, tim
     }
 }
 
-/** Continue with Google, for a backup in the user's own Drive. Skippable. */
+/** The app's look, dark or light, then Continue with Google for a backup in the user's own Drive. */
 @Composable
-private fun AccountStep() {
-    PremiumIcon(LineIcons.Cloud, size = 56.dp)
-    Text("Keep your progress safe", color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp))
+private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit) {
+    StepTitle("Make it yours")
+    Text("YOUR LOOK", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            com.squeeze.app.ui.theme.ThemeMode.DARK to "Dark",
+            com.squeeze.app.ui.theme.ThemeMode.LIGHT to "Light",
+        ).forEach { (mode, label) ->
+            val on = themeMode == mode || (mode == com.squeeze.app.ui.theme.ThemeMode.DARK && themeMode == com.squeeze.app.ui.theme.ThemeMode.SYSTEM)
+            val lightLook = mode == com.squeeze.app.ui.theme.ThemeMode.LIGHT
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(if (on) 1.5.dp else 1.dp, if (on) Gold else Line, RoundedCornerShape(18.dp))
+                    .clickable { onThemeChange(mode) }
+                    .padding(8.dp),
+            ) {
+                // A tiny preview of the app in that look.
+                Column(
+                    Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (lightLook) Color(0xFFF4F7FC) else Night).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF081C45)))))
+                    Box(Modifier.fillMaxWidth(0.8f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (lightLook) Color.White else Card))
+                    Box(Modifier.fillMaxWidth(0.6f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (lightLook) Color.White else Card))
+                }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (lightLook) "☀️  $label" else "🌙  $label", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    if (on) androidx.compose.material3.Text("✓", color = Gold, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+    PremiumIcon(LineIcons.Cloud, size = 48.dp, modifier = Modifier.padding(top = 24.dp))
+    Text("Keep your progress safe", color = Color.White, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))
     Text(
         "Sign in with Google and your numbers and logs back up to your own Google Drive, so a new phone gets everything back.",
         color = Soft,

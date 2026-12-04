@@ -89,16 +89,7 @@ fun ProfileSection(
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
 
     BrandCard(modifier.fillMaxWidth()) {
-        Text("About you", style = MaterialTheme.typography.titleSmall)
-
-        Text(
-            text = "Body fat equations are sex- and age-specific, and the photo scan uses " +
-                "your height to convert the image into real measurements. Be accurate with " +
-                "height: every measurement scales with it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-            modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
-        )
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 2.dp))
 
         OutlinedTextField(
             value = heightText,
@@ -135,7 +126,7 @@ fun ProfileSection(
         )
 
         Text(
-            text = "Equation variant",
+            text = "Sex",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(top = 14.dp, bottom = 8.dp),
         )
@@ -153,15 +144,7 @@ fun ProfileSection(
             }
         }
 
-        Text(
-            // Stated plainly because the field is unavoidable but its purpose is narrow.
-            text = "This selects which validated equation is used. The equations were " +
-                "derived from sex-separated study groups and have no defined form outside them.",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
-            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
-        )
-
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 12.dp))
         PrimaryButton(
             text = when {
                 justSaved -> "Saved"

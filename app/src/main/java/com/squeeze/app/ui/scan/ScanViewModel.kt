@@ -306,6 +306,8 @@ data class ScanUiState(
     val physique: PhysiqueReport? = null,
     /** The last saved physique read before today, and its day, for "since last scan". */
     val previousPhysique: Pair<Long, Map<MuscleGroup, Double>>? = null,
+    /** Earlier body fat readings as (day, percent), for the change and the record on the result. */
+    val previousReadings: List<Pair<Long, Double>> = emptyList(),
     /** What the scanner screen draws while the models run; null outside [ScanStep.ANALYSING]. */
     val scanner: AiScanner? = null,
 ) {
@@ -893,6 +895,7 @@ class ScanViewModel @Inject constructor(
             appearanceShown = appearanceShown,
             unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
             jump = jump,
+            previousReadings = context?.readings.orEmpty().filter { it.first < LocalDate.now().toEpochDay() },
             profile = profile.toScanProfile(),
             result = result.copy(warnings = relevantWarnings),
             // Ratios divide two measurements from the same photograph, so scale error

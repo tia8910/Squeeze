@@ -92,6 +92,7 @@ fun SettingsScreen(
     onOpenVideos: () -> Unit = {},
     /** Three numbers for the profile card, value to label. */
     stats: List<Pair<String, String>> = emptyList(),
+    currentBodyFatPercent: Double? = null,
     insights: com.squeeze.app.ui.insights.InsightsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
@@ -107,115 +108,127 @@ fun SettingsScreen(
             ),
         )
     } ?: 0
+    val level = levelFor(sessions)
+    val fraction = level.next?.let { (sessions - level.from).toFloat() / (it - level.from) } ?: 1f
+    val levelLine = if (level.next != null) {
+        com.squeeze.app.i18n.tr("{0} more sessions to reach {1}").replace("{0}", "⁦${level.next - sessions}⁩").replace("{1}", com.squeeze.app.i18n.tr(level.nextName ?: ""))
+    } else {
+        com.squeeze.app.i18n.tr("The top level. Keep the streak alive.")
+    }
+    // Which sheet is open: a number picker, the full goal, or one tile's settings.
+    var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val saved = rememberSavedFlash(Triple(heightCm, birthYear, sex))
+    val dark = themeMode == ThemeMode.DARK || (themeMode == ThemeMode.SYSTEM && LocalIsDarkTheme.current)
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.fillMaxWidth().entrance(0).clip(RoundedCornerShape(26.dp))) {
-            com.squeeze.app.ui.theme.VideoBackdrop(
-                com.squeeze.app.R.raw.coach_pose_back_flexed,
-                Modifier.matchParentSize(),
-                poster = com.squeeze.app.R.drawable.coach2_back,
-            )
-            ProfileHero(
-                goal = goal,
-                sessions = sessions,
-                stats = listOf("$streak" to "week streak", "$sessions" to "sessions") + stats.filter { it.second == "body fat since start" },
-                targetBodyFatPercent = targetBodyFatPercent,
-                targetEpochDay = targetEpochDay,
-                modifier = Modifier.padding(top = 70.dp),
+        Box(Modifier.entrance(0)) {
+            Passport(
+                level = level.number,
+                levelName = level.name,
+                levelLine = levelLine,
+                fraction = fraction,
+                streakWeeks = streak,
+                heightCm = heightCm,
+                birthYear = birthYear,
+                sex = sex,
+                onHeight = { sheet = "height" },
+                onBirthYear = { sheet = "year" },
+                onSex = { onProfileChange(heightCm, birthYear, if (sex == Sex.FEMALE) Sex.MALE else Sex.FEMALE) },
+                saved = saved,
             )
         }
 
-        if (pro.onSale) ProCard(pro, onOpenPro)
+        Box(Modifier.entrance(1)) {
+            GoalTrack(
+                goal = goal,
+                target = targetBodyFatPercent,
+                current = currentBodyFatPercent,
+                targetEpochDay = targetEpochDay,
+                onGoal = { onGoalChange(it, targetBodyFatPercent, targetWeightKg, targetEpochDay) },
+                onTarget = { onGoalChange(goal, it, targetWeightKg, targetEpochDay) },
+                onMore = { sheet = "goal" },
+            )
+        }
 
-        Row(Modifier.fillMaxWidth().entrance(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().entrance(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickTile(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", "Then and now", onOpenCompare, Modifier.weight(1f))
             QuickTile(com.squeeze.app.ui.components.LineIcons.Award, "Awards", "Private to you", onOpenAchievements, Modifier.weight(1f))
-            QuickTile(com.squeeze.app.ui.components.LineIcons.Film, "Your videos", "Video checks", onOpenVideos, Modifier.weight(1f))
-        }
-        GroupCard {
-            NavRow(com.squeeze.app.ui.components.LineIcons.Scan, "Your body", "Every scan, the trend and your history", onOpenProgress)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            NavRow(com.squeeze.app.ui.components.LineIcons.Share, "Share progress", "A progress card, your way.", onOpenShare)
+            QuickTile(com.squeeze.app.ui.components.LineIcons.Film, "Videos", "Video checks", onOpenVideos, Modifier.weight(1f))
+            QuickTile(com.squeeze.app.ui.components.LineIcons.Share, "Share", "Your card", onOpenShare, Modifier.weight(1f))
         }
 
-        GroupLabel("BODY AND GOAL")
-        ProfileSection(
-            heightCm = heightCm,
-            birthYear = birthYear,
-            sex = sex,
-            onProfileChange = onProfileChange,
-        )
-        GoalSection(
-            goal = goal,
-            targetBodyFatPercent = targetBodyFatPercent,
-            targetWeightKg = targetWeightKg,
-            targetEpochDay = targetEpochDay,
-            onGoalChange = onGoalChange,
-        )
-
-        GroupLabel("COACH")
-        BrandCard(Modifier.fillMaxWidth()) { LanguageChoice() }
-        ReminderCard()
-        GroupCard {
-            ToggleRow(
-                icon = com.squeeze.app.ui.components.LineIcons.Music,
-                title = "Sound effects",
-                detail = "Subtle cues on save and capture. Silent on vibrate.",
-                checked = soundEnabled,
-                onCheckedChange = onSoundEnabledChange,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            ToggleRow(
-                icon = com.squeeze.app.ui.components.LineIcons.Mic,
-                title = "Background music",
-                detail = "Never plays over your own music.",
-                checked = ambientEnabled,
-                onCheckedChange = onAmbientEnabledChange,
-            )
-        }
-
-        GroupLabel("PRIVACY")
-        BrandCard(Modifier.fillMaxWidth()) {
-            if (pro.pro) {
-                com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Cloud, size = 36.dp)
-                    Text(
-                        "Automatic Google Drive backup comes with Pro.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f).padding(start = 12.dp),
-                    )
-                }
-                androidx.compose.material3.TextButton(onClick = onOpenPro) { Text("See Squeeze Pro") }
+        // Everything else as tiles, two by two; each opens its own sheet.
+        Column(Modifier.entrance(3), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTile(
+                    com.squeeze.app.ui.components.LineIcons.Crown,
+                    "Squeeze Pro",
+                    when {
+                        pro.pro && !pro.debugUnlocked && pro.trialDaysLeft == null -> com.squeeze.app.i18n.tr("Member")
+                        pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft!!)
+                        else -> com.squeeze.app.i18n.tr("See what Pro adds")
+                    },
+                    onOpenPro,
+                    Modifier.weight(1f),
+                    gold = true,
+                    detailColor = com.squeeze.app.ui.theme.Golden.Gold,
+                )
+                YouTile(com.squeeze.app.ui.components.LineIcons.Bell, "Reminders and alarm", "Training, meals, water", { sheet = "remind" }, Modifier.weight(1f))
             }
-        }
-        GroupCard {
-            ToggleRow(
-                icon = com.squeeze.app.ui.components.LineIcons.Shield,
-                title = "Block screenshots",
-                detail = "Also hides the app in recent apps.",
-                checked = blockScreenshots,
-                onCheckedChange = onBlockScreenshotsChange,
-            )
-        }
-
-        GroupLabel("LOOK")
-        BrandCard(Modifier.fillMaxWidth()) {
-            SegmentedControl(
-                options = listOf("Light", "Dark", "System"),
-                selected = when (themeMode) {
-                    ThemeMode.LIGHT -> 0
-                    ThemeMode.DARK -> 1
-                    ThemeMode.SYSTEM -> 2
-                },
-                onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTile(
+                    null,
+                    "Google",
+                    if (pro.pro) "Backup to your own Drive" else "Backup comes with Pro",
+                    { sheet = "google" },
+                    Modifier.weight(1f),
+                    top = {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(20.dp))
+                        }
+                    },
+                )
+                YouTile(
+                    com.squeeze.app.ui.components.LineIcons.Shield,
+                    "Privacy",
+                    if (blockScreenshots) "Screenshots blocked" else "Photos stay on this phone",
+                    { sheet = "privacy" },
+                    Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTile(
+                    com.squeeze.app.ui.components.LineIcons.Music,
+                    "Sound",
+                    when {
+                        soundEnabled && ambientEnabled -> "Effects and music on"
+                        soundEnabled -> "Effects on"
+                        ambientEnabled -> "Music on"
+                        else -> "Off"
+                    },
+                    { sheet = "sound" },
+                    Modifier.weight(1f),
+                )
+                YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTile(
+                    null,
+                    "Look",
+                    if (dark) "Dark" else "Light",
+                    { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) },
+                    Modifier.weight(1f),
+                    top = { SunMoonSwitch(dark) { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) } },
+                )
+                YouTile(com.squeeze.app.ui.components.LineIcons.Scan, "Your body", "Every scan and the trend", onOpenProgress, Modifier.weight(1f))
+            }
         }
 
         AboutCard()
@@ -226,6 +239,90 @@ fun SettingsScreen(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+    }
+
+    when (sheet) {
+        "height" -> NumberSheet("Your height", heightCm?.toInt() ?: 175, 120..230, " cm", onDone = {
+            onProfileChange(it.toDouble(), birthYear, sex)
+            sheet = null
+        }, onDismiss = { sheet = null })
+        "year" -> NumberSheet("Year of birth", birthYear ?: 1995, 1930..(java.time.LocalDate.now().year - 13), "", onDone = {
+            onProfileChange(heightCm, it, sex)
+            sheet = null
+        }, onDismiss = { sheet = null })
+        "goal" -> TileSheet({ sheet = null }) {
+            GoalSection(
+                goal = goal,
+                targetBodyFatPercent = targetBodyFatPercent,
+                targetWeightKg = targetWeightKg,
+                targetEpochDay = targetEpochDay,
+                onGoalChange = onGoalChange,
+            )
+        }
+        "remind" -> TileSheet({ sheet = null }) { ReminderCard() }
+        "google" -> TileSheet({ sheet = null }) {
+            BrandCard(Modifier.fillMaxWidth()) {
+                if (pro.pro) {
+                    com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
+                } else {
+                    Text("Automatic Google Drive backup comes with Pro.", style = MaterialTheme.typography.bodyMedium)
+                    androidx.compose.material3.TextButton(onClick = { sheet = null; onOpenPro() }) { Text("See Squeeze Pro") }
+                }
+            }
+        }
+        "privacy" -> TileSheet({ sheet = null }) {
+            GroupCard {
+                ToggleRow(
+                    icon = com.squeeze.app.ui.components.LineIcons.Shield,
+                    title = "Block screenshots",
+                    detail = "Also hides the app in recent apps.",
+                    checked = blockScreenshots,
+                    onCheckedChange = onBlockScreenshotsChange,
+                )
+            }
+        }
+        "sound" -> TileSheet({ sheet = null }) {
+            GroupCard {
+                ToggleRow(
+                    icon = com.squeeze.app.ui.components.LineIcons.Music,
+                    title = "Sound effects",
+                    detail = "Subtle cues on save and capture. Silent on vibrate.",
+                    checked = soundEnabled,
+                    onCheckedChange = onSoundEnabledChange,
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                ToggleRow(
+                    icon = com.squeeze.app.ui.components.LineIcons.Mic,
+                    title = "Background music",
+                    detail = "Never plays over your own music.",
+                    checked = ambientEnabled,
+                    onCheckedChange = onAmbientEnabledChange,
+                )
+            }
+        }
+        "lang" -> TileSheet({ sheet = null }) { BrandCard(Modifier.fillMaxWidth()) { LanguageChoice() } }
+    }
+}
+
+/** One line that opens to the full form under it. */
+@Composable
+private fun ExpandRow(icon: ImageVector, title: String, summary: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupCard {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(open) { content() }
     }
 }
 
