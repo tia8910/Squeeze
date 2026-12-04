@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -115,7 +116,7 @@ fun NutritionScreen(
                 when (tab) {
                     0 -> TodayTab(context, state, viewModel)
                     1 -> FavouritesSection(state, viewModel)
-                    else -> DetailsTab(context, onScan, onOpenTraining, onEditGoal)
+                    else -> DetailsTab(context, onScan, onOpenTraining, onEditGoal, state.bought, viewModel::toggleBought)
                 }
             }
         }
@@ -194,25 +195,40 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             },
         )
     }
-    val times = mealTimes(dayPlan.meals.size)
+    // Times follow the day's training: a meal before the session and one after it.
+    val times = com.squeeze.core.nutrition.FuelDay.mealTimes(dayPlan.meals.size, training, state.trainingTime)
+    val timeColor = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) androidx.compose.ui.graphics.Color(0xFF8DB3FF) else androidx.compose.ui.graphics.Color(0xFF1768FF)
     dayPlan.meals.forEachIndexed { i, meal ->
-        Row(verticalAlignment = Alignment.Top) {
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
-            ) {
-                androidx.compose.material3.Text(
-                    times[i],
-                    style = MaterialTheme.typography.labelMedium,
+        val slot = times.getOrNull(i)
+        Column {
+            if (slot != null && slot.slot != com.squeeze.core.nutrition.MealSlot.NORMAL) {
+                Text(
+                    if (slot.slot == com.squeeze.core.nutrition.MealSlot.BEFORE_TRAINING) "⚡ Before training" else "💪 After training",
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                    color = androidx.compose.ui.graphics.Color(0xFF8DB3FF),
-                    modifier = Modifier.padding(top = 16.dp, end = 10.dp).width(44.dp),
+                    color = androidx.compose.ui.graphics.Color(0xFFF5C55E),
+                    modifier = Modifier.padding(start = 54.dp, bottom = 4.dp),
                 )
             }
-            Box(Modifier.weight(1f)) {
-                FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+            Row(verticalAlignment = Alignment.Top) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                ) {
+                    androidx.compose.material3.Text(
+                        slot?.clock ?: "",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                        color = timeColor,
+                        modifier = Modifier.padding(top = 16.dp, end = 10.dp).width(44.dp),
+                    )
+                }
+                Box(Modifier.weight(1f)) {
+                    FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+                }
             }
         }
     }
+    if (isToday) WaterCard(plan.waterLitres, state.water, viewModel::setWater)
     if (isToday) {
         Text(
             "Tap a meal once eaten.",
@@ -258,15 +274,138 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     }
 }
 
-/** When each meal sits in the day, spread from breakfast to dinner. */
-private fun mealTimes(n: Int): List<String> = when (n) {
-    1 -> listOf("13:00")
-    2 -> listOf("10:00", "19:00")
-    3 -> listOf("08:00", "13:30", "20:00")
-    4 -> listOf("08:00", "13:00", "17:00", "20:30")
-    5 -> listOf("08:00", "11:00", "14:00", "17:30", "20:30")
-    else -> List(n) { i -> "%02d:00".format(7 + i * 14 / (n - 1).coerceAtLeast(1)) }
+/**
+ * Water for today as glasses of 250 ml: tap the next glass to fill it, the last filled one to
+ * empty it.
+ */
+@Composable
+private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
+    val total = com.squeeze.core.nutrition.FuelDay.glasses(litres)
+    val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
+    val water = androidx.compose.ui.graphics.Color(0xFF36A0FF)
+    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = water, modifier = Modifier.weight(1f))
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+            ) {
+                androidx.compose.material3.Text(
+                    "%.2f / %.1f L".format(filled * 0.25, litres).replace(".00 ", " ").replace("0 /", " /"),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                )
+            }
+        }
+        // Two rows of glasses at most, so a big day still fits.
+        total.let { n -> (0 until n).chunked(if (n > 10) (n + 1) / 2 else n) }.forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { i ->
+                    val full = i < filled
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
+                            .background(if (full) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(water, androidx.compose.ui.graphics.Color(0xFF0757EA))) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB), if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))))
+                            .clickable { onSet(if (full && i == filled - 1) filled - 1 else i + 1) },
+                    )
+                }
+            }
+        }
+        Text(
+            if (filled >= total) "Water done for today. Nice." else "Tap a glass each time you drink one.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
 }
+
+/**
+ * Everything the week's meals need, grouped the way a shop is, with a tick for what is in the
+ * basket and a button to send the list.
+ */
+@Composable
+private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggle: (String) -> Unit) {
+    val list = remember(context.plan) { com.squeeze.core.nutrition.FuelDay.shoppingList(context.plan.week) }
+    if (list.isEmpty()) return
+    var open by rememberSaveable { mutableStateOf(false) }
+    val items = list.values.sumOf { it.size }
+    val left = list.values.flatten().count { it.food !in bought }
+    val share = androidx.compose.ui.platform.LocalContext.current
+    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Plate, size = 38.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Shopping list", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+                Text(
+                    if (left == 0) "Everything for the week is in." else "$left of $items to buy for the week",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium)
+        }
+        if (open) {
+            list.forEach { (group, foods) ->
+                Text(
+                    (group?.label ?: "Other").uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
+                )
+                foods.forEach { item ->
+                    val got = item.food in bought
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onToggle(item.food) }.padding(vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
+                                .background(if (got) com.squeeze.app.ui.theme.Brand.Success else androidx.compose.ui.graphics.Color.Transparent)
+                                .border(1.5.dp, if (got) com.squeeze.app.ui.theme.Brand.Success else MaterialTheme.colorScheme.outline, RoundedCornerShape(7.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { if (got) androidx.compose.material3.Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall) }
+                        Text(
+                            item.food,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (got) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        )
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+                        ) {
+                            androidx.compose.material3.Text(amountLabel(item.grams), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            SecondaryButton(
+                text = "Send the list",
+                onClick = {
+                    val body = list.entries.joinToString("\n\n") { (group, foods) ->
+                        com.squeeze.app.i18n.tr(group?.label ?: "Other") + "\n" +
+                            foods.joinToString("\n") { "• " + com.squeeze.app.i18n.tr(it.food) + "  " + amountLabel(it.grams) }
+                    }
+                    runCatching {
+                        share.startActivity(
+                            android.content.Intent.createChooser(
+                                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                    .putExtra(android.content.Intent.EXTRA_TEXT, body),
+                                null,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+private fun amountLabel(grams: Int): String =
+    if (grams >= 1000) "%.1f kg".format(grams / 1000.0).replace(".0 ", " ") else "$grams g"
 
 @Composable
 private fun DetailsTab(
@@ -274,8 +413,11 @@ private fun DetailsTab(
     onScan: () -> Unit,
     onOpenTraining: () -> Unit,
     onEditGoal: () -> Unit,
+    bought: Set<String> = emptySet(),
+    onToggleBought: (String) -> Unit = {},
 ) {
     val plan = context.plan
+    ShoppingCard(context, bought, onToggleBought)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f))
         PlanTile("%,d".format(plan.trainingDay.calories), "Daily target", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
