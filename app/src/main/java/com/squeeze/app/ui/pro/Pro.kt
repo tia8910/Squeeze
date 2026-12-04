@@ -106,15 +106,15 @@ private val FEATURES = listOf(
  * Play is answering.
  */
 @Composable
-fun PaywallScreen(onClose: () -> Unit, viewModel: ProViewModel = hiltViewModel()) {
+fun PaywallScreen(onClose: () -> Unit, goalLine: String? = null, viewModel: ProViewModel = hiltViewModel()) {
     // Always the dark premium look, whatever the app theme: the one screen that is a showcase.
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PaywallContent(onClose, viewModel)
+        PaywallContent(onClose, goalLine, viewModel)
     }
 }
 
 @Composable
-private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
+private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plans by viewModel.plans.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -137,8 +137,8 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
 
     AuroraBackground(Modifier.fillMaxSize(), intense = true) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ProStories(
-            Modifier.fillMaxWidth().height(520.dp),
+        ProHero(
+            goalLine = goalLine,
             status = when {
                 state.pro && !state.debugUnlocked && state.trialDaysLeft != null ->
                     com.squeeze.app.ui.settings.trialLine(state.trialDaysLeft!!)
@@ -147,6 +147,7 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
             },
             onClose = onClose,
         )
+        CoachReel()
         Column(
             Modifier
                 .fillMaxWidth()
@@ -159,10 +160,19 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
                 color = muted,
             )
 
-            Text("ALSO IN PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            Text("WHAT OPENS UP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8DB3FF))
             BrandCard(Modifier.fillMaxWidth().entrance(2)) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FEATURES.forEach { (icon, title, detail) -> FeatureRow(icon, title, detail) }
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    PRO_FEATURES.forEach { (icon, title, detail) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.squeeze.app.ui.components.PremiumIcon(icon, size = 42.dp)
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                                Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
+                            }
+                        }
+                    }
+                    Text("Body scans are always free", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF8DB3FF))
                 }
             }
 
@@ -186,6 +196,8 @@ private fun PaywallContent(onClose: () -> Unit, viewModel: ProViewModel) {
                 TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) { Text("Done") }
                 return@Column
             }
+
+            if (trialDays > 0) TrialTimeline(trialDays, Modifier.entrance(2))
 
             PlanCard(
                 title = "Yearly",
@@ -361,39 +373,47 @@ fun ProLocked(title: String, detail: String, onUpgrade: () -> Unit) {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(22.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .padding(top = 12.dp)
-                .size(72.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.IconBlueDeep))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp))
+        // The coach on video, the feature's name over it.
+        Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(26.dp))) {
+            com.squeeze.app.ui.components.CoachClip(
+                com.squeeze.app.R.raw.coach_pose_front_flexed,
+                Modifier.fillMaxSize(),
+                poster = com.squeeze.app.R.drawable.coach2_front,
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF207101F))))
+            Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 28.dp, gold = true)
+                    Text("SQUEEZE PRO", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+                }
+                Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                Text(detail, color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
         }
-        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text(
-            detail,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
         // What the unlock actually buys, so the button is a choice rather than a guess.
         BrandCard(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FEATURES.take(4).forEach { (icon, name, line) -> FeatureRow(icon, name, line) }
+                PRO_FEATURES.take(4).forEach { (icon, name, line) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.squeeze.app.ui.components.PremiumIcon(icon, size = 38.dp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
-        PrimaryButton(text = "See Squeeze Pro", onClick = onUpgrade)
+        PrimaryButton(text = "Start 7 days free", onClick = onUpgrade)
         Text(
-            "Seven days free for new members. Body analysis is always free.",
+            "Nothing to pay today. Body scans are always free.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -407,35 +427,35 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Brand.IconBlueDeep, Brand.BlueDeep, Brand.Navy)))
-            .clickable(onClick = onOpenPro)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF101A2C))
+            .border(1.dp, Color(0x73F5C55E), RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpenPro),
     ) {
-        Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.8f))
-        Text(headline, style = MaterialTheme.typography.titleLarge, color = Color.White)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.88f))
-        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            listOf(
-                Icons.Rounded.FitnessCenter to "Training",
-                Icons.Rounded.Restaurant to "Meals",
-                Icons.Rounded.TrendingUp to "Coaching",
-            ).forEach { (icon, label) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Text(" $label", style = MaterialTheme.typography.labelMedium, color = Color.White)
-                }
+        Row(
+            Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Brand.IconBlueDeep, Brand.Navy))).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 40.dp, gold = true)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF5C55E))
+                Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp))) {
+                com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_pose_front_flexed, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
             }
         }
-        Box(
-            Modifier
-                .padding(top = 10.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color.White)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        ) {
-            Text("Try 7 days free", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Brand.BlueDeep)
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D6F0), modifier = Modifier.weight(1f))
+            Box(
+                Modifier
+                    .padding(start = 10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.IconBlueDeep)))
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            ) {
+                Text("Try 7 days free", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            }
         }
     }
 }
@@ -758,6 +778,156 @@ private fun ProStories(modifier: Modifier = Modifier, status: String? = null, on
                 }
                 if (onClose != null) {
                     TextButton(onClick = onClose) { Text("Not now", color = Color.White) }
+                }
+            }
+        }
+    }
+}
+
+
+/** What Pro opens, each with its premium icon. */
+private val PRO_FEATURES = listOf(
+    Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Counts your reps and fixes your form out loud"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Steps, "Calisthenics ladders and skills", "8 skills with every step and a guide for each move"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Your meals on a timeline", "From foods you love, timed around your training"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Full insights", "Forecast, body balance, a report every week"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "Six coached poses, one report with your video"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Cloud, "Google Drive backup", "Automatic, to your own Drive"),
+)
+
+/**
+ * The top of the Pro screen: the coach live on video, the user's own goal as the headline, and
+ * a close button that is always in reach.
+ */
+@Composable
+private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(440.dp)) {
+        com.squeeze.app.ui.components.CoachClip(
+            com.squeeze.app.R.raw.coach_welcome,
+            Modifier.fillMaxSize(),
+            poster = com.squeeze.app.R.drawable.coach2_front,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x4007101F), 0.3f to Color.Transparent, 0.62f to Color(0xA6081C45), 1f to Color(0xFF07101F),
+                ),
+            ),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(top = 14.dp, start = 14.dp, end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF5C55E)))
+                Text("Your coach", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(38.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)).clickable(onClick = onClose),
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Text("✕", color = Color.White) }
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 22.dp, vertical = 18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 30.dp, gold = true)
+                Text("SQUEEZE PRO", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+            }
+            Text(
+                status ?: goalLine ?: "Your coach, fully unlocked",
+                color = Color.White,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (status == null) {
+                Text("Built on your body, running privately on your phone.", color = Color(0xFFB9D3FF), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The coach doing each Pro feature. One card plays at a time, the one tapped last, so the row
+ * stays smooth on any phone.
+ */
+@Composable
+private fun CoachReel() {
+    val reel = listOf(
+        Triple(com.squeeze.app.R.raw.coach_pose_front_flexed, com.squeeze.app.R.drawable.coach2_front, "Live form coach"),
+        Triple(com.squeeze.app.R.raw.coach_pose_back_flexed, com.squeeze.app.R.drawable.coach2_back, "Skill paths"),
+        Triple(com.squeeze.app.R.raw.coach_turn_360, com.squeeze.app.R.drawable.coach2_side, "360° scan"),
+        Triple(com.squeeze.app.R.raw.coach_scan_setup, com.squeeze.app.R.drawable.coach2_quarter, "Physique check"),
+    )
+    val icons = listOf(
+        com.squeeze.app.ui.components.LineIcons.Mic,
+        com.squeeze.app.ui.components.LineIcons.Steps,
+        com.squeeze.app.ui.components.LineIcons.Scan,
+        com.squeeze.app.ui.components.LineIcons.Insights,
+    )
+    var playing by rememberSaveable { mutableStateOf(0) }
+    Text(
+        "SEE THE COACH IN ACTION",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = Color(0xFF8DB3FF),
+        modifier = Modifier.padding(start = 22.dp, top = 6.dp),
+    )
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        items(reel.size) { i ->
+            val (clip, poster, label) = reel[i]
+            Box(
+                Modifier
+                    .size(width = 140.dp, height = 200.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(if (i == playing) 1.5.dp else 1.dp, if (i == playing) Color(0xFFF5C55E) else Color(0x66F5C55E), RoundedCornerShape(20.dp))
+                    .clickable { playing = i },
+            ) {
+                if (i == playing) {
+                    com.squeeze.app.ui.components.CoachClip(clip, Modifier.fillMaxSize(), poster = poster)
+                } else {
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(poster),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    Box(Modifier.align(Alignment.Center).size(40.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)), contentAlignment = Alignment.Center) {
+                        androidx.compose.material3.Text("▶", color = Color.White)
+                    }
+                }
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xEB07101F))))
+                Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+                    com.squeeze.app.ui.components.PremiumIcon(icons[i], size = 30.dp)
+                    Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+/** How the free trial runs, step by step. */
+@Composable
+private fun TrialTimeline(trialDays: Int, modifier: Modifier = Modifier) {
+    BrandCard(modifier.fillMaxWidth()) {
+        Text("HOW THE TRIAL WORKS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8DB3FF))
+        val steps = listOf(
+            Triple(com.squeeze.app.ui.components.LineIcons.Check, "Today", "Everything unlocked"),
+            Triple(com.squeeze.app.ui.components.LineIcons.Bell, "Before day $trialDays", "Cancel in Google Play in two taps and pay nothing"),
+            Triple(com.squeeze.app.ui.components.LineIcons.Crown, "Day $trialDays", "Your plan starts"),
+        )
+        steps.forEachIndexed { i, (icon, title, detail) ->
+            Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(icon, size = 32.dp, gold = i == steps.lastIndex)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

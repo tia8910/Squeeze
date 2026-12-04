@@ -212,6 +212,9 @@ interface MealLogDao {
     @Query("SELECT * FROM meal_logs WHERE epochDay = :epochDay ORDER BY id ASC")
     suspend fun forDay(epochDay: Long): List<MealLogEntity>
 
+    @Query("SELECT * FROM meal_logs WHERE epochDay >= :sinceEpochDay ORDER BY epochDay ASC")
+    suspend fun since(sinceEpochDay: Long): List<MealLogEntity>
+
     @Query("SELECT DISTINCT epochDay FROM meal_logs WHERE epochDay >= :sinceEpochDay")
     suspend fun daysLoggedSince(sinceEpochDay: Long): List<Long>
 

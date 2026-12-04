@@ -289,6 +289,39 @@ class CoachRepository @Inject constructor(
         return CaliState(levels, skill, skillLevel, climbed)
     }
 
+    /** What Insights reads: training days, protein eaten, lift maxes, climbs and body reads. */
+    suspend fun insightLog(): InsightLog {
+        val today = LocalDate.now().toEpochDay()
+        val since = today - 400
+        val sets = workoutDao.since(since)
+        val trained = (sets.map { it.epochDay } + activityDao.since(since).map { it.epochDay }).toSet()
+        val protein = mealLogDao.since(since).groupBy { it.epochDay }.mapValues { (_, meals) -> meals.sumOf { it.proteinG } }
+        val week = runCatching { week() }.getOrNull()
+        val lifts = sets.filter { it.weightKg > 0 && it.reps > 0 }
+            .groupBy { it.exerciseName }
+            .mapValues { (_, rows) ->
+                rows.groupBy { it.epochDay }.toSortedMap().map { (day, daySets) ->
+                    day to daySets.maxOf { com.squeeze.core.workout.Coaching.estimatedOneRepMax(LoggedSet(it.weightKg, it.reps, it.rir)) }
+                }
+            }
+        val reads = physiqueDao.all().filter { it.calibrated() }
+        val balance = reads.lastOrNull()?.let { latest ->
+            val now = decode(latest)
+            val first = reads.first().takeIf { reads.size >= 2 }?.let(::decode)
+            now.map { (group, score) -> BalanceRow(group, score, first?.get(group)?.let { score - it }) }
+        }.orEmpty()
+        return InsightLog(
+            trainedDays = trained,
+            proteinByDay = protein,
+            proteinTarget = runCatching { nutritionPlan()?.plan?.trainingDay?.proteinG }.getOrNull(),
+            plannedPerWeek = week?.trainingDays ?: profileDao.get()?.trainingDaysPerWeek ?: 3,
+            usualDays = week?.days?.filter { it.sessions.isNotEmpty() }?.map { it.index }?.toSet().orEmpty(),
+            lifts = lifts,
+            climbs = runCatching { caliState().climbed }.getOrNull().orEmpty(),
+            balance = balance,
+        )
+    }
+
     fun chooseSkill(id: String) {
         caliPrefs.edit().putString(KEY_SKILL, id).apply()
     }
@@ -747,6 +780,21 @@ data class DashboardSummary(
     val fuel: com.squeeze.core.nutrition.Macros? = null,
     val trainingToday: Boolean = false,
     val trainingTime: TrainingTime? = null,
+)
+
+/** One muscle in the latest body read, and how far it moved since the first one. */
+data class BalanceRow(val group: MuscleGroup, val score: Double, val change: Double?)
+
+/** The log, as Insights reads it. */
+data class InsightLog(
+    val trainedDays: Set<Long>,
+    val proteinByDay: Map<Long, Int>,
+    val proteinTarget: Int?,
+    val plannedPerWeek: Int,
+    val usualDays: Set<Int>,
+    val lifts: Map<String, List<Pair<Long, Double>>>,
+    val climbs: List<Pair<String, String>>,
+    val balance: List<BalanceRow>,
 )
 
 /** A saved AI physique read: scores for the groups it could see, and the ones it could not. */
