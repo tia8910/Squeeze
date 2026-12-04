@@ -95,7 +95,7 @@ internal fun FuelHero(target: Int, eaten: Int, training: Boolean, isToday: Boole
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF0E7A4A), Color(0xFF062B1C))))
+            .background(com.squeeze.app.ui.theme.Golden.Card)
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -105,17 +105,17 @@ internal fun FuelHero(target: Int, eaten: Int, training: Boolean, isToday: Boole
                 val inset = stroke / 2
                 val arc = Size(size.width - stroke, size.height - stroke)
                 drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                drawArc(Color.White, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(com.squeeze.app.ui.theme.Golden.Gold, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 androidx.compose.material3.Text("${if (isToday) left else target}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
-                Text(if (isToday) "kcal left" else "kcal target", color = Color(0xFFBBF7D0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (isToday) "kcal left" else "kcal target", color = Color(0xFFFDE68A), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
             Text(
                 if (training) "TRAINING DAY" else "REST DAY",
-                color = Color(0xFFBBF7D0),
+                color = Color(0xFFFDE68A),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.2.sp,

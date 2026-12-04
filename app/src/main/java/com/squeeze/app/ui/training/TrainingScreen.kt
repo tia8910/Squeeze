@@ -209,13 +209,22 @@ fun TrainingScreen(
             label = "day",
             modifier = Modifier.entrance(1),
         ) { index ->
-            DayHero(
-                day = week.days[index],
-                isToday = index == todayIndex,
-                done = index in state.doneDays,
-                onStart = startSession,
-                onLog = onLog,
-            )
+            // The coach flexing behind today's session, in the golden hour look.
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
+                com.squeeze.app.ui.theme.VideoBackdrop(
+                    com.squeeze.app.R.raw.coach_pose_front_flexed,
+                    Modifier.matchParentSize(),
+                    poster = com.squeeze.app.R.drawable.coach2_front,
+                )
+                DayHero(
+                    day = week.days[index],
+                    isToday = index == todayIndex,
+                    done = index in state.doneDays,
+                    onStart = startSession,
+                    onLog = onLog,
+                    overVideo = true,
+                )
+            }
         }
 
         if (state.volume.isNotEmpty()) VolumeBars(state.volume)

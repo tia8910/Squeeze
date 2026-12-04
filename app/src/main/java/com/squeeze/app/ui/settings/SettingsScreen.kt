@@ -95,7 +95,14 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ProfileHero(goal, heightCm, birthYear, sex, stats, Modifier.entrance(0))
+        Box(Modifier.fillMaxWidth().entrance(0).clip(RoundedCornerShape(26.dp))) {
+            com.squeeze.app.ui.theme.VideoBackdrop(
+                com.squeeze.app.R.raw.coach_pose_back_flexed,
+                Modifier.matchParentSize(),
+                poster = com.squeeze.app.R.drawable.coach2_back,
+            )
+            ProfileHero(goal, heightCm, birthYear, sex, stats, Modifier.padding(top = 90.dp), overVideo = true)
+        }
 
         if (pro.onSale) ProCard(pro, onOpenPro)
 
@@ -199,12 +206,12 @@ fun SettingsScreen(
 
 /** Who the plan is for, and three numbers of their own progress. */
 @Composable
-private fun ProfileHero(goal: Goal, heightCm: Double?, birthYear: Int?, sex: Sex?, stats: List<Pair<String, String>>, modifier: Modifier) {
+private fun ProfileHero(goal: Goal, heightCm: Double?, birthYear: Int?, sex: Sex?, stats: List<Pair<String, String>>, modifier: Modifier, overVideo: Boolean = false) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1F2A55), Color(0xFF0B1226))))
+            .background(if (overVideo) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.linearGradient(listOf(Color(0xFF1F2A55), Color(0xFF0B1226))))
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -212,7 +219,7 @@ private fun ProfileHero(goal: Goal, heightCm: Double?, birthYear: Int?, sex: Sex
                 Modifier
                     .size(60.dp)
                     .clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(Color(0xFF36A0FF), Color(0xFFA855F7), Color(0xFF22C55E), Color(0xFF36A0FF))))
+                    .background(Brush.sweepGradient(listOf(com.squeeze.app.ui.theme.Golden.Gold, com.squeeze.app.ui.theme.Golden.Blue, com.squeeze.app.ui.theme.Golden.Gold)))
                     .padding(3.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF0B1530)),
