@@ -259,7 +259,7 @@ fun BoxScope.OrbitOverlay(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (open || progress > 0.5f) LineIcons.Plus else currentIcon,
+                LineIcons.Plus,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = 135f * progress },

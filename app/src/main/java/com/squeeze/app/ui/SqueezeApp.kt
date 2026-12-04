@@ -175,13 +175,14 @@ fun SqueezeApp(
     // fails after they have undressed and framed a photograph.
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
-            onComplete = { heightCm, birthYear, sex, goal, days ->
+            onComplete = { heightCm, birthYear, sex, goal, days, time ->
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
                     sex = sex,
                     goal = goal,
                     trainingDaysPerWeek = days,
+                    trainingTime = time?.name,
                 )
             },
         )
@@ -260,7 +261,7 @@ fun SqueezeApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // The physique check is a camera, edge to edge, with its own close button.
-            if (currentRoute == ROUTE_SCAN || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.TODAY.route || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(

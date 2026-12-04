@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -513,76 +514,93 @@ fun PlanOfferScreen(
         targetBodyFatPercent != null && weeks != null -> "$goalName to ${"%.0f".format(targetBodyFatPercent)}% in $weeks weeks"
         else -> "Your $goalName plan"
     }
-    val soft = Color.White.copy(alpha = 0.78f)
+    val soft = Color(0xFFC9D6F0)
+    val gold = Color(0xFFF5C55E)
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0A1E4A), Color(0xFF050B18)))),
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("YOUR PLAN IS READY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Brand.OutlineBlue)
-            Text(headline, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-            Text(
-                "Built from your profile. Your first photo sets the baseline.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = soft,
-            )
-
-            ProStories(Modifier.fillMaxWidth().height(400.dp).clip(RoundedCornerShape(24.dp)))
-
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Color.White.copy(alpha = 0.06f))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                PlanLine(Icons.Rounded.Workspaces, "Body analysis and trend", "A weekly check-in from one photo", free = true)
-                PlanLine(Icons.Rounded.FitnessCenter, "A training week built for your goal", "Built around your priorities", free = false)
-                PlanLine(Icons.Rounded.Restaurant, "Calories, macros and meals", "From your body and the foods you love", free = false)
-                PlanLine(Icons.Rounded.TrendingUp, "Coaching, set by set", "Your next weight, every session", free = false)
-            }
-
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White)
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("$trialDays days free", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Brand.Navy)
-                    Text(
-                        "Then ${yearly?.price ?: "$49.99"} a year, about ${yearly?.let { perMonth(it) } ?: "$4.17"} a month",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Brand.Muted,
-                    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF07101F))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 150.dp)) {
+            // The coach on video, the plan's name over him.
+            Box(Modifier.fillMaxWidth().height(400.dp)) {
+                com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_welcome, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x8C07101F), 0.25f to Color.Transparent, 0.62f to Color(0x99081C45), 1f to Color(0xFF07101F))))
+                Row(
+                    Modifier.padding(top = 44.dp, start = 18.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)).padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF34D399)))
+                    Text("Your plan is ready", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
+                }
+                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Text("BUILT ON YOUR BODY", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                    Text(headline, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                    Text("Your coach at every step. Your first scan sets the start line.", color = soft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
                 }
             }
 
-            PrimaryButton(
-                text = if (yearly == null) "Connecting to Google Play…" else "Start my free week",
-                enabled = yearly != null && activity != null,
-                onClick = { if (yearly != null && activity != null) viewModel.subscribe(activity, yearly) },
-            )
-            TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth()) {
-                Text("Continue with the free analysis", color = Brand.OutlineBlue)
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("INSIDE YOUR PLAN", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF101A2C))
+                        .border(1.dp, Color(0xFF22304A), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
+                ) {
+                    listOf(
+                        Triple(com.squeeze.app.ui.components.LineIcons.Scan, "Body scan and trend" to "A weekly check-in from one photo", true),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week for your goal" to "Gym, calisthenics and skill ladders", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Meals on a timeline" to "From foods you love, around your training", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach" to "Counts your reps, fixes your form", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Insights and forecast" to "The date you reach your goal", false),
+                    ).forEachIndexed { i, (icon, text, free) ->
+                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1C2840)))
+                        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            com.squeeze.app.ui.components.PremiumIcon(icon, size = 40.dp)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(text.first, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                                Text(text.second, color = Color(0xFF93A0BA), style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(
+                                if (free) "Free" else "Pro",
+                                color = if (free) Color(0xFF34D399) else gold,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background((if (free) Color(0xFF34D399) else gold).copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+                TrialTimeline(trialDays)
             }
+        }
+
+        // The free week and the free path, always in reach at the bottom.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF07101F)))).navigationBarsPadding().padding(16.dp)) {
             Text(
-                "No charge today. Cancel anytime before your trial ends.",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.62f),
+                if (yearly == null) "Connecting to Google Play…" else "Start $trialDays days free",
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.Blue, Brand.IconBlueDeep)))
+                    .border(1.5.dp, gold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    .clickable(enabled = yearly != null && activity != null) { if (yearly != null && activity != null) viewModel.subscribe(activity, yearly) }
+                    .padding(vertical = 16.dp),
+            )
+            Text(
+                "Then ${yearly?.price ?: "$49.99"} a year. Nothing to pay today.",
+                color = Color(0xFF93A0BA),
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
+            Text(
+                "Continue with the free scan",
+                color = soft,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onClose).padding(vertical = 10.dp),
             )
         }
     }
