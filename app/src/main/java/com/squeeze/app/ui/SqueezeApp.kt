@@ -649,6 +649,7 @@ fun SqueezeApp(
                 composable(ROUTE_SCAN) {
                     ScanScreen(
                         onFinished = celebrate,
+                        onClose = { navController.popBackStack() },
                         onTurnScan = { kg ->
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
                             navController.navigate(ROUTE_TURN_SCAN) { popUpTo(ROUTE_SCAN) { inclusive = true } }
