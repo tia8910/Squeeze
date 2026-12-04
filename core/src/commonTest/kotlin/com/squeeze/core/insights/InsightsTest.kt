@@ -1,0 +1,74 @@
+package com.squeeze.core.insights
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class InsightsTest {
+
+    // Epoch day 19 996 is a Monday (30 September 2024).
+    private val today = 19_996L + 7 * 12 - 1
+
+    private fun input(
+        trained: Set<Long> = emptySet(),
+        protein: Map<Long, Int> = emptyMap(),
+        bodyFat: List<Pair<Long, Double>> = emptyList(),
+        perWeek: Double? = null,
+        lean: List<Pair<Long, Double>> = emptyList(),
+        target: Double? = null,
+        lifts: Map<String, List<Pair<Long, Double>>> = emptyMap(),
+    ) = InsightInput(today, trained, 4, protein, 140, bodyFat, perWeek, lean, target, lifts)
+
+    @Test
+    fun `a full week scores high and says so`() {
+        val week = (today - 6..today).toList()
+        val r = Insights.report(
+            input(trained = week.take(4).toSet(), protein = week.associateWith { 150 }),
+            Span.WEEK,
+        )
+        assertEquals(4, r.sessions)
+        assertEquals(7, r.proteinDays)
+        assertEquals(100, r.score)
+        assertTrue(r.headline.startsWith("Every session done"))
+    }
+
+    @Test
+    fun `an empty week is a fresh start, not a failure`() {
+        val r = Insights.report(input(), Span.WEEK)
+        assertEquals(0, r.score)
+        assertTrue(r.headline.startsWith("A fresh start"))
+    }
+
+    @Test
+    fun `the forecast reaches the target at the current rate`() {
+        val f = Insights.forecast(input(bodyFat = listOf(today to 18.0), perWeek = -0.5, target = 14.0))
+        assertNotNull(f)
+        assertEquals(today + 56, f.reachDay)
+        assertNull(Insights.forecast(input(bodyFat = listOf(today to 18.0), perWeek = 0.1, target = 14.0))!!.reachDay)
+    }
+
+    @Test
+    fun `the most missed weekday is found`() {
+        // Trains Monday and Thursday, but skipped four of the last six Mondays.
+        val trained = (0 until 12).flatMap { w ->
+            val monday = 19_996L + w * 7
+            listOfNotNull(monday.takeIf { w < 8 }, monday + 3)
+        }.toSet()
+        val f = Insights.findings(input(trained = trained), usualDays = setOf(0, 3))
+        val missed = f.first { it.kind == FindingKind.MISSED_DAY }
+        assertTrue(missed.title.startsWith("Monday"), missed.title)
+    }
+
+    @Test
+    fun `a rising lift and a streak are noticed`() {
+        val trained = (today - 7 * 5 + 1..today).filter { (it - 19_996L) % 7 < 4 }.toSet()
+        val f = Insights.findings(
+            input(trained = trained, lifts = mapOf("Squat" to listOf(today - 30 to 100.0, today - 20 to 105.0, today - 10 to 110.0))),
+        )
+        assertTrue(f.any { it.kind == FindingKind.STRENGTH && it.title.startsWith("Squat") })
+        assertTrue(f.any { it.kind == FindingKind.STREAK })
+        assertEquals(12, Insights.consistency(input(trained = trained)).size)
+    }
+}

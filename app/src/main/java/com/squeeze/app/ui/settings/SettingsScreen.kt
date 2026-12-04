@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -84,15 +88,29 @@ fun SettingsScreen(
     onOpenCompare: () -> Unit = {},
     onOpenShare: () -> Unit = {},
     onOpenProgress: () -> Unit = {},
+    onOpenVideos: () -> Unit = {},
     /** Three numbers for the profile card, value to label. */
     stats: List<Pair<String, String>> = emptyList(),
+    insights: com.squeeze.app.ui.insights.InsightsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
+    androidx.compose.runtime.LaunchedEffect(Unit) { insights.refresh() }
+    val log by insights.log.collectAsStateWithLifecycle()
+    val sessions = log?.trainedDays?.size ?: 0
+    val streak = log?.let {
+        com.squeeze.core.insights.Insights.streakWeeks(
+            com.squeeze.core.insights.InsightInput(
+                today = java.time.LocalDate.now().toEpochDay(), trainedDays = it.trainedDays, plannedPerWeek = it.plannedPerWeek,
+                proteinByDay = emptyMap(), proteinTarget = null, bodyFat = emptyList(), bodyFatPerWeek = null,
+                lean = emptyList(), targetBodyFat = null, lifts = emptyMap(),
+            ),
+        )
+    } ?: 0
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.fillMaxWidth().entrance(0).clip(RoundedCornerShape(26.dp))) {
@@ -101,12 +119,30 @@ fun SettingsScreen(
                 Modifier.matchParentSize(),
                 poster = com.squeeze.app.R.drawable.coach2_back,
             )
-            ProfileHero(goal, heightCm, birthYear, sex, stats, Modifier.padding(top = 90.dp), overVideo = true)
+            ProfileHero(
+                goal = goal,
+                sessions = sessions,
+                stats = listOf("$streak" to "week streak", "$sessions" to "sessions") + stats.filter { it.second == "body fat since start" },
+                targetBodyFatPercent = targetBodyFatPercent,
+                targetEpochDay = targetEpochDay,
+                modifier = Modifier.padding(top = 70.dp),
+            )
         }
 
         if (pro.onSale) ProCard(pro, onOpenPro)
 
-        GroupLabel("YOUR PLAN")
+        Row(Modifier.fillMaxWidth().entrance(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            QuickTile(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", "Then and now", onOpenCompare, Modifier.weight(1f))
+            QuickTile(com.squeeze.app.ui.components.LineIcons.Award, "Awards", "Private to you", onOpenAchievements, Modifier.weight(1f))
+            QuickTile(com.squeeze.app.ui.components.LineIcons.Film, "Your videos", "Video checks", onOpenVideos, Modifier.weight(1f))
+        }
+        GroupCard {
+            NavRow(com.squeeze.app.ui.components.LineIcons.Scan, "Your body", "Every scan, the trend and your history", onOpenProgress)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            NavRow(com.squeeze.app.ui.components.LineIcons.Share, "Share progress", "A progress card, your way.", onOpenShare)
+        }
+
+        GroupLabel("BODY AND GOAL")
         ProfileSection(
             heightCm = heightCm,
             birthYear = birthYear,
@@ -121,40 +157,12 @@ fun SettingsScreen(
             onGoalChange = onGoalChange,
         )
 
-        GroupLabel("YOUR PROGRESS")
-        GroupCard {
-            NavRow("📈", Color(0xFF22C55E), "Progress", "Body trend and history", onOpenProgress)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            NavRow("🏅", Color(0xFFEAB308), "Awards", "Milestones, private to you", onOpenAchievements)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            NavRow("⇆", Color(0xFF36A0FF), "Compare photos", "Then and now, side by side", onOpenCompare)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-            NavRow("↗", Color(0xFFA855F7), "Share progress", "A progress card, your way.", onOpenShare)
-        }
-
-        GroupLabel("APP")
-        BrandCard(Modifier.fillMaxWidth()) {
-            LanguageChoice()
-            Text(
-                "Appearance",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-            SegmentedControl(
-                options = listOf("Light", "Dark", "System"),
-                selected = when (themeMode) {
-                    ThemeMode.LIGHT -> 0
-                    ThemeMode.DARK -> 1
-                    ThemeMode.SYSTEM -> 2
-                },
-                onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
-            )
-        }
+        GroupLabel("COACH")
+        BrandCard(Modifier.fillMaxWidth()) { LanguageChoice() }
         ReminderCard()
         GroupCard {
             ToggleRow(
-                icon = Icons.Rounded.MusicNote,
+                icon = com.squeeze.app.ui.components.LineIcons.Music,
                 title = "Sound effects",
                 detail = "Subtle cues on save and capture. Silent on vibrate.",
                 checked = soundEnabled,
@@ -162,7 +170,7 @@ fun SettingsScreen(
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             ToggleRow(
-                icon = Icons.Rounded.Headphones,
+                icon = com.squeeze.app.ui.components.LineIcons.Mic,
                 title = "Background music",
                 detail = "Never plays over your own music.",
                 checked = ambientEnabled,
@@ -170,17 +178,13 @@ fun SettingsScreen(
             )
         }
 
-        GroupLabel("PRIVACY & DATA")
+        GroupLabel("PRIVACY")
         BrandCard(Modifier.fillMaxWidth()) {
             if (pro.pro) {
                 com.squeeze.app.ui.backup.GoogleBackupCard(compact = false)
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.Image(
-                        painter = androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_drive),
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                    )
+                    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Cloud, size = 36.dp)
                     Text(
                         "Automatic Google Drive backup comes with Pro.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -192,7 +196,7 @@ fun SettingsScreen(
         }
         GroupCard {
             ToggleRow(
-                icon = Icons.Rounded.Screenshot,
+                icon = com.squeeze.app.ui.components.LineIcons.Shield,
                 title = "Block screenshots",
                 detail = "Also hides the app in recent apps.",
                 checked = blockScreenshots,
@@ -200,63 +204,143 @@ fun SettingsScreen(
             )
         }
 
+        GroupLabel("LOOK")
+        BrandCard(Modifier.fillMaxWidth()) {
+            SegmentedControl(
+                options = listOf("Light", "Dark", "System"),
+                selected = when (themeMode) {
+                    ThemeMode.LIGHT -> 0
+                    ThemeMode.DARK -> 1
+                    ThemeMode.SYSTEM -> 2
+                },
+                onSelect = { onThemeModeChange(listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM)[it]) },
+            )
+        }
+
         AboutCard()
+        Text(
+            "Your photos and videos stay on this phone",
+            style = MaterialTheme.typography.labelSmall,
+            color = muted,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        )
     }
 }
 
-/** Who the plan is for, and three numbers of their own progress. */
+/** A level earned by showing up: sessions logged, never body numbers. */
+private data class YouLevel(val number: Int, val name: String, val from: Int, val next: Int?, val nextName: String?)
+
+private val LEVELS = listOf(0 to "Starter", 5 to "Moving", 15 to "Regular", 30 to "Committed", 60 to "Iron", 100 to "Steel", 160 to "Elite", 250 to "Legend")
+
+private fun levelFor(sessions: Int): YouLevel {
+    val i = LEVELS.indexOfLast { sessions >= it.first }.coerceAtLeast(0)
+    return YouLevel(i + 1, LEVELS[i].second, LEVELS[i].first, LEVELS.getOrNull(i + 1)?.first, LEVELS.getOrNull(i + 1)?.second)
+}
+
+/** The level ring, the goal, and three numbers of the user's own progress. */
 @Composable
-private fun ProfileHero(goal: Goal, heightCm: Double?, birthYear: Int?, sex: Sex?, stats: List<Pair<String, String>>, modifier: Modifier, overVideo: Boolean = false) {
+private fun ProfileHero(
+    goal: Goal,
+    sessions: Int,
+    stats: List<Pair<String, String>>,
+    targetBodyFatPercent: Double?,
+    targetEpochDay: Long?,
+    modifier: Modifier,
+) {
+    val level = levelFor(sessions)
+    val fraction = level.next?.let { (sessions - level.from).toFloat() / (it - level.from) } ?: 1f
+    val ring = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(fraction) { ring.animateTo(fraction, androidx.compose.animation.core.tween(1000)) }
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(if (overVideo) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.linearGradient(listOf(Color(0xFF1F2A55), Color(0xFF0B1226))))
-            .padding(18.dp),
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99081C45), Color(0xE6081C45))))
+            .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(60.dp)
-                    .clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(com.squeeze.app.ui.theme.Golden.Gold, com.squeeze.app.ui.theme.Golden.Blue, com.squeeze.app.ui.theme.Golden.Gold)))
-                    .padding(3.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF0B1530)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    val w = 5.dp.toPx()
+                    drawArc(Color.White.copy(alpha = 0.14f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                    drawArc(com.squeeze.app.ui.theme.Golden.Gold, -90f, 360f * ring.value, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+                Box(
+                    Modifier.size(62.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF2A5DC8), Color(0xFF0B1B3F)))),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Text("${level.number}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
-            Column(Modifier.padding(start = 14.dp)) {
-                Text(goalTitle(goal), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                Text("LEVEL ${level.number}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = com.squeeze.app.ui.theme.Golden.Gold)
+                Text(level.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(
-                    listOfNotNull(
-                        heightCm?.let { "${it.toInt()} cm" },
-                        birthYear?.let { "born $it" },
-                        sex?.let { if (it == Sex.MALE) "Male" else "Female" },
-                    ).joinToString(" · "),
+                    if (level.next != null) "${level.next - sessions} more sessions to reach ${level.nextName}" else "The top level. Keep the streak alive.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF93A3C4),
+                    color = Color(0xFFB9D3FF),
                 )
             }
         }
         if (stats.isNotEmpty()) {
-            HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 14.dp))
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 stats.forEach { (value, label) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x7307101F)).padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = if (value.startsWith("−")) Color(0xFF34D399) else Color.White)
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFFB9D3FF), maxLines = 1)
                     }
                 }
+            }
+        }
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(goalTitle(goal))
+            if (targetBodyFatPercent != null && targetEpochDay != null) {
+                Chip(
+                    "%.0f%% by %s".format(
+                        targetBodyFatPercent,
+                        java.time.LocalDate.ofEpochDay(targetEpochDay).format(
+                            java.time.format.DateTimeFormatter.ofPattern("MMMM", if (com.squeeze.app.i18n.Translator.arabic) java.util.Locale.forLanguageTag("ar-EG-u-nu-latn") else java.util.Locale.ENGLISH),
+                        ),
+                    ),
+                )
             }
         }
     }
 }
 
-/** A row that opens a screen, with its own coloured icon tile. */
 @Composable
-private fun NavRow(icon: String, tint: Color, title: String, detail: String, onClick: () -> Unit) {
+private fun Chip(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.ExtraBold,
+        color = Color.White,
+        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun QuickTile(icon: ImageVector, title: String, detail: String, onClick: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 34.dp)
+        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    }
+}
+
+/** A row that opens a screen, with its premium icon tile. */
+@Composable
+private fun NavRow(icon: ImageVector, title: String, detail: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -264,10 +348,7 @@ private fun NavRow(icon: String, tint: Color, title: String, detail: String, onC
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.16f)),
-            contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Text(icon, style = MaterialTheme.typography.titleMedium, color = tint) }
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -276,41 +357,68 @@ private fun NavRow(icon: String, tint: Color, title: String, detail: String, onC
     }
 }
 
-/** Pro status, and the way to it or to managing it. */
+/** Pro as a membership card: its state, the trial's days, and the way in. */
 @Composable
 private fun ProCard(pro: com.squeeze.app.billing.EntitlementState, onOpenPro: () -> Unit) {
     val paid = pro.pro && !pro.debugUnlocked
-    Row(
+    val shine = androidx.compose.animation.core.rememberInfiniteTransition(label = "shine")
+    val x by shine.animateFloat(
+        -0.4f, 1.4f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3600)),
+        label = "x",
+    )
+    Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(Brush.horizontalGradient(listOf(Color(0xFF3A2604), Color(0xFF1A1306))))
-            .border(1.dp, Color(0x73F59E0B), RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF101A2C), Color(0xFF13213D))))
+            .border(1.dp, Color(0x73F5C55E), RoundedCornerShape(22.dp))
             .clickable(onClick = onOpenPro)
-            .padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .drawWithContent {
+                drawContent()
+                val cx = size.width * x
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent), cx - 120f, cx + 120f))
+            }
+            .padding(16.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("👑  SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFFFDE68A))
-            Text(
-                when {
-                    paid && pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft)
-                    paid -> "Pro is active"
-                    pro.debugUnlocked -> "Unlocked in this test build"
-                    else -> "Try 7 days free"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White,
-            )
-            Text(
-                if (pro.plan == com.squeeze.app.billing.Products.REVIEW_ACCESS) "Unlocked with an access code"
-                else if (paid && pro.trialDaysLeft != null) "Then billed by Google Play. Cancel anytime."
-                else if (paid) "Manage your plan" else "Training, nutrition, coaching and backup",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.85f),
-            )
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 40.dp, gold = true)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(
+                        when {
+                            paid && pro.trialDaysLeft != null -> "Squeeze Pro · trial"
+                            paid -> "Squeeze Pro member"
+                            pro.debugUnlocked -> "Unlocked in this test build"
+                            else -> "Squeeze Pro"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                    )
+                    Text(
+                        when {
+                            pro.plan == com.squeeze.app.billing.Products.REVIEW_ACCESS -> "Unlocked with an access code"
+                            paid && pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft)
+                            paid -> "Manage your plan"
+                            else -> "Try 7 days free. Your coach, fully unlocked."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF93A0BA),
+                    )
+                }
+                Text("›", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            }
+            val left = pro.trialDaysLeft
+            if (paid && left != null) {
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF22304A))) {
+                    Box(
+                        Modifier.fillMaxWidth(((7 - left).coerceIn(1, 7) / 7f)).height(6.dp).clip(RoundedCornerShape(99.dp))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), com.squeeze.app.ui.theme.Golden.Gold))),
+                    )
+                }
+            }
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall, color = Color.White)
     }
 }
 
@@ -348,7 +456,7 @@ private fun ToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 34.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -378,7 +486,7 @@ private fun ReminderCard() {
 
     GroupCard {
         ToggleRow(
-            icon = Icons.Rounded.Notifications,
+            icon = com.squeeze.app.ui.components.LineIcons.Bell,
             title = "Notifications",
             detail = when {
                 on && !allowed -> "Notifications are off. Tap to turn them on."
