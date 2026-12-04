@@ -247,13 +247,13 @@ private fun mealLook(name: String): Pair<String, List<Color>> = when (name) {
     else -> "🍽️" to listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
 }
 
-/** One meal: icon, foods in short words, kcal and protein, and a circle to tick it eaten. */
+/** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
 @Composable
 internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
     val training = meal.name == "Around training"
     val (icon, colours) = mealLook(meal.name)
     val shape = RoundedCornerShape(22.dp)
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .alpha(if (done == true) 0.7f else 1f)
@@ -264,55 +264,77 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
             )
             .border(1.dp, if (training) Color(0x5960A5FA) else fuelLine(), shape)
             .then(if (done != null) Modifier.clickable(onClick = onToggle) else Modifier)
-            .padding(13.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(14.dp),
     ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(colours)),
-            contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Text(icon, fontSize = 22.sp) }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(meal.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(colours)),
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Text(icon, fontSize = 19.sp) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(meal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 if (training) {
                     Text(
-                        "WORKOUT",
-                        fontSize = 10.sp,
+                        "Before and after training",
+                        style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = Brand.IconBlueLight,
-                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(50)).background(Color(0x333B82F6)).padding(horizontal = 7.dp, vertical = 2.dp),
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
-            androidx.compose.material3.Text(
-                meal.items.joinToString(" · ") { item ->
-                    val name = if (item.food.startsWith("Vegetables")) tr("Vegetables") else tr(item.food)
-                    "⁨$name ${item.grams} ${tr("g")}⁩"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = fuelMuted(),
-                modifier = Modifier.padding(top = 2.dp),
-            )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                androidx.compose.material3.Text(
-                    tr("${meal.macros.calories} kcal · ${meal.macros.proteinG} g P"),
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+            if (done != null) {
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(if (done) Brand.Success else Color.Transparent)
+                        .border(2.dp, if (done) Brand.Success else fuelLine(), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (done) androidx.compose.material3.Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold) }
             }
         }
-        if (done != null) {
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (done) Brand.Success else Color.Transparent)
-                    .border(2.dp, if (done) Brand.Success else fuelLine(), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { if (done) androidx.compose.material3.Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold) }
+
+        // Each food on its own line, the amount lined up on the far side.
+        Column(Modifier.padding(top = 10.dp)) {
+            meal.items.forEachIndexed { i, item ->
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fuelLine().copy(alpha = 0.6f)))
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(colours.first()))
+                    Text(
+                        if (item.food.startsWith("Vegetables")) "Vegetables" else item.food,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        maxLines = 1,
+                    )
+                    androidx.compose.material3.Text(
+                        "⁦${item.grams} ${tr("g")}⁩",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = fuelMuted(),
+                    )
+                }
+            }
+        }
+
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), colours.first())
+            MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), Brand.IconBlueLight)
         }
     }
+}
+
+@Composable
+private fun MacroPill(text: String, colour: Color) {
+    androidx.compose.material3.Text(
+        text,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = colour,
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(colour.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
+    )
 }
 
 /** Food groups as pills; the chosen group's foods as a cloud of chips beneath. */
