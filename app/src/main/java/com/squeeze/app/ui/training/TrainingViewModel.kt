@@ -63,6 +63,8 @@ data class TrainingUiState(
     val sessionsDone: Int = 0,
     /** Days this week (0 is Monday) with at least one session logged. */
     val doneDays: Set<Int> = emptySet(),
+    /** Calisthenics ladders and the chosen skill, from the log. */
+    val cali: com.squeeze.app.data.CaliState? = null,
 )
 
 /**
@@ -153,6 +155,7 @@ class TrainingViewModel @Inject constructor(
     fun refreshWeek() {
         viewModelScope.launch {
             val week = coach.week()
+            val cali = runCatching { coach.caliState() }.getOrNull()
             val weight = measurementDao.latestWeightKg() ?: 75.0
             val today = java.time.LocalDate.now()
             val monday = today.with(java.time.DayOfWeek.MONDAY).toEpochDay()
@@ -162,10 +165,17 @@ class TrainingViewModel @Inject constructor(
                 sessionsDone = logged.size,
                 doneDays = logged.map { (it.epochDay - monday).toInt() }.toSet(),
                 week = week,
+                cali = cali,
                 volume = coach.weeklyVolume(),
                 plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
             )
         }
+    }
+
+    /** Sets the skill the week works toward. */
+    fun chooseSkill(id: String) {
+        coach.chooseSkill(id)
+        refreshWeek()
     }
 
     /** Hands a planned session to the log screen. */

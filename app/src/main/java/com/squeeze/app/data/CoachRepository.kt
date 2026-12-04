@@ -253,14 +253,47 @@ class CoachRepository @Inject constructor(
         val stored = profileDao.get() ?: return null
         val chosen = disciplines().takeIf { it.isNotEmpty() } ?: return null
         val profile = stored.toDomain()
+        val cali = caliState(profile.trainingAge)
         return HybridPlanner.plan(
             disciplines = chosen,
             daysPerWeek = stored.trainingDaysPerWeek ?: DEFAULT_TRAINING_DAYS,
             goal = profile.goal,
             trainingAge = profile.trainingAge,
             weakGroups = aiWeakTrainingGroups(profile.goal),
+            caliLevels = cali.levels,
+            skill = cali.skill.takeIf { com.squeeze.core.workout.Discipline.CALISTHENICS in chosen },
+            skillLevel = cali.skillLevel,
         )
     }
+
+    /**
+     * Where the user is on every calisthenics ladder and skill, worked out from the log.
+     *
+     * Nothing is stored but the chosen skill: each level is the placement for the user's
+     * experience, then every step they have topped twice. See Calisthenics.level.
+     */
+    suspend fun caliState(age: com.squeeze.core.model.TrainingAge? = null): CaliState {
+        val trainingAge = age ?: profileDao.get()?.toDomain()?.trainingAge ?: com.squeeze.core.model.TrainingAge.NOVICE
+        val today = LocalDate.now().toEpochDay()
+        val sessions: Map<String, List<List<Int>>> = workoutDao.since(today - 180)
+            .groupBy { it.exerciseName.substringAfter(": ") }
+            .mapValues { (_, sets) -> sets.groupBy { it.epochDay }.toSortedMap().values.map { day -> day.map { it.reps } } }
+        val cali = com.squeeze.core.workout.Calisthenics
+        val levels = cali.tracks.mapValues { (track, steps) -> cali.level(steps, cali.placement(track, trainingAge), sessions) }
+        val climbed = cali.tracks.mapNotNull { (track, steps) ->
+            val at = levels.getValue(track)
+            if (cali.justClimbed(steps, at, sessions)) steps[at - 1].name to steps[at].name else null
+        }
+        val skill = cali.skills.firstOrNull { it.id == caliPrefs.getString(KEY_SKILL, null) } ?: cali.skills.first()
+        val skillLevel = cali.level(skill.steps, 0, sessions)
+        return CaliState(levels, skill, skillLevel, climbed)
+    }
+
+    fun chooseSkill(id: String) {
+        caliPrefs.edit().putString(KEY_SKILL, id).apply()
+    }
+
+    private val caliPrefs get() = context.getSharedPreferences(CALI_PREFS, android.content.Context.MODE_PRIVATE)
 
     // ── The log ──────────────────────────────────────────────────────────────────────────
 
@@ -665,6 +698,8 @@ class CoachRepository @Inject constructor(
     }
 
     private companion object {
+        const val CALI_PREFS = "squeeze_cali"
+        const val KEY_SKILL = "skill"
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
@@ -756,4 +791,15 @@ private fun ProfileEntity.toDomain() = Profile(
     targetBodyFatPercent = targetBodyFatPercent,
     targetWeightKg = targetWeightKg,
     targetEpochDay = targetEpochDay,
+)
+
+/**
+ * @param levels the step index on each calisthenics track
+ * @param climbed steps the user moved past in their latest sessions, as from to to
+ */
+data class CaliState(
+    val levels: Map<com.squeeze.core.workout.CaliTrack, Int>,
+    val skill: com.squeeze.core.workout.CaliSkill,
+    val skillLevel: Int,
+    val climbed: List<Pair<String, String>>,
 )

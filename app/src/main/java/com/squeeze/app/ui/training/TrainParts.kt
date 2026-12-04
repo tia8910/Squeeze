@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -396,7 +397,10 @@ internal fun DayHero(
     onLog: () -> Unit,
     /** True when a coach clip plays behind the card, so the card itself is see-through. */
     overVideo: Boolean = false,
+    /** Opens the guide for a move: its video, how to do it and the mistakes to avoid. */
+    onOpen: ((String) -> Unit)? = null,
 ) {
+    var showAll by androidx.compose.runtime.saveable.rememberSaveable(day.index) { androidx.compose.runtime.mutableStateOf(false) }
     val session = day.sessions.firstOrNull()
     val colors = session?.discipline?.gradient() ?: RestGradient
     Column(
@@ -440,9 +444,12 @@ internal fun DayHero(
                         .background(Color(0x59050B18))
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                 ) {
-                    items.take(3).forEachIndexed { i, item ->
+                    items.take(if (showAll) items.size else 3).forEachIndexed { i, item ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
-                        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.then(if (onOpen != null) Modifier.clickable { onOpen(item.name) } else Modifier).padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Box(
                                 Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
@@ -473,15 +480,21 @@ internal fun DayHero(
                                     )
                                 }
                             }
+                            if (onOpen != null) {
+                                Box(
+                                    Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1768FF).copy(alpha = 0.85f)),
+                                    contentAlignment = Alignment.Center,
+                                ) { androidx.compose.material3.Text("▶", fontSize = 11.sp, color = Color.White) }
+                            }
                         }
                     }
-                    if (items.size > 3) {
+                    if (items.size > 3 && !showAll) {
                         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                         Text(
                             "+ ${items.size - 3} more exercises",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth().clickable { showAll = true }.padding(vertical = 10.dp),
                         )
                     }
                 }
@@ -528,7 +541,7 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
             val full = row.done >= row.planned && row.planned > 0
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    row.group.name.lowercase().replaceFirstChar { it.uppercase() } + if (row.weakPoint) " ★" else "",
+                    muscleLabel(row.group) + if (row.weakPoint) " ★" else "",
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
                     modifier = Modifier.width(96.dp),
@@ -581,5 +594,25 @@ internal fun ToolTile(icon: String, title: String, detail: String, colors: List<
         androidx.compose.material3.Text(icon, fontSize = 22.sp)
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
         Text(detail, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+    }
+}
+
+/**
+ * A muscle group's name in the app's language. Written out per group rather than looked up,
+ * because "Back" alone translates as the word for going back.
+ */
+internal fun muscleLabel(group: com.squeeze.core.program.MuscleGroup): String {
+    val ar = com.squeeze.app.i18n.Translator.arabic
+    return when (group) {
+        com.squeeze.core.program.MuscleGroup.CHEST -> if (ar) "صدر" else "Chest"
+        com.squeeze.core.program.MuscleGroup.BACK -> if (ar) "ضهر" else "Back"
+        com.squeeze.core.program.MuscleGroup.QUADS -> if (ar) "فخد أمامي" else "Quads"
+        com.squeeze.core.program.MuscleGroup.HAMSTRINGS -> if (ar) "فخد خلفي" else "Hamstrings"
+        com.squeeze.core.program.MuscleGroup.GLUTES -> if (ar) "مؤخرة" else "Glutes"
+        com.squeeze.core.program.MuscleGroup.SHOULDERS -> if (ar) "كتف" else "Shoulders"
+        com.squeeze.core.program.MuscleGroup.BICEPS -> if (ar) "باي" else "Biceps"
+        com.squeeze.core.program.MuscleGroup.TRICEPS -> if (ar) "تراي" else "Triceps"
+        com.squeeze.core.program.MuscleGroup.CALVES -> if (ar) "سمانة" else "Calves"
+        com.squeeze.core.program.MuscleGroup.ABS -> if (ar) "بطن" else "Abs"
     }
 }
