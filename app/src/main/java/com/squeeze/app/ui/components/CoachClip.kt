@@ -1,0 +1,156 @@
+package com.squeeze.app.ui.components
+
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.view.Surface
+import android.view.TextureView
+import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.squeeze.app.R
+import com.squeeze.core.physique.PhysiquePose
+import com.squeeze.core.physique.VideoCheck
+
+/**
+ * A coach clip, silent and looping, cropped to fill its box.
+ *
+ * The coach shows each pose and move rather than a still picture. Plain MediaPlayer on a
+ * TextureView, like the landing video, so the app needs no video library and the box can be
+ * clipped to any shape. A poster still shows until the first frame is ready, and stays if the
+ * clip cannot play. Paused with the app, released with the composable.
+ */
+@Composable
+fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null) {
+    key(clip) {
+        Box(modifier) {
+            var playing by remember { mutableStateOf(false) }
+            ClipPlayer(clip, Modifier.fillMaxSize()) { playing = true }
+            if (!playing && poster != null) {
+                Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, onFirstFrame: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember {
+        runCatching {
+            MediaPlayer().apply {
+                context.resources.openRawResourceFd(clip).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+                isLooping = true
+                setVolume(0f, 0f)
+            }
+        }.getOrNull()
+    }
+    var prepared by remember { mutableStateOf(false) }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            runCatching {
+                when (event) {
+                    Lifecycle.Event.ON_PAUSE -> if (prepared && player?.isPlaying == true) player.pause()
+                    Lifecycle.Event.ON_RESUME -> if (prepared && player?.isPlaying == false) player.start()
+                    else -> Unit
+                }
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            runCatching { player?.stop() }
+            runCatching { player?.release() }
+        }
+    }
+
+    if (player == null) return
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            TextureView(ctx).apply {
+                surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                        runCatching {
+                            player.setSurface(Surface(texture))
+                            player.setOnPreparedListener {
+                                prepared = true
+                                cover(this@apply, it.videoWidth, it.videoHeight)
+                                it.start()
+                            }
+                            player.setOnInfoListener { _, what, _ ->
+                                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame()
+                                false
+                            }
+                            player.prepareAsync()
+                        }
+                    }
+
+                    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+                        if (prepared) cover(this@apply, player.videoWidth, player.videoHeight)
+                    }
+
+                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean = true
+
+                    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+                }
+            }
+        },
+    )
+}
+
+/** Scales the video to fill the view, cropping the overflow evenly on both sides. */
+private fun cover(view: TextureView, videoWidth: Int, videoHeight: Int) {
+    val w = view.width.toFloat()
+    val h = view.height.toFloat()
+    if (w == 0f || h == 0f || videoWidth == 0 || videoHeight == 0) return
+    val scale = maxOf(w / videoWidth, h / videoHeight)
+    val m = Matrix()
+    m.setScale(videoWidth * scale / w, videoHeight * scale / h, w / 2, h / 2)
+    view.setTransform(m)
+}
+
+/** The clip and still for each physique check pose. */
+fun PhysiquePose.coachClip(): Int = when (this) {
+    PhysiquePose.FRONT -> R.raw.coach_pose_front
+    PhysiquePose.QUARTER -> R.raw.coach_pose_quarter
+    PhysiquePose.SIDE -> R.raw.coach_pose_side
+    PhysiquePose.BACK -> R.raw.coach_pose_back_flexed
+}
+
+@DrawableRes
+fun PhysiquePose.coachPoster(): Int = when (this) {
+    PhysiquePose.FRONT -> R.drawable.coach2_front
+    PhysiquePose.QUARTER -> R.drawable.coach2_quarter
+    PhysiquePose.SIDE -> R.drawable.coach2_side
+    PhysiquePose.BACK -> R.drawable.coach2_back
+}
+
+/** The clip for each step of the coached video check. */
+fun VideoCheck.Step.coachClip(): Int = when (this) {
+    VideoCheck.Step.FRONT -> R.raw.coach_pose_front
+    VideoCheck.Step.FRONT_FLEXED -> R.raw.coach_pose_front_flexed
+    VideoCheck.Step.QUARTER -> R.raw.coach_pose_quarter
+    VideoCheck.Step.SIDE -> R.raw.coach_pose_side
+    VideoCheck.Step.BACK -> R.raw.coach_pose_back_flexed
+    VideoCheck.Step.TURN -> R.raw.coach_turn_360
+}

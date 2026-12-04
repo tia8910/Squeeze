@@ -284,6 +284,13 @@ private fun WeightStep(
     ) {
         Text("Before we start", style = MaterialTheme.typography.headlineSmall)
 
+        // The coach setting the phone up and stepping back, so the setup is shown, not told.
+        com.squeeze.app.ui.components.CoachClip(
+            com.squeeze.app.R.raw.coach_scan_setup,
+            Modifier.fillMaxWidth().height(260.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
+            poster = com.squeeze.app.R.drawable.coach2_front,
+        )
+
         Text(
             text = "What do you weigh today?",
             style = MaterialTheme.typography.bodyLarge,

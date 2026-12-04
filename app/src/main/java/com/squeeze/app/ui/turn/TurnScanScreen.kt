@@ -177,7 +177,11 @@ private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> 
                 )
             }
             Box(Modifier.size(150.dp).clip(CircleShape).background(Panel), contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Text("↻", color = Color.White, fontSize = 56.sp)
+                com.squeeze.app.ui.components.CoachClip(
+                    com.squeeze.app.R.raw.coach_turn_360,
+                    Modifier.fillMaxSize(),
+                    poster = com.squeeze.app.R.drawable.coach2_front,
+                )
             }
         }
         Spacer(Modifier.height(20.dp))

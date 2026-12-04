@@ -76,6 +76,7 @@ import com.squeeze.app.ui.scan.PhysiqueCard
 import com.squeeze.app.ui.scan.VoiceGuide
 import com.squeeze.core.physique.VideoCheck
 import java.util.concurrent.Executors
+import com.squeeze.app.ui.components.coachClip
 
 internal val Ink = Color(0xFF050B18)
 internal val Panel = Color(0xFF0E1628)
@@ -162,7 +163,11 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(top = 60.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
     ) {
-        androidx.compose.material3.Text("🎬", fontSize = 48.sp)
+        com.squeeze.app.ui.components.CoachClip(
+            com.squeeze.app.R.raw.coach_pose_front_flexed,
+            Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(24.dp)),
+            poster = com.squeeze.app.R.drawable.coach2_front,
+        )
         Text("Your coached video check", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
         Text(
             "The coach leads six poses while your phone records. Body fat, every muscle, balance and posture in one report, with the video and photos kept in your records.",
@@ -258,6 +263,12 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(0f to Ink.copy(alpha = 0.75f), 0.22f to Color.Transparent, 0.52f to Color.Transparent, 0.78f to Ink.copy(alpha = 0.96f)),
             ),
+        )
+        // The coach showing this pose, beside the camera view.
+        com.squeeze.app.ui.components.CoachClip(
+            state.step.coachClip(),
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).width(84.dp).height(150.dp)
+                .clip(RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
         )
         Column(Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
