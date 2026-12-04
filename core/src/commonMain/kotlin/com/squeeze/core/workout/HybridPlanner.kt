@@ -115,7 +115,15 @@ object HybridPlanner {
         trainingAge: TrainingAge,
         weakGroups: List<MuscleGroup> = emptyList(),
         equipment: Set<Equipment> = Equipment.entries.toSet(),
+        /** The step the user is on in each calisthenics track; missing tracks use their placement. */
+        caliLevels: Map<CaliTrack, Int> = emptyMap(),
+        /** The skill the user is working toward, and their step on it. */
+        skill: CaliSkill? = null,
+        skillLevel: Int = 0,
     ): HybridWeek {
+        this.caliLevels = caliLevels
+        this.skill = skill
+        this.skillLevel = skillLevel
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         val days = daysPerWeek.coerceIn(1, 7)
         val notes = mutableListOf<String>()
@@ -327,6 +335,10 @@ object HybridPlanner {
 
     private val HOLDS = setOf("Hollow body hold", "L-sit", "Wall handstand hold")
 
+    private var caliLevels: Map<CaliTrack, Int> = emptyMap()
+    private var skill: CaliSkill? = null
+    private var skillLevel: Int = 0
+
     private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>): List<PlannedSession> {
         val level = when (age) {
             TrainingAge.NOVICE -> 0
@@ -345,21 +357,68 @@ object HybridPlanner {
             // A weak point missing from this day is added, then everything weak goes first.
             val groups = (base + weak.filter { it in LADDERS && it !in base && n < 4 }).distinct()
                 .sortedByDescending { it in weak }
-            val items = groups.mapNotNull { group ->
-                val ladder = LADDERS[group] ?: return@mapNotNull null
-                val move = ladder[level.coerceAtMost(ladder.lastIndex)]
+            val items = groups.flatMap { group ->
                 val isWeak = group in weak
-                val p = Coaching.prescribe(goal, age, compound = group != MuscleGroup.ABS && group != MuscleGroup.CALVES, weakPoint = isWeak)
-                val detail = if (move in HOLDS) "${p.sets} × 20–40 s holds · rest ${p.restSeconds / 60} min" else p.summary +
-                    " · when every set hits ${p.reps.last}, move to: ${ladder.getOrNull(level + 1) ?: "add weight"}"
-                PlannedItem(move, detail, group, group != MuscleGroup.ABS, p, isWeak)
+                val track = Calisthenics.trackFor(group)
+                if (track != null) {
+                    val steps = Calisthenics.tracks.getValue(track)
+                    val at = (caliLevels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
+                    // Core gets two moves: the ladder step, and a hold that trains the other
+                    // direction, so the trunk is braced both ways and not only flexed.
+                    val picks = if (track == CaliTrack.CORE) {
+                        listOf(steps[at], steps[if (i % 2 == 0) 2.coerceAtMost(steps.lastIndex) else 5.coerceAtMost(steps.lastIndex)])
+                            .distinctBy { it.name }
+                    } else {
+                        listOf(steps[at])
+                    }
+                    picks.map { step -> caliItem(step, steps.getOrNull(steps.indexOf(step) + 1), group, goal, age, isWeak) }
+                } else {
+                    val ladder = LADDERS[group] ?: return@flatMap emptyList()
+                    val move = ladder[level.coerceAtMost(ladder.lastIndex)]
+                    val p = Coaching.prescribe(goal, age, compound = group != MuscleGroup.CALVES, weakPoint = isWeak)
+                    val detail = if (move in HOLDS) "${p.sets} × 20–40 s holds · rest ${p.restSeconds / 60} min" else p.summary
+                    listOf(PlannedItem(move, detail, group, group != MuscleGroup.CALVES, p, isWeak))
+                }
+            }.let { list ->
+                // The skill comes first on the first day, while the user is fresh.
+                val sk = skill
+                if (i == 0 && sk != null) {
+                    val step = sk.steps[skillLevel.coerceIn(0, sk.steps.lastIndex)]
+                    listOf(caliItem(step, sk.steps.getOrNull(skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
+                } else {
+                    list
+                }
             }
             PlannedSession(
                 Discipline.CALISTHENICS, "Calisthenics, $name", minutes = 50, intensity = Intensity.MODERATE,
                 items = items,
-                why = "Bodyweight progressions at your level; each one names the next step up.",
+                why = "Bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own.",
             )
         }
+    }
+
+    /** A ladder step as a planned item: its own range, and a set count from the goal. */
+    private fun caliItem(
+        step: CaliStep,
+        next: CaliStep?,
+        group: MuscleGroup?,
+        goal: Goal,
+        age: TrainingAge,
+        weak: Boolean,
+        skillName: String? = null,
+    ): PlannedItem {
+        val base = Coaching.prescribe(goal, age, compound = !step.hold, weakPoint = weak)
+        val p = Prescription(sets = base.sets.coerceIn(3, 5), reps = step.reps, rir = base.rir, restSeconds = base.restSeconds)
+        val unit = if (step.hold) " s" else ""
+        val detail = "${p.sets} × ${step.reps.first}–${step.reps.last}$unit"
+        return PlannedItem(
+            name = skillName?.let { "$it: ${step.name}" } ?: step.name,
+            detail = detail,
+            group = group,
+            compound = !step.hold,
+            prescription = p,
+            weakPoint = weak,
+        )
     }
 
     private fun pilates(i: Int): PlannedSession {

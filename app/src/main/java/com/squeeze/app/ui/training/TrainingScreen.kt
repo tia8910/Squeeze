@@ -183,6 +183,8 @@ fun TrainingScreen(
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     var selected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(todayIndex) }
     val startSession: (PlannedSession) -> Unit = { session -> viewModel.startLog(session); onLog() }
+    var guide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    guide?.let { ExerciseGuide(it) { guide = null } }
 
     Column(
         modifier = Modifier
@@ -199,6 +201,8 @@ fun TrainingScreen(
             caption = week.disciplines.joinToString(" · ") { it.label } + " · ${week.trainingDays} days",
             onEdit = { editing = true },
         )
+
+        if (Discipline.CALISTHENICS in state.disciplines) CoachLine(coachLineFor(state.cali))
 
         Box(Modifier.entrance(0)) {
             DayCards(week, selected, todayIndex, state.doneDays) { selected = it }
@@ -223,8 +227,13 @@ fun TrainingScreen(
                     onStart = startSession,
                     onLog = onLog,
                     overVideo = true,
+                    onOpen = { guide = it },
                 )
             }
+        }
+
+        state.cali?.takeIf { Discipline.CALISTHENICS in state.disciplines }?.let { cali ->
+            SkillPathCard(cali, onPickSkill = viewModel::chooseSkill, onOpen = { guide = it })
         }
 
         if (state.volume.isNotEmpty()) VolumeBars(state.volume)

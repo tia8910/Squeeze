@@ -183,8 +183,35 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         onSelect = viewModel::selectDay,
     )
     val ticked = eaten.map { it.mealName }.toSet()
-    dayPlan.meals.forEach { meal ->
-        FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+    if (isToday) {
+        val next = dayPlan.meals.firstOrNull { it.name !in ticked }
+        val proteinLeft = (target.proteinG - eaten.sumOf { it.proteinG }).toInt()
+        com.squeeze.app.ui.training.CoachLine(
+            when {
+                next == null -> "Every meal is in today. Drink your water and sleep well."
+                proteinLeft > 0 -> "%d g of protein left today. %s covers a good part of it.".format(proteinLeft, next.name)
+                else -> "Protein is done for today. Keep %s light and easy.".format(next.name)
+            },
+        )
+    }
+    val times = mealTimes(dayPlan.meals.size)
+    dayPlan.meals.forEachIndexed { i, meal ->
+        Row(verticalAlignment = Alignment.Top) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
+            ) {
+                androidx.compose.material3.Text(
+                    times[i],
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    color = androidx.compose.ui.graphics.Color(0xFF8DB3FF),
+                    modifier = Modifier.padding(top = 16.dp, end = 10.dp).width(44.dp),
+                )
+            }
+            Box(Modifier.weight(1f)) {
+                FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+            }
+        }
     }
     if (isToday) {
         Text(
@@ -229,6 +256,16 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             )
         }
     }
+}
+
+/** When each meal sits in the day, spread from breakfast to dinner. */
+private fun mealTimes(n: Int): List<String> = when (n) {
+    1 -> listOf("13:00")
+    2 -> listOf("10:00", "19:00")
+    3 -> listOf("08:00", "13:30", "20:00")
+    4 -> listOf("08:00", "13:00", "17:00", "20:30")
+    5 -> listOf("08:00", "11:00", "14:00", "17:30", "20:30")
+    else -> List(n) { i -> "%02d:00".format(7 + i * 14 / (n - 1).coerceAtLeast(1)) }
 }
 
 @Composable
