@@ -42,11 +42,15 @@ import com.squeeze.core.workout.CaliStep
 import com.squeeze.core.workout.CaliTrack
 import com.squeeze.core.workout.Calisthenics
 
-private val Card = Color(0xFF101A2C)
-private val Line = Color(0xFF22304A)
-private val Sunk = Color(0xFF16223A)
-private val Soft = Color(0xFF93A0BA)
-private val Ice = Color(0xFF8DB3FF)
+// Cards follow the app's light or dark theme; the guide forces dark.
+private val dark: Boolean @Composable get() = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
+private val Card: Color @Composable get() = if (dark) Color(0xFF101A2C) else Color.White
+private val Line: Color @Composable get() = if (dark) Color(0xFF22304A) else Color(0xFFE7EBF3)
+private val Sunk: Color @Composable get() = if (dark) Color(0xFF16223A) else Color(0xFFF1F5FB)
+private val Soft: Color @Composable get() = if (dark) Color(0xFF93A0BA) else Color(0xFF5B6479)
+private val Ice: Color @Composable get() = if (dark) Color(0xFF8DB3FF) else Color(0xFF1768FF)
+private val Ink: Color @Composable get() = if (dark) Color.White else Color(0xFF0B1B3F)
+private val DoneText: Color @Composable get() = if (dark) Color(0xFFA7F3D0) else Color(0xFF047857)
 private val Accent = Color(0xFFF5C55E)
 private val Done = Color(0xFF34D399)
 private val BlueAction = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
@@ -61,7 +65,7 @@ internal fun CoachLine(text: String) {
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Text("🧠", fontSize = 18.sp)
-        Text(text, color = Color(0xFFE9EFFB), fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp))
+        Text(text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }
 
@@ -125,7 +129,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                     val on = s.id == cali.skill.id
                     Text(
                         s.name,
-                        color = if (on) Color.White else Color(0xFFC9D6F0),
+                        color = if (on) Color.White else Ink,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier.clip(RoundedCornerShape(99.dp))
@@ -173,7 +177,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                     )
                     Text(
                         step.name,
-                        color = when (state) { 0 -> Color(0xFFA7F3D0); 1 -> Color.White; else -> Soft },
+                        color = when (state) { 0 -> DoneText; 1 -> Color.White; else -> Soft },
                         fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 2,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -188,7 +192,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
         }
         Text(
             "Tap any step to watch its guide. Hit the top of the range twice and you climb to the next step on your own.",
-            color = Color(0xFFB4C0D6), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+            color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
         )
     }
 }
@@ -197,7 +201,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
 private fun Fact(label: String, value: String, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(Sunk).padding(horizontal = 10.dp, vertical = 9.dp)) {
         Text(label, color = Soft, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
-        Text(value, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 3.dp))
+        Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 3.dp))
     }
 }
 
@@ -228,6 +232,8 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
     var current by remember(name) { mutableStateOf(name.substringAfter(": ")) }
     val step = Calisthenics.find(current)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    // The guide is a video player: always dark, whatever the app theme.
+    androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.theme.LocalIsDarkTheme provides true) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
             Box(Modifier.fillMaxWidth().height(320.dp)) {
                 CoachClip(clipFor(current), Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
@@ -270,6 +276,7 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
     }
 }
 

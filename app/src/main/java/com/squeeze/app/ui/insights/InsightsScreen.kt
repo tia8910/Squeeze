@@ -65,11 +65,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val Card = Color(0xFF101A2C)
-private val Line = Color(0xFF22304A)
-private val Sunk = Color(0xFF16223A)
-private val Soft = Color(0xFF93A0BA)
-private val Ice = Color(0xFF8DB3FF)
+// Surfaces follow the app's light or dark theme; the score card stays brand blue in both.
+private val dark: Boolean @Composable get() = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
+private val Card: Color @Composable get() = if (dark) Color(0xFF101A2C) else Color.White
+private val Line: Color @Composable get() = if (dark) Color(0xFF22304A) else Color(0xFFE7EBF3)
+private val Sunk: Color @Composable get() = if (dark) Color(0xFF16223A) else Color(0xFFF1F5FB)
+private val Soft: Color @Composable get() = if (dark) Color(0xFF93A0BA) else Color(0xFF5B6479)
+private val Ice: Color @Composable get() = if (dark) Color(0xFF8DB3FF) else Color(0xFF1768FF)
+private val Ink: Color @Composable get() = if (dark) Color.White else Color(0xFF0B1B3F)
 private val Gold = Color(0xFFF5C55E)
 private val Green = Color(0xFF34D399)
 private val BlueLight = Color(0xFF36A0FF)
@@ -90,6 +93,7 @@ fun InsightsScreen(
     onOpenTraining: () -> Unit,
     onScan: () -> Unit,
     onSetGoal: () -> Unit,
+    onOpenFuel: () -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -136,7 +140,19 @@ fun InsightsScreen(
             }
         }
 
-        ScoreCard(report, span, Modifier.entrance(0))
+        // A new user has nothing to read yet: show the three things that fill this screen in.
+        val fresh = input.trainedDays.isEmpty() && input.proteinByDay.isEmpty() && bodyFat.size < 2
+        if (fresh) {
+            StarterCard(
+                scanned = bodyFat.isNotEmpty(),
+                onScan = onScan,
+                onTrain = onOpenTraining,
+                onFuel = onOpenFuel,
+                modifier = Modifier.entrance(0),
+            )
+        } else {
+            ScoreCard(report, span, Modifier.entrance(0))
+        }
         ForecastCard(Insights.forecast(input), bodyFat, onScan, onSetGoal, Modifier.entrance(1))
         FindingsCard(findings, onOpenTraining)
         StrengthCard(input)
@@ -149,7 +165,7 @@ fun InsightsScreen(
         ) {
             PremiumIcon(LineIcons.Scan, size = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Your body in detail", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your body in detail", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Every scan, the trend and your history", color = Soft, fontSize = 12.sp)
             }
             Text("›", color = Soft, fontSize = 20.sp)
@@ -159,6 +175,38 @@ fun InsightsScreen(
             color = Color(0xFF5B6B88), fontSize = 11.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+    }
+}
+
+/** The first week: three steps, each ticked once done, and each one tap away. */
+@Composable
+private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Unit, onFuel: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF0757EA), Color(0xFF081C45))))
+            .border(1.dp, Color(0x408DB3FF), RoundedCornerShape(22.dp)).padding(16.dp),
+    ) {
+        Text("YOUR FIRST WEEK", color = Gold, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+        Text(
+            "Three steps and this screen comes alive with your score, your forecast and what we notice.",
+            color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp),
+        )
+        listOf(
+            Triple(LineIcons.Scan, "Take your first scan", scanned) to onScan,
+            Triple(LineIcons.Train, "Do your first session", false) to onTrain,
+            Triple(LineIcons.Plate, "Tick a meal in Fuel", false) to onFuel,
+        ).forEach { (step, action) ->
+            val (icon, title, done) = step
+            Row(
+                Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x5907101F))
+                    .clickable(enabled = !done, onClick = action).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PremiumIcon(if (done) LineIcons.Check else icon, size = 34.dp)
+                Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                androidx.compose.material3.Text(if (done) "✓" else "›", color = if (done) Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
     }
 }
 
@@ -248,11 +296,11 @@ private fun ForecastCard(forecast: Forecast?, bodyFat: List<TrendPoint>, onScan:
         }
         when {
             bodyFat.size < 2 -> {
-                Text("Two scans draw your trend and the date you reach your goal.", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                Text("Two scans draw your trend and the date you reach your goal.", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
                 ActionChip("Scan now", onScan)
             }
             forecast == null -> {
-                Text("Set a body fat goal to see the day you reach it.", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                Text("Set a body fat goal to see the day you reach it.", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
                 ActionChip("Set my goal", onSetGoal)
             }
             else -> {
@@ -260,7 +308,7 @@ private fun ForecastCard(forecast: Forecast?, bodyFat: List<TrendPoint>, onScan:
                 Text(
                     if (reach != null) "At this pace you reach %.0f%% on %s".format(forecast.target, dateLabel(reach))
                     else "Your trend is flat for now. A steady week starts it moving.",
-                    color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp),
+                    color = Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp),
                 )
                 ForecastChart(bodyFat, forecast, Modifier.fillMaxWidth().height(130.dp).padding(top = 10.dp))
             }
@@ -335,7 +383,7 @@ private fun FindingsCard(findings: List<Finding>, onOpenTraining: () -> Unit) {
                     gold = f.kind == FindingKind.STREAK,
                 )
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(f.title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(f.title, color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
                     Text(f.detail, color = Soft, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 3.dp))
                     if (f.kind == FindingKind.MISSED_DAY) ActionChip("Adjust my week", onOpenTraining)
                 }
@@ -351,9 +399,9 @@ private fun StrengthCard(input: InsightInput) {
     SectionCard {
         Eyebrow("STRENGTH")
         lines.forEachIndexed { i, l ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1C2840)))
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(l.name.substringAfter(": "), color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(l.name.substringAfter(": "), color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f))
                 val up = l.changeKg >= 0.5
                 Canvas(Modifier.width(70.dp).height(24.dp)) {
                     val hi = l.series.max()
@@ -386,7 +434,7 @@ private fun ConsistencyCard(input: InsightInput) {
     SectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Eyebrow("CONSISTENCY · 12 WEEKS") }
-            androidx.compose.material3.Text("${Insights.consistencyPercent(input)}%", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            androidx.compose.material3.Text("${Insights.consistencyPercent(input)}%", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -425,7 +473,7 @@ private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> U
             Column(Modifier.then(if (pro) Modifier else Modifier.blur(6.dp).alpha(0.6f))) {
                 rows.sortedBy { it.score }.forEach { r ->
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.group.label, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.width(92.dp))
+                        Text(r.group.label, color = Ink, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.width(92.dp))
                         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Line)) {
                             Box(
                                 Modifier.fillMaxWidth(r.score.toFloat().coerceIn(0.05f, 1f)).height(8.dp).clip(RoundedCornerShape(99.dp))
@@ -443,12 +491,12 @@ private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> U
             }
             if (!pro) {
                 Column(
-                    Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0x33101A2C), Color(0xD9101A2C)))),
+                    Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Card.copy(alpha = 0.2f), Card.copy(alpha = 0.85f)))),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
                     PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
-                    Text("See how each muscle improves scan to scan", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp))
+                    Text("See how each muscle improves scan to scan", color = Ink, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 12.dp, end = 12.dp))
                     ActionChip("Unlock with Pro", onOpenPro)
                 }
             }

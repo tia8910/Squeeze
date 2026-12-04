@@ -208,6 +208,7 @@ fun SqueezeApp(
             "form" -> ROUTE_FORM
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
+            "pro" -> ROUTE_PRO
             else -> null
         } ?: return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { backStackEntry }.first { it != null }
@@ -434,6 +435,7 @@ fun SqueezeApp(
                         onOpenTraining = { goToTab(Destination.TRAINING) },
                         onScan = { navController.navigate(ROUTE_SCAN) },
                         onSetGoal = { goToTab(Destination.SETTINGS) },
+                        onOpenFuel = { goToTab(Destination.NUTRITION) },
                     )
                 }
 

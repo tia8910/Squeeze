@@ -64,6 +64,7 @@ class Entitlements @Inject constructor(
 ) {
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
 
     private val _state = MutableStateFlow(load())
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
@@ -84,8 +85,10 @@ class Entitlements @Inject constructor(
      */
     fun trialStarted(purchaseTimeMs: Long, days: Int) {
         if (days <= 0) return
-        prefs.edit().putLong(KEY_TRIAL_ENDS, purchaseTimeMs + days * DAY_MS).apply()
+        prefs.edit().putLong(KEY_TRIAL_ENDS, purchaseTimeMs + days * DAY_MS).commit()
         _state.value = load()
+        // Books the reminder two days before the trial ends.
+        runCatching { com.squeeze.app.notify.Reminders.schedule(appContext) }
     }
 
     /** Unlocks Pro on this device when [code] is the reviewer access code. */
