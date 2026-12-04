@@ -281,35 +281,31 @@ private fun WeekStrip(today: LocalDate, summary: DashboardSummary?, modifier: Mo
 
 @Composable
 private fun Hero(eyebrow: String, title: String, detail: String?, action: String?, onClick: (() -> Unit)?, modifier: Modifier) {
+    // Golden hour: the coach greeting you on video, the day's next step over him.
     Box(
         modifier
             .fillMaxWidth()
-            .height(210.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1F5BFF), Color(0xFF0B1A3E))))
+            .height(300.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(com.squeeze.app.ui.theme.Golden.Night)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
-        Image(
-            painter = painterResource(R.drawable.coach_front_ghost),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.align(Alignment.BottomEnd).height(230.dp).padding(end = 4.dp),
-        )
-        Column(Modifier.padding(18.dp).fillMaxWidth(0.6f)) {
-            Text(eyebrow, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9D3FF))
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(top = 8.dp))
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D6F0), modifier = Modifier.padding(top = 4.dp)) }
+        com.squeeze.app.ui.theme.VideoBackdrop(R.raw.coach_welcome, Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+        Column(Modifier.align(Alignment.BottomStart).padding(18.dp).fillMaxWidth()) {
+            Text(eyebrow, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = com.squeeze.app.ui.theme.Golden.Gold)
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(top = 6.dp))
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFE2E8F5), modifier = Modifier.padding(top = 4.dp)) }
             action?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0B1B3F),
+                    color = Color.White,
                     modifier = Modifier
                         .padding(top = 14.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(Color.White)
-                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                        .background(com.squeeze.app.ui.theme.Golden.Button)
+                        .padding(horizontal = 20.dp, vertical = 11.dp),
                 )
             }
         }

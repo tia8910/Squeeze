@@ -1,5 +1,6 @@
 package com.squeeze.app.ui
 
+import com.squeeze.app.ui.components.OrbitOverlay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -39,6 +40,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -227,6 +230,23 @@ fun SqueezeApp(
         currentRoute == ROUTE_VIDEO_CHECK ||
         currentRoute == ROUTE_VIDEO_RECORDS
 
+    // The Orbit: tabs fan out of one orb; see OrbitNav.
+    var orbitOpen by remember { mutableStateOf(false) }
+    val selectTab: (Destination) -> Unit = { destination ->
+        orbitOpen = false
+        navController.navigate(destination.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openScan: () -> Unit = {
+        orbitOpen = false
+        navController.navigate(ROUTE_SCAN)
+    }
+    val shownTab = activeTab ?: Destination.TODAY
+
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -272,18 +292,11 @@ fun SqueezeApp(
         bottomBar = {
             if (isFullScreenTask) return@Scaffold
 
-            BrandNavBar(
-                active = activeTab,
-                onScan = { navController.navigate(ROUTE_SCAN) },
-                onSelect = { destination ->
-                    navController.navigate(destination.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
+            com.squeeze.app.ui.components.OrbitDock(
+                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
+                currentIcon = shownTab.lineIcon(),
+                scanLabel = com.squeeze.app.i18n.tr("Scan"),
+                onScan = openScan,
             )
         },
     ) { padding ->
@@ -676,6 +689,34 @@ fun SqueezeApp(
             }
         }
     }
+
+    if (!isFullScreenTask) {
+        val fan = listOf(Destination.TODAY, Destination.TRAINING, null, Destination.NUTRITION, Destination.SETTINGS)
+        run {
+            OrbitOverlay(
+                open = orbitOpen,
+                items = fan.map { d ->
+                    if (d == null) {
+                        com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr("Scan"), com.squeeze.app.ui.components.LineIcons.Scan, selected = false, scan = true, onClick = openScan)
+                    } else {
+                        com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
+                    }
+                },
+                currentIcon = shownTab.lineIcon(),
+                onToggle = { orbitOpen = !orbitOpen },
+                onDismiss = { orbitOpen = false },
+            )
+        }
+    }
+    }
+}
+
+/** Each tab's line icon in the Orbit. */
+private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
+    Destination.TODAY -> com.squeeze.app.ui.components.LineIcons.Today
+    Destination.TRAINING -> com.squeeze.app.ui.components.LineIcons.Train
+    Destination.NUTRITION -> com.squeeze.app.ui.components.LineIcons.Fuel
+    else -> com.squeeze.app.ui.components.LineIcons.You
 }
 
 /**

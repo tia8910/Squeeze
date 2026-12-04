@@ -394,6 +394,8 @@ internal fun DayHero(
     done: Boolean,
     onStart: (PlannedSession) -> Unit,
     onLog: () -> Unit,
+    /** True when a coach clip plays behind the card, so the card itself is see-through. */
+    overVideo: Boolean = false,
 ) {
     val session = day.sessions.firstOrNull()
     val colors = session?.discipline?.gradient() ?: RestGradient
@@ -401,7 +403,7 @@ internal fun DayHero(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(colors))
+            .background(if (overVideo) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.linearGradient(colors))
             .padding(18.dp),
     ) {
         val eyebrow = when {
