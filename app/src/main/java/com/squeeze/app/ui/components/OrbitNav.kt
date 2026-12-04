@@ -44,10 +44,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squeeze.app.ui.i18n.Text
@@ -187,7 +188,8 @@ fun BoxScope.OrbitOverlay(
         label = "orbit",
     )
     val scrim by animateFloatAsState(if (open) 1f else 0f, tween(260), label = "scrim")
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // Labels keep their size at any system font scale, so Arabic words fit inside each tile.
+    val labelSize = with(LocalDensity.current) { (10f / fontScale.coerceAtLeast(1f)).sp }
 
     if (scrim > 0.01f) {
         Box(
@@ -206,10 +208,11 @@ fun BoxScope.OrbitOverlay(
         // The fan: each section flies out on its own angle, Scan highest in the middle.
         val n = items.size
         items.forEachIndexed { i, item ->
-            val deg = 168.0 - i * (156.0 / (n - 1).coerceAtLeast(1))
+            // Offset already mirrors in Arabic, so the first tab sits on the reading side.
+            val deg = 172.0 - i * (164.0 / (n - 1).coerceAtLeast(1))
             val rad = Math.toRadians(deg)
-            val r = if (item.scan) 132f else 120f
-            val x = (cos(rad) * r).toFloat() * (if (rtl) -1 else 1)
+            val r = 146f
+            val x = (cos(rad) * r).toFloat()
             val y = (-sin(rad) * r).toFloat()
             val shape = RoundedCornerShape(22.dp)
             Column(
@@ -217,7 +220,7 @@ fun BoxScope.OrbitOverlay(
                     .offset(x = (x * progress).dp, y = (y * progress).dp)
                     .graphicsLayer {
                         alpha = progress.coerceIn(0f, 1f)
-                        val s = 0.3f + 0.7f * progress * (if (item.scan) 1.1f else 1f)
+                        val s = 0.3f + 0.7f * progress
                         scaleX = s
                         scaleY = s
                     }
@@ -241,7 +244,18 @@ fun BoxScope.OrbitOverlay(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Icon(item.icon, contentDescription = null, tint = if (item.selected || item.scan) Color.White else Soft, modifier = Modifier.size(24.dp))
-                Text(item.label, color = if (item.selected || item.scan) Color.White else Soft, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+                Text(
+                    item.label,
+                    color = if (item.selected || item.scan) Color.White else Soft,
+                    fontSize = labelSize,
+                    lineHeight = labelSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
+                )
             }
         }
 
