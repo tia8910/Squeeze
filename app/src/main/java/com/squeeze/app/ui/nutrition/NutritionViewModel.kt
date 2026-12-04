@@ -33,6 +33,12 @@ data class NutritionUiState(
     val customFoods: List<String> = emptyList(),
     /** One line confirming the last add, cleared on the next search. */
     val foodAdded: String? = null,
+    /** When the user trains, to time meals around it. */
+    val trainingTime: com.squeeze.core.coach.TrainingTime? = null,
+    /** Glasses of water ticked today. */
+    val water: Int = 0,
+    /** Foods ticked off this week's shopping list. */
+    val bought: Set<String> = emptySet(),
 )
 
 /**
@@ -58,6 +64,9 @@ class NutritionViewModel @Inject constructor(
                 favourites = coach.favouriteFoods(),
                 favouritesDirty = false,
                 customFoods = coach.customFoods().map { it.name },
+                trainingTime = coach.trainingTime(),
+                water = coach.waterToday(),
+                bought = coach.boughtThisWeek(),
                 eaten = coach.mealsEatenToday(),
             )
         }
@@ -87,6 +96,19 @@ class NutritionViewModel @Inject constructor(
             coach.saveFavouriteFoods(_state.value.favourites)
             refresh()
         }
+    }
+
+    /** Sets today's glasses of water. */
+    fun setWater(glasses: Int) {
+        coach.setWaterToday(glasses)
+        _state.value = _state.value.copy(water = coach.waterToday())
+    }
+
+    /** Ticks a food off this week's shopping list, or back on. */
+    fun toggleBought(food: String) {
+        val now = _state.value.bought.let { if (food in it) it - food else it + food }
+        coach.setBought(now)
+        _state.value = _state.value.copy(bought = now)
     }
 
     /** Ticks or unticks one of today's plan meals. */

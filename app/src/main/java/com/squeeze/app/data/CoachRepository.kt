@@ -322,6 +322,26 @@ class CoachRepository @Inject constructor(
         )
     }
 
+    // ── Water and the shopping list: small daily ticks, kept on the phone ────────────────
+
+    private val fuelPrefs get() = context.getSharedPreferences("squeeze_fuel", android.content.Context.MODE_PRIVATE)
+
+    /** Glasses of water ticked today. */
+    fun waterToday(): Int = fuelPrefs.getInt("water_${LocalDate.now().toEpochDay()}", 0)
+
+    fun setWaterToday(glasses: Int) {
+        fuelPrefs.edit().putInt("water_${LocalDate.now().toEpochDay()}", glasses.coerceAtLeast(0)).apply()
+    }
+
+    private fun weekKey() = "bought_${LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()}"
+
+    /** Foods ticked off the shopping list this week. */
+    fun boughtThisWeek(): Set<String> = fuelPrefs.getStringSet(weekKey(), emptySet()).orEmpty().toSet()
+
+    fun setBought(foods: Set<String>) {
+        fuelPrefs.edit().putStringSet(weekKey(), foods).apply()
+    }
+
     fun chooseSkill(id: String) {
         caliPrefs.edit().putString(KEY_SKILL, id).apply()
     }
