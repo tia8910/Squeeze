@@ -38,15 +38,11 @@ import com.squeeze.core.physique.VideoCheck
  * TextureView, like the landing video, so the app needs no video library and the box can be
  * clipped to any shape. A poster still shows until the first frame is ready, and stays if the
  * clip cannot play. Paused with the app and whenever it is scrolled out of sight, released with
- * the composable. In battery saver only the still shows.
+ * the composable.
  */
 @Composable
 fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null) {
     key(clip) {
-        val context = LocalContext.current
-        val saver = remember {
-            (context.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
-        }
         var visible by remember { mutableStateOf(true) }
         Box(
             modifier.onGloballyPositioned { coords ->
@@ -55,7 +51,7 @@ fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes pos
             },
         ) {
             var playing by remember { mutableStateOf(false) }
-            if (!saver || poster == null) ClipPlayer(clip, Modifier.fillMaxSize(), visible) { playing = true }
+            ClipPlayer(clip, Modifier.fillMaxSize(), visible) { playing = true }
             if (!playing && poster != null) {
                 Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.76f), modifier = Modifier.fillMaxSize())
             }

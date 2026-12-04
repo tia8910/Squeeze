@@ -144,19 +144,33 @@ fun SettingsScreen(
         }
 
         GroupLabel("BODY AND GOAL")
-        ProfileSection(
-            heightCm = heightCm,
-            birthYear = birthYear,
-            sex = sex,
-            onProfileChange = onProfileChange,
-        )
-        GoalSection(
-            goal = goal,
-            targetBodyFatPercent = targetBodyFatPercent,
-            targetWeightKg = targetWeightKg,
-            targetEpochDay = targetEpochDay,
-            onGoalChange = onGoalChange,
-        )
+        // Each folds to one line; tap to change it.
+        ExpandRow(
+            com.squeeze.app.ui.components.LineIcons.You,
+            "About you",
+            listOfNotNull(
+                heightCm?.let { "${it.toInt()} cm" },
+                birthYear?.let { "born $it" },
+                sex?.let { if (it == Sex.MALE) "Male" else "Female" },
+            ).joinToString(" · "),
+        ) {
+            ProfileSection(heightCm = heightCm, birthYear = birthYear, sex = sex, onProfileChange = onProfileChange)
+        }
+        ExpandRow(
+            com.squeeze.app.ui.components.LineIcons.Target,
+            "Your goal",
+            goalTitle(goal) + (targetEpochDay?.let {
+                " · " + java.time.LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", if (com.squeeze.app.i18n.Translator.arabic) java.util.Locale.forLanguageTag("ar-EG-u-nu-latn") else java.util.Locale.ENGLISH))
+            } ?: ""),
+        ) {
+            GoalSection(
+                goal = goal,
+                targetBodyFatPercent = targetBodyFatPercent,
+                targetWeightKg = targetWeightKg,
+                targetEpochDay = targetEpochDay,
+                onGoalChange = onGoalChange,
+            )
+        }
 
         GroupLabel("COACH")
         BrandCard(Modifier.fillMaxWidth()) { LanguageChoice() }
@@ -226,6 +240,28 @@ fun SettingsScreen(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
+    }
+}
+
+/** One line that opens to the full form under it. */
+@Composable
+private fun ExpandRow(icon: ImageVector, title: String, summary: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupCard {
+            Row(
+                Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(open) { content() }
     }
 }
 

@@ -185,6 +185,8 @@ fun SqueezeApp(
                     trainingTime = time?.name,
                 )
             },
+            themeMode = viewModel.themeMode.collectAsStateWithLifecycle().value,
+            onThemeChange = viewModel::setThemeMode,
         )
         return
     }

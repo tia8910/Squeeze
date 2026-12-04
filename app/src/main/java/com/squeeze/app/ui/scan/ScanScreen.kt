@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -264,6 +265,10 @@ private fun ScanModeCard(icon: String, title: String, sub: String, onClick: () -
     }
 }
 
+/**
+ * The start of a scan: the coach showing where to stand, today's weight as one big number,
+ * and the other ways to scan underneath.
+ */
 @Composable
 private fun WeightStep(
     knownWeightKg: Double?,
@@ -272,78 +277,139 @@ private fun WeightStep(
     onVideoCheck: ((Double?) -> Unit)? = null,
 ) {
     var weight by remember(knownWeightKg) {
-        mutableStateOf(knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
+        mutableStateOf(knownWeightKg?.let { "%.1f".format(java.util.Locale.ENGLISH, it) }.orEmpty())
+    }
+    val gold = androidx.compose.ui.graphics.Color(0xFFF5C55E)
+    val soft = androidx.compose.ui.graphics.Color(0xFFC9D6F0)
+    val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
+    val card = if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card
+    val line = if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line
+    fun nudge(by: Double) {
+        val now = weight.toCm() ?: knownWeightKg ?: 75.0
+        weight = "%.1f".format(java.util.Locale.ENGLISH, (now + by).coerceIn(30.0, 300.0))
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text("Before we start", style = MaterialTheme.typography.headlineSmall)
-
-        // The coach setting the phone up and stepping back, so the setup is shown, not told.
-        com.squeeze.app.ui.components.CoachClip(
-            com.squeeze.app.R.raw.coach_scan_setup,
-            Modifier.fillMaxWidth().height(260.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)),
-            poster = com.squeeze.app.R.drawable.coach2_front,
-        )
-
-        Text(
-            text = "What do you weigh today?",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-
-        MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
-
-
-        PrimaryButton(
-            text = "Continue",
-            onClick = { onConfirm(weight.toCm()) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        TextButton(
-            onClick = { onConfirm(null) },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Skip, scan without it")
-        }
-
-        // The coached video check: six poses recorded, one report, kept with its video.
-        onVideoCheck?.let { open ->
-            ScanModeCard("🎬", "Coached video check", "Six poses on video, one full report. Saved to your records.") { open(weight.toCm()) }
-        }
-
-        // The 360° scan: one slow turn instead of photos, girths read all the way round.
-        onTurnScan?.let { open ->
-            androidx.compose.foundation.layout.Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                    .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(androidx.compose.ui.graphics.Color(0xFF0E1628), androidx.compose.ui.graphics.Color(0xFF143A6B)),
-                        ),
-                    )
-                    .clickable { open(weight.toCm()) }
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                androidx.compose.material3.Text("↻", fontSize = 28.sp, color = androidx.compose.ui.graphics.Color.White)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text("New: 360° scan", fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
-                    Text(
-                        "Turn once instead of photos. Measured all the way round.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.ui.graphics.Color(0xFF93A3C4),
-                    )
-                }
-                androidx.compose.material3.Text("›", fontSize = 24.sp, color = androidx.compose.ui.graphics.Color.White)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        // The coach setting the phone up and stepping back: shown, not told.
+        Box(Modifier.fillMaxWidth().height(340.dp)) {
+            com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_scan_setup, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_quarter)
+            Box(
+                Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to androidx.compose.ui.graphics.Color(0x8C07101F), 0.3f to androidx.compose.ui.graphics.Color.Transparent,
+                        0.65f to androidx.compose.ui.graphics.Color(0x99081C45), 1f to MaterialTheme.colorScheme.background,
+                    ),
+                ),
+            )
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text("BODY SCAN", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                Text("Phone at chest height, then step back, head to feet.", color = soft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             }
         }
+
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.padding(top = 8.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(card)
+                    .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(16.dp),
+            ) {
+                Text("YOUR WEIGHT TODAY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RoundStep("−") { nudge(-0.5) }
+                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                            androidx.compose.foundation.text.BasicTextField(
+                                value = weight,
+                                onValueChange = { t -> weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
+                                singleLine = true,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    fontSize = 44.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                ),
+                                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
+                                decorationBox = { inner ->
+                                    Box(contentAlignment = Alignment.Center) {
+                                        if (weight.isEmpty()) androidx.compose.material3.Text("--.-", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
+                                        inner()
+                                    }
+                                },
+                                modifier = Modifier.width(150.dp),
+                            )
+                            androidx.compose.material3.Text(" kg", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
+                        }
+                        RoundStep("+") { nudge(0.5) }
+                    }
+                }
+            }
+
+            Text(
+                "Start scan",
+                color = androidx.compose.ui.graphics.Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .background(com.squeeze.app.ui.theme.Golden.Action)
+                    .border(1.5.dp, gold.copy(alpha = 0.85f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .clickable { onConfirm(weight.toCm()) }
+                    .padding(vertical = 16.dp),
+            )
+            Text(
+                "Scan without weight",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable { onConfirm(null) }.padding(vertical = 6.dp),
+            )
+
+            if (onVideoCheck != null || onTurnScan != null) {
+                Text("MORE WAYS TO SCAN", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 8.dp, start = 4.dp))
+            }
+            onVideoCheck?.let { open ->
+                ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Coached video check", "Six poses on video, one full report. Saved to your records.", card, line) { open(weight.toCm()) }
+            }
+            onTurnScan?.let { open ->
+                ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "360° scan", "Turn once instead of photos. Measured all the way round.", card, line) { open(weight.toCm()) }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun RoundStep(symbol: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Text(symbol, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface) }
+}
+
+@Composable
+private fun ScanWay(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    sub: String,
+    card: androidx.compose.ui.graphics.Color,
+    line: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(card)
+            .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        androidx.compose.material3.Text("›", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
