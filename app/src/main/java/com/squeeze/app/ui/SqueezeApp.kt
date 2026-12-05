@@ -214,6 +214,10 @@ fun SqueezeApp(
             "morning" -> ROUTE_MORNING
             "alarm" -> ROUTE_ALARM
             "pro" -> ROUTE_PRO
+            "scan" -> ROUTE_SCAN
+            "train" -> Destination.TRAINING.route
+            "fuel" -> Destination.NUTRITION.route
+            "insights" -> Destination.INSIGHTS.route
             else -> null
         } ?: return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { backStackEntry }.first { it != null }
