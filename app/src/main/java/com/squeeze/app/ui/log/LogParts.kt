@@ -1,0 +1,299 @@
+package com.squeeze.app.ui.log
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.squeeze.app.data.db.LoggedSetEntity
+import com.squeeze.app.ui.components.LineIcons
+import com.squeeze.app.ui.i18n.Text
+import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.theme.LocalIsDarkTheme
+import com.squeeze.core.workout.Coaching
+import com.squeeze.core.workout.LoggedSet
+import kotlinx.coroutines.delay
+
+private val Gold = Color(0xFFF5C55E)
+private val Soft = Color(0xFFC9D6F0)
+
+/** The session's header: the coach on video, the title, a live clock and calories, sets done. */
+@Composable
+internal fun SessionHero(title: String, seconds: Int, kcal: Int, setsDone: Int, setsPlanned: Int) {
+    Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(26.dp))) {
+        com.squeeze.app.ui.components.CoachClip(
+            com.squeeze.app.R.raw.coach_pose_front_flexed,
+            Modifier.fillMaxSize(),
+            poster = com.squeeze.app.R.drawable.coach2_front,
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x6607101F), 0.35f to Color.Transparent, 0.65f to Color(0x99081C45), 1f to Color(0xF207101F))))
+        Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("TODAY'S SESSION", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GlassPill(LineIcons.Clock, "⁦%d:%02d⁩".format(seconds / 60, seconds % 60))
+                    GlassPill(LineIcons.Flame, "⁦$kcal⁩ " + com.squeeze.app.i18n.tr("kcal"))
+                }
+            }
+            if (setsPlanned > 0) Ring(setsDone.toFloat() / setsPlanned, 66.dp, 7.dp) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Text("$setsDone/$setsPlanned", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("sets", color = Soft, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
+        androidx.compose.material3.Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 5.dp))
+    }
+}
+
+@Composable
+private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = stroke.toPx()
+            drawArc(Color.White.copy(alpha = 0.16f), -90f, 360f, false, style = Stroke(w))
+            drawArc(Gold, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        content()
+    }
+}
+
+/** The rest between sets: a gold ring counting down, with Skip. */
+@Composable
+internal fun RestRing(total: Int, left: Int, onSkip: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Gold.copy(alpha = 0.1f)).border(1.dp, Gold.copy(alpha = 0.3f), RoundedCornerShape(18.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Ring(left.toFloat() / total.coerceAtLeast(1), 44.dp, 5.dp) {
+            androidx.compose.material3.Text("${left}s", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Rest", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Your next set is ready when the ring closes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("Skip", fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onSkip).padding(horizontal = 12.dp, vertical = 6.dp))
+    }
+}
+
+/**
+ * One exercise as a card: closed it shows its number, name and plan; open it shows the coach's
+ * call for the next set, big steppers for weight and reps, reps in the tank, and Log set.
+ */
+@Composable
+internal fun ExerciseAccordion(
+    index: Int,
+    exercise: ExerciseEntry,
+    todays: List<LoggedSetEntity>,
+    open: Boolean,
+    lighter: Boolean,
+    onToggle: () -> Unit,
+    onLog: (Double, Int, Int?) -> Unit,
+    onDelete: (LoggedSetEntity) -> Unit,
+) {
+    val dark = LocalIsDarkTheme.current
+    val card = if (dark) Brand.DarkCard else Brand.Card
+    val line = if (dark) Brand.DarkLine else Brand.Line
+    val p = if (lighter) exercise.prescription.copy(sets = (exercise.prescription.sets - 1).coerceAtLeast(1)) else exercise.prescription
+    val done = todays.map { LoggedSet(it.weightKg, it.reps, it.rir) }
+    val advice = Coaching.nextSet(done, p, exercise.compound, exercise.lowerBody)
+    val finished = todays.size >= p.sets
+    val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps } ?: Double.MAX_VALUE
+    val newBest = exercise.lastSets.isNotEmpty() && todays.any { it.weightKg * 100 + it.reps > best }
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(card)
+            .border(if (open) 1.5.dp else 1.dp, if (open) Gold.copy(alpha = 0.6f) else line, shape),
+    ) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(28.dp).clip(CircleShape).background(
+                    when {
+                        finished -> Brand.Success
+                        open -> Gold
+                        else -> line
+                    },
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    if (finished) "✓" else "${index + 1}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (finished || open) Color(0xFF07101F) else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(
+                    if (todays.isNotEmpty()) {
+                        com.squeeze.app.i18n.tr("{0} of {1} sets").replace("{0}", "⁦${todays.size}⁩").replace("{1}", "⁦${p.sets}⁩")
+                    } else {
+                        "⁦${p.sets} × ${p.reps.first}–${p.reps.last}⁩" + (exercise.lastSets.takeIf { it.isNotEmpty() }?.let { " · " + com.squeeze.app.i18n.tr("last") + " ⁦" + it.joinToString(", ") { s -> s.reps.toString() } + "⁩" } ?: "")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            if (newBest) {
+                Text(
+                    "★ New best",
+                    color = Gold,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Gold.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+        if (!open) return@Column
+
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // The coach's call for this set.
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x241768FF)).padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(LineIcons.Bolt, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                Text(
+                    if (todays.isEmpty()) exercise.suggestion.reason else advice.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            val startKg = advice.weightKg ?: exercise.suggestion.weightKg ?: exercise.lastSets.maxOfOrNull { it.weightKg } ?: 0.0
+            var kg by remember(exercise.name, todays.size) { mutableDoubleStateOf(startKg) }
+            var reps by remember(exercise.name, todays.size) { mutableIntStateOf(advice.reps.coerceAtLeast(1)) }
+            var rir by remember(exercise.name, todays.size) { mutableIntStateOf(p.rir.coerceIn(0, 3)) }
+            val step = Coaching.increment(exercise.compound, exercise.lowerBody)
+            androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { kg = (kg - step).coerceAtLeast(0.0) }, { kg += step })
+                    Stepper(com.squeeze.app.i18n.tr("REPS"), reps.toString(), Modifier.weight(1f), { reps = (reps - 1).coerceAtLeast(1) }, { reps += 1 })
+                }
+            }
+            Text("REPS LEFT IN THE TANK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..3).forEach { r ->
+                    val on = rir == r
+                    androidx.compose.material3.Text(
+                        if (r == 3) "3+" else "$r",
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                            .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
+                            .clickable { rir = r }.padding(vertical = 9.dp),
+                    )
+                }
+            }
+            com.squeeze.app.ui.components.PrimaryButton(
+                text = if (finished) com.squeeze.app.i18n.tr("Log an extra set") else com.squeeze.app.i18n.tr("Log set {0}").replace("{0}", "⁦${todays.size + 1}/${p.sets}⁩"),
+                onClick = { onLog(kg, reps, rir) },
+            )
+            todays.forEachIndexed { i, s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Text(
+                        "${i + 1}.  " + (if (s.weightKg > 0) "⁦${if (s.weightKg % 1.0 == 0.0) s.weightKg.toInt() else s.weightKg} kg × ${s.reps}⁩" else "⁦${s.reps}⁩ " + com.squeeze.app.i18n.tr("reps")),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("Undo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onDelete(s) }.padding(6.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    val line = if (dark) Brand.DarkLine else Brand.Line
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.material3.Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StepButton("−", onMinus)
+            androidx.compose.material3.Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            StepButton("+", onPlus)
+        }
+    }
+}
+
+@Composable
+private fun StepButton(symbol: String, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Text(symbol, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/** Counts seconds from when the screen opened, for the session clock. */
+@Composable
+internal fun rememberSessionSeconds(): Int {
+    var secs by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000)
+            secs++
+        }
+    }
+    return secs
+}
+
+/** Counts a rest down from [start] each time [key] changes. */
+@Composable
+internal fun rememberRest(key: Any, start: Int): Pair<Int, () -> Unit> {
+    var left by remember(key) { mutableIntStateOf(start) }
+    LaunchedEffect(key) {
+        while (left > 0) {
+            delay(1000)
+            left--
+        }
+    }
+    return left to { left = 0 }
+}
