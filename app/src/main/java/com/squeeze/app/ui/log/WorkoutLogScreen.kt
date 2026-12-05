@@ -60,10 +60,10 @@ fun WorkoutLogScreen(
         state.message?.let { message ->
             // The workout, summarised against last time, before leaving the screen.
             state.summary?.let { com.squeeze.app.ui.progress.WorkoutSummaryCard(it) }
-            Card(Modifier.fillMaxWidth()) {
+            com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(message, style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+                    com.squeeze.app.ui.components.PrimaryButton("Done", onDone)
                     onProgress?.let { TextButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("See all my progress"); com.squeeze.app.ui.components.Chevron() } }
                 }
             }
@@ -105,13 +105,11 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
 
     var minutes by remember(state.minutes) { mutableStateOf(state.minutes.toString()) }
     NumberField("Session length (min)", minutes) { v -> minutes = v; v.latinDigits().toIntOrNull()?.let(viewModel::setMinutes) }
-    Button(
-        onClick = viewModel::finishStrength,
+    com.squeeze.app.ui.components.PrimaryButton(
+        com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦${state.estimatedKcal}⁩"),
+        viewModel::finishStrength,
         enabled = state.todaysSets.isNotEmpty(),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Text("Finish workout · ~${state.estimatedKcal} kcal")
-    }
+    )
 }
 
 @Composable
@@ -121,7 +119,7 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ExerciseLibrary.ALL.filter { lib -> state.exercises.none { it.name == lib.name } }.forEach { ex ->
-            OutlinedButton(onClick = { viewModel.addExercise(ex.name) }) { Text(ex.name) }
+            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(ex.name) }, label = { Text(ex.name) })
         }
     }
     var custom by remember { mutableStateOf("") }
@@ -135,14 +133,12 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         )
         Button(onClick = { if (custom.isNotBlank()) viewModel.addExercise(custom.trim()); custom = "" }) { Text("Add") }
     }
-    OutlinedButton(onClick = onScanMachine, modifier = Modifier.fillMaxWidth()) {
-        Text("Not sure what a machine is? Scan it")
-    }
+    com.squeeze.app.ui.components.SecondaryButton("Not sure what a machine is? Scan it", onScanMachine)
 }
 
 @Composable
 private fun ExerciseCard(exercise: ExerciseEntry, state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
-    Card(Modifier.fillMaxWidth()) {
+    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 exercise.name + if (exercise.weakPoint) "  ★ priority" else "",
@@ -195,7 +191,7 @@ private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
         "About ${state.estimatedKcal} kcal above rest at ${fmt(state.weightKg)} kg.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    Button(onClick = viewModel::saveSport, modifier = Modifier.fillMaxWidth()) { Text("Save session") }
+    com.squeeze.app.ui.components.PrimaryButton("Save session", viewModel::saveSport)
 }
 
 @Composable
