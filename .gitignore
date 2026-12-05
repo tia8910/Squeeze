@@ -24,3 +24,4 @@ walletlens-app
 # The on-device CLIP image encoder is fetched and quantised by tools/vlm/prepare_clip.py.
 app/src/main/assets/*.onnx
 __pycache__/
+design/voice/music/*.wav
