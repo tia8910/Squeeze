@@ -58,16 +58,25 @@ class NutritionViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
+            // Everything is read before the state is copied, so a tap made while this loads
+            // is not overwritten by a copy taken before it.
+            val context = coach.nutritionPlan()
+            val favourites = coach.favouriteFoods()
+            val custom = coach.customFoods().map { it.name }
+            val time = coach.trainingTime()
+            val water = coach.waterToday()
+            val bought = coach.boughtThisWeek()
+            val eaten = coach.mealsEatenToday()
             _state.value = _state.value.copy(
                 loading = false,
-                context = coach.nutritionPlan(),
-                favourites = coach.favouriteFoods(),
+                context = context,
+                favourites = favourites,
                 favouritesDirty = false,
-                customFoods = coach.customFoods().map { it.name },
-                trainingTime = coach.trainingTime(),
-                water = coach.waterToday(),
-                bought = coach.boughtThisWeek(),
-                eaten = coach.mealsEatenToday(),
+                customFoods = custom,
+                trainingTime = time,
+                water = water,
+                bought = bought,
+                eaten = eaten,
             )
         }
     }

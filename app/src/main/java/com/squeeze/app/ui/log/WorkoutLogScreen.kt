@@ -118,8 +118,14 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ExerciseLibrary.ALL.filter { lib -> state.exercises.none { it.name == lib.name } }.forEach { ex ->
-            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(ex.name) }, label = { Text(ex.name) })
+        // Suggestions fit the session: bodyweight moves on a calisthenics day, gym lifts otherwise.
+        val names = if (state.title.startsWith("Calisthenics")) {
+            com.squeeze.core.workout.Calisthenics.tracks.values.flatten().map { it.name }.distinct()
+        } else {
+            ExerciseLibrary.ALL.map { it.name }
+        }
+        names.filter { n -> state.exercises.none { it.name == n } }.forEach { name ->
+            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(name) }, label = { Text(name) })
         }
     }
     var custom by remember { mutableStateOf("") }

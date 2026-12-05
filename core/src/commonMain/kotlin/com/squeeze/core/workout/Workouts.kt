@@ -150,6 +150,27 @@ object Coaching {
             )
         }
         val top = working.maxOf { it.weightKg }
+        // Bodyweight moves (logged at 0 kg) progress by reps, then by the next step on the
+        // ladder, never by suggesting a first plate.
+        if (top <= 0.0) {
+            val reps = working.map { it.reps }
+            val allTop = reps.size >= prescription.sets.coerceAtMost(reps.size) && reps.all { it >= prescription.reps.last }
+            return if (allTop) {
+                Suggestion(
+                    null,
+                    prescription.reps,
+                    "Every set hit ${prescription.reps.last}. Do it once more, then move to the next step, " +
+                        "or add a slow three-second lowering.",
+                )
+            } else {
+                val best = reps.max()
+                Suggestion(
+                    null,
+                    (best + 1).coerceAtMost(prescription.reps.last)..prescription.reps.last,
+                    "Bodyweight: beat last time (${reps.joinToString(", ")}), one more rep on any set counts.",
+                )
+            }
+        }
         val atTop = working.filter { it.weightKg == top }
         val allAtTop = atTop.size >= prescription.sets.coerceAtMost(working.size) &&
             atTop.all { it.reps >= prescription.reps.last }
