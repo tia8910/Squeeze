@@ -172,7 +172,7 @@ fun CelebrationScreen(
         }
         BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Text("🔔", fontSize = 20.sp, modifier = Modifier.padding(end = 12.dp))
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bell, Modifier.padding(end = 12.dp), size = 36.dp)
                 Text("Remind me next week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Switch(
                     checked = remind,

@@ -145,7 +145,15 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     .clickable { change(s.copy(voice = v)) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.Text(when (v) { AlarmVoice.HYPE -> "🔥"; AlarmVoice.CALM -> "🌅"; AlarmVoice.TOUGH -> "💪" }, fontSize = 26.sp)
+                com.squeeze.app.ui.components.PremiumIcon(
+                    when (v) {
+                        AlarmVoice.HYPE -> com.squeeze.app.ui.components.LineIcons.Flame
+                        AlarmVoice.CALM -> com.squeeze.app.ui.components.LineIcons.Sun
+                        AlarmVoice.TOUGH -> com.squeeze.app.ui.components.LineIcons.Bolt
+                    },
+                    size = 42.dp,
+                    gold = on,
+                )
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(v.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                     Text("“" + com.squeeze.app.i18n.tr(ALARM_LINES.getValue(v).first()) + "”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)

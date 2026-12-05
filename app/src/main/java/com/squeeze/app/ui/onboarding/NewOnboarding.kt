@@ -220,8 +220,14 @@ private fun Welcome(onBegin: () -> Unit) {
                 modifier = Modifier.padding(top = 10.dp),
             )
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("🎙️ Coach voice", "🔒 Private", "⏱ One minute").forEach {
-                    Text(it, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 6.dp))
+                listOf(com.squeeze.app.ui.components.LineIcons.Mic to "Coach voice", com.squeeze.app.ui.components.LineIcons.Lock to "Private", com.squeeze.app.ui.components.LineIcons.Clock to "One minute").forEach { (icon, label) ->
+                    Row(
+                        Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.Icon(icon, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
+                        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 5.dp))
+                    }
                 }
             }
             Cta("Let's begin", enabled = true, onClick = onBegin)

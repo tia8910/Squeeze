@@ -234,17 +234,17 @@ internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: In
                         else -> fuelMuted()
                     },
                 )
-                androidx.compose.material3.Text(if (training) "🏋️" else "😴", fontSize = 15.sp, modifier = Modifier.padding(top = 3.dp))
+                androidx.compose.material3.Icon(if (training) com.squeeze.app.ui.components.LineIcons.Train else com.squeeze.app.ui.components.LineIcons.Bed, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 3.dp).size(16.dp))
             }
         }
     }
 }
 
-private fun mealLook(name: String): Pair<String, List<Color>> = when (name) {
-    "Breakfast" -> "🥣" to listOf(Color(0xFFFDBA74), Color(0xFFC2410C))
-    "Lunch" -> "🍗" to listOf(Color(0xFF4ADE80), Color(0xFF15803D))
-    "Around training" -> "⚡" to listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8))
-    else -> "🍽️" to listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
+private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, List<Color>> = when (name) {
+    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFFFDBA74), Color(0xFFC2410C))
+    "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel to listOf(Color(0xFF4ADE80), Color(0xFF15803D))
+    "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt to listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8))
+    else -> com.squeeze.app.ui.components.LineIcons.Moon to listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
 }
 
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
@@ -270,7 +270,7 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
             Box(
                 Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(colours)),
                 contentAlignment = Alignment.Center,
-            ) { androidx.compose.material3.Text(icon, fontSize = 19.sp) }
+            ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp)) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(meal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 if (training) {
@@ -413,7 +413,7 @@ internal fun FoodPicker(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text("✨", fontSize = 18.sp)
+        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Check, contentDescription = null, tint = Brand.Success, modifier = Modifier.size(20.dp))
         Text(
             "${picked.size} foods picked · meals tuned to them",
             style = MaterialTheme.typography.labelLarge,
@@ -444,7 +444,7 @@ internal fun PlanTile(value: String, label: String, modifier: Modifier, accent: 
 /** The reasons behind the plan, one line each with an icon. */
 @Composable
 internal fun ReasonList(lines: List<String>) {
-    val icons = listOf("⚖️", "🔥", "🏋️", "🥩", "🎯", "📈", "🥗", "💧")
+    val icons = with(com.squeeze.app.ui.components.LineIcons) { listOf(Scale, Flame, Train, Fuel, Target, Steps, Plate, Drop) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -456,7 +456,7 @@ internal fun ReasonList(lines: List<String>) {
         lines.forEachIndexed { i, line ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fuelLine()))
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
-                androidx.compose.material3.Text(icons[i % icons.size], fontSize = 18.sp)
+                androidx.compose.material3.Icon(icons[i % icons.size], contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
             }
         }

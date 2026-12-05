@@ -239,16 +239,16 @@ fun TrainingScreen(
         if (state.volume.isNotEmpty()) VolumeBars(state.volume)
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("🏋️", "Scan a machine", "Learn any machine", listOf(Color(0xFFB4511F), Color(0xFF3A1708)), onScanMachine, Modifier.weight(1f))
-            ToolTile("📓", "Log a workout", "Any sport", listOf(Color(0xFF1E3A8A), Color(0xFF0B1530)), onLog, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Camera, "Scan a machine", "Learn any machine", listOf(Color(0xFFB4511F), Color(0xFF3A1708)), onScanMachine, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Notebook, "Log a workout", "Any sport", listOf(Color(0xFF1E3A8A), Color(0xFF0B1530)), onLog, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("🎙️", "Form coach", "Counts every rep", listOf(Color(0xFF6D28D9), Color(0xFF1E0B3A)), onFormCoach, Modifier.weight(1f))
-            ToolTile("📈", "Your progress", "Every lift", listOf(Color(0xFF0E7A4A), Color(0xFF062B1C)), onProgress, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", "Counts every rep", listOf(Color(0xFF6D28D9), Color(0xFF1E0B3A)), onFormCoach, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Steps, "Your progress", "Every lift", listOf(Color(0xFF0E7A4A), Color(0xFF062B1C)), onProgress, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ToolTile("🧍", "Physique check", "Live read, four poses", listOf(Color(0xFF0891B2), Color(0xFF082F3A)), onPhysiqueCheck, Modifier.weight(1f))
-            ToolTile("☀️", "Morning activation", "Five minutes", listOf(Color(0xFFD97706), Color(0xFF3A2208)), onMorningRoutine, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "Live read, four poses", listOf(Color(0xFF0891B2), Color(0xFF082F3A)), onPhysiqueCheck, Modifier.weight(1f))
+            ToolTile(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation", "Five minutes", listOf(Color(0xFFD97706), Color(0xFF3A2208)), onMorningRoutine, Modifier.weight(1f))
         }
 
         Expandable("Your week, explained") {
