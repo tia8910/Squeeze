@@ -64,7 +64,7 @@ fun WorkoutLogScreen(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(message, style = MaterialTheme.typography.bodyMedium)
                     Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
-                    onProgress?.let { TextButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("See all my progress ›") } }
+                    onProgress?.let { TextButton(onClick = it, modifier = Modifier.fillMaxWidth()) { Text("See all my progress"); com.squeeze.app.ui.components.Chevron() } }
                 }
             }
         }

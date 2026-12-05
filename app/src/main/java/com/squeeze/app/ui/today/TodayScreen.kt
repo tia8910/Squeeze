@@ -179,7 +179,7 @@ fun TodayScreen(
                 Text("Physique check", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                 Text("Four poses, hands free. See what changed.", style = MaterialTheme.typography.bodySmall, color = muted)
             }
-            Text("›", style = MaterialTheme.typography.headlineSmall, color = muted)
+            com.squeeze.app.ui.components.Chevron(muted)
         }
 
         summary?.tips?.firstOrNull()?.let { tip ->

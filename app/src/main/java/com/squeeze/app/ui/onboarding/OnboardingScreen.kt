@@ -337,7 +337,7 @@ private fun PrivacyCard(modifier: Modifier = Modifier) {
             }
         }
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrivacyPoint(Icons.Rounded.PhoneAndroid, "Photos are analysed on this phone", "Your photos never leave this phone.")
+            PrivacyPoint(Icons.Rounded.PhoneAndroid, "Photos are analysed on this phone", "Your photos stay on this phone.")
             PrivacyPoint(Icons.Rounded.Lock, "Encrypted on your phone", "Encrypted, and locked with your fingerprint.")
             PrivacyPoint(Icons.Rounded.CloudDone, "Google Drive backup, if you want it", "Your numbers, in your own Drive. Photos stay here.", logo = com.squeeze.app.R.drawable.ic_google_drive)
             PrivacyPoint(Icons.Rounded.Block, "No ads, no tracking, no selling", "No ads. No tracking. Ever.")

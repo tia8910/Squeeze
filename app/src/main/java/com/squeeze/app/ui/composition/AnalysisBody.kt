@@ -69,7 +69,7 @@ fun AnalysisBody(panel: CompositionPanel, modifier: Modifier = Modifier) {
                 )
                 panel.missing.forEach { gap ->
                     Text(
-                        text = "${gap.input} → ${gap.unlocks}",
+                        text = "${gap.input} ${if (com.squeeze.app.i18n.Translator.arabic) "←" else "→"} ${gap.unlocks}",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                         modifier = Modifier.padding(top = 8.dp),

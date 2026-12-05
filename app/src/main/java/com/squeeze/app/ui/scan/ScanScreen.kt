@@ -267,7 +267,7 @@ private fun ScanModeCard(icon: String, title: String, sub: String, onClick: () -
             Text(title, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
             Text(sub, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF93A3C4))
         }
-        androidx.compose.material3.Text("›", fontSize = 24.sp, color = androidx.compose.ui.graphics.Color.White)
+        com.squeeze.app.ui.components.Chevron(androidx.compose.ui.graphics.Color.White, 26.dp)
     }
 }
 
@@ -955,7 +955,7 @@ private fun CaptureStep(
                     }
                 }
                 Text(
-                    "Analysed on this phone. Never uploaded.",
+                    "Analysed and kept on this phone.",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -1177,7 +1177,7 @@ private fun CameraPermissionRequired(onRequest: () -> Unit) {
     ) {
         Text("Camera access", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Use the camera or pick two photos. They never leave this phone.",
+            text = "Use the camera or pick two photos. They stay on this phone.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )

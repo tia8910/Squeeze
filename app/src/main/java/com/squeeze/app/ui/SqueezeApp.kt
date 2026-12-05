@@ -259,6 +259,14 @@ fun SqueezeApp(
         }
     }
 
+    // Kept for screens outside the app's tree, like the alarm's wake screen.
+    val coachContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(state.profile?.sex) {
+        state.profile?.sex?.let { sex ->
+            coachContext.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE).edit()
+                .putBoolean("female_coach", sex == com.squeeze.core.model.Sex.FEMALE).apply()
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE)) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(

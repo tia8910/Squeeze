@@ -53,13 +53,15 @@ private val Gold = Color(0xFFF5C55E)
 fun AlarmScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var s by remember { mutableStateOf(CoachAlarm.load(context)) }
-    var saved by remember { mutableStateOf(false) }
+    @Suppress("UNUSED_VARIABLE") var saved by remember { mutableStateOf(false) }
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
+    // Every change saves and rebooks the alarm at once, like a phone's own clock app.
     fun change(next: AlarmSettings) {
         s = next
-        saved = false
+        CoachAlarm.save(context, next)
+        saved = true
     }
 
     // Preview of a voice: one tap plays its track, a second stops it.
@@ -180,19 +182,21 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             )
         }
 
+        val nextRing = CoachAlarm.next(s)
         Text(
-            if (saved) "✓ Saved" else "Save alarm",
-            color = Color.White,
+            if (nextRing == null) {
+                com.squeeze.app.i18n.tr("The alarm is off")
+            } else {
+                "✓ " + com.squeeze.app.i18n.tr("Saved. Next ring {0}").replace(
+                    "{0}",
+                    nextRing.format(java.time.format.DateTimeFormatter.ofPattern("EEEE HH:mm", com.squeeze.app.i18n.Translator.formatLocale())),
+                )
+            },
+            color = if (nextRing == null) MaterialTheme.colorScheme.onSurfaceVariant else Brand.Success,
+            style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(18.dp))
-                .background(if (saved) Brush.linearGradient(listOf(Brand.Success, Brand.Success)) else Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))))
-                .border(1.5.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
-                .clickable {
-                    CoachAlarm.save(context, s)
-                    saved = true
-                }
-                .padding(vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
     }
 }

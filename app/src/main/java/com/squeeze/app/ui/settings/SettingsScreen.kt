@@ -457,7 +457,7 @@ private fun NavRow(icon: ImageVector, title: String, detail: String, onClick: ()
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -511,7 +511,7 @@ private fun ProCard(pro: com.squeeze.app.billing.EntitlementState, onOpenPro: ()
                         color = Color(0xFF93A0BA),
                     )
                 }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                com.squeeze.app.ui.components.Chevron(Color.White)
             }
             val left = pro.trialDaysLeft
             if (paid && left != null) {

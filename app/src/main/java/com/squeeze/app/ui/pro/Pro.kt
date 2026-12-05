@@ -672,7 +672,7 @@ private val STORIES = listOf(
     ),
     Story(
         "Private by design", "Nothing leaves your phone",
-        "Analysed on your phone. Photos are encrypted and never uploaded.",
+        "Analysed on your phone. Photos are encrypted and stay on it.",
         com.squeeze.app.ui.form.CoachView.FRONT,
     ),
 )

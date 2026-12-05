@@ -96,7 +96,9 @@ class AlarmRingActivity : ComponentActivity() {
         val snoozed = intent.getBooleanExtra(CoachAlarm.EXTRA_SNOOZED, false)
         start(settings)
         setContent {
+            val female = getSharedPreferences("squeeze_ui", MODE_PRIVATE).getBoolean("female_coach", false)
             com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
+              androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides female) {
                 RingScreen(
                     voice = settings.voice,
                     canSnooze = settings.snooze && !snoozed,
@@ -104,6 +106,7 @@ class AlarmRingActivity : ComponentActivity() {
                     onSnooze = { snooze() },
                     onTimeout = { stopAndClose() },
                 )
+              }
             }
         }
     }

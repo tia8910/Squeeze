@@ -428,7 +428,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) { Text("Start", color = Color(0xFF0B1B3F), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
             Text(
-                "Photos are encrypted and never leave this phone.",
+                "Photos are encrypted and stay on this phone.",
                 color = Color(0xFF93A3C4),
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center,
