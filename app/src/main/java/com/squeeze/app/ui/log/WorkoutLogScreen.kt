@@ -3,6 +3,9 @@ package com.squeeze.app.ui.log
 import com.squeeze.core.text.latinDigits
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,12 +47,19 @@ fun WorkoutLogScreen(
     viewModel: WorkoutLogViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val seconds = rememberSessionSeconds()
+    // Minutes from the session clock once it has run a while; the plan's minutes when the
+    // workout is logged afterwards.
+    val minutes = if (seconds >= 300) seconds / 60 else state.minutes
+    val showFinish = state.strength && state.message == null
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            .padding(bottom = if (showFinish) 96.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,7 +79,7 @@ fun WorkoutLogScreen(
             }
         }
 
-        if (state.strength) StrengthLog(state, viewModel, onScanMachine) else SportLog(state, viewModel)
+        if (state.strength) StrengthLog(state, viewModel, onScanMachine, seconds) else SportLog(state, viewModel)
 
         if (state.recent.isNotEmpty()) {
             Text("Last two weeks", style = MaterialTheme.typography.titleSmall)
@@ -86,13 +96,71 @@ fun WorkoutLogScreen(
             }
         }
     }
+    if (showFinish) {
+        val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, minutes, state.weightKg)
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)))
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 14.dp),
+        ) {
+            val ready = state.todaysSets.isNotEmpty()
+            Text(
+                com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩"),
+                color = if (ready) androidx.compose.ui.graphics.Color(0xFF1A1408) else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                    .background(
+                        if (ready) {
+                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF5C55E), androidx.compose.ui.graphics.Color(0xFFE0A93A)))
+                        } else {
+                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
+                        },
+                    )
+                    .clickable(enabled = ready) {
+                        viewModel.setMinutes(minutes)
+                        viewModel.finishStrength()
+                    }
+                    .padding(vertical = 16.dp),
+            )
+        }
+    }
+    }
 }
 
 @Composable
-private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit) {
-    Text(state.title, style = MaterialTheme.typography.titleLarge)
+private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit, seconds: Int) {
+    val lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(androidx.compose.ui.platform.LocalContext.current)
+    fun planned(e: ExerciseEntry) = if (lighter) (e.prescription.sets - 1).coerceAtLeast(1) else e.prescription.sets
+    val setsPlanned = state.exercises.sumOf { planned(it) }
+    val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, (seconds / 60).coerceAtLeast(1), state.weightKg)
+    SessionHero(state.title, seconds, if (seconds >= 60) kcal else 0, state.todaysSets.size, setsPlanned)
+    if (lighter) Text("Recovery day: one set lighter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
-    state.exercises.forEach { exercise -> ExerciseCard(exercise, state, viewModel) }
+    // The rest ring after each set, timed by the exercise just logged.
+    val lastLogged = state.todaysSets.lastOrNull()
+    val restFor = state.exercises.firstOrNull { it.name == lastLogged?.exerciseName }?.prescription?.restSeconds ?: 90
+    val (restLeft, skipRest) = rememberRest(state.todaysSets.size, if (lastLogged == null) 0 else restFor)
+    if (lastLogged != null && restLeft > 0) RestRing(restFor, restLeft, skipRest)
+
+    // One exercise open at a time: the first with sets still to do, unless the user opened another.
+    val firstOpen = state.exercises.indexOfFirst { e -> state.todaysSets.count { it.exerciseName == e.name } < planned(e) }
+    var chosen by remember { mutableStateOf<Int?>(null) }
+    // After each logged set the card that still has work opens again.
+    androidx.compose.runtime.LaunchedEffect(state.todaysSets.size) { chosen = null }
+    val open = chosen ?: firstOpen
+    state.exercises.forEachIndexed { i, exercise ->
+        ExerciseAccordion(
+            index = i,
+            exercise = exercise,
+            todays = state.todaysSets.filter { it.exerciseName == exercise.name },
+            open = open == i,
+            lighter = lighter,
+            onToggle = { chosen = if (open == i) -1 else i },
+            onLog = { kg, reps, rir -> viewModel.logSet(exercise, kg, reps, rir) },
+            onDelete = viewModel::deleteSet,
+        )
+    }
 
     // Folded away once the session has exercises: the list is long, and mid-workout the
     // sets are what matter.
@@ -103,13 +171,6 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     }
     if (showAdd) AddExercise(state, viewModel, onScanMachine)
 
-    var minutes by remember(state.minutes) { mutableStateOf(state.minutes.toString()) }
-    NumberField("Session length (min)", minutes) { v -> minutes = v; v.latinDigits().toIntOrNull()?.let(viewModel::setMinutes) }
-    com.squeeze.app.ui.components.PrimaryButton(
-        com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦${state.estimatedKcal}⁩"),
-        viewModel::finishStrength,
-        enabled = state.todaysSets.isNotEmpty(),
-    )
 }
 
 @Composable
@@ -118,8 +179,14 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ExerciseLibrary.ALL.filter { lib -> state.exercises.none { it.name == lib.name } }.forEach { ex ->
-            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(ex.name) }, label = { Text(ex.name) })
+        // Suggestions fit the session: bodyweight moves on a calisthenics day, gym lifts otherwise.
+        val names = if (state.title.startsWith("Calisthenics")) {
+            com.squeeze.core.workout.Calisthenics.tracks.values.flatten().map { it.name }.distinct()
+        } else {
+            ExerciseLibrary.ALL.map { it.name }
+        }
+        names.filter { n -> state.exercises.none { it.name == n } }.forEach { name ->
+            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(name) }, label = { Text(name) })
         }
     }
     var custom by remember { mutableStateOf("") }

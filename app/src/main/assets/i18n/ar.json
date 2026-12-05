@@ -3605,5 +3605,17 @@
  "Your week, in numbers": "أسبوعك بالأرقام",
  "body fat this week": "دهون الأسبوع ده",
  "{0} check-ins so far": "{0} متابعات لحد دلوقتي",
- "{0}% to go": "فاضل {0}%"
+ "{0}% to go": "فاضل {0}%",
+ "Bodyweight: beat last time ({0}), one more rep on any set counts.": "بوزن جسمك: اكسر آخر مرة ({0})، عدّة زيادة في أي مجموعة تفرق.",
+ "Every set hit {0}. Do it once more, then move to the next step, or add a slow three-second lowering.": "كل المجموعات وصلت {0}. اعملها مرة كمان، وبعدها اطلع للخطوة الجاية، أو نزّل ببطء في تلات ثواني.",
+ "REPS LEFT IN THE TANK": "فاضل كام عدّة في الخزان",
+ "Your next set is ready when the ring closes": "المجموعة الجاية جاهزة لما الدايرة تقفل",
+ "{0} of {1} sets": "{0} من {1} مجموعات",
+ "⁦{0} kg × {1}⁩": "⁦{0} كجم × {1}⁩",
+ "★ New best": "★ رقم جديد",
+ "KG": "كجم",
+ "REPS": "عدّات",
+ "reps": "عدّة",
+ "last": "آخر مرة",
+ "sets": "مجموعات"
 }

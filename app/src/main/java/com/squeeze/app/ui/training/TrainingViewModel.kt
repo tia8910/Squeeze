@@ -89,14 +89,16 @@ class TrainingViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val profile = profileDao.get()
+            val disciplines = coach.disciplines()
+            val time = coach.trainingTime()
             _state.value = _state.value.copy(
                 profileMissing = profile == null,
                 goal = profile?.let { Goal.valueOf(it.goal) } ?: Goal.HYPERTROPHY,
                 trainingAge = profile?.let { TrainingAge.valueOf(it.trainingAge) }
                     ?: TrainingAge.INTERMEDIATE,
                 daysPerWeek = profile?.trainingDaysPerWeek ?: _state.value.daysPerWeek,
-                disciplines = coach.disciplines(),
-                trainingTime = coach.trainingTime(),
+                disciplines = disciplines,
+                trainingTime = time,
             )
             refreshWeek()
         }

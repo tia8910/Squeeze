@@ -71,4 +71,15 @@ class ProgressTest {
         assertTrue(advice.finished)
         assertTrue("62.5" in advice.text)
     }
+
+    @Test
+    fun `bodyweight moves progress by reps, never by a plate`() {
+        val p = Prescription(4, 6..10, 2, 120)
+        val mid = Coaching.next(listOf(LoggedSet(0.0, 7), LoggedSet(0.0, 7), LoggedSet(0.0, 6)), p, compound = true, lowerBody = false)
+        assertEquals(null, mid.weightKg)
+        assertEquals(8..10, mid.reps)
+        val top = Coaching.next(List(4) { LoggedSet(0.0, 10) }, p, compound = true, lowerBody = false)
+        assertEquals(null, top.weightKg)
+        assertTrue("next step" in top.reason, top.reason)
+    }
 }

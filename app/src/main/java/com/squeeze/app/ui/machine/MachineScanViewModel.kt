@@ -160,10 +160,9 @@ class MachineScanViewModel @Inject constructor(
 
     private suspend fun refreshLog() {
         val name = _state.value.exercise?.name
-        _state.value = _state.value.copy(
-            todaysSets = coach.todaysSets().filter { it.exerciseName == name },
-            summary = coach.workoutSummary().takeIf { it.exercises.isNotEmpty() },
-        )
+        val sets = coach.todaysSets().filter { it.exerciseName == name }
+        val summary = coach.workoutSummary().takeIf { it.exercises.isNotEmpty() }
+        _state.value = _state.value.copy(todaysSets = sets, summary = summary)
     }
 
     /** Opens the log with this machine's exercise ready. */

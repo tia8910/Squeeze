@@ -165,10 +165,12 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     private suspend fun refresh() {
-        _state.value = _state.value.copy(
-            todaysSets = coach.todaysSets(),
-            recent = coach.recentSessions(14),
-        )
+        // Read first, then copy the state as it is now. Copying first captured the state from
+        // before these reads, so exercises added meanwhile (today's session loading in) were
+        // overwritten and the log opened empty.
+        val sets = coach.todaysSets()
+        val recent = coach.recentSessions(14)
+        _state.value = _state.value.copy(todaysSets = sets, recent = recent)
     }
 
     private companion object {
