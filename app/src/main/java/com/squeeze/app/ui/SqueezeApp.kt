@@ -257,6 +257,7 @@ fun SqueezeApp(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE)) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -757,6 +758,7 @@ fun SqueezeApp(
                 onDismiss = { orbitOpen = false },
             )
         }
+    }
     }
     }
 }

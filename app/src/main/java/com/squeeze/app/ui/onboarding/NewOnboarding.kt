@@ -103,6 +103,7 @@ fun NewOnboardingScreen(
     androidx.activity.compose.BackHandler(enabled = step > 0) { step-- }
 
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
+      androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (sex == Sex.FEMALE)) {
         Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF0E2C6B), Night), radius = 1400f))) {
             if (step == 0) {
                 Welcome(onBegin = { step = 1 })
@@ -146,6 +147,7 @@ fun NewOnboardingScreen(
                 }
             }
         }
+      }
     }
 }
 

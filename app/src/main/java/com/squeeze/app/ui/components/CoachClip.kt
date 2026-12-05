@@ -40,8 +40,30 @@ import com.squeeze.core.physique.VideoCheck
  * clip cannot play. Paused with the app and whenever it is scrolled out of sight, released with
  * the composable.
  */
+/** True when the user is a woman: the presenting coach is then the female coach. */
+val LocalFemaleCoach = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+/**
+ * The female coach where the coach presents rather than demonstrates a pose. The pose and
+ * turn demonstrations keep their own clips until female versions of them exist.
+ */
+private fun femaleClip(@RawRes clip: Int): Int? = when (clip) {
+    R.raw.coach_welcome, R.raw.coach_pose_front_flexed -> R.raw.coach_f_welcome
+    else -> null
+}
+
 @Composable
 fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null) {
+    val swapped = if (LocalFemaleCoach.current) femaleClip(clip) else null
+    if (swapped != null) {
+        CoachClipFor(swapped, modifier, R.drawable.coachf_front)
+    } else {
+        CoachClipFor(clip, modifier, poster)
+    }
+}
+
+@Composable
+private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes poster: Int?) {
     key(clip) {
         var visible by remember { mutableStateOf(true) }
         Box(
