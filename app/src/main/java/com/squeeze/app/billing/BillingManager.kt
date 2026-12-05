@@ -39,6 +39,11 @@ data class PlanOption(
     val periodMonths: Int,
     val trialDays: Int,
     val offerToken: String,
+    /** A discounted intro price for new subscribers, formatted by Play; null when none. */
+    val introPrice: String? = null,
+    val introMicros: Long = 0,
+    /** How many months the intro price lasts, across all its billing cycles. */
+    val introMonths: Int = 0,
 )
 
 /**
@@ -139,14 +144,20 @@ class BillingManager @Inject constructor(
         _plans.value = found.subscriptionOfferDetails.orEmpty()
             .groupBy { it.basePlanId }
             .mapNotNull { (basePlan, offers) ->
-                // Prefer an offer with a free phase (the trial) when Play offers one to
-                // this user; otherwise the plain base plan.
-                val chosen = offers.firstOrNull { o -> o.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L } }
-                    ?: offers.firstOrNull { it.offerId == null }
-                    ?: offers.first()
+                // Play only returns offers this user is eligible for. Prefer the one with the
+                // most for them: a free trial and an intro price, then either, then the base plan.
+                fun score(o: com.android.billingclient.api.ProductDetails.SubscriptionOfferDetails): Int {
+                    val ph = o.pricingPhases.pricingPhaseList
+                    val base = ph.last().priceAmountMicros
+                    val free = ph.any { it.priceAmountMicros == 0L }
+                    val intro = ph.dropLast(1).any { it.priceAmountMicros in 1 until base }
+                    return (if (free) 2 else 0) + (if (intro) 1 else 0)
+                }
+                val chosen = offers.maxByOrNull { score(it) * 10 + if (it.offerId == null) 0 else 1 } ?: offers.first()
                 val phases = chosen.pricingPhases.pricingPhaseList
                 val recurring = phases.last()
                 val trial = phases.firstOrNull { it.priceAmountMicros == 0L }
+                val intro = phases.dropLast(1).firstOrNull { it.priceAmountMicros in 1 until recurring.priceAmountMicros }
                 PlanOption(
                     basePlanId = basePlan,
                     price = recurring.formattedPrice,
@@ -154,6 +165,9 @@ class BillingManager @Inject constructor(
                     periodMonths = months(recurring.billingPeriod),
                     trialDays = trial?.let { days(it.billingPeriod) } ?: 0,
                     offerToken = chosen.offerToken,
+                    introPrice = intro?.formattedPrice,
+                    introMicros = intro?.priceAmountMicros ?: 0,
+                    introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
                 )
             }
             .sortedByDescending { it.periodMonths }
