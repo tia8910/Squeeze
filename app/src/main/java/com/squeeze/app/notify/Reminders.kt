@@ -103,13 +103,13 @@ object Reminders {
 
     /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
-        Triple("Time to train", "Today's plan is ready.", null),
+        Triple("Time to train", "Today's plan is ready.", "train"),
         Triple("Your coach is ready", "Prop your phone up. Your coach counts every rep.", "form"),
-        Triple("Keep the streak going", "One good session today beats a perfect one next week.", null),
-        Triple("Small wins count", "Twenty minutes still counts.", null),
+        Triple("Keep the streak going", "One good session today beats a perfect one next week.", "train"),
+        Triple("Small wins count", "Twenty minutes still counts.", "train"),
         Triple("Every rep counts", "Train with your coach today. Every rep, called.", "form"),
-        Triple("Nobody does it for you", "You show up, you do the work. Today's session is waiting.", null),
-        Triple("Your future self says thanks", "Today's session is the one that counts. Let's go.", null),
+        Triple("Nobody does it for you", "You show up, you do the work. Today's session is waiting.", "train"),
+        Triple("Your future self says thanks", "Today's session is the one that counts. Let's go.", "train"),
     )
 
     private val routine = listOf(
@@ -351,15 +351,15 @@ object Reminders {
             )
 
             ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
-                post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.")
+                post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
             }
 
             ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Lunch")) {
-                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Lunch is planned. Eat for your goal.")
+                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Lunch is planned. Eat for your goal.", "fuel")
             }
 
             ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Dinner")) {
-                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Dinner is ready in Fuel.")
+                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Dinner is ready in Fuel.", "fuel")
             }
 
             ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH)) {
@@ -445,7 +445,7 @@ object Reminders {
             1 -> "New best on ${exercises[0]}. That is progress you can feel."
             else -> "New bests on ${exercises.take(3).joinToString(", ")}. Huge session."
         }
-        post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text)
+        post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text, "insights")
     }
 
     private fun post(context: Context, kind: ReminderKind, id: Int, title: String, text: String, target: String? = null) {
