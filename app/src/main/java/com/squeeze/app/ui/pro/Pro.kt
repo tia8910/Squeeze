@@ -136,8 +136,11 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
     val dark = LocalIsDarkTheme.current
     val muted = if (dark) Brand.DarkMuted else Brand.Muted
 
+    // The buy button stays on screen while the reasons scroll past, for anyone not yet Pro.
+    val showBar = state.plan != Products.REVIEW_ACCESS && !(state.pro && !state.debugUnlocked)
     AuroraBackground(Modifier.fillMaxSize(), intense = true) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+      Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = if (showBar) 190.dp else 0.dp)) {
         ProHero(
             goalLine = goalLine,
             status = when {
@@ -156,7 +159,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Coaching no other app offers, running privately on your phone. Body analysis stays free.",
+                "A coach that plans your week, watches your form and talks you through every rep, privately on your phone.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
@@ -205,7 +208,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 price = yearly?.price ?: "$49.99",
                 per = "a year",
                 note = yearly?.let { "about ${perMonth(it)} a month" } ?: "about $4.17 a month",
-                badge = saving?.let { "Save $it%" },
+                badge = saving?.let { com.squeeze.app.i18n.tr("Best value") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦$it⁩") } ?: com.squeeze.app.i18n.tr("Best value"),
                 selected = chosen == Products.YEARLY,
                 onClick = { chosen = Products.YEARLY },
                 modifier = Modifier.entrance(2),
@@ -221,6 +224,33 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 modifier = Modifier.entrance(3),
             )
 
+            if (state.debugUnlocked) {
+                Text(
+                    "Test build: every Pro feature is unlocked.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = viewModel::refresh) { Text("Restore purchase") }
+                TextButton(onClick = onClose) { Text("Not now") }
+            }
+            TextButton(onClick = { askCode = true }, modifier = Modifier.fillMaxWidth()) { Text("Have an access code?") }
+            Spacer(Modifier.height(8.dp))
+        }
+        }
+        if (showBar) {
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF207101F), Color(0xFF07101F))))
+                    .navigationBarsPadding()
+                    .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             PrimaryButton(
                 text = when {
                     selected == null -> "Connecting to Google Play…"
@@ -243,23 +273,9 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (state.debugUnlocked) {
-                Text(
-                    "Test build: every Pro feature is unlocked.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = viewModel::refresh) { Text("Restore purchase") }
-                TextButton(onClick = onClose) { Text("Not now") }
-            }
-            TextButton(onClick = { askCode = true }, modifier = Modifier.fillMaxWidth()) { Text("Have an access code?") }
-            Spacer(Modifier.height(8.dp))
         }
-        }
+      }
     }
 
     if (askCode) AccessCodeDialog(onRedeem = viewModel::redeem, onDismiss = { askCode = false })
