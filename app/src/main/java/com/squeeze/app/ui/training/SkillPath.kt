@@ -64,7 +64,7 @@ internal fun CoachLine(text: String) {
             .border(1.dp, Line, RoundedCornerShape(22.dp)).padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Text("🧠", fontSize = 18.sp)
+        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Bulb, contentDescription = null, tint = Color(0xFFF5C55E), modifier = Modifier.size(20.dp))
         Text(text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }

@@ -370,15 +370,15 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
             }
 
             listOf(
-                "📊" to "Every muscle scored live, refreshed as you hold",
-                "⚖️" to "Left against right, and which shoulder sits higher",
-                "📸" to "Four photos that take themselves, same every week",
+                com.squeeze.app.ui.components.LineIcons.Insights to "Every muscle scored live, refreshed as you hold",
+                com.squeeze.app.ui.components.LineIcons.Scale to "Left against right, and which shoulder sits higher",
+                com.squeeze.app.ui.components.LineIcons.Camera to "Four photos that take themselves, same every week",
             ).forEach { (icon, line1) ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(glass).border(1.dp, line, RoundedCornerShape(18.dp)).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.Text(icon, fontSize = 20.sp)
+                    com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
                     Text(line1, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 12.dp))
                 }
             }

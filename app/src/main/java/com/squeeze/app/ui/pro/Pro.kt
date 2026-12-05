@@ -136,8 +136,11 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
     val dark = LocalIsDarkTheme.current
     val muted = if (dark) Brand.DarkMuted else Brand.Muted
 
+    // The buy button stays on screen while the reasons scroll past, for anyone not yet Pro.
+    val showBar = state.plan != Products.REVIEW_ACCESS && !(state.pro && !state.debugUnlocked)
     AuroraBackground(Modifier.fillMaxSize(), intense = true) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+      Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = if (showBar) 190.dp else 0.dp)) {
         ProHero(
             goalLine = goalLine,
             status = when {
@@ -156,7 +159,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Coaching no other app offers, running privately on your phone. Body analysis stays free.",
+                "A coach that plans your week, watches your form and talks you through every rep, privately on your phone.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
@@ -200,49 +203,39 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
 
             if (trialDays > 0) TrialTimeline(trialDays, Modifier.entrance(2))
 
+            val yearIntro = yearly?.introPrice
             PlanCard(
                 title = "Yearly",
-                price = yearly?.price ?: "$49.99",
+                price = yearIntro ?: yearly?.price ?: "$49.99",
+                was = yearIntro?.let { yearly?.price },
                 per = "a year",
-                note = yearly?.let { "about ${perMonth(it)} a month" } ?: "about $4.17 a month",
-                badge = saving?.let { "Save $it%" },
+                note = when {
+                    yearIntro != null && yearly != null -> introNote(yearly)
+                    yearly != null -> "about ${perMonth(yearly)} a month"
+                    else -> "about $4.17 a month"
+                },
+                badge = if (yearIntro != null && yearly != null) {
+                    com.squeeze.app.i18n.tr("Intro offer") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${introSaving(yearly)}⁩")
+                } else {
+                    saving?.let { com.squeeze.app.i18n.tr("Best value") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦$it⁩") } ?: com.squeeze.app.i18n.tr("Best value")
+                },
                 selected = chosen == Products.YEARLY,
                 onClick = { chosen = Products.YEARLY },
                 modifier = Modifier.entrance(2),
             )
+            val monthIntro = monthly?.introPrice
             PlanCard(
                 title = "Monthly",
-                price = monthly?.price ?: "$4.99",
+                price = monthIntro ?: monthly?.price ?: "$4.99",
+                was = monthIntro?.let { monthly?.price },
                 per = "a month",
-                note = "cancel anytime",
-                badge = null,
+                note = if (monthIntro != null && monthly != null) introNote(monthly) else "cancel anytime",
+                badge = monthIntro?.let { com.squeeze.app.i18n.tr("Intro offer") },
                 selected = chosen == Products.MONTHLY,
                 onClick = { chosen = Products.MONTHLY },
                 modifier = Modifier.entrance(3),
             )
 
-            PrimaryButton(
-                text = when {
-                    selected == null -> "Connecting to Google Play…"
-                    trialDays > 0 -> "Start $trialDays-day free trial"
-                    else -> "Subscribe"
-                },
-                enabled = selected != null && activity != null,
-                onClick = { if (selected != null && activity != null) viewModel.subscribe(activity, selected) },
-            )
-            Text(
-                if (trialDays > 0) {
-                    "Free for $trialDays days, then ${selected?.price ?: if (chosen == Products.YEARLY) "$49.99" else "$4.99"} " +
-                        "${if (chosen == Products.YEARLY) "a year" else "a month"}. Cancel anytime in Google Play before the " +
-                        "trial ends and you won't be charged."
-                } else {
-                    "Renews automatically. Cancel anytime."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = muted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
             if (state.debugUnlocked) {
                 Text(
                     "Test build: every Pro feature is unlocked.",
@@ -260,6 +253,35 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             Spacer(Modifier.height(8.dp))
         }
         }
+        if (showBar) {
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF207101F), Color(0xFF07101F))))
+                    .navigationBarsPadding()
+                    .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+            PrimaryButton(
+                text = when {
+                    selected == null -> "Connecting to Google Play…"
+                    trialDays > 0 -> "Start $trialDays-day free trial"
+                    else -> "Subscribe"
+                },
+                enabled = selected != null && activity != null,
+                onClick = { if (selected != null && activity != null) viewModel.subscribe(activity, selected) },
+            )
+            Text(
+                termsLine(selected, trialDays, chosen == Products.YEARLY),
+                style = MaterialTheme.typography.bodySmall,
+                color = muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            }
+        }
+      }
     }
 
     if (askCode) AccessCodeDialog(onRedeem = viewModel::redeem, onDismiss = { askCode = false })
@@ -310,6 +332,7 @@ private fun FeatureRow(icon: ImageVector, title: String, detail: String) {
 private fun PlanCard(
     title: String,
     price: String,
+    was: String? = null,
     per: String,
     note: String,
     badge: String?,
@@ -359,7 +382,15 @@ private fun PlanCard(
             Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(price, style = MaterialTheme.typography.titleMedium)
+            was?.let {
+                androidx.compose.material3.Text(
+                    it,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                )
+            }
+            Text(price, style = MaterialTheme.typography.titleMedium, color = if (was != null) Color(0xFFF5C55E) else Color.Unspecified)
             Text(per, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -459,6 +490,44 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
             }
         }
     }
+}
+
+/** "First year, then $49.99 a year" for a plan with an intro price. */
+private fun introNote(plan: PlanOption): String {
+    val first = when (plan.introMonths) {
+        12 -> com.squeeze.app.i18n.tr("First year")
+        1 -> com.squeeze.app.i18n.tr("First month")
+        else -> com.squeeze.app.i18n.tr("First {0} months").replace("{0}", "⁦${plan.introMonths}⁩")
+    }
+    val per = if (plan.periodMonths >= 12) com.squeeze.app.i18n.tr("a year") else com.squeeze.app.i18n.tr("a month")
+    return first + ", " + com.squeeze.app.i18n.tr("then {0}").replace("{0}", "⁦${plan.price}⁩ $per")
+}
+
+private fun introSaving(plan: PlanOption): Int =
+    if (plan.priceMicros > 0) (100 - plan.introMicros * 100 / plan.priceMicros).toInt().coerceAtLeast(1) else 0
+
+/** The plain terms under the button: trial, intro price, then the full price, and how to cancel. */
+private fun termsLine(plan: PlanOption?, trialDays: Int, yearly: Boolean): String {
+    val tr = com.squeeze.app.i18n.Translator::tr
+    val full = plan?.price ?: if (yearly) "$49.99" else "$4.99"
+    val per = if (yearly) tr("a year") else tr("a month")
+    val parts = mutableListOf<String>()
+    if (trialDays > 0) parts += tr("Free for {0} days").replace("{0}", "⁦$trialDays⁩")
+    plan?.introPrice?.let { intro ->
+        val span = when (plan.introMonths) {
+            12 -> tr("for the first year")
+            1 -> tr("for the first month")
+            else -> tr("for the first {0} months").replace("{0}", "⁦${plan.introMonths}⁩")
+        }
+        parts += "⁦$intro⁩ $span"
+    }
+    parts += "⁦$full⁩ $per"
+    val cancel = if (trialDays > 0) {
+        tr("Cancel anytime in Google Play before the trial ends and you won't be charged.")
+    } else {
+        tr("Renews automatically. Cancel anytime.")
+    }
+    return parts.joinToString(", " + tr("then") + " ") + ". " + cancel
 }
 
 private fun perMonth(plan: PlanOption): String {

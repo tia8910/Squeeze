@@ -106,6 +106,7 @@ private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
 private const val ROUTE_ALARM = "coach_alarm"
+private const val ROUTE_STORY = "weekly_story"
 
 private enum class Destination(
     val route: String,
@@ -213,6 +214,7 @@ fun SqueezeApp(
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
             "alarm" -> ROUTE_ALARM
+            "story" -> ROUTE_STORY
             "pro" -> ROUTE_PRO
             "scan" -> ROUTE_SCAN
             "train" -> Destination.TRAINING.route
@@ -278,7 +280,7 @@ fun SqueezeApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // The physique check is a camera, edge to edge, with its own close button.
-            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.TODAY.route || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.TODAY.route || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -440,6 +442,19 @@ fun SqueezeApp(
                         pro = isPro,
                         onOpenPro = openPro,
                         trialDaysLeft = entitlement.trialDaysLeft,
+                        actions = com.squeeze.app.ui.composition.HomeActions(
+                            onMorning = { navController.navigate(ROUTE_MORNING) },
+                            onTrain = { goToTab(Destination.TRAINING) },
+                            onFuel = { goToTab(Destination.NUTRITION) },
+                            onScan = { navController.navigate(ROUTE_SCAN) },
+                            onStory = { navController.navigate(ROUTE_STORY) },
+                            onPro = openPro,
+                        ),
+                        lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
+                            androidx.compose.ui.platform.LocalContext.current,
+                            entitlement.pro,
+                            entitlement.debugUnlocked,
+                        ),
                     )
                 }
 
@@ -664,6 +679,30 @@ fun SqueezeApp(
                     )
                 }
 
+                composable(ROUTE_STORY) {
+                    val fat = state.bodyFatTrend
+                    val lean = state.leanMassTrend
+                    val weekAgo = LocalDate.now().toEpochDay() - 7
+                    fun change(t: List<com.squeeze.core.trend.TrendPoint>): Double? {
+                        val last = t.lastOrNull() ?: return null
+                        val before = t.lastOrNull { it.epochDay <= weekAgo } ?: return null
+                        return last.level - before.level
+                    }
+                    com.squeeze.app.ui.story.WeeklyStoryScreen(
+                        story = com.squeeze.app.ui.story.WeekStory(
+                            bodyFatChange = change(fat),
+                            leanChange = change(lean),
+                            sessionsDone = state.summary?.sessionsDone ?: 0,
+                            sessionsPlanned = state.summary?.sessionsPlanned,
+                            checkIns = state.measurements.size,
+                            targetBodyFat = state.profile?.targetBodyFatPercent,
+                            currentBodyFat = fat.lastOrNull()?.level,
+                        ),
+                        onClose = { navController.popBackStack() },
+                        onShare = { navController.navigate(ROUTE_SHARE) },
+                    )
+                }
+
                 composable(ROUTE_ALARM) {
                     com.squeeze.app.ui.alarm.AlarmScreen()
                 }
@@ -725,6 +764,7 @@ fun SqueezeApp(
                     val measurements = state.measurements
 
                     CelebrationScreen(
+                        targetBodyFat = state.profile?.targetBodyFatPercent,
                         bodyFatPercent = state.bodyFatTrend.lastOrNull()?.level,
                         entries = measurements.size,
                         daysTracked = if (measurements.isEmpty()) {

@@ -61,6 +61,7 @@ object Reminders {
     private const val KEY_MINUTE = "minute"
     private const val KEY_ASKED = "permission_asked"
     private const val KEY_COUNT = "count"
+    private const val KEY_TRIAL_DAY = "trial_day"
     private const val KEY_SESSIONS = "session_days"
     private const val KEY_LAST_OPEN = "last_open_day"
     private const val KEY_GOAL_DAY = "goal_day"
@@ -81,6 +82,7 @@ object Reminders {
     internal const val ACTION_ROUTINE = "com.squeeze.app.REMIND_ROUTINE"
     internal const val ACTION_PHYSIQUE = "com.squeeze.app.REMIND_PHYSIQUE"
     internal const val ACTION_TRIAL = "com.squeeze.app.REMIND_TRIAL"
+    internal const val ACTION_TRIAL_DAY = "com.squeeze.app.REMIND_TRIAL_DAY"
     internal const val ACTION_LATER = "com.squeeze.app.REMIND_LATER"
     internal const val EXTRA_ID = "notification_id"
 
@@ -93,6 +95,19 @@ object Reminders {
     private const val ROUTINE_ID = 1007
     private const val PHYSIQUE_ID = 1008
     private const val TRIAL_ID = 1009
+    private const val TRIAL_DAY_ID = 1010
+
+    /**
+     * The trial week, one evening note a day, each opening a different part of Pro so the week
+     * is spent using it. Day 5 is the trial-ending reminder, so it has no note here.
+     */
+    private val trialJourney = mapOf(
+        1 to Triple("Your coach counts every rep", "Prop your phone up and do ten squats with your coach.", "form"),
+        2 to Triple("Your skill path is ready", "See the next step on your path and what it takes.", "train"),
+        3 to Triple("Wake up with your coach", "Set the coach alarm for tomorrow morning.", "alarm"),
+        4 to Triple("A full read in four poses", "The physique check scores every muscle as you hold.", "physique"),
+        6 to Triple("Your week, in numbers", "Training, protein and your body, all in Insights.", "insights"),
+    )
     private const val DEFAULT_HOUR = 18
 
     private val MORNING = LocalTime.of(9, 30)
@@ -257,6 +272,12 @@ object Reminders {
             unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
         }
 
+        // The trial week's evening notes.
+        trialJourneyNext(context, now)?.let { (day, at) ->
+            prefs(context).edit().putInt(KEY_TRIAL_DAY, day).apply()
+            book(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID, at)
+        } ?: unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
+
         // Two days before a free trial ends, at ten in the morning, so it never charges by surprise.
         trialReminderAt(context)?.takeIf { it.isAfter(now) }?.let { book(context, ACTION_TRIAL, TRIAL_ID, it) }
             ?: unbook(context, ACTION_TRIAL, TRIAL_ID)
@@ -279,6 +300,17 @@ object Reminders {
         unbook(context, ACTION_ROUTINE, ROUTINE_ID)
         unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
         unbook(context, ACTION_TRIAL, TRIAL_ID)
+        unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
+    }
+
+    /** The next trial-week note still ahead: its day and when, at 18:30. Null after the week. */
+    private fun trialJourneyNext(context: Context, now: LocalDateTime): Pair<Int, LocalDateTime>? {
+        val ends = context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE).getLong("trial_ends_at", 0L)
+        if (ends == 0L) return null
+        val start = java.time.Instant.ofEpochMilli(ends).atZone(ZoneId.systemDefault()).toLocalDate().minusDays(7)
+        return trialJourney.keys.sorted()
+            .map { it to start.plusDays(it.toLong()).atTime(18, 30) }
+            .firstOrNull { it.second.isAfter(now) }
     }
 
     /** When to remind that the trial ends: two days before, at 10:00. Null when no trial runs. */
@@ -341,6 +373,10 @@ object Reminders {
                 prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
                 val (title, text, open) = daily[count % daily.size]
                 post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
+            }
+
+            ACTION_TRIAL_DAY -> trialJourney[prefs(context).getInt(KEY_TRIAL_DAY, 0)]?.let { (title, text, open) ->
+                post(context, ReminderKind.PROGRESS, TRIAL_DAY_ID, title, text, open)
             }
 
             ACTION_TRIAL -> post(

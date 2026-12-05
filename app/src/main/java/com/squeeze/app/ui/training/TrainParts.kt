@@ -582,7 +582,7 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
 
 /** A coloured shortcut tile, for the row of tools under the week. */
 @Composable
-internal fun ToolTile(icon: String, title: String, detail: String, colors: List<Color>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ToolTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, colors: List<Color>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(20.dp))
@@ -591,7 +591,10 @@ internal fun ToolTile(icon: String, title: String, detail: String, colors: List<
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
-        androidx.compose.material3.Text(icon, fontSize = 22.sp)
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
         Text(detail, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     }

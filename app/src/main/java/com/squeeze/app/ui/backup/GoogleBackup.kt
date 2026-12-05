@@ -199,9 +199,9 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             if (!compact) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (status.needsReconnect) {
-                        OutlinedButton(onClick = { activity?.let(viewModel::reconnect) }, enabled = !ui.busy) { Text("Reconnect") }
+                        com.squeeze.app.ui.components.SecondaryButton("Reconnect", { activity?.let(viewModel::reconnect) }, Modifier.weight(1f), enabled = !ui.busy)
                     } else {
-                        OutlinedButton(onClick = { activity?.let(viewModel::backupNow) }, enabled = !ui.busy) { Text("Back up now") }
+                        com.squeeze.app.ui.components.SecondaryButton("Back up now", { activity?.let(viewModel::backupNow) }, Modifier.weight(1f), enabled = !ui.busy)
                     }
                     TextButton(onClick = viewModel::signOut, enabled = !ui.busy) { Text("Sign out") }
                 }

@@ -107,6 +107,10 @@ fun CompositionScreen(
     onOpenPro: () -> Unit = {},
     /** Days left in a Google Play free trial; a reminder shows on the last day or two. */
     trialDaysLeft: Int? = null,
+    /** The smart cards' destinations. */
+    actions: HomeActions = HomeActions(),
+    /** True when this user had Pro and it has ended. */
+    lapsedPro: Boolean = false,
 ) {
     Column(
         modifier = modifier
@@ -119,6 +123,18 @@ fun CompositionScreen(
         val latest = trend.lastOrNull()
 
         Greeting()
+
+        // The one thing worth doing now, then the morning check, the week's story and, for a
+        // lapsed member, the way back.
+        SmartNowCard(
+            daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it },
+            actions = actions,
+        )
+        RecoveryCheck()
+        WeeklyStoryCard(actions.onStory)
+        if (!pro && lapsedPro) {
+            WinBackCard(trend.takeIf { it.size >= 2 }?.let { it.last().level - it.first().level }, actions.onPro)
+        }
 
         // Where the body is, first — then the one next step and a line from every feature.
         // The dashboard is the way into everything, and each finished step knocks over the next.

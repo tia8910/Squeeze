@@ -117,6 +117,14 @@ object LineIcons {
     val Compare = icon("compare", "M8 4v16M16 4v16", "M4.5 8 8 4.5 11.5 8M12.5 16l3.5 3.5 3.5-3.5")
     val Award = icon("award", circle(12f, 9f, 5.5f), "M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5")
     val Film = icon("film", "M4 5.5h16v13H4z", "M8 5.5v13M16 5.5v13M4 9.5h4M4 14.5h4M16 9.5h4M16 14.5h4")
+    val Drop = icon("drop", "M12 3.5c3 4 5.5 7 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 10.5 9 7.5 12 3.5z")
+    val Lock = icon("lock", "M6 10.5h12v10H6z", "M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3")
+    val Notebook = icon("notebook", "M6 3.5h11.5v17H6z", "M9.5 3.5v17M12.5 8h3M12.5 11.5h3")
+    val Camera = icon("camera", "M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v12h-17z", circle(12f, 13f, 3.5f))
+    val Bulb = icon("bulb", "M9 17.5h6M10 20.5h4", "M12 3.5a6 6 0 0 0-3.5 10.9V16h7v-1.6A6 6 0 0 0 12 3.5z")
+    val Bed = icon("bed", "M3.5 18.5V6.5M3.5 14.5h17v4M20.5 14.5v-2.5a3 3 0 0 0-3-3h-7v5.5", circle(7f, 11.5f, 1.8f))
+    val Person = icon("person", circle(12f, 5.5f, 2.2f), "M12 8.5v6.5M8 11h8M10 21l2-6 2 6")
+    val Scale = icon("scale", "M12 4v16M6 20h12", "M4 8h16M4 8l-2 6h4zM20 8l-2 6h4z")
     val Share = icon("share", circle(17.5f, 5.5f, 2.5f), circle(6.5f, 12f, 2.5f), circle(17.5f, 18.5f, 2.5f), "M8.7 10.8l6.6-3.9M8.7 13.2l6.6 3.9")
 }
 
