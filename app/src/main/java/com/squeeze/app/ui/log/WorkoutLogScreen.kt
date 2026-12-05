@@ -144,9 +144,14 @@ private fun ExerciseCard(exercise: ExerciseEntry, state: WorkoutLogUiState, view
                 exercise.name + if (exercise.weakPoint) "  ★ priority" else "",
                 style = MaterialTheme.typography.titleSmall,
             )
+            // A tired morning makes today one set lighter per exercise.
+            val lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(androidx.compose.ui.platform.LocalContext.current)
+            if (lighter) {
+                Text("Recovery day: one set lighter", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
             com.squeeze.app.ui.progress.SetLogger(
                 exercise = exercise.name,
-                prescription = exercise.prescription,
+                prescription = if (lighter) exercise.prescription.copy(sets = (exercise.prescription.sets - 1).coerceAtLeast(1)) else exercise.prescription,
                 suggestion = exercise.suggestion,
                 lastSets = exercise.lastSets,
                 todaysSets = state.todaysSets.filter { it.exerciseName == exercise.name },

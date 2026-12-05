@@ -1,0 +1,231 @@
+package com.squeeze.app.ui.composition
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.squeeze.app.ui.components.LineIcons
+import com.squeeze.app.ui.components.PremiumIcon
+import com.squeeze.app.ui.i18n.Text
+import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.theme.LocalIsDarkTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+
+private val Gold = Color(0xFFF5C55E)
+
+/** What the home screen can open from its smart cards. */
+data class HomeActions(
+    val onMorning: () -> Unit = {},
+    val onTrain: () -> Unit = {},
+    val onFuel: () -> Unit = {},
+    val onScan: () -> Unit = {},
+    val onStory: () -> Unit = {},
+    val onPro: () -> Unit = {},
+)
+
+/** How the user feels this morning, asked once a day. Train reads it to lighten the session. */
+enum class Readiness(val label: String) { GREAT("Great"), OKAY("Okay"), TIRED("Tired or sore") }
+
+object ReadinessStore {
+    private fun prefs(context: Context) = context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE)
+
+    /** Today's answer, or null when not asked yet today. */
+    fun today(context: Context): Readiness? {
+        val p = prefs(context)
+        if (p.getLong("readiness_day", -1) != LocalDate.now().toEpochDay()) return null
+        return runCatching { Readiness.valueOf(p.getString("readiness", null)!!) }.getOrNull()
+    }
+
+    fun save(context: Context, r: Readiness) {
+        prefs(context).edit().putLong("readiness_day", LocalDate.now().toEpochDay()).putString("readiness", r.name).apply()
+    }
+
+    /** True when today's session should be lighter. */
+    fun lighter(context: Context): Boolean = today(context) == Readiness.TIRED
+}
+
+/**
+ * The one thing worth doing now, by the time of day: the morning activation, the body
+ * analysis when one is due, today's session, then the next meal.
+ */
+@Composable
+internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
+    val now = LocalTime.now()
+    val scanDue = daysSinceScan == null || daysSinceScan >= 7
+    data class Pick(val icon: ImageVector, val kicker: String, val title: String, val line: String, val action: () -> Unit)
+    val pick = when {
+        now.hour in 5..9 -> Pick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", actions.onMorning)
+        scanDue -> Pick(LineIcons.Scan, "BODY ANALYSIS DUE", "See what changed this week", "Same spot and light, one minute", actions.onScan)
+        now.hour in 10..19 -> Pick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", actions.onTrain)
+        else -> Pick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", actions.onFuel)
+    }
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF2F7BFF), Color(0xFF1452E0), Color(0xFF0B2A6B))))
+            .clickable(onClick = pick.action)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PremiumIcon(pick.icon, size = 46.dp, gold = true)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(pick.kicker, color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+            Text(pick.title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(pick.line, color = Color(0xFFDCE6FA), style = MaterialTheme.typography.bodySmall)
+        }
+        com.squeeze.app.ui.components.Chevron(Color.White)
+    }
+}
+
+/** A ten-second question each morning; the answer shapes today's training. */
+@Composable
+internal fun RecoveryCheck() {
+    val context = LocalContext.current
+    var answer by remember { mutableStateOf(ReadinessStore.today(context)) }
+    if (LocalTime.now().hour !in 4..13 && answer == null) return
+    val dark = LocalIsDarkTheme.current
+    val card = if (dark) Brand.DarkCard else Brand.Card
+    val line = if (dark) Brand.DarkLine else Brand.Line
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).border(1.dp, line, RoundedCornerShape(22.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PremiumIcon(LineIcons.Moon, size = 34.dp)
+            Text(
+                when (answer) {
+                    null -> "How do you feel this morning?"
+                    Readiness.TIRED -> "Recovery day: today's session is one set lighter per exercise."
+                    Readiness.OKAY -> "A normal day. Train as planned."
+                    Readiness.GREAT -> "Feeling strong. A good day to chase a record."
+                },
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.weight(1f).padding(start = 10.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Readiness.entries.forEach { r ->
+                val on = answer == r
+                Text(
+                    r.label,
+                    color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
+                        .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
+                        .clickable {
+                            ReadinessStore.save(context, r)
+                            answer = r
+                        }
+                        .padding(vertical = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+/** On Sunday and Monday, the way into the week's story. */
+@Composable
+internal fun WeeklyStoryCard(onOpen: () -> Unit) {
+    val day = LocalDate.now().dayOfWeek
+    if (day != DayOfWeek.SUNDAY && day != DayOfWeek.MONDAY) return
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF2A1F06), Color(0xFF101A2C))))
+            .border(1.5.dp, Gold.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .clickable(onClick = onOpen)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PremiumIcon(LineIcons.Award, size = 42.dp, gold = true)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("YOUR WEEK", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Your week in five cards", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+        }
+        com.squeeze.app.ui.components.Chevron(Gold)
+    }
+}
+
+/**
+ * For someone whose Pro ended: what they achieved with it and the way back. Shown until they
+ * subscribe again or close it.
+ */
+@Composable
+internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE) }
+    var hidden by remember { mutableStateOf(prefs.getBoolean("winback_hidden", false)) }
+    if (hidden) return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF081C45))))
+            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
+            Text("WELCOME BACK", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
+            Text("✕", color = Color(0xFFC9D6F0), modifier = Modifier.clickable {
+                prefs.edit().putBoolean("winback_hidden", true).apply()
+                hidden = true
+            }.padding(4.dp))
+        }
+        Text(
+            if (change != null && change < 0) {
+                com.squeeze.app.i18n.tr("You dropped {0}% body fat with your coach. Pick up where you left off.").replace("{0}", "⁦%.1f⁩".format(-change))
+            } else {
+                com.squeeze.app.i18n.tr("Your plan, your coach and your alarm are waiting. Pick up where you left off.")
+            },
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            "Come back to Pro",
+            color = Color(0xFF0B1B3F),
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).clickable(onClick = onPro).padding(vertical = 12.dp),
+        )
+    }
+}
+
+/** Remembers that the user has had Pro, so a lapse can be noticed. */
+fun rememberWasPro(context: Context, pro: Boolean, debug: Boolean): Boolean {
+    val p = context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE)
+    if (pro && !debug) {
+        p.edit().putBoolean("was_pro", true).putBoolean("winback_hidden", false).apply()
+        return false
+    }
+    return p.getBoolean("was_pro", false)
+}

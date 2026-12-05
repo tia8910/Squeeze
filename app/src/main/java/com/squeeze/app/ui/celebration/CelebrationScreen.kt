@@ -79,6 +79,8 @@ fun CelebrationScreen(
     onNextStep: () -> Unit = {},
     /** Set for free users: Pro becomes the main next step after a saved scan. */
     onOpenPro: (() -> Unit)? = null,
+    /** The user's target body fat, for the plan line on the Pro card. */
+    targetBodyFat: Double? = null,
 ) {
     val context = LocalContext.current
     val sound = LocalSoundEngine.current
@@ -199,11 +201,8 @@ fun CelebrationScreen(
         ) {
             if (onOpenPro != null) {
                 // Free users: the scan is saved, and Pro is what turns it into a plan.
-                com.squeeze.app.ui.pro.ProTeaserCard(
-                    headline = "Saved",
-                    detail = "Pro turns it into your training week and meals.",
-                    onOpenPro = onOpenPro,
-                )
+                // The moment of value: their own number, and the plan that moves it.
+                ValueOffer(bodyFatPercent, targetBodyFat, onOpenPro)
             } else if (nextStep != null) {
                 // The domino: finishing one step hands straight to the next.
                 NextStepCard(nextStep.title, onNextStep)
@@ -242,6 +241,38 @@ private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onC
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Pro offered with the user's own result on it, right after the analysis saves. */
+@Composable
+private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
+    val gold = Color(0xFFF5C55E)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B2A6B), Color(0xFF081C45))))
+            .border(1.5.dp, gold.copy(alpha = 0.75f), shape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 32.dp, gold = true)
+            Text("SQUEEZE PRO", color = gold, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+        }
+        Text(
+            if (now != null && target != null && now > target) {
+                com.squeeze.app.i18n.tr("Your plan from {0}% to {1}%").replace("{0}", "⁦%.1f⁩".format(now)).replace("{1}", "⁦%.0f⁩".format(target))
+            } else {
+                com.squeeze.app.i18n.tr("Turn this result into your plan")
+            },
+            color = Color.White,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+        )
+        Text("Your training week and meals, built on this result, with your coach every rep.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium)
+        com.squeeze.app.ui.components.PrimaryButton(text = "Start 7 days free", onClick = onOpenPro, modifier = Modifier.padding(top = 4.dp))
+        Text("Nothing to pay today.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
