@@ -173,11 +173,9 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
             }
         }
         Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            androidx.compose.material3.Text(
-                if (open != null) "‹" else "✕",
-                color = Color.White, fontSize = 22.sp,
-                modifier = Modifier.clickable { if (open != null) viewModel.close() else onClose() }.padding(4.dp),
-            )
+            androidx.compose.foundation.layout.Box(Modifier.clickable { if (open != null) viewModel.close() else onClose() }.padding(4.dp)) {
+                if (open != null) com.squeeze.app.ui.components.BackArrow(Color.White) else androidx.compose.material3.Text("✕", color = Color.White, fontSize = 22.sp)
+            }
         }
     }
 }

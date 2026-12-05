@@ -93,6 +93,7 @@ fun SettingsScreen(
     /** Three numbers for the profile card, value to label. */
     stats: List<Pair<String, String>> = emptyList(),
     currentBodyFatPercent: Double? = null,
+    onOpenAlarm: () -> Unit = {},
     insights: com.squeeze.app.ui.insights.InsightsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
@@ -119,6 +120,11 @@ fun SettingsScreen(
     var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val saved = rememberSavedFlash(Triple(heightCm, birthYear, sex))
     val dark = themeMode == ThemeMode.DARK || (themeMode == ThemeMode.SYSTEM && LocalIsDarkTheme.current)
+    val alarmContext = androidx.compose.ui.platform.LocalContext.current
+    val alarmLine = remember(sheet) {
+        val a = com.squeeze.app.notify.CoachAlarm.load(alarmContext)
+        if (a.enabled) "%02d:%02d · ".format(a.minutes / 60, a.minutes % 60) + com.squeeze.app.i18n.tr(a.voice.label) else com.squeeze.app.i18n.tr("Off")
+    }
 
     Column(
         modifier = modifier
@@ -180,7 +186,7 @@ fun SettingsScreen(
                     gold = true,
                     detailColor = com.squeeze.app.ui.theme.Golden.Gold,
                 )
-                YouTile(com.squeeze.app.ui.components.LineIcons.Bell, "Reminders and alarm", "Training, meals, water", { sheet = "remind" }, Modifier.weight(1f))
+                YouTile(com.squeeze.app.ui.components.LineIcons.Clock, "Coach alarm", alarmLine, onOpenAlarm, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YouTile(
@@ -227,7 +233,7 @@ fun SettingsScreen(
                     Modifier.weight(1f),
                     top = { SunMoonSwitch(dark) { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) } },
                 )
-                YouTile(com.squeeze.app.ui.components.LineIcons.Scan, "Your body", "Every scan and the trend", onOpenProgress, Modifier.weight(1f))
+                YouTile(com.squeeze.app.ui.components.LineIcons.Bell, "Reminders", "Training, meals, water", { sheet = "remind" }, Modifier.weight(1f))
             }
         }
 
@@ -451,7 +457,7 @@ private fun NavRow(icon: ImageVector, title: String, detail: String, onClick: ()
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -505,7 +511,7 @@ private fun ProCard(pro: com.squeeze.app.billing.EntitlementState, onOpenPro: ()
                         color = Color(0xFF93A0BA),
                     )
                 }
-                Text("›", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+                com.squeeze.app.ui.components.Chevron(Color.White)
             }
             val left = pro.trialDaysLeft
             if (paid && left != null) {

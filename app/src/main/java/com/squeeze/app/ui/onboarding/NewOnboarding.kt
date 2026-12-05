@@ -589,7 +589,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
         com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
     }
     Column(Modifier.padding(top = 14.dp)) {
-        listOf("✓  Backs up by itself every day", "✓  Restore on any phone", "🔒  Photos never leave this phone").forEach {
+        listOf("✓  Backs up by itself every day", "✓  Restore on any phone", "🔒  Photos stay on this phone").forEach {
             Text(it, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
         }
     }

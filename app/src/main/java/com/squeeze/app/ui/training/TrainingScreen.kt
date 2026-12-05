@@ -256,7 +256,7 @@ fun TrainingScreen(
             state.plannedKcalPerDay?.let {
                 Text("Burns about $it kcal a day on average, already in your nutrition plan.", style = MaterialTheme.typography.bodySmall)
             }
-            androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel ›") }
+            androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel"); com.squeeze.app.ui.components.Chevron() }
         }
 
         // The optional multi-week gym block, folded away: most people never need it, and

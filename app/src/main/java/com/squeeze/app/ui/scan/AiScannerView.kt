@@ -107,7 +107,7 @@ private fun ScannerHeader(stage: ScannerStage) {
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "On your phone · your photo never leaves it",
+                text = "On your phone · your photo stays on it",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

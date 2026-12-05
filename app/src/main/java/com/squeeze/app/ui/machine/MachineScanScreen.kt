@@ -479,7 +479,7 @@ private fun WorkoutOnMachine(
             }
             state.saved?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
             androidx.compose.material3.TextButton(onClick = onOpenLog, modifier = Modifier.fillMaxWidth()) {
-                Text("Open the full workout log ›")
+                Text("Open the full workout log"); com.squeeze.app.ui.components.Chevron()
             }
         }
     }

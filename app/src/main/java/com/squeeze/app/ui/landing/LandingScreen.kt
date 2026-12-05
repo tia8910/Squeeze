@@ -272,7 +272,7 @@ private fun LandingContent(
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = Safe, modifier = Modifier.size(14.dp))
                 Text(
-                    "Photos never leave your phone",
+                    "Photos stay on your phone",
                     color = Color(0xFFC9D6F0),
                     fontSize = 13.sp,
                     modifier = Modifier.padding(start = 8.dp),

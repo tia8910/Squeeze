@@ -277,11 +277,12 @@ fun NextStepBanner(step: JourneyStep, onGo: () -> Unit, modifier: Modifier = Mod
             Text(step.title, style = MaterialTheme.typography.titleSmall)
         }
         Text(
-            "${step.action} ›",
+            step.action,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 8.dp),
         )
+        Chevron(MaterialTheme.colorScheme.primary)
     }
 }
 

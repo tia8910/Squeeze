@@ -105,6 +105,7 @@ private const val ROUTE_TURN_SCAN = "turn_scan"
 private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
+private const val ROUTE_ALARM = "coach_alarm"
 
 private enum class Destination(
     val route: String,
@@ -211,6 +212,7 @@ fun SqueezeApp(
             "form" -> ROUTE_FORM
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
+            "alarm" -> ROUTE_ALARM
             "pro" -> ROUTE_PRO
             else -> null
         } ?: return@LaunchedEffect
@@ -257,6 +259,14 @@ fun SqueezeApp(
         }
     }
 
+    // Kept for screens outside the app's tree, like the alarm's wake screen.
+    val coachContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(state.profile?.sex) {
+        state.profile?.sex?.let { sex ->
+            coachContext.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE).edit()
+                .putBoolean("female_coach", sex == com.squeeze.core.model.Sex.FEMALE).apply()
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE)) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
@@ -279,6 +289,7 @@ fun SqueezeApp(
                         currentRoute == ROUTE_PRO -> Text("Squeeze Pro")
                         currentRoute == ROUTE_FORM -> Text("Form coach")
                         currentRoute == ROUTE_MORNING -> Text("Morning activation")
+                        currentRoute == ROUTE_ALARM -> Text("Coach alarm")
                         currentRoute == ROUTE_SHARE -> Text("Share progress")
                         currentRoute == ROUTE_COMPARE -> Text("Compare photos")
                         currentRoute == ROUTE_ACHIEVEMENTS -> Text("Awards")
@@ -629,6 +640,7 @@ fun SqueezeApp(
                         targetEpochDay = state.profile?.targetEpochDay,
                         onGoalChange = viewModel::setGoal,
                         currentBodyFatPercent = state.bodyFatTrend.lastOrNull()?.level,
+                        onOpenAlarm = { navController.navigate(ROUTE_ALARM) },
                         onLabelPhotos = { navController.navigate(LABEL_ROUTE) },
                         pro = entitlement,
                         onOpenPro = openPro,
@@ -646,6 +658,10 @@ fun SqueezeApp(
                             }
                         },
                     )
+                }
+
+                composable(ROUTE_ALARM) {
+                    com.squeeze.app.ui.alarm.AlarmScreen()
                 }
 
                 composable(ROUTE_SCAN) {

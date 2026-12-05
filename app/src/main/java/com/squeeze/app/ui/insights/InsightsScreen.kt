@@ -168,7 +168,7 @@ fun InsightsScreen(
                 Text("Your body in detail", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Every scan, the trend and your history", color = Soft, fontSize = 12.sp)
             }
-            Text("›", color = Soft, fontSize = 20.sp)
+            com.squeeze.app.ui.components.Chevron(Soft)
         }
         Text(
             "Every insight is worked out on this phone",
@@ -204,7 +204,7 @@ private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Uni
             ) {
                 PremiumIcon(if (done) LineIcons.Check else icon, size = 34.dp)
                 Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                androidx.compose.material3.Text(if (done) "✓" else "›", color = if (done) Green else Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                if (done) androidx.compose.material3.Text("✓", color = Green, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold) else com.squeeze.app.ui.components.Chevron(Color.White)
             }
         }
     }
