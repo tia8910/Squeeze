@@ -35,6 +35,9 @@ SKIP_LINE = re.compile(
     r"@Suppress|getIdentifier|createNotificationChannel|NotificationChannel\("
 )
 
+# Generated lookup tables whose strings are keys, never shown to people.
+SKIP_FILES = {"DemoFrames.kt"}
+
 # Single strings that look like words but are identifiers or data.
 IGNORE = {
     "AndroidKeyStore", "AES/GCM/NoPadding", "SHA-256", "UTF-8", "Unknown",
@@ -209,6 +212,8 @@ def extract():
     keys = {}
     for base in SOURCES:
         for path in sorted(base.rglob("*.kt")):
+            if path.name in SKIP_FILES:
+                continue
             src = join_concatenations(strip_comments(path.read_text(encoding="utf-8")))
             for lineno, line in enumerate(src.splitlines(), 1):
                 if SKIP_LINE.search(line):
