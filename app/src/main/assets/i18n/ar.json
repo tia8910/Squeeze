@@ -3987,5 +3987,13 @@
  "Your stage score": "درجتك على المسرح",
  "Asked each time you open the app.": "هيتطلب منك كل ما تفتح التطبيق.",
  "Asked each time you open the app. Change it any time in You.": "هيتطلب منك كل ما تفتح التطبيق. وتقدر تغيّره في أي وقت من انت.",
- "Lock with your fingerprint": "اقفل التطبيق ببصمتك"
+ "Lock with your fingerprint": "اقفل التطبيق ببصمتك",
+ "Wake up": "اصحى",
+ "Set time": "اظبط الوقت",
+ "5 minutes earlier": "⁦5⁩ دقايق بدري",
+ "5 minutes later": "⁦5⁩ دقايق متأخر",
+ "The alarm cannot ring yet": "المنبه لسه مش هيرن",
+ "Allow notifications for Squeeze.fit.": "اسمح بالإشعارات لـ Squeeze.fit.",
+ "Allow full screen alarms for Squeeze.fit.": "اسمح للمنبه يظهر على الشاشة كلها لـ Squeeze.fit.",
+ "Open settings": "افتح الإعدادات"
 }
