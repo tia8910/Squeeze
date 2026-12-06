@@ -107,6 +107,7 @@ private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
 private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STORY = "weekly_story"
+private const val ROUTE_TIP = "daily_tip"
 
 private enum class Destination(
     val route: String,
@@ -208,8 +209,9 @@ fun SqueezeApp(
     val currentRoute = backStackEntry?.destination?.route
 
     // A tapped notification can open a coach feature directly, once the screens exist.
-    androidx.compose.runtime.LaunchedEffect(openRequest) {
-        val route = when (openRequest) {
+    // Where a notification target leads: shared by tapped notifications and the tip screen.
+    fun routeFor(target: String?): String? = when (target) {
+        "tip" -> ROUTE_TIP
             "form" -> ROUTE_FORM
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
@@ -221,7 +223,9 @@ fun SqueezeApp(
             "fuel" -> Destination.NUTRITION.route
             "insights" -> Destination.INSIGHTS.route
             else -> null
-        } ?: return@LaunchedEffect
+        }
+    androidx.compose.runtime.LaunchedEffect(openRequest) {
+        val route = routeFor(openRequest) ?: return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { backStackEntry }.first { it != null }
         runCatching { navController.navigate(route) { launchSingleTop = true } }
         onOpened()
@@ -280,7 +284,7 @@ fun SqueezeApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // The physique check is a camera, edge to edge, with its own close button.
-            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.TODAY.route || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.TODAY.route || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_TIP || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -679,6 +683,14 @@ fun SqueezeApp(
                     )
                 }
 
+                composable(ROUTE_TIP) {
+                    com.squeeze.app.ui.tips.TipScreen(
+                        onBack = { if (!navController.popBackStack()) navController.navigate(Destination.COMPOSITION.route) },
+                        onOpen = { target ->
+                            routeFor(target)?.let { route -> runCatching { navController.navigate(route) { launchSingleTop = true } } }
+                        },
+                    )
+                }
                 composable(ROUTE_STORY) {
                     val fat = state.bodyFatTrend
                     val lean = state.leanMassTrend
