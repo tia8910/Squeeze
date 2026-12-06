@@ -33,6 +33,35 @@ object VideoCheck {
 
     val steps: List<Step> = Step.entries
 
+    /** How long the coach holds each pose on the recording, the turn into it included. */
+    const val POSE_MS = 6_000L
+
+    /** How often the finished video is read, in milliseconds of video. */
+    const val SAMPLE_MS = 250L
+
+    /**
+     * Each pose's stretch of the video: from when the coach called it to when the next was
+     * called, or the end of the video.
+     */
+    fun windows(starts: List<Pair<Step, Long>>, endMs: Long): List<Triple<Step, Long, Long>> =
+        starts.mapIndexed { i, (step, from) ->
+            Triple(step, from, (starts.getOrNull(i + 1)?.second ?: endMs).coerceAtLeast(from))
+        }
+
+    /** The times to read inside a stretch, every [everyMs]. */
+    fun sampleTimes(fromMs: Long, toMs: Long, everyMs: Long = SAMPLE_MS): List<Long> {
+        if (toMs <= fromMs || everyMs <= 0) return emptyList()
+        return generateSequence(fromMs) { it + everyMs }.takeWhile { it < toMs }.toList()
+    }
+
+    /** The middle value, or null for none. */
+    fun median(values: List<Double>): Double? {
+        val v = values.filter { it.isFinite() }.sorted()
+        if (v.isEmpty()) return null
+        val m = v.size / 2
+        return if (v.size % 2 == 1) v[m] else (v[m - 1] + v[m]) / 2.0
+    }
+
     /** The step after [step], or null after the last. */
     fun next(step: Step): Step? = steps.getOrNull(steps.indexOf(step) + 1)
 
