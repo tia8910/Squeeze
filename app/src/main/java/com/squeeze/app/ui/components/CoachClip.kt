@@ -223,3 +223,18 @@ fun VideoCheck.Step.coachClip(): Int = when (this) {
     VideoCheck.Step.SIDE_CHEST -> R.raw.coach_pose_quarter
     VideoCheck.Step.BACK_DOUBLE_BICEPS, VideoCheck.Step.BACK_LAT_SPREAD -> R.raw.coach_pose_back_flexed
 }
+
+/** The coach holding each step of the video check: a still photo, the man or the woman. */
+@DrawableRes
+fun VideoCheck.Step.posePhoto(female: Boolean): Int = when (this) {
+    VideoCheck.Step.FRONT -> if (female) R.drawable.pose_f_front else R.drawable.pose_m_front
+    VideoCheck.Step.RIGHT -> if (female) R.drawable.pose_f_right else R.drawable.pose_m_right
+    VideoCheck.Step.BACK -> if (female) R.drawable.pose_f_back else R.drawable.pose_m_back
+    VideoCheck.Step.LEFT -> if (female) R.drawable.pose_f_left else R.drawable.pose_m_left
+    VideoCheck.Step.FRONT_DOUBLE_BICEPS -> if (female) R.drawable.pose_f_front_double_biceps else R.drawable.pose_m_front_double_biceps
+    VideoCheck.Step.FRONT_LAT_SPREAD -> if (female) R.drawable.pose_f_front_lat_spread else R.drawable.pose_m_front_lat_spread
+    VideoCheck.Step.SIDE_CHEST -> if (female) R.drawable.pose_f_side_chest else R.drawable.pose_m_side_chest
+    VideoCheck.Step.BACK_DOUBLE_BICEPS -> if (female) R.drawable.pose_f_back_double_biceps else R.drawable.pose_m_back_double_biceps
+    VideoCheck.Step.BACK_LAT_SPREAD -> if (female) R.drawable.pose_f_back_lat_spread else R.drawable.pose_m_back_lat_spread
+    VideoCheck.Step.ABS_AND_THIGH -> if (female) R.drawable.pose_f_abs_and_thigh else R.drawable.pose_m_abs_and_thigh
+}

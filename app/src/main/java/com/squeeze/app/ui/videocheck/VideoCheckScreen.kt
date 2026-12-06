@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.videocheck
 
+import com.squeeze.app.ui.components.posePhoto
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
@@ -164,10 +165,12 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(top = 60.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
     ) {
-        com.squeeze.app.ui.components.CoachClip(
-            com.squeeze.app.R.raw.coach_pose_front_flexed,
-            Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(24.dp)),
-            poster = com.squeeze.app.R.drawable.coach2_front,
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(VideoCheck.Step.FRONT_DOUBLE_BICEPS.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(24.dp)),
         )
         Text("On stage with your coach", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
         Text(
@@ -177,9 +180,13 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
         Column(Modifier.padding(top = 16.dp)) {
             VideoCheck.steps.forEachIndexed { i, step ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Blue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Text(step.icon, fontSize = 16.sp, color = Color.White)
-                    }
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(step.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier.size(width = 40.dp, height = 52.dp).clip(RoundedCornerShape(10.dp)),
+                    )
                     androidx.compose.material3.Text("${i + 1}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 12.dp))
                     Text(step.label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
                 }
@@ -256,9 +263,11 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
             ),
         )
         // The coach showing this pose, beside the camera view.
-        com.squeeze.app.ui.components.CoachClip(
-            state.step.coachClip(),
-            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).width(84.dp).height(150.dp)
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(state.step.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).width(96.dp).height(170.dp)
                 .clip(RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
         )
         Column(Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp)) {
