@@ -98,6 +98,36 @@ class FormCoachViewModel @Inject constructor(private val coach: CoachRepository)
             coach.logSet(exercise.logName, group, LoggedSet(weightKg, reps, null))
         }
     }
+
+    /** When the coached session began, for its minutes in the activity log. */
+    private val startedAt = SystemClock.elapsedRealtime()
+    private var finishing = false
+
+    /**
+     * Saves the last set, then logs the whole session as a strength workout and checks it for
+     * personal records, so it counts toward the week like any logged workout. [onSaved] runs
+     * once everything is stored; a second tap meanwhile is ignored.
+     */
+    fun finish(exercise: FormExercise, reps: Int, weightKg: Double, onSaved: () -> Unit) {
+        if (finishing) return
+        finishing = true
+        viewModelScope.launch {
+            if (reps > 0) {
+                val group = runCatching { com.squeeze.core.program.MuscleGroup.valueOf(exercise.muscleGroup) }.getOrNull()
+                coach.logSet(exercise.logName, group, LoggedSet(weightKg, reps, null))
+            }
+            val minutes = ((SystemClock.elapsedRealtime() - startedAt) / 60_000L).toInt().coerceIn(1, 600)
+            coach.logSession(
+                com.squeeze.core.workout.Sport.STRENGTH,
+                exercise.label,
+                minutes,
+                com.squeeze.core.workout.Intensity.MODERATE,
+                null,
+            )
+            coach.celebrateRecords(coach.workoutSummary().records)
+            onSaved()
+        }
+    }
 }
 
 private enum class Stage { PICK, LIVE, DONE }
@@ -130,8 +160,7 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
                 stage = Stage.LIVE
             },
             onFinish = { weight ->
-                viewModel.save(exercise, analyzer.history.size, weight)
-                onDone()
+                viewModel.finish(exercise, analyzer.history.size, weight, onDone)
             },
         )
     }

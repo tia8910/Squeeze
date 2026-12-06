@@ -247,6 +247,20 @@ object Coaching {
         }
 
         val spare = last.rir
+        // Bodyweight moves (logged at 0 kg) progress by reps and by the variation, never by a
+        // first plate: no weight is suggested for them.
+        if (last.weightKg <= 0.0) {
+            return when {
+                last.reps > range.last || (last.reps >= range.last && spare != null && spare > prescription.rir + 1) ->
+                    SetAdvice(null, range.last, "Too easy, ${last.reps} reps. Set $setNumber: add reps or take a harder variation. $rest.", finished = false)
+                last.reps < range.first || (spare == 0 && done.size < prescription.sets - 1) ->
+                    SetAdvice(null, range.first, "Too hard, ${last.reps} reps. Set $setNumber: take an easier variation and aim for ${range.first} reps. $rest.", finished = false)
+                else -> {
+                    val target = (last.reps + 1).coerceAtMost(range.last)
+                    SetAdvice(null, target, "Good set. Set $setNumber: aim for $target reps. $rest.", finished = false)
+                }
+            }
+        }
         return when {
             last.reps > range.last || (last.reps >= range.last && spare != null && spare > prescription.rir + 1) -> {
                 val up = last.weightKg + step

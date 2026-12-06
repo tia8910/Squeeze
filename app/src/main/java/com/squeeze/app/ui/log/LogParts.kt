@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -50,7 +51,7 @@ private val Soft = Color(0xFFC9D6F0)
 
 /** The session's header: the coach on video, the title, a live clock and calories, sets done. */
 @Composable
-internal fun SessionHero(title: String, seconds: Int, kcal: Int, setsDone: Int, setsPlanned: Int) {
+internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsDone: Int, setsPlanned: Int) {
     Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(26.dp))) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_pose_front_flexed,
@@ -62,10 +63,7 @@ internal fun SessionHero(title: String, seconds: Int, kcal: Int, setsDone: Int, 
             Column(Modifier.weight(1f)) {
                 Text("TODAY'S SESSION", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                 Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GlassPill(LineIcons.Clock, "⁦%d:%02d⁩".format(seconds / 60, seconds % 60))
-                    GlassPill(LineIcons.Flame, "⁦$kcal⁩ " + com.squeeze.app.i18n.tr("kcal"))
-                }
+                ClockPills(startedAt, weightKg)
             }
             if (setsPlanned > 0) Ring(setsDone.toFloat() / setsPlanned, 66.dp, 7.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -74,6 +72,26 @@ internal fun SessionHero(title: String, seconds: Int, kcal: Int, setsDone: Int, 
                 }
             }
         }
+    }
+}
+
+/** The live clock and calories: the only part of the hero that redraws every second. */
+@Composable
+private fun ClockPills(startedAt: Long, weightKg: Double) {
+    val seconds = rememberSessionSeconds(startedAt)
+    val kcal = if (seconds >= 60) {
+        com.squeeze.core.workout.ActivityCalories.netKcal(
+            com.squeeze.core.workout.Sport.STRENGTH,
+            com.squeeze.core.workout.Intensity.MODERATE,
+            seconds / 60,
+            weightKg,
+        )
+    } else {
+        0
+    }
+    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        GlassPill(LineIcons.Clock, "⁦%d:%02d⁩".format(java.util.Locale.ENGLISH, seconds / 60, seconds % 60))
+        GlassPill(LineIcons.Flame, "⁦$kcal⁩ " + com.squeeze.app.i18n.tr("kcal"))
     }
 }
 
@@ -114,8 +132,30 @@ internal fun RestRing(total: Int, left: Int, onSkip: () -> Unit) {
             Text("Rest", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text("Your next set is ready when the ring closes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("Skip", fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onSkip).padding(horizontal = 12.dp, vertical = 6.dp))
+        Box(
+            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = onSkip).padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Skip", fontWeight = FontWeight.ExtraBold)
+        }
     }
+}
+
+/**
+ * The rest after a set, counted from [startedAt] ([android.os.SystemClock.elapsedRealtime]
+ * milliseconds) so a rotation or a trip away keeps the time left. Gone once it reaches 0.
+ */
+@Composable
+internal fun RestTimer(total: Int, startedAt: Long, onSkip: () -> Unit) {
+    fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
+    var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
+    LaunchedEffect(startedAt, total) {
+        while (secondsLeft > 0) {
+            delay(1000)
+            secondsLeft = left()
+        }
+    }
+    if (secondsLeft > 0) RestRing(total, secondsLeft, onSkip)
 }
 
 /**
@@ -128,7 +168,6 @@ internal fun ExerciseAccordion(
     exercise: ExerciseEntry,
     todays: List<LoggedSetEntity>,
     open: Boolean,
-    lighter: Boolean,
     onToggle: () -> Unit,
     onLog: (Double, Int, Int?) -> Unit,
     onDelete: (LoggedSetEntity) -> Unit,
@@ -136,7 +175,8 @@ internal fun ExerciseAccordion(
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
-    val p = if (lighter) exercise.prescription.copy(sets = (exercise.prescription.sets - 1).coerceAtLeast(1)) else exercise.prescription
+    // A tired morning is already in the prescription: one set fewer, one more rep in the tank.
+    val p = exercise.prescription
     val done = todays.map { LoggedSet(it.weightKg, it.reps, it.rir) }
     val advice = Coaching.nextSet(done, p, exercise.compound, exercise.lowerBody)
     val finished = todays.size >= p.sets
@@ -254,46 +294,38 @@ private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: (
     val line = if (dark) Brand.DarkLine else Brand.Line
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.material3.Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
+        // The value sits above its buttons, so two 48dp buttons and a long weight like 102.5
+        // all fit in half the card's width.
+        Column(
             Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).padding(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            StepButton("−", onMinus)
-            androidx.compose.material3.Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-            StepButton("+", onPlus)
+            androidx.compose.material3.Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                StepButton("−", onMinus)
+                StepButton("+", onPlus)
+            }
         }
     }
 }
 
 @Composable
 private fun StepButton(symbol: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Text(symbol, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
-/** Counts seconds from when the screen opened, for the session clock. */
+/** Seconds since [startedAt] ([android.os.SystemClock.elapsedRealtime] milliseconds), ticking. */
 @Composable
-internal fun rememberSessionSeconds(): Int {
-    var secs by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
+internal fun rememberSessionSeconds(startedAt: Long): Int {
+    fun now() = ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt().coerceAtLeast(0)
+    var secs by remember(startedAt) { mutableIntStateOf(now()) }
+    LaunchedEffect(startedAt) {
         while (true) {
+            secs = now()
             delay(1000)
-            secs++
         }
     }
     return secs
-}
-
-/** Counts a rest down from [start] each time [key] changes. */
-@Composable
-internal fun rememberRest(key: Any, start: Int): Pair<Int, () -> Unit> {
-    var left by remember(key) { mutableIntStateOf(start) }
-    LaunchedEffect(key) {
-        while (left > 0) {
-            delay(1000)
-            left--
-        }
-    }
-    return left to { left = 0 }
 }

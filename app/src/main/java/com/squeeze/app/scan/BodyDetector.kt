@@ -26,7 +26,8 @@ import com.squeeze.core.scan.TrunkBounds
 import com.squeeze.core.scan.UpperBodyFraming
 import com.squeeze.core.scan.Uprightness
 import com.squeeze.core.scan.WidthProfile
-import java.io.Closeable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -190,13 +191,17 @@ sealed interface DetectionResult {
  * and no permission with which to call one, and the guarantee is enforced by the operating
  * system rather than by this comment.
  *
- * Not thread-safe: MediaPipe tasks hold native state. Callers should serialise access, and
- * must [close] to release the native handles.
+ * Thread-safe: MediaPipe tasks hold native state, so loading, detecting and closing all run
+ * behind one [Mutex]. It is an app-wide singleton and stays loaded for the life of the app;
+ * a screen that goes away does not close it, because another caller may be mid-inference.
  */
 @Singleton
 class BodyDetector @Inject constructor(
     private val context: Context,
-) : Closeable {
+) {
+
+    /** Serialises every touch of the native tasks: load, detect and close. */
+    private val lock = Mutex()
 
     private var poseLandmarker: PoseLandmarker? = null
     private var segmenter: ImageSegmenter? = null
@@ -266,8 +271,10 @@ class BodyDetector @Inject constructor(
      * Never throws. MediaPipe surfaces problems as native exceptions, and a scan that
      * crashes the app teaches the user nothing; a named failure tells them what to change.
      */
-    fun detect(bitmap: Bitmap): DetectionResult = runCatching { detectUpright(bitmap) }
-        .getOrElse { DetectionResult.Failure(DetectionFailure.SegmentationFailed) }
+    suspend fun detect(bitmap: Bitmap): DetectionResult = lock.withLock {
+        runCatching { detectUpright(bitmap) }
+            .getOrElse { DetectionResult.Failure(DetectionFailure.SegmentationFailed) }
+    }
 
     /**
      * Detects, standing the photograph up first if it arrived lying down.
@@ -687,7 +694,8 @@ class BodyDetector @Inject constructor(
         }.getOrNull()
     }
 
-    override fun close() {
+    /** Releases the native handles. Waits for any detection in progress to finish first. */
+    suspend fun close() = lock.withLock {
         poseLandmarker?.close()
         poseLandmarker = null
         segmenter?.close()

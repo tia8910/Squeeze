@@ -220,12 +220,21 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
     }
 }
 
-/** Remembers that the user has had Pro, so a lapse can be noticed. */
+/**
+ * Remembers that the user has had Pro, so a lapse can be noticed. The note is written once
+ * per change of [pro] inside an effect, not on every redraw.
+ */
+@Composable
 fun rememberWasPro(context: Context, pro: Boolean, debug: Boolean): Boolean {
-    val p = context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE)
-    if (pro && !debug) {
-        p.edit().putBoolean("was_pro", true).putBoolean("winback_hidden", false).apply()
-        return false
+    val active = pro && !debug
+    androidx.compose.runtime.LaunchedEffect(active) {
+        if (active) {
+            context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE).edit()
+                .putBoolean("was_pro", true).putBoolean("winback_hidden", false).apply()
+        }
     }
-    return p.getBoolean("was_pro", false)
+    val wasPro = remember(active) {
+        !active && context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE).getBoolean("was_pro", false)
+    }
+    return wasPro
 }

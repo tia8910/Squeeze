@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -212,8 +213,12 @@ class SqueezeViewModel @Inject constructor(
         }
     }
 
+    /** The refresh in flight. A new one cancels it, so an older read cannot land last. */
+    private var refreshJob: Job? = null
+
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             // History is loaded before the profile check: measurements a user entered
             // should be visible and deletable even while the profile is incomplete.
             val measurements = measurementDao.since(Long.MIN_VALUE).sortedByDescending { it.epochDay }

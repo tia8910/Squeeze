@@ -127,7 +127,16 @@ fun MeasurementDetailDialog(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                IconButton(onClick = onDelete) {
+                // Deleting takes the scan and its photo: the first tap asks, the second deletes.
+                var confirmDelete by remember(entry.id) { mutableStateOf(false) }
+                if (confirmDelete) {
+                    com.squeeze.app.ui.i18n.Text(
+                        "Tap again to delete",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                IconButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) {
                     Icon(
                         Icons.Default.Delete,
                         contentDescription = com.squeeze.app.i18n.tr("Delete this measurement"),

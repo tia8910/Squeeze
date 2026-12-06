@@ -1623,6 +1623,8 @@ private fun ResultStep(
                     knownPercent.toCm(),
                 )
             },
+            // Off while the scan is being written, so a second tap cannot store it twice.
+            enabled = !state.saving && !state.saved,
             modifier = Modifier.weight(1f).height(54.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         ) {

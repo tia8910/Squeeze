@@ -24,15 +24,20 @@ import androidx.compose.material3.OutlinedTextField
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.squeeze.core.program.ExerciseLibrary
 import com.squeeze.core.workout.Intensity
@@ -47,17 +52,27 @@ fun WorkoutLogScreen(
     viewModel: WorkoutLogViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val seconds = rememberSessionSeconds()
-    // Minutes from the session clock once it has run a while; the plan's minutes when the
-    // workout is logged afterwards.
-    val minutes = if (seconds >= 300) seconds / 60 else state.minutes
-    val showFinish = state.strength && state.message == null
+    // Hidden from the tap on Finish: a second tap cannot log the session twice.
+    val showFinish = state.strength && state.message == null && !state.finishing
+    val scroll = rememberScrollState()
+    // The summary renders at the top of the log: brought into view once the workout is saved.
+    LaunchedEffect(state.message) { if (state.message != null) scroll.animateScrollTo(0) }
+
+    // Back from the machine scan, its exercise joins this session.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.onResume()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(16.dp)
             .padding(bottom = if (showFinish) 96.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -79,69 +94,94 @@ fun WorkoutLogScreen(
             }
         }
 
-        if (state.strength) StrengthLog(state, viewModel, onScanMachine, seconds) else SportLog(state, viewModel)
+        if (state.strength) StrengthLog(state, viewModel, onScanMachine) else SportLog(state, viewModel)
 
         if (state.recent.isNotEmpty()) {
             Text("Last two weeks", style = MaterialTheme.typography.titleSmall)
+            // Delete asks for a second tap on the same row.
+            var confirmId by remember { mutableStateOf<Long?>(null) }
+            val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
             state.recent.forEach { session ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "${java.time.LocalDate.ofEpochDay(session.epochDay)} · ${session.title} · " +
+                        "${java.time.LocalDate.ofEpochDay(session.epochDay).format(dateFormat)} · ${session.title} · " +
                             "${session.minutes} min · ${session.netKcal} kcal",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { viewModel.deleteSession(session) }) { Text("Delete") }
+                    val confirming = confirmId == session.id
+                    TextButton(
+                        onClick = {
+                            if (confirming) {
+                                confirmId = null
+                                viewModel.deleteSession(session)
+                            } else {
+                                confirmId = session.id
+                            }
+                        },
+                    ) {
+                        Text(
+                            if (confirming) "Tap again to delete" else "Delete",
+                            color = if (confirming) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
+                        )
+                    }
                 }
             }
         }
     }
-    if (showFinish) {
-        val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, minutes, state.weightKg)
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)))
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 14.dp),
-        ) {
-            val ready = state.todaysSets.isNotEmpty()
-            Text(
-                com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩"),
-                color = if (ready) androidx.compose.ui.graphics.Color(0xFF1A1408) else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                    .background(
-                        if (ready) {
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF5C55E), androidx.compose.ui.graphics.Color(0xFFE0A93A)))
-                        } else {
-                            androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
-                        },
-                    )
-                    .clickable(enabled = ready) {
-                        viewModel.setMinutes(minutes)
-                        viewModel.finishStrength()
-                    }
-                    .padding(vertical = 16.dp),
-            )
-        }
+    if (showFinish) FinishBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
     }
+}
+
+/** The finish bar: the only part of the screen, with the hero's clock, that ticks each second. */
+@Composable
+private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, modifier: Modifier) {
+    val seconds = rememberSessionSeconds(viewModel.sessionStartedAt)
+    // Minutes from the session clock once it has run a while; the plan's minutes when the
+    // workout is logged afterwards.
+    val minutes = if (seconds >= 300) seconds / 60 else state.minutes
+    val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, minutes, state.weightKg)
+    Column(
+        modifier.fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)))
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 14.dp),
+    ) {
+        val ready = state.todaysSets.isNotEmpty()
+        Text(
+            com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩"),
+            color = if (ready) androidx.compose.ui.graphics.Color(0xFF1A1408) else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                .background(
+                    if (ready) {
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF5C55E), androidx.compose.ui.graphics.Color(0xFFE0A93A)))
+                    } else {
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
+                    },
+                )
+                .clickable(enabled = ready) { viewModel.finishStrength() }
+                .padding(vertical = 16.dp),
+        )
     }
 }
 
 @Composable
-private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit, seconds: Int) {
-    val lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(androidx.compose.ui.platform.LocalContext.current)
-    fun planned(e: ExerciseEntry) = if (lighter) (e.prescription.sets - 1).coerceAtLeast(1) else e.prescription.sets
+private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit) {
+    // A tired morning is already in each prescription: one set fewer, lighter, one more in the tank.
+    fun planned(e: ExerciseEntry) = e.prescription.sets
     val setsPlanned = state.exercises.sumOf { planned(it) }
-    val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, (seconds / 60).coerceAtLeast(1), state.weightKg)
-    SessionHero(state.title, seconds, if (seconds >= 60) kcal else 0, state.todaysSets.size, setsPlanned)
-    if (lighter) Text("Recovery day: one set lighter", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    SessionHero(state.title, viewModel.sessionStartedAt, state.weightKg, state.todaysSets.size, setsPlanned)
+    if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
-    // The rest ring after each set, timed by the exercise just logged.
-    val lastLogged = state.todaysSets.lastOrNull()
-    val restFor = state.exercises.firstOrNull { it.name == lastLogged?.exerciseName }?.prescription?.restSeconds ?: 90
-    val (restLeft, skipRest) = rememberRest(state.todaysSets.size, if (lastLogged == null) 0 else restFor)
-    if (lastLogged != null && restLeft > 0) RestRing(restFor, restLeft, skipRest)
+    // The rest ring after a set logged in this session, timed by its exercise.
+    val restSet = state.restSetId?.let { id -> state.todaysSets.firstOrNull { it.id == id } }
+    if (restSet != null) {
+        val restFor = state.exercises.firstOrNull { it.name == restSet.exerciseName }?.prescription?.restSeconds ?: 90
+        androidx.compose.runtime.key(restSet.id) {
+            RestTimer(restFor, state.restStartedAt, viewModel::skipRest)
+        }
+    }
 
     // One exercise open at a time: the first with sets still to do, unless the user opened another.
     val firstOpen = state.exercises.indexOfFirst { e -> state.todaysSets.count { it.exerciseName == e.name } < planned(e) }
@@ -155,7 +195,6 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
             exercise = exercise,
             todays = state.todaysSets.filter { it.exerciseName == exercise.name },
             open = open == i,
-            lighter = lighter,
             onToggle = { chosen = if (open == i) -1 else i },
             onLog = { kg, reps, rir -> viewModel.logSet(exercise, kg, reps, rir) },
             onDelete = viewModel::deleteSet,
@@ -204,34 +243,6 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
 }
 
 @Composable
-private fun ExerciseCard(exercise: ExerciseEntry, state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
-    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                exercise.name + if (exercise.weakPoint) "  ★ priority" else "",
-                style = MaterialTheme.typography.titleSmall,
-            )
-            // A tired morning makes today one set lighter per exercise.
-            val lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(androidx.compose.ui.platform.LocalContext.current)
-            if (lighter) {
-                Text("Recovery day: one set lighter", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            com.squeeze.app.ui.progress.SetLogger(
-                exercise = exercise.name,
-                prescription = if (lighter) exercise.prescription.copy(sets = (exercise.prescription.sets - 1).coerceAtLeast(1)) else exercise.prescription,
-                suggestion = exercise.suggestion,
-                lastSets = exercise.lastSets,
-                todaysSets = state.todaysSets.filter { it.exerciseName == exercise.name },
-                compound = exercise.compound,
-                lowerBody = exercise.lowerBody,
-                onLog = { kg, reps, rir -> viewModel.logSet(exercise, kg, reps, rir) },
-                onDelete = viewModel::deleteSet,
-            )
-        }
-    }
-}
-
-@Composable
 private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
     Text("Sport", style = MaterialTheme.typography.titleSmall)
     Sport.entries.filter { it != Sport.STRENGTH }.chunked(4).forEach { row ->
@@ -263,7 +274,7 @@ private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
         "About ${state.estimatedKcal} kcal above rest at ${fmt(state.weightKg)} kg.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    com.squeeze.app.ui.components.PrimaryButton("Save session", viewModel::saveSport)
+    com.squeeze.app.ui.components.PrimaryButton("Save session", viewModel::saveSport, enabled = !state.finishing && state.message == null)
 }
 
 @Composable
