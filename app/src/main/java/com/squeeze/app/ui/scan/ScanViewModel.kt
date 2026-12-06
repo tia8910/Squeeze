@@ -231,6 +231,10 @@ data class ScanUiState(
     val tape: BodyFatEstimate? = null,
     /** A woman's reading with every measurement merged; null for men. See FemaleBodyFat. */
     val femaleRead: BodyFatEstimate? = null,
+    /** Front shots merged into the girths: 1, or 3 from the camera's burst. */
+    val shots: Int = 1,
+    /** The sex the front photo plainly looks like, when it is not the profile's. */
+    val sexMismatch: Sex? = null,
     /**
      * How much abdominal structure the front photograph showed, in arbitrary units.
      *
@@ -375,6 +379,9 @@ class ScanViewModel @Inject constructor(
     private var frontBitmap: Bitmap? = null
 
     private var frontBody: DetectedBody? = null
+    /** The burst's other front shots, before and after detection. See ShotAverage. */
+    private var extraShots: List<Bitmap> = emptyList()
+    private var extraFronts: List<DetectedBody> = emptyList()
     private var sideBody: DetectedBody? = null
     private var backBody: DetectedBody? = null
     private var frontAspectRatio: Double = 1.0
@@ -492,6 +499,11 @@ class ScanViewModel @Inject constructor(
         }
     }
 
+    /** The burst's other front shots, handed over just before the first. */
+    fun onExtraFrontShots(shots: List<Bitmap>) {
+        if (_state.value.step == ScanStep.FRONT) extraShots = shots
+    }
+
     /** Entry point for the live-capture path. */
     fun onPhotoCaptured(bitmap: Bitmap) {
         if (!canAcceptPhoto()) return
@@ -544,6 +556,16 @@ class ScanViewModel @Inject constructor(
                             1.0 / aspectRatio
                         }
                         frontBitmap = upright
+
+                        // The burst's other shots, read the same way. Only those that
+                        // stood the same way up are kept, so every girth is on one scale.
+                        val turns = detection.body.quarterTurnsApplied
+                        val shots = extraShots
+                        extraShots = emptyList()
+                        extraFronts = shots.mapNotNull { shot ->
+                            (withContext(Dispatchers.Default) { runCatching { detector.detect(shot) }.getOrNull() } as? DetectionResult.Success)
+                                ?.body?.takeIf { it.quarterTurnsApplied == turns }
+                        }
                     }
                 }
 
@@ -675,8 +697,40 @@ class ScanViewModel @Inject constructor(
         // A raised arm, an arm across the chest, or loose clothing over the legs puts something
         // that is not the body into the width a girth is read from. Those sites are dropped here,
         // before anything downstream can turn them into a strength or a weak point.
+        // The burst's other front shots, measured the same way and merged site by site.
+        val burstGirths = extraFronts.mapNotNull { extra ->
+            val scale = extra.scale ?: return@mapNotNull null
+            runCatching {
+                BodyScanAnalyser(
+                    scale = ScaleRecovery(
+                        heightCm = profile.heightCm,
+                        bodyHeightFraction = scale.bodyHeightFraction,
+                        statureInferred = scale.source == ScaleSource.TRUNK_SPAN,
+                    ),
+                    imageAspectRatio = frontAspectRatio,
+                ).analyse(
+                    AutomaticScanBuilder.build(
+                        frontProfile = extra.profile,
+                        frontAnchors = extra.anchors,
+                        sideProfile = side?.profile,
+                        sideAnchors = side?.anchors,
+                        backProfile = back?.profile,
+                        backAnchors = back?.anchors,
+                        hipsInFrame = extra.framing.hipsInShot,
+                        neck = extra.neck,
+                        partMaskRead = extra.partMaskRead,
+                    ),
+                ).circumferences
+            }.getOrNull()
+        }
+        val averaged = if (burstGirths.isEmpty() || measured.circumferences.waistCm == null) {
+            measured.circumferences
+        } else {
+            com.squeeze.core.scan.ShotAverage.median(listOf(measured.circumferences) + burstGirths)
+        }
+
         val girthCheck = PhotoGirthCheck.check(
-            measured.circumferences,
+            averaged,
             front.geometry,
             front.visibility,
             profile.heightCm,
@@ -951,6 +1005,8 @@ class ScanViewModel @Inject constructor(
             // rather than quietly differing by a couple of points.
             tape = tape,
             femaleRead = femaleRead,
+            shots = 1 + burstGirths.size,
+            sexMismatch = front.geometry?.let { com.squeeze.core.scan.SexCheck.mismatch(Sex.valueOf(profile.sex), it) },
             abdominalBodyFatPercent = abdominal,
             poseAdvice = ArmClearance.verdict(front.profile, front.anchors),
             lightingAdvice = lighting?.advice,
@@ -1078,6 +1134,8 @@ class ScanViewModel @Inject constructor(
     fun restart() {
         frontBitmap = null
         frontBody = null
+        extraShots = emptyList()
+        extraFronts = emptyList()
         sideBody = null
         backBody = null
         frontAspectRatio = 1.0

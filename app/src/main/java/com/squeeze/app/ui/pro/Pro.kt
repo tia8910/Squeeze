@@ -587,7 +587,7 @@ fun PlanOfferScreen(
     val gold = Color(0xFFF5C55E)
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07101F))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 150.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 190.dp)) {
             // The coach on video, the plan's name over him.
             Box(Modifier.fillMaxWidth().height(400.dp)) {
                 com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_welcome, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
@@ -614,7 +614,7 @@ fun PlanOfferScreen(
                 ) {
                     listOf(
                         Triple(com.squeeze.app.ui.components.LineIcons.Scan, "Body scan and trend" to "A weekly check-in from one photo", true),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week for your goal" to "Gym, calisthenics and skill ladders", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week for your goal" to "Gym or home, built on your body", false),
                         Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Meals on a timeline" to "From foods you love, around your training", false),
                         Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach" to "Counts your reps, fixes your form", false),
                         Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Insights and forecast" to "The date you reach your goal", false),
@@ -641,7 +641,11 @@ fun PlanOfferScreen(
         }
 
         // The free week and the free path, always in reach at the bottom.
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF07101F)))).navigationBarsPadding().padding(16.dp)) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color(0xFF07101F), 1f to Color(0xFF07101F)))
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp),
+        ) {
             Text(
                 if (yearly == null) "Connecting to Google Play…" else "Start $trialDays days free",
                 color = Color.White,
@@ -875,7 +879,6 @@ private fun ProStories(modifier: Modifier = Modifier, status: String? = null, on
 /** What Pro opens, each with its premium icon. */
 private val PRO_FEATURES = listOf(
     Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Counts your reps and fixes your form out loud"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Steps, "Calisthenics ladders and skills", "8 skills with every step and a guide for each move"),
     Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Your meals on a timeline", "From foods you love, timed around your training"),
     Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Full insights", "Forecast, body balance, a report every week"),
     Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "Six coached poses, one report with your video"),
