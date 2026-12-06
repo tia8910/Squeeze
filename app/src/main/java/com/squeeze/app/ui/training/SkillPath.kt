@@ -236,7 +236,9 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.theme.LocalIsDarkTheme provides true) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
             Box(Modifier.fillMaxWidth().height(320.dp)) {
-                CoachClip(clipFor(current), Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+                if (!com.squeeze.app.ui.components.ExerciseDemo(current, Modifier.fillMaxSize())) {
+                    CoachClip(clipFor(current), Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+                }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x5907101F), Color.Transparent, Color(0xF207101F)))))
                 Text(
                     "▶ Guide video", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
