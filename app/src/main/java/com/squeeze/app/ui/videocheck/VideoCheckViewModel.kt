@@ -2,6 +2,9 @@ package com.squeeze.app.ui.videocheck
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.BodyCompositionRepository
@@ -23,7 +26,9 @@ import com.squeeze.core.model.MeasurementSource
 import com.squeeze.core.model.Profile
 import com.squeeze.core.model.Sex
 import com.squeeze.core.physique.LiveRead
+import com.squeeze.core.physique.JudgesCard
 import com.squeeze.core.physique.PoseMatcher
+import com.squeeze.core.physique.StageJudging
 import com.squeeze.core.physique.VideoCheck
 import com.squeeze.core.scan.AppearanceEstimator
 import com.squeeze.core.scan.MuscleBalanceAnalysis
@@ -38,12 +43,16 @@ import com.squeeze.core.scan.ScanSite
 import com.squeeze.core.scan.TurnScan
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
@@ -54,17 +63,20 @@ data class VideoCheckUi(
     val stage: CheckStage = CheckStage.INTRO,
     val step: VideoCheck.Step = VideoCheck.Step.FRONT,
     val cue: String = VideoCheck.Step.FRONT.cue,
-    val held: Boolean = false,
+    /** How far through the current pose's time, 0 to 1. */
     val holdProgress: Double = 0.0,
-    val secondsLeft: Int = 3,
-    val turnDegrees: Int = 0,
+    val secondsLeft: Int = (VideoCheck.POSE_MS / 1000).toInt(),
     val elapsedMs: Long = 0,
     /** Which analysis steps are done, 0 to 5. */
     val analysed: Int = 0,
+    /** Frames of the video read so far, and in all. */
+    val framesRead: Int = 0,
+    val framesTotal: Int = 0,
     val photos: Map<VideoCheck.Step, Bitmap> = emptyMap(),
     val estimate: BodyFatEstimate? = null,
     val report: PhysiqueReport? = null,
     val posture: List<PostureFinding> = emptyList(),
+    val judges: JudgesCard? = null,
     val recordId: String? = null,
     val recording: Boolean = false,
     val saved: Boolean = false,
@@ -72,10 +84,10 @@ data class VideoCheckUi(
 )
 
 /**
- * The coached video check. The coach leads six poses while the camera records; each pose locks
- * in after a three second hold and the frame at that moment is kept as its photo. The last step
- * is one slow turn, measured all the way round. Then it is read on the phone into one report,
- * and the video, photos and report are kept together in the user's records.
+ * The video check, run like a stage: the coach calls the quarter turns and the mandatory poses
+ * while the phone records. Nothing is read during the recording. When it ends, the video
+ * itself is read frame by frame: the best frame of every pose, girths from every angle the body
+ * passed through, body fat from many front frames rather than one, and a judges' card.
  */
 @HiltViewModel
 class VideoCheckViewModel @Inject constructor(
@@ -92,12 +104,15 @@ class VideoCheckViewModel @Inject constructor(
     private val _state = MutableStateFlow(VideoCheckUi())
     val state: StateFlow<VideoCheckUi> = _state.asStateFlow()
 
-    private var reader: TurnFrameReader? = null
-    private val hold = VideoCheck.Hold()
-    private val turnFrames = mutableListOf<TurnScan.Frame>()
+    private val stepStarts = mutableListOf<Pair<VideoCheck.Step, Long>>()
     private val stepJoints = mutableMapOf<VideoCheck.Step, Map<Int, Joint>>()
-    private var startedAt = 0L
-    private var turnStartedAt = 0L
+    private val allFrames = mutableListOf<TurnScan.Frame>()
+    private val frontExtras = mutableListOf<Bitmap>()
+    private var posesHit = 0
+    private var recordStart = 0L
+    private var timeline: Job? = null
+    private var skip = false
+    private var finalized = CompletableDeferred<Unit>()
     private var heightCm = 175.0
     private var profile: Profile? = null
     private var goal = Goal.HYPERTROPHY
@@ -124,91 +139,161 @@ class VideoCheckViewModel @Inject constructor(
     /** Starts a new check. */
     fun begin() {
         val id = store.newId()
-        if (reader == null) reader = TurnFrameReader(context)
-        hold.reset()
-        turnFrames.clear()
+        timeline?.cancel()
+        timeline = null
+        stepStarts.clear()
         stepJoints.clear()
-        startedAt = System.currentTimeMillis()
+        allFrames.clear()
+        frontExtras.clear()
+        posesHit = 0
+        skip = false
+        finalized = CompletableDeferred()
         videoFile = store.videoFile(id)
         _state.value = VideoCheckUi(stage = CheckStage.RECORDING, recordId = id)
     }
 
+    /** From the camera: recording started, or the file was finished. */
     fun onRecording(on: Boolean) {
         _state.value = _state.value.copy(recording = on)
+        if (on && timeline == null && _state.value.stage == CheckStage.RECORDING) {
+            recordStart = System.currentTimeMillis()
+            timeline = viewModelScope.launch { runTimeline() }
+        }
+        if (!on) finalized.complete(Unit)
     }
 
-    /** One upright camera frame, on the camera's thread. */
-    fun onFrame(frame: Bitmap, timestampMs: Long) {
-        val s = _state.value
-        if (s.stage != CheckStage.RECORDING) return
-        val r = reader ?: return
-        val now = System.currentTimeMillis()
-        val read = r.read(frame, timestampMs, heightCm, null)
-        val step = s.step
-
-        if (step == VideoCheck.Step.TURN) {
-            read.frame?.let { turnFrames += it }
-            val seen = turnFrames.map { TurnScan.binOf(it.angleDegrees) }.toSet().size
-            val elapsed = now - turnStartedAt
-            val complete = seen >= TurnScan.BINS || (seen >= TurnScan.MIN_BINS && elapsed > TURN_SLOW_MS)
-            _state.value = s.copy(
-                turnDegrees = TurnScan.progressDegrees(seen),
-                elapsedMs = now - startedAt,
-                cue = when {
-                    !read.fullBody -> "Step back until your head and feet are in view"
-                    complete -> "Done, hold still"
-                    seen < 6 -> step.cue
-                    else -> "Halfway, keep turning"
-                },
-                held = complete,
-            )
-            if (complete || elapsed > TURN_GIVE_UP_MS) finishRecording()
-            return
-        }
-
-        val pose = step.pose ?: return
-        val match = PoseMatcher.match(pose, read.joints)
-        val locked = hold.update(match.ok, now)
-        _state.value = s.copy(
-            cue = when {
-                locked -> "That is it, hold"
-                match.ok -> "Hold it"
-                else -> match.cue ?: step.cue
-            },
-            held = locked,
-            holdProgress = hold.progress(now),
-            secondsLeft = hold.secondsLeft(now),
-            elapsedMs = now - startedAt,
-        )
-        if (locked) {
-            stepJoints[step] = read.joints
-            val photo = frame.copy(Bitmap.Config.ARGB_8888, false)
-            advance(step, photo)
-        }
+    /** The phone could not record: the check needs the video. */
+    fun noVideo() {
+        _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "This phone could not record the video. Try again.")
     }
 
-    /** Moves on: from a held pose with its photo, or when the user taps past a pose. */
-    fun advance(step: VideoCheck.Step = _state.value.step, photo: Bitmap? = null) {
-        val s = _state.value
-        if (s.stage != CheckStage.RECORDING || s.step != step) return
-        val photos = if (photo != null) s.photos + (step to photo) else s.photos
-        val next = VideoCheck.next(step)
-        hold.reset()
-        if (next == null) {
-            _state.value = s.copy(photos = photos)
-            finishRecording()
-            return
+    /** The coach calls each pose in turn, on the clock. */
+    private suspend fun runTimeline() {
+        for (step in VideoCheck.steps) {
+            if (_state.value.stage != CheckStage.RECORDING) return
+            stepStarts += step to (System.currentTimeMillis() - recordStart)
+            skip = false
+            _state.value = _state.value.copy(step = step, cue = step.cue, holdProgress = 0.0)
+            val start = System.currentTimeMillis()
+            while (true) {
+                val now = System.currentTimeMillis()
+                val spent = now - start
+                if (skip || spent >= VideoCheck.POSE_MS) break
+                _state.value = _state.value.copy(
+                    holdProgress = spent.toDouble() / VideoCheck.POSE_MS,
+                    secondsLeft = ((VideoCheck.POSE_MS - spent + 999) / 1000).toInt(),
+                    elapsedMs = now - recordStart,
+                )
+                delay(200)
+            }
         }
-        if (next == VideoCheck.Step.TURN) turnStartedAt = System.currentTimeMillis()
-        _state.value = s.copy(step = next, photos = photos, cue = next.cue, held = false, holdProgress = 0.0, secondsLeft = 3)
+        finishRecording()
     }
 
-    /** The screen stops the camera when the stage leaves RECORDING, then calls [analyse]. */
+    /** Moves on to the next pose now, or finishes after the last. */
+    fun advance() {
+        if (_state.value.stage == CheckStage.RECORDING) skip = true
+    }
+
+    /** The screen stops the camera when the stage leaves RECORDING; the video is then read. */
     private fun finishRecording() {
         val s = _state.value
         if (s.stage != CheckStage.RECORDING) return
-        _state.value = s.copy(stage = CheckStage.ANALYSING, analysed = 0, elapsedMs = System.currentTimeMillis() - startedAt)
-        analyse()
+        _state.value = s.copy(stage = CheckStage.ANALYSING, analysed = 0, elapsedMs = System.currentTimeMillis() - recordStart)
+        viewModelScope.launch {
+            withTimeoutOrNull(FINALIZE_WAIT_MS) { finalized.await() }
+            val read = withContext(Dispatchers.Default) { runCatching { readVideo() }.getOrDefault(false) }
+            if (!read) {
+                _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "The video could not be read. Try again, head to feet in view and in good light.")
+                return@launch
+            }
+            analyse()
+        }
+    }
+
+    /**
+     * Reads the finished video: every pose's stretch, a frame every [VideoCheck.SAMPLE_MS].
+     * Keeps the best frame of each pose, a few more front frames, and every frame's outline
+     * for the girths.
+     */
+    private fun readVideo(): Boolean {
+        val file = videoFile?.takeIf { it.exists() && it.length() > 0 } ?: return false
+        val retriever = MediaMetadataRetriever()
+        val reader = TurnFrameReader(context)
+        try {
+            retriever.setDataSource(file.absolutePath)
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return false
+            val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val windows = VideoCheck.windows(stepStarts.toList(), duration)
+            val total = windows.sumOf { (_, from, to) -> VideoCheck.sampleTimes(from, to).size }
+            var done = 0
+            val photos = mutableMapOf<VideoCheck.Step, Bitmap>()
+            for ((step, from, to) in windows) {
+                val pose = step.pose ?: continue
+                // The pose is held in the second half of its time; the first is the turn into it.
+                val mid = from + (to - from) * 0.65
+                var best: Bitmap? = null
+                var bestScore = Double.NEGATIVE_INFINITY
+                var bestOk = false
+                for (t in VideoCheck.sampleTimes(from, to)) {
+                    done++
+                    if (done % 4 == 0) _state.value = _state.value.copy(framesRead = done, framesTotal = total)
+                    val frame = frameAt(retriever, t, rotation) ?: continue
+                    val read = reader.read(frame, t, heightCm, null)
+                    read.frame?.let { allFrames += it }
+                    if (read.joints.isEmpty()) {
+                        frame.recycle()
+                        continue
+                    }
+                    val ok = PoseMatcher.match(pose, read.joints).ok
+                    if (step == VideoCheck.Step.FRONT && ok && read.fullBody && frontExtras.size < FRONT_FRAMES) {
+                        frontExtras += frame.copy(Bitmap.Config.ARGB_8888, false)
+                    }
+                    val score = (if (ok) 2.0 else 0.0) + (if (read.fullBody) 1.0 else 0.0) -
+                        kotlin.math.abs(t - mid) / (to - from + 1).toDouble()
+                    if (score > bestScore) {
+                        best?.recycle()
+                        best = frame
+                        bestScore = score
+                        bestOk = ok
+                        stepJoints[step] = read.joints
+                    } else {
+                        frame.recycle()
+                    }
+                }
+                best?.let { photos[step] = it }
+                if (bestOk) posesHit++
+            }
+            _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total)
+            return photos[VideoCheck.Step.FRONT] != null
+        } finally {
+            runCatching { retriever.release() }
+            runCatching { reader.close() }
+        }
+    }
+
+    /** One frame of the video, upright and in a size the readers handle quickly. */
+    private fun frameAt(retriever: MediaMetadataRetriever, ms: Long, rotation: Int): Bitmap? {
+        val us = ms * 1000
+        val raw = runCatching {
+            if (Build.VERSION.SDK_INT >= 27) {
+                retriever.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST, FRAME_EDGE, FRAME_EDGE)
+            } else {
+                retriever.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)
+            }
+        }.getOrNull() ?: return null
+        // Some phones hand frames back in the sensor's orientation; stand them up.
+        val upright = if ((rotation == 90 || rotation == 270) && raw.width > raw.height) {
+            val turned = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+            if (turned !== raw) raw.recycle()
+            turned
+        } else {
+            raw
+        }
+        if (upright.config == Bitmap.Config.ARGB_8888) return upright
+        val copy = upright.copy(Bitmap.Config.ARGB_8888, false)
+        upright.recycle()
+        return copy
     }
 
     private fun mark(n: Int) {
@@ -218,17 +303,17 @@ class VideoCheckViewModel @Inject constructor(
     private fun analyse() {
         val s = _state.value
         val photos = s.photos
-        val turn = turnFrames.toList()
+        val frames = allFrames.toList()
         viewModelScope.launch {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             if (p == null || photos[VideoCheck.Step.FRONT] == null) {
-                _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "The front pose was not caught. Try again, and hold each pose for three seconds.")
+                _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "Your front pose was not clear in the video. Try again, head to feet in view and in good light.")
                 return@launch
             }
             mark(1)
 
-            // The turn: neck, waist and hips all the way round.
-            val girths = TurnScan.read(turn)
+            // Girths from every angle the body passed through on the way round the poses.
+            val girths = TurnScan.read(frames)
             fun cm(level: TurnScan.Level, site: ScanSite) = girths?.girths?.get(level)?.centimetres
                 ?.takeIf { PlausibleRanges.isPlausibleForHeight(site, it, p.heightCm) }
             val c = Circumferences(
@@ -238,33 +323,47 @@ class VideoCheckViewModel @Inject constructor(
             )
             mark(2)
 
-            // Every muscle, men only: the model's wordings were written for men's physiques.
+            // Body fat and every muscle from several front frames, not one: the median and
+            // the average are steadier than any single frame. Men only: the model's wordings
+            // were written for men's physiques.
             val front = photos.getValue(VideoCheck.Step.FRONT)
+            val fronts = listOf(front) + frontExtras
             val frontGeometry = stepJoints[VideoCheck.Step.FRONT]?.let(LiveRead::geometry)
             val male = p.sex == Sex.MALE
+            val region = frontGeometry?.let(AppearanceEstimator::region)
             val visual = if (male) withContext(Dispatchers.Default) {
-                clip.read(front, frontGeometry?.let(AppearanceEstimator::region))?.percent
+                VideoCheck.median(fronts.mapNotNull { clip.read(it, region)?.percent })
             } else null
             val perCrop = mutableMapOf<MuscleGroup, List<Double>>()
             val scores = mutableMapOf<MuscleGroup, Double>()
             if (male && frontGeometry != null) {
-                // Relaxed front for every group. Back width only from behind, where it shows;
-                // that pose is flexed, so it is the one group taken from a flexed read.
                 val regions = PhysiqueRegions.regions(frontGeometry, front.width.toDouble() / front.height) - MuscleGroup.V_TAPER
-                scores += withContext(Dispatchers.Default) { clip.readMuscles(front, regions, perCrop = perCrop) }
-                val back = photos[VideoCheck.Step.BACK]
-                val backGeometry = stepJoints[VideoCheck.Step.BACK]?.let(LiveRead::geometry)
-                if (back != null && backGeometry != null) {
-                    val width = PhysiqueRegions.regions(backGeometry, back.width.toDouble() / back.height)
-                        .filterKeys { it == MuscleGroup.V_TAPER }
-                    scores += withContext(Dispatchers.Default) { clip.readMuscles(back, width) }
+                val reads = withContext(Dispatchers.Default) {
+                    fronts.take(MUSCLE_FRAMES).mapIndexed { i, f ->
+                        if (i == 0) clip.readMuscles(f, regions, perCrop = perCrop) else clip.readMuscles(f, regions)
+                    }
+                }
+                reads.flatMap { it.keys }.toSet().forEach { g ->
+                    reads.mapNotNull { it[g] }.takeIf { it.isNotEmpty() }?.let { scores[g] = it.average() }
+                }
+                // Back width from the back lat spread, where it shows most.
+                val backStep = listOf(VideoCheck.Step.BACK_LAT_SPREAD, VideoCheck.Step.BACK).firstOrNull { photos[it] != null && stepJoints[it] != null }
+                if (backStep != null) {
+                    val back = photos.getValue(backStep)
+                    val backGeometry = stepJoints[backStep]?.let(LiveRead::geometry)
+                    if (backGeometry != null) {
+                        val width = PhysiqueRegions.regions(backGeometry, back.width.toDouble() / back.height)
+                            .filterKeys { it == MuscleGroup.V_TAPER }
+                        scores += withContext(Dispatchers.Default) { clip.readMuscles(back, width) }
+                    }
                 }
             }
             mark(3)
 
             val posture = frontGeometry?.let { PostureAnalysis.analyse(it) }.orEmpty()
+            val armPair = perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }
             val symmetry = listOfNotNull(
-                perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }?.let { (l, r) -> MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, l, r) },
+                armPair?.let { (l, r) -> MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, l, r) },
             )
             mark(4)
 
@@ -288,6 +387,14 @@ class VideoCheckViewModel @Inject constructor(
                 measuredFromPhoto = true,
                 symmetry = symmetry,
             )
+            val judges = StageJudging.card(
+                muscleScores = scores.values,
+                bodyFatPercent = estimate?.percent,
+                female = p.sex == Sex.FEMALE,
+                pairs = listOfNotNull(armPair?.let { it[0] to it[1] }),
+                posesHit = posesHit,
+                posesTotal = VideoCheck.steps.size,
+            )
             val id = s.recordId ?: store.newId()
             val record = VideoCheckRecord(
                 id = id,
@@ -305,7 +412,7 @@ class VideoCheckViewModel @Inject constructor(
             )
             pending = Pending(record, entity.takeIf { estimate != null }, photos, scores)
             mark(5)
-            _state.value = _state.value.copy(stage = CheckStage.REPORT, estimate = estimate, report = report, posture = posture)
+            _state.value = _state.value.copy(stage = CheckStage.REPORT, estimate = estimate, report = report, posture = posture, judges = judges)
         }
     }
 
@@ -340,11 +447,18 @@ class VideoCheckViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        reader?.close()
+        timeline?.cancel()
     }
 
     private companion object {
-        const val TURN_SLOW_MS = 20_000L
-        const val TURN_GIVE_UP_MS = 45_000L
+        /** How long to wait for the camera to finish writing the video. */
+        const val FINALIZE_WAIT_MS = 8_000L
+
+        /** The longer edge of a frame read from the video. */
+        const val FRAME_EDGE = 1280
+
+        /** Front frames kept for body fat, and how many of them read the muscles. */
+        const val FRONT_FRAMES = 5
+        const val MUSCLE_FRAMES = 3
     }
 }

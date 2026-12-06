@@ -38,6 +38,7 @@ enum class ReminderKind(
     PROGRESS("Progress", "Monday recap, countdown and new records.", "progress_v2", "Progress and records", false, "Open"),
     COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback_v2", "Comeback reminders", false, "Open"),
     COACH("Coach", "Morning activation at 7:30, physique check on Saturdays.", "coach_v2", "Coach reminders", true, "Start"),
+    TIPS("Daily tip", "One short tip every day at 11:00.", "tips_v1", "Daily tips", false, "Read"),
 }
 
 /**
@@ -84,6 +85,7 @@ object Reminders {
     internal const val ACTION_TRIAL = "com.squeeze.app.REMIND_TRIAL"
     internal const val ACTION_TRIAL_DAY = "com.squeeze.app.REMIND_TRIAL_DAY"
     internal const val ACTION_LATER = "com.squeeze.app.REMIND_LATER"
+    internal const val ACTION_TIP = "com.squeeze.app.REMIND_TIP"
     internal const val EXTRA_ID = "notification_id"
 
     private const val DAILY_ID = 1001
@@ -96,6 +98,7 @@ object Reminders {
     private const val PHYSIQUE_ID = 1008
     private const val TRIAL_ID = 1009
     private const val TRIAL_DAY_ID = 1010
+    private const val TIP_ID = 1011
 
     /**
      * The trial week, one evening note a day, each opening a different part of Pro so the week
@@ -115,6 +118,7 @@ object Reminders {
     private val DINNER = LocalTime.of(19, 0)
     private val ROUTINE = LocalTime.of(7, 30)
     private val PHYSIQUE = LocalTime.of(10, 30)
+    private val TIP = LocalTime.of(11, 0)
 
     /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
@@ -282,6 +286,12 @@ object Reminders {
         trialReminderAt(context)?.takeIf { it.isAfter(now) }?.let { book(context, ACTION_TRIAL, TRIAL_ID, it) }
             ?: unbook(context, ACTION_TRIAL, TRIAL_ID)
 
+        if (enabled(context, ReminderKind.TIPS)) {
+            book(context, ACTION_TIP, TIP_ID, next(TIP))
+        } else {
+            unbook(context, ACTION_TIP, TIP_ID)
+        }
+
         if (enabled(context, ReminderKind.MEALS) && prefs(context).getBoolean(KEY_FUEL, false)) {
             book(context, ACTION_LUNCH, LUNCH_ID, next(LUNCH))
             book(context, ACTION_DINNER, DINNER_ID, next(DINNER))
@@ -301,6 +311,7 @@ object Reminders {
         unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
         unbook(context, ACTION_TRIAL, TRIAL_ID)
         unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
+        unbook(context, ACTION_TIP, TIP_ID)
     }
 
     /** The next trial-week note still ahead: its day and when, at 18:30. Null after the week. */
@@ -373,6 +384,12 @@ object Reminders {
                 prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
                 val (title, text, open) = daily[count % daily.size]
                 post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
+            }
+
+            // The tip of the day: its question as the title, and a tap opens the whole tip.
+            ACTION_TIP -> if (enabled(context, ReminderKind.TIPS)) {
+                val tip = com.squeeze.core.coach.DailyTips.forDay(today.toEpochDay())
+                post(context, ReminderKind.TIPS, TIP_ID, tip.hook, tip.teaser, "tip")
             }
 
             ACTION_TRIAL_DAY -> trialJourney[prefs(context).getInt(KEY_TRIAL_DAY, 0)]?.let { (title, text, open) ->
