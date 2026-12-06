@@ -62,11 +62,11 @@ T = [
   ("Half the plate green", "نص الطبق خضار"),
   [("More food for fewer calories", "أكل أكتر بسعرات أقل"), ("Better digestion", "هضم أحسن"), ("Steadier energy all afternoon", "طاقة ثابتة طول بعد الضهر")],
   ("Fill half your plate with salad or cooked vegetables.", "املا نص طبقك سلطة أو خضار مطبوخ.")),
- ('form', ("Is your squat deep enough?", "السكوات بتاعك نازل كفاية؟"),
+ ('form', ("Is your squat deep enough?", "الـ Squat بتاعك نازل كفاية؟"),
   ("Let the coach check it in 30 seconds.", "خلي الكوتش يشوفه في "+I("30")+" ثانية"),
   ("Form before weight", "الأداء قبل الوزن"),
   [("Fewer injuries", "إصابات أقل"), ("The right muscles do the work", "العضلات الصح هي اللي بتشتغل"), ("Your lifts climb faster", "أوزانك بتطلع أسرع")],
-  ("Prop your phone up and do ten squats with the form coach.", "سند الموبايل واعمل "+I("10")+" سكوات مع كوتش الأداء.")),
+  ("Prop your phone up and do ten squats with the form coach.", "سند الموبايل واعمل "+I("10")+" Squats مع كوتش الأداء.")),
  (None, ("Stretching before or after training?", "بتعمل إطالة قبل التمرين ولا بعده؟"),
   ("The answer changes how strong you feel.", "الإجابة بتفرق في قوتك"),
   ("Move before, stretch after", "حركة قبل، وإطالة بعد"),
@@ -111,7 +111,7 @@ T = [
   ("Your hips and back pay for it.", "وسطك وضهرك بيدفعوا التمن"),
   ("Get up every hour", "قوم كل ساعة"),
   [("Opens tight hips", "بيفك الوسط المشدود"), ("Eases a stiff lower back", "بيريّح الضهر المتخشب"), ("Adds easy steps to your day", "بيزود خطوات في يومك")],
-  ("Stand up every hour, walk two minutes and do five squats.", "قوم كل ساعة، اتمشى دقيقتين واعمل "+I("5")+" سكوات.")),
+  ("Stand up every hour, walk two minutes and do five squats.", "قوم كل ساعة، اتمشى دقيقتين واعمل "+I("5")+" Squats.")),
  ('fuel', ("Eating protein after training?", "بتاكل بروتين بعد التمرين؟"),
   ("The meal after counts.", "الوجبة اللي بعده بتفرق"),
   ("Feed the work you did", "غذّي الشغل اللي عملته"),
@@ -166,7 +166,7 @@ T = [
   ("Your legs burn the most.", "رجلك بتحرق أكتر حاجة"),
   ("Never skip legs", "ماتفوّتش الرجل"),
   [("The biggest muscles burn the most calories", "أكبر عضلات بتحرق أكتر سعرات"), ("A balanced, stronger body", "جسم متوازن وأقوى"), ("Better athletic power", "قوة رياضية أحسن")],
-  ("Squats, lunges and hip hinges at least twice a week.", "سكوات ولانجز وتمارين الوسط مرتين في الأسبوع على الأقل.")),
+  ("Squats, lunges and hip hinges at least twice a week.", "Squats و Lunges و Hip hinges مرتين في الأسبوع على الأقل.")),
  ('fuel', ("Eating in a rush?", "بتاكل بسرعة؟"),
   ("Slowing down helps you eat less.", "لو بطّأت هتاكل أقل"),
   ("Eat slower", "كُل أبطأ"),
@@ -187,11 +187,11 @@ T = [
   ("Plan it, then eat it", "خطط وبعدين كُل"),
   [("Fewer random choices", "اختيارات عشوائية أقل"), ("Your protein is already there", "البروتين جاهز"), ("Saves time and money", "بيوفر وقت وفلوس")],
   ("Look at tomorrow's meals tonight and get the protein ready.", "بص على وجبات بكرة النهارده بالليل وجهّز البروتين.")),
- ('form', ("Doing push ups right?", "بتعمل ضغط صح؟"),
+ ('form', ("Doing push ups right?", "بتعمل Push-ups صح؟"),
   ("Small fixes make them work much harder.", "تعديلات صغيرة بتخليه أقوى بكتير"),
-  ("The perfect push up", "الضغط المظبوط"),
+  ("The perfect push up", "الـ Push-up المظبوط"),
   [("A straight body from head to heels", "جسمك مستقيم من راسك لكعبك"), ("Elbows at about 45 degrees", "الكوع على حوالي "+I("45")+" درجة"), ("Chest all the way down", "صدرك ينزل لتحت خالص")],
-  ("Let the form coach count your push ups and call your form.", "خلي كوتش الأداء يعد الضغط ويقولك على أداءك.")),
+  ("Let the form coach count your push ups and call your form.", "خلي كوتش الأداء يعد الـ Push-ups ويقولك على أداءك.")),
  (None, ("Eating enough to train hard?", "بتاكل كفاية عشان تتمرن جامد؟"),
   ("Too little food stalls your progress.", "الأكل القليل بيوقف تقدمك"),
   ("Do not under eat", "ماتقللش أكلك أوي"),
@@ -276,6 +276,6 @@ R='/home/user/Squeeze/'
 open(R+'core/src/commonMain/kotlin/com/squeeze/core/coach/DailyTips.kt','w').write(kt)
 p=R+'app/src/main/assets/i18n/ar.json'
 d=json.load(open(p),object_pairs_hook=OrderedDict)
-for k,v in ar.items(): d.setdefault(k,v)
+for k,v in ar.items(): d[k]=v
 open(p,'w').write(json.dumps(d,indent=1,ensure_ascii=False)+"\n")
 print(len(T),'tips', len(ar),'strings')
