@@ -31,6 +31,14 @@ object TurnScan {
     /** Sectors that must be seen before a girth is given. */
     const val MIN_BINS = 9
 
+    /**
+     * Sectors the neck needs. It is close to round, so a few directions pin its girth, and
+     * it is the level most often lost to hair, a turned chin or crossed arms.
+     */
+    const val MIN_NECK_BINS = 4
+
+    fun minBins(level: Level): Int = if (level == Level.NECK) MIN_NECK_BINS else MIN_BINS
+
     /** Frames needed in all before the scan is worth reading. */
     const val MIN_FRAMES = 24
 
@@ -108,7 +116,7 @@ object TurnScan {
         }
         val medians: List<Double?> = byBin.map { it.takeIf { b -> b.isNotEmpty() }?.let(::median) }
         val seen = medians.count { it != null }
-        if (seen < MIN_BINS) return null
+        if (seen < minBins(level)) return null
         val filled = fillCircular(medians)
         val perimeter = PI * filled.average()
         val front = filled[0]

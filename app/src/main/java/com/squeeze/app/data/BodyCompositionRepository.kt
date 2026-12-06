@@ -387,12 +387,17 @@ class BodyCompositionRepository @Inject constructor(
         }
 
         // A woman's photo scan: Relative Fat Mass joins, and the outline's waist to hip counts
-        // for less. See FemaleBodyFat.
-        if (profile.sex == com.squeeze.core.model.Sex.FEMALE && (fromPhoto || fromTurn)) {
+        // for less. A 360 scan whose neck was not seen well enough for the tape equation
+        // answers from waist and height the same way, for men too. See FemaleBodyFat.
+        val female = profile.sex == com.squeeze.core.model.Sex.FEMALE
+        val turnWithoutTape = fromTurn && candidates.none { it.method == EstimationMethod.PHOTO_TURN_SCAN }
+        if ((female && (fromPhoto || fromTurn)) || turnWithoutTape) {
             val measuredDepth = entity.source == MeasurementSource.PHOTO.name ||
                 entity.source == MeasurementSource.PHOTO_TURN.name
-            com.squeeze.core.bodycomp.FemaleBodyFat.rfm(profile.heightCm, entity.toCircumferences(), measuredDepth)
-                ?.let { candidates += it }
+            com.squeeze.core.bodycomp.FemaleBodyFat.rfm(profile.heightCm, entity.toCircumferences(), measuredDepth, profile.sex)
+                ?.let { candidates += if (fromTurn) it.copy(method = EstimationMethod.PHOTO_TURN_SCAN) else it }
+        }
+        if (female && (fromPhoto || fromTurn)) {
             val shapeAt = candidates.indexOfFirst { it.method == EstimationMethod.PHOTO_SHAPE }
             if (shapeAt >= 0) candidates[shapeAt] = com.squeeze.core.bodycomp.FemaleBodyFat.shape(candidates[shapeAt])
         }

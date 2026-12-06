@@ -3,6 +3,7 @@ package com.squeeze.core.bodycomp
 import com.squeeze.core.model.BodyFatEstimate
 import com.squeeze.core.model.Circumferences
 import com.squeeze.core.model.EstimationMethod
+import com.squeeze.core.model.Sex
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,5 +53,11 @@ class FemaleBodyFatTest {
 
     @Test fun `nothing measured gives nothing`() {
         assertNull(FemaleBodyFat.fromScan(165.0, Circumferences(), false, null, null, null))
+    }
+
+    @Test fun `the men's form answers a 360 scan without a neck`() {
+        assertEquals(64.0 - 20.0 * 180.0 / 85.0, FemaleBodyFat.relativeFatMass(180.0, 85.0, Sex.MALE)!!, 0.01)
+        val read = FemaleBodyFat.rfm(180.0, Circumferences(waistCm = 85.0), measuredDepth = true, sex = Sex.MALE)!!
+        assertTrue(read.percent in 20.0..23.0, "${read.percent}")
     }
 }

@@ -3,6 +3,7 @@ package com.squeeze.core.bodycomp
 import com.squeeze.core.model.BodyFatEstimate
 import com.squeeze.core.model.Circumferences
 import com.squeeze.core.model.EstimationMethod
+import com.squeeze.core.model.Sex
 import kotlin.math.sqrt
 
 /**
@@ -37,20 +38,32 @@ object FemaleBodyFat {
     const val SHAPE_ERROR_FACTOR = 1.5
 
     private val PLAUSIBLE = 8.0..60.0
+    private val PLAUSIBLE_MALE = 3.0..55.0
 
-    /** Relative Fat Mass for a woman, or null when the inputs are not a body. */
-    fun relativeFatMass(heightCm: Double, waistCm: Double): Double? {
+    /**
+     * Relative Fat Mass, or null when the inputs are not a body. Women 76, men 64, minus
+     * 20 × height / waist. The 360 scan uses the men's form too, when the neck was not seen
+     * well enough for the tape equation.
+     */
+    fun relativeFatMass(heightCm: Double, waistCm: Double, sex: Sex = Sex.FEMALE): Double? {
         if (heightCm <= 0.0 || waistCm <= 0.0) return null
         val ratio = heightCm / waistCm
         // Real adults sit between about 1.4 (waist past 70% of height) and 3.2.
         if (ratio !in 1.3..3.4) return null
-        return (76.0 - 20.0 * ratio).takeIf { it in PLAUSIBLE }
+        val base = if (sex == Sex.FEMALE) 76.0 else 64.0
+        val range = if (sex == Sex.FEMALE) PLAUSIBLE else PLAUSIBLE_MALE
+        return (base - 20.0 * ratio).takeIf { it in range }
     }
 
     /** RFM from a photo's girths, carrying the photo's depth error on top of the method's. */
-    fun rfm(heightCm: Double, circumferences: Circumferences, measuredDepth: Boolean): BodyFatEstimate? {
+    fun rfm(
+        heightCm: Double,
+        circumferences: Circumferences,
+        measuredDepth: Boolean,
+        sex: Sex = Sex.FEMALE,
+    ): BodyFatEstimate? {
         val waist = circumferences.waistCm ?: return null
-        val percent = relativeFatMass(heightCm, waist) ?: return null
+        val percent = relativeFatMass(heightCm, waist, sex) ?: return null
         val depth = if (measuredDepth) SIDE_DEPTH_ERROR_PERCENT else FRONT_ONLY_DEPTH_ERROR_PERCENT
         return BodyFatEstimate(
             percent = percent,
