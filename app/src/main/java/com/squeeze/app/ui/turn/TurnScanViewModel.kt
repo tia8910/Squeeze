@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -115,19 +116,21 @@ class TurnScanViewModel @Inject constructor(
                 profile = Profile(heightCm = p.heightCm, birthYear = p.birthYear, sex = Sex.valueOf(p.sex))
             }
             if (weightKg == null) weightKg = measurementDao.latestWeightKg()
-            _state.value = _state.value.copy(
-                depthCamera = camera,
-                // On by default only when the depth camera faces the user, who can then
-                // watch the dial; a back depth camera is offered, guided by voice alone.
-                useDepth = camera?.facing == CameraCharacteristics.LENS_FACING_FRONT,
-                sex = profile?.sex,
-                age = profile?.let { LocalDate.now().year - it.birthYear } ?: 30,
-            )
+            _state.update {
+                it.copy(
+                    depthCamera = camera,
+                    // On by default only when the depth camera faces the user, who can then
+                    // watch the dial; a back depth camera is offered, guided by voice alone.
+                    useDepth = camera?.facing == CameraCharacteristics.LENS_FACING_FRONT,
+                    sex = profile?.sex,
+                    age = profile?.let { LocalDate.now().year - it.birthYear } ?: 30,
+                )
+            }
         }
     }
 
     fun toggleDepth() {
-        if (_state.value.depthCamera != null) _state.value = _state.value.copy(useDepth = !_state.value.useDepth)
+        if (_state.value.depthCamera != null) _state.update { it.copy(useDepth = !it.useDepth) }
     }
 
     /** Which camera the turn is filmed with: the depth camera's side when depth is on. */
@@ -147,7 +150,7 @@ class TurnScanViewModel @Inject constructor(
             begin()
             return
         }
-        _state.value = _state.value.copy(step = TurnStep.HOLD, cue = "Face the camera and hold", degrees = 0, frames = 0)
+        _state.update { it.copy(step = TurnStep.HOLD, cue = "Face the camera and hold", degrees = 0, frames = 0) }
         viewModelScope.launch {
             distanceCm = DepthProbe.distanceCm(context, depth)
             begin()
@@ -157,14 +160,16 @@ class TurnScanViewModel @Inject constructor(
     private fun begin() {
         if (reader == null) reader = TurnFrameReader(context)
         startedAt = System.currentTimeMillis()
-        _state.value = _state.value.copy(
-            step = TurnStep.TURNING,
-            cue = "Face the camera, then turn slowly to your right",
-            degrees = 0,
-            frames = 0,
-            done = false,
-            failure = null,
-        )
+        _state.update {
+            it.copy(
+                step = TurnStep.TURNING,
+                cue = "Face the camera, then turn slowly to your right",
+                degrees = 0,
+                frames = 0,
+                done = false,
+                failure = null,
+            )
+        }
     }
 
     /** One upright camera frame. Called on the camera's thread, one at a time. */
@@ -203,25 +208,37 @@ class TurnScanViewModel @Inject constructor(
             seen < 9 -> "Halfway, keep turning"
             else -> "Almost there"
         }
-        _state.value = s.copy(
-            degrees = degrees,
-            frames = frames.size,
-            cue = cue,
-            joints = read.joints,
-            frameAspect = frame.width.toFloat() / frame.height,
-            done = complete,
-        )
+        // Written onto the state as it is now: a main-thread change made while this frame was
+        // read (a restart, a failure) must not be overwritten with the copy taken before it.
+        var applied = false
+        _state.update { cur ->
+            if (cur.step != TurnStep.TURNING || cur.done) {
+                applied = false
+                cur
+            } else {
+                applied = true
+                cur.copy(
+                    degrees = degrees,
+                    frames = frames.size,
+                    cue = cue,
+                    joints = read.joints,
+                    frameAspect = frame.width.toFloat() / frame.height,
+                    done = complete,
+                )
+            }
+        }
+        if (!applied) return
         if (complete) finish()
         else if (elapsed > GIVE_UP_MS) fail("Not enough of the turn was seen. Turn slower, all the way round.")
     }
 
     private fun fail(why: String) {
-        _state.value = _state.value.copy(step = TurnStep.FAILED, failure = why, done = true)
+        _state.update { it.copy(step = TurnStep.FAILED, failure = why, done = true) }
     }
 
     private fun finish() {
         val taken = frames.toList()
-        _state.value = _state.value.copy(step = TurnStep.READING)
+        _state.update { it.copy(step = TurnStep.READING) }
         viewModelScope.launch {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             val result = TurnScan.read(taken)
@@ -274,14 +291,16 @@ class TurnScanViewModel @Inject constructor(
                 EstimationMethod.PHOTO_TURN_SCAN.repeatabilityPercent,
             )
             pending = Pending(entity, photo)
-            _state.value = _state.value.copy(
-                step = TurnStep.RESULT,
-                estimate = estimate,
-                depthUsed = depthAgreed(taken),
-                shapes = result.girths.map { (level, g) -> TurnShape(level, g.frontCm, g.sideCm) },
-                jump = jump,
-                frames = taken.size,
-            )
+            _state.update {
+                it.copy(
+                    step = TurnStep.RESULT,
+                    estimate = estimate,
+                    depthUsed = depthAgreed(taken),
+                    shapes = result.girths.map { (level, g) -> TurnShape(level, g.frontCm, g.sideCm) },
+                    jump = jump,
+                    frames = taken.size,
+                )
+            }
         }
     }
 
@@ -299,13 +318,13 @@ class TurnScanViewModel @Inject constructor(
             val photoId = p.photo?.let { withContext(Dispatchers.IO) { photoStore.save(it) } }
             measurementDao.insert(p.entity.copy(photoId = photoId))
             pending = null
-            _state.value = _state.value.copy(saved = true)
+            _state.update { it.copy(saved = true) }
         }
     }
 
     fun again() {
         pending = null
-        _state.value = _state.value.copy(step = TurnStep.INTRO, estimate = null, failure = null, done = false, saved = false)
+        _state.update { it.copy(step = TurnStep.INTRO, estimate = null, failure = null, done = false, saved = false) }
     }
 
     override fun onCleared() {

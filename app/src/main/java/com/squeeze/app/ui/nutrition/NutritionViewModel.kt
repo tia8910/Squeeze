@@ -8,6 +8,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -67,17 +70,19 @@ class NutritionViewModel @Inject constructor(
             val water = coach.waterToday()
             val bought = coach.boughtThisWeek()
             val eaten = coach.mealsEatenToday()
-            _state.value = _state.value.copy(
-                loading = false,
-                context = context,
-                favourites = favourites,
-                favouritesDirty = false,
-                customFoods = custom,
-                trainingTime = time,
-                water = water,
-                bought = bought,
-                eaten = eaten,
-            )
+            _state.update {
+                it.copy(
+                    loading = false,
+                    context = context,
+                    favourites = favourites,
+                    favouritesDirty = false,
+                    customFoods = custom,
+                    trainingTime = time,
+                    water = water,
+                    bought = bought,
+                    eaten = eaten,
+                )
+            }
         }
     }
 
@@ -123,11 +128,17 @@ class NutritionViewModel @Inject constructor(
     /** Ticks or unticks one of today's plan meals. */
     fun toggleEaten(meal: com.squeeze.core.nutrition.Meal) {
         viewModelScope.launch {
-            val eaten = _state.value.eaten.any { it.mealName == meal.name }
-            coach.setMealEaten(meal, !eaten)
-            _state.value = _state.value.copy(eaten = coach.mealsEatenToday())
+            // One tick at a time: two quick taps would otherwise both read the same "eaten".
+            eatenLock.withLock {
+                val eaten = _state.value.eaten.any { it.mealName == meal.name }
+                coach.setMealEaten(meal, !eaten)
+                val now = coach.mealsEatenToday()
+                _state.update { it.copy(eaten = now) }
+            }
         }
     }
+
+    private val eatenLock = Mutex()
 
     /** Looks the typed food up on the phone: the app's own foods first, then the catalogue. */
     fun findFood(query: String) {
@@ -174,7 +185,7 @@ class NutritionViewModel @Inject constructor(
             coach.saveFavouriteFoods(_state.value.favourites)
             coach.addCustomFood(food)
             resetSearch()
-            _state.value = _state.value.copy(foodAdded = food.name)
+            _state.update { it.copy(foodAdded = food.name) }
             refresh()
         }
     }

@@ -98,6 +98,10 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
     }
     var prepared by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(true) }
+    // The one Surface the player draws on, replaced (and the old one released) whenever the
+    // view is attached again, and the player prepared only once across those re-attaches.
+    val surfaceHolder = remember { arrayOfNulls<Surface>(1) }
+    val prepareStarted = remember { booleanArrayOf(false) }
 
     // Plays only while the app is in front and the clip is on screen.
     androidx.compose.runtime.LaunchedEffect(prepared, visible, resumed) {
@@ -128,6 +132,8 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
             lifecycle.removeObserver(observer)
             runCatching { player?.stop() }
             runCatching { player?.release() }
+            surfaceHolder[0]?.release()
+            surfaceHolder[0] = null
         }
     }
 
@@ -139,7 +145,12 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                         runCatching {
-                            player.setSurface(Surface(texture))
+                            val surface = Surface(texture)
+                            player.setSurface(surface)
+                            surfaceHolder[0]?.release()
+                            surfaceHolder[0] = surface
+                            if (prepareStarted[0]) return@runCatching
+                            prepareStarted[0] = true
                             player.setOnPreparedListener {
                                 prepared = true
                                 cover(this@apply, it.videoWidth, it.videoHeight)
@@ -157,7 +168,12 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
                         if (prepared) cover(this@apply, player.videoWidth, player.videoHeight)
                     }
 
-                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean = true
+                    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                        runCatching { player.setSurface(null) }
+                        surfaceHolder[0]?.release()
+                        surfaceHolder[0] = null
+                        return true
+                    }
 
                     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
                 }

@@ -82,4 +82,18 @@ class ProgressTest {
         assertEquals(null, top.weightKg)
         assertTrue("next step" in top.reason, top.reason)
     }
+
+    @Test
+    fun `bodyweight sets get no weight advice mid session`() {
+        val p = Prescription(4, 6..10, 2, 120)
+        val easy = Coaching.nextSet(listOf(LoggedSet(0.0, 20, 4)), p, compound = true, lowerBody = false)
+        assertEquals(null, easy.weightKg)
+        assertTrue("harder variation" in easy.text, easy.text)
+        assertTrue("kg" !in easy.text, easy.text)
+        val hard = Coaching.nextSet(listOf(LoggedSet(0.0, 3, 0)), p, compound = true, lowerBody = false)
+        assertEquals(null, hard.weightKg)
+        val good = Coaching.nextSet(listOf(LoggedSet(0.0, 8, 2)), p, compound = true, lowerBody = false)
+        assertEquals(null, good.weightKg)
+        assertEquals(9, good.reps)
+    }
 }

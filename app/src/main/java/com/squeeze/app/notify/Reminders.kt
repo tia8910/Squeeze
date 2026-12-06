@@ -100,6 +100,9 @@ object Reminders {
     private const val TRIAL_DAY_ID = 1010
     private const val TIP_ID = 1011
 
+    /** The trial reminder's own channel, apart from the reminders the user switches off. */
+    private const val TRIAL_CHANNEL = "trial_v1"
+
     /**
      * The trial week, one evening note a day, each opening a different part of Pro so the week
      * is spent using it. Day 5 is the trial-ending reminder, so it has no note here.
@@ -242,6 +245,12 @@ object Reminders {
     /** Books every reminder that is on and cancels the rest. Safe to call any number of times. */
     fun schedule(context: Context) {
         createChannels(context)
+
+        // Before the trial ends, on its own channel and whatever the master switch says: it is
+        // a promise made on the Pro screen, not a nudge.
+        trialReminderAt(context)?.takeIf { it.isAfter(LocalDateTime.now()) }?.let { book(context, ACTION_TRIAL, TRIAL_ID, it) }
+            ?: unbook(context, ACTION_TRIAL, TRIAL_ID)
+
         if (!enabled(context)) {
             cancel(context)
             return
@@ -282,10 +291,6 @@ object Reminders {
             book(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID, at)
         } ?: unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
 
-        // Two days before a free trial ends, at ten in the morning, so it never charges by surprise.
-        trialReminderAt(context)?.takeIf { it.isAfter(now) }?.let { book(context, ACTION_TRIAL, TRIAL_ID, it) }
-            ?: unbook(context, ACTION_TRIAL, TRIAL_ID)
-
         if (enabled(context, ReminderKind.TIPS)) {
             book(context, ACTION_TIP, TIP_ID, next(TIP))
         } else {
@@ -309,27 +314,68 @@ object Reminders {
         unbook(context, ACTION_DINNER, DINNER_ID)
         unbook(context, ACTION_ROUTINE, ROUTINE_ID)
         unbook(context, ACTION_PHYSIQUE, PHYSIQUE_ID)
-        unbook(context, ACTION_TRIAL, TRIAL_ID)
+        // The trial reminder stays booked: the master switch does not cover it.
         unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
         unbook(context, ACTION_TIP, TIP_ID)
     }
 
     /** The next trial-week note still ahead: its day and when, at 18:30. Null after the week. */
     private fun trialJourneyNext(context: Context, now: LocalDateTime): Pair<Int, LocalDateTime>? {
-        val ends = context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE).getLong("trial_ends_at", 0L)
-        if (ends == 0L) return null
-        val start = java.time.Instant.ofEpochMilli(ends).atZone(ZoneId.systemDefault()).toLocalDate().minusDays(7)
+        val ends = trialEndsAt(context) ?: return null
+        val length = trialLength(context)
+        val start = ends.toLocalDate().minusDays(length.toLong())
+        // Only the notes that fall inside this trial, skipping the day of the reminder.
         return trialJourney.keys.sorted()
+            .filter { it < length && it != length - 2 }
             .map { it to start.plusDays(it.toLong()).atTime(18, 30) }
-            .firstOrNull { it.second.isAfter(now) }
+            .firstOrNull { it.second.isAfter(now) && it.second.isBefore(ends) }
     }
 
-    /** When to remind that the trial ends: two days before, at 10:00. Null when no trial runs. */
-    private fun trialReminderAt(context: Context): LocalDateTime? {
-        val ends = context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE).getLong("trial_ends_at", 0L)
+    private fun entitlementPrefs(context: Context) =
+        context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE)
+
+    /** When the free trial ends, in local time; null when no trial runs. */
+    private fun trialEndsAt(context: Context): LocalDateTime? {
+        val ends = entitlementPrefs(context).getLong("trial_ends_at", 0L)
         if (ends == 0L) return null
-        val endDay = java.time.Instant.ofEpochMilli(ends).atZone(ZoneId.systemDefault()).toLocalDate()
-        return endDay.minusDays(2).atTime(10, 0)
+        return java.time.Instant.ofEpochMilli(ends).atZone(ZoneId.systemDefault()).toLocalDateTime()
+    }
+
+    /** The trial's real length in days, as Play offered it. Older installs did not store it: 7. */
+    private fun trialLength(context: Context): Int =
+        entitlementPrefs(context).getInt("trial_days", 0).takeIf { it > 0 } ?: 7
+
+    /**
+     * When to remind that the trial ends: two days before at 10:00 for a trial of 3 days or
+     * more, a day before for 2 days, and 6 hours before for 1 day. Null when no trial runs.
+     */
+    private fun trialReminderAt(context: Context): LocalDateTime? {
+        val ends = trialEndsAt(context) ?: return null
+        return when (trialLength(context)) {
+            1 -> ends.minusHours(6)
+            2 -> ends.minusDays(1)
+            else -> ends.toLocalDate().minusDays(2).atTime(10, 0)
+        }
+    }
+
+    /** "Your free trial ends Fri 12 Dec." and "Then EGP 499.99 a year.", in the app's language. */
+    private fun trialReminderText(context: Context): Pair<String, String>? {
+        val ends = trialEndsAt(context) ?: return null
+        val tr = com.squeeze.app.i18n.Translator::tr
+        val date = ends.toLocalDate().format(
+            java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", com.squeeze.app.i18n.Translator.formatLocale()),
+        )
+        val title = tr("Your free trial ends on {0}").replace("{0}", "⁦$date⁩")
+        val price = entitlementPrefs(context).getString("trial_price", null)
+        val period = entitlementPrefs(context).getInt("trial_period_months", 0)
+        val then = when {
+            price == null -> null
+            period >= 12 -> tr("Then {0} a year.").replace("{0}", "⁦$price⁩")
+            period == 1 -> tr("Then {0} a month.").replace("{0}", "⁦$price⁩")
+            else -> null
+        }
+        val cancel = tr("Keep Pro and do nothing, or cancel in Google Play.")
+        return title to listOfNotNull(then, cancel).joinToString(" ")
     }
 
     private fun book(context: Context, action: String, id: Int, at: LocalDateTime) {
@@ -366,6 +412,13 @@ object Reminders {
                 ).apply { description = com.squeeze.app.i18n.tr(kind.detail) },
             )
         }
+        manager.createNotificationChannel(
+            NotificationChannel(
+                TRIAL_CHANNEL,
+                com.squeeze.app.i18n.tr("Free trial"),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply { description = com.squeeze.app.i18n.tr("When your free trial ends.") },
+        )
     }
 
     /** Dismisses a notification from its Later button. */
@@ -376,6 +429,15 @@ object Reminders {
     // ── Deciding what to say ──────────────────────────────────────────────────────────────
 
     internal fun onAlarm(context: Context, action: String) {
+        // The trial reminder ignores the master switch and has a channel of its own.
+        if (action == ACTION_TRIAL) {
+            if (!canPost(context)) return
+            val ends = trialEndsAt(context) ?: return
+            if (!ends.isAfter(LocalDateTime.now())) return
+            val (title, text) = trialReminderText(context) ?: return
+            post(context, ReminderKind.PROGRESS, TRIAL_ID, title, text, "pro", channel = TRIAL_CHANNEL)
+            return
+        }
         if (!enabled(context) || !canPost(context)) return
         val today = LocalDate.now()
         when (action) {
@@ -395,13 +457,6 @@ object Reminders {
             ACTION_TRIAL_DAY -> trialJourney[prefs(context).getInt(KEY_TRIAL_DAY, 0)]?.let { (title, text, open) ->
                 post(context, ReminderKind.PROGRESS, TRIAL_DAY_ID, title, text, open)
             }
-
-            ACTION_TRIAL -> post(
-                context, ReminderKind.PROGRESS, TRIAL_ID,
-                "Your free trial ends in 2 days",
-                "Keep Pro and do nothing, or cancel in Google Play in two taps.",
-                "pro",
-            )
 
             ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
                 post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
@@ -501,7 +556,15 @@ object Reminders {
         post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text, "insights")
     }
 
-    private fun post(context: Context, kind: ReminderKind, id: Int, title: String, text: String, target: String? = null) {
+    private fun post(
+        context: Context,
+        kind: ReminderKind,
+        id: Int,
+        title: String,
+        text: String,
+        target: String? = null,
+        channel: String = kind.channel,
+    ) {
         createChannels(context)
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -520,7 +583,7 @@ object Reminders {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val logo = runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.logo_squeeze) }.getOrNull()
-        val notification = NotificationCompat.Builder(context, kind.channel)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF1768FF.toInt())
             .setLargeIcon(logo)

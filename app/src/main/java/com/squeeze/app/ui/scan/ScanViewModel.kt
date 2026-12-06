@@ -66,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -122,6 +123,8 @@ data class ScanUiState(
     val result: ScanResult? = null,
     val failure: DetectionFailure? = null,
     val saved: Boolean = false,
+    /** True while [ScanViewModel.save] writes the photo and the row; a second tap is ignored. */
+    val saving: Boolean = false,
     val profileMissing: Boolean = false,
     val hasSide: Boolean = false,
     val hasBack: Boolean = false,
@@ -1063,6 +1066,10 @@ class ScanViewModel @Inject constructor(
         val shape = _state.value.resolvedShape(weight)
         val abdominal = _state.value.abdominalBodyFatPercent
         val result = _state.value.result ?: return
+        // One save per scan: a second tap while the photo is encrypted and the row written
+        // would store the same scan twice.
+        if (_state.value.saving || _state.value.saved) return
+        _state.update { it.copy(saving = true) }
 
         viewModelScope.launch {
             val c = edited
@@ -1130,7 +1137,7 @@ class ScanViewModel @Inject constructor(
                     hidden = report.hidden.toSet(),
                 )
             }
-            _state.value = _state.value.copy(saved = true)
+            _state.update { it.copy(saved = true, saving = false) }
         }
     }
 
@@ -1153,10 +1160,8 @@ class ScanViewModel @Inject constructor(
         )
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        detector.close()
-    }
+    // The detector is an app-wide singleton: it is not closed here, because another caller can
+    // still be mid-inference on it when this screen goes away.
 }
 
 /**

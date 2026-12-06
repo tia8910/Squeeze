@@ -29,6 +29,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -91,29 +92,31 @@ class TrainingViewModel @Inject constructor(
             val profile = profileDao.get()
             val disciplines = coach.disciplines()
             val time = coach.trainingTime()
-            _state.value = _state.value.copy(
-                profileMissing = profile == null,
-                goal = profile?.let { Goal.valueOf(it.goal) } ?: Goal.HYPERTROPHY,
-                trainingAge = profile?.let { TrainingAge.valueOf(it.trainingAge) }
-                    ?: TrainingAge.INTERMEDIATE,
-                daysPerWeek = profile?.trainingDaysPerWeek ?: _state.value.daysPerWeek,
-                disciplines = disciplines,
-                trainingTime = time,
-            )
+            _state.update {
+                it.copy(
+                    profileMissing = profile == null,
+                    goal = profile?.let { p -> Goal.valueOf(p.goal) } ?: Goal.HYPERTROPHY,
+                    trainingAge = profile?.let { p -> TrainingAge.valueOf(p.trainingAge) }
+                        ?: TrainingAge.INTERMEDIATE,
+                    daysPerWeek = profile?.trainingDaysPerWeek ?: it.daysPerWeek,
+                    disciplines = disciplines,
+                    trainingTime = time,
+                )
+            }
             refreshWeek()
         }
     }
 
     fun setDaysPerWeek(days: Int) {
-        _state.value = _state.value.copy(daysPerWeek = days.coerceIn(1, 7))
+        _state.update { it.copy(daysPerWeek = days.coerceIn(1, 7)) }
     }
 
     fun setGoal(goal: Goal) {
-        _state.value = _state.value.copy(goal = goal)
+        _state.update { it.copy(goal = goal) }
     }
 
     fun setTrainingAge(age: TrainingAge) {
-        _state.value = _state.value.copy(trainingAge = age)
+        _state.update { it.copy(trainingAge = age) }
     }
 
     fun toggleEquipment(equipment: Equipment) {
@@ -121,20 +124,19 @@ class TrainingViewModel @Inject constructor(
         val next = if (equipment in current) current - equipment else current + equipment
         // Never allow an empty set: the generator cannot prescribe anything at all, and a
         // constraint with no equipment throws rather than returning an empty programme.
-        if (next.isNotEmpty()) _state.value = _state.value.copy(equipment = next)
+        if (next.isNotEmpty()) _state.update { it.copy(equipment = next) }
     }
 
     fun toggleDiscipline(discipline: Discipline) {
-        val current = _state.value.disciplines
-        _state.value = _state.value.copy(
-            disciplines = if (discipline in current) current - discipline else current + discipline,
-        )
+        _state.update { s ->
+            s.copy(disciplines = if (discipline in s.disciplines) s.disciplines - discipline else s.disciplines + discipline)
+        }
     }
 
     /** Saved straight away: it changes the meal order and today's tips, not the week. */
     fun setTrainingTime(time: com.squeeze.core.coach.TrainingTime) {
         val next = time.takeIf { it != _state.value.trainingTime }
-        _state.value = _state.value.copy(trainingTime = next)
+        _state.update { it.copy(trainingTime = next) }
         viewModelScope.launch { coach.saveTrainingTime(next) }
     }
 
@@ -146,9 +148,10 @@ class TrainingViewModel @Inject constructor(
         viewModelScope.launch {
             val current = _state.value
             val chosen = current.disciplines.ifEmpty { setOf(Discipline.GYM) }
-            coach.saveTrainingChoices(current.goal, current.trainingAge, current.daysPerWeek)
+            // The goal is set in You: saved as it is stored now, never as Train last read it.
+            coach.saveTrainingChoices(storedGoal() ?: current.goal, current.trainingAge, current.daysPerWeek)
             coach.saveDisciplines(chosen)
-            _state.value = _state.value.copy(disciplines = chosen)
+            _state.update { it.copy(disciplines = chosen) }
             refreshWeek()
         }
     }
@@ -163,16 +166,26 @@ class TrainingViewModel @Inject constructor(
             val monday = today.with(java.time.DayOfWeek.MONDAY).toEpochDay()
             val logged = coach.recentSessions((today.dayOfWeek.value - 1).toLong())
                 .filter { it.epochDay >= monday }
-            _state.value = _state.value.copy(
-                sessionsDone = logged.size,
-                doneDays = logged.map { (it.epochDay - monday).toInt() }.toSet(),
-                week = week,
-                cali = cali,
-                volume = coach.weeklyVolume(),
-                plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
-            )
+            val volume = coach.weeklyVolume()
+            // The goal may have changed in You since this screen first loaded.
+            val goal = storedGoal()
+            _state.update {
+                it.copy(
+                    sessionsDone = logged.size,
+                    doneDays = logged.map { s -> (s.epochDay - monday).toInt() }.toSet(),
+                    week = week,
+                    cali = cali,
+                    volume = volume,
+                    plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
+                    goal = goal ?: it.goal,
+                )
+            }
         }
     }
+
+    /** The goal as You stored it, or null without a profile. */
+    private suspend fun storedGoal(): Goal? =
+        profileDao.get()?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() }
 
     /** Sets the skill the week works toward. */
     fun chooseSkill(id: String) {
@@ -192,7 +205,7 @@ class TrainingViewModel @Inject constructor(
     }
 
     fun selectWeek(index: Int) {
-        _state.value = _state.value.copy(selectedWeek = index)
+        _state.update { it.copy(selectedWeek = index) }
     }
 
     /**
@@ -205,17 +218,19 @@ class TrainingViewModel @Inject constructor(
         viewModelScope.launch {
             val stored = profileDao.get()
             if (stored == null) {
-                _state.value = _state.value.copy(profileMissing = true)
+                _state.update { it.copy(profileMissing = true) }
                 return@launch
             }
 
             val current = _state.value
+            // The goal comes from the profile, where You sets it.
+            val goal = runCatching { Goal.valueOf(stored.goal) }.getOrDefault(current.goal)
             val profile = Profile(
                 heightCm = stored.heightCm,
                 birthYear = stored.birthYear,
                 sex = Sex.valueOf(stored.sex),
                 trainingAge = current.trainingAge,
-                goal = current.goal,
+                goal = goal,
                 unitSystem = UnitSystem.valueOf(stored.unitSystem),
             )
 
@@ -237,19 +252,19 @@ class TrainingViewModel @Inject constructor(
             // Two independent reads of what is lagging: proportions from the tape or scan
             // girths, and the on-device AI's look at each group on the last scan. The AI's
             // go first when both flag a group — it saw the muscle, the ratio inferred it.
-            val aiWeakPoints = coach.aiWeakPoints(current.goal)
+            val aiWeakPoints = coach.aiWeakPoints(goal)
             val weakPoints = (aiWeakPoints + WeakPointAnalysis.analyse(circumferences, profile.sex))
                 .distinctBy { it.group }
                 .take(WeakPointAnalysis.MAX_PRIORITIES)
 
             // Remembered, so the nutrition plan fuels the block that was actually built.
-            coach.saveTrainingChoices(current.goal, current.trainingAge, current.daysPerWeek)
+            coach.saveTrainingChoices(goal, current.trainingAge, current.daysPerWeek)
 
             val snapshot = repository.snapshot(profile)
             val adjustment: VolumeAdjustment = CompositionFeedback.evaluate(
                 bodyFatTrend = snapshot.bodyFatTrend,
                 leanMassTrend = snapshot.leanMassTrend,
-                goal = current.goal,
+                goal = goal,
             )
 
             val mesocycle = generator.generate(
@@ -263,13 +278,18 @@ class TrainingViewModel @Inject constructor(
                 adjustment = adjustment,
             )
 
-            _state.value = current.copy(
-                mesocycle = mesocycle,
-                adjustmentRationale = adjustment.rationale,
-                weakPoints = weakPoints,
-                selectedWeek = 0,
-                profileMissing = false,
-            )
+            // Only what this built is written; the week and volume refreshWeek loaded, and any
+            // choice made meanwhile, stay as they are now.
+            _state.update {
+                it.copy(
+                    goal = goal,
+                    mesocycle = mesocycle,
+                    adjustmentRationale = adjustment.rationale,
+                    weakPoints = weakPoints,
+                    selectedWeek = 0,
+                    profileMissing = false,
+                )
+            }
         }
     }
 }
