@@ -579,10 +579,16 @@ fun SqueezeApp(
                     }
                     MachineScanScreen(
                         onLog = {
-                            // A fresh log with the machine's exercise, whether or not a log was
-                            // already open underneath.
-                            navController.popBackStack(ROUTE_MACHINE, inclusive = true)
-                            navController.navigate(ROUTE_LOG) { popUpTo(ROUTE_LOG) { inclusive = true } }
+                            // A log already open underneath takes the machine's exercise into
+                            // its session (WorkoutLogViewModel.onResume); otherwise a new log
+                            // opens with it.
+                            val logOpen = runCatching { navController.getBackStackEntry(ROUTE_LOG) }.isSuccess
+                            if (logOpen) {
+                                navController.popBackStack(ROUTE_LOG, inclusive = false)
+                            } else {
+                                navController.popBackStack(ROUTE_MACHINE, inclusive = true)
+                                navController.navigate(ROUTE_LOG)
+                            }
                         },
                     )
                 }
@@ -694,19 +700,18 @@ fun SqueezeApp(
                 composable(ROUTE_STORY) {
                     val fat = state.bodyFatTrend
                     val lean = state.leanMassTrend
-                    val weekAgo = LocalDate.now().toEpochDay() - 7
-                    fun change(t: List<com.squeeze.core.trend.TrendPoint>): Double? {
-                        val last = t.lastOrNull() ?: return null
-                        val before = t.lastOrNull { it.epochDay <= weekAgo } ?: return null
-                        return last.level - before.level
-                    }
+                    // The previous Monday to Sunday (this week's on a Sunday): on a Monday the
+                    // story is about the week just finished.
+                    val storyWeek = com.squeeze.app.ui.story.storyWeek(LocalDate.now())
                     com.squeeze.app.ui.story.WeeklyStoryScreen(
                         story = com.squeeze.app.ui.story.WeekStory(
-                            bodyFatChange = change(fat),
-                            leanChange = change(lean),
-                            sessionsDone = state.summary?.sessionsDone ?: 0,
+                            bodyFatChange = com.squeeze.app.ui.story.weekChange(fat, storyWeek),
+                            leanChange = com.squeeze.app.ui.story.weekChange(lean, storyWeek),
+                            // Counted by the story itself over its own week.
+                            sessionsDone = null,
                             sessionsPlanned = state.summary?.sessionsPlanned,
                             checkIns = state.measurements.size,
+                            week = storyWeek,
                             targetBodyFat = state.profile?.targetBodyFatPercent,
                             currentBodyFat = fat.lastOrNull()?.level,
                         ),

@@ -1,5 +1,8 @@
 package com.squeeze.app.ui.log
 
+import android.content.Context
+import android.os.SystemClock
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.CoachRepository
@@ -20,11 +23,17 @@ import com.squeeze.core.workout.Prescription
 import com.squeeze.core.workout.Sport
 import com.squeeze.core.workout.Suggestion
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /** One exercise on today's log, with what the log says to do on it. */
 data class ExerciseEntry(
@@ -52,6 +61,14 @@ data class WorkoutLogUiState(
     val message: String? = null,
     /** Today's workout against last time, shown when the workout is finished. */
     val summary: com.squeeze.core.workout.WorkoutSummary? = null,
+    /** True from the tap on Finish or Save until the session is stored; more taps are ignored. */
+    val finishing: Boolean = false,
+    /** A tired morning: one set fewer, a lighter load and one more rep in the tank. */
+    val lighter: Boolean = false,
+    /** The set whose rest is counting down: only a set logged while this log is open. */
+    val restSetId: Long? = null,
+    /** When that rest began, in [SystemClock.elapsedRealtime] milliseconds. */
+    val restStartedAt: Long = 0L,
 ) {
     val estimatedKcal: Int
         get() = ActivityCalories.netKcal(if (strength) Sport.STRENGTH else sport, intensity, minutes, weightKg)
@@ -69,6 +86,8 @@ class WorkoutLogViewModel @Inject constructor(
     private val profileDao: ProfileDao,
     private val measurementDao: MeasurementDao,
     private val appReview: com.squeeze.app.play.AppReview,
+    @ApplicationContext private val context: Context,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(WorkoutLogUiState())
@@ -77,48 +96,149 @@ class WorkoutLogViewModel @Inject constructor(
     private var goal = Goal.HYPERTROPHY
     private var age = TrainingAge.INTERMEDIATE
     private var weak: Set<MuscleGroup> = emptySet()
+    private var lighter = false
+
+    /** Completes once the profile is read, so no card is built with the default goal. */
+    private val loaded = CompletableDeferred<Unit>()
+
+    /** Builds cards one batch at a time, in the order they were asked for. */
+    private val building = Mutex()
+
+    /** Names whose cards are still being built, so a double tap does not add one twice. */
+    private val adding = mutableSetOf<String>()
+
+    /** The newest set id seen so far; a newer one is a set just logged, and starts the rest. */
+    private var newestSeenId: Long? = null
+
+    /**
+     * When this session began, in [SystemClock.elapsedRealtime] milliseconds. Kept in the saved
+     * state, so a rotation, a trip to the machine scan or a process restart keeps the clock.
+     */
+    val sessionStartedAt: Long = run {
+        val now = SystemClock.elapsedRealtime()
+        // After a reboot the elapsed clock starts again from 0: a stored start ahead of now is stale.
+        savedState.get<Long>(KEY_STARTED_AT)?.takeIf { it <= now }
+            ?: now.also { savedState[KEY_STARTED_AT] = it }
+    }
+
+    /** Seconds since [sessionStartedAt]. */
+    fun sessionSeconds(): Int =
+        ((SystemClock.elapsedRealtime() - sessionStartedAt) / 1000).toInt().coerceAtLeast(0)
 
     init {
+        // Taken at once, so a resume that comes before the reads below cannot take it twice.
+        val pending = coach.pendingLog.also { coach.pendingLog = null }
         viewModelScope.launch {
             profileDao.get()?.let { p ->
                 goal = runCatching { Goal.valueOf(p.goal) }.getOrDefault(Goal.HYPERTROPHY)
                 age = runCatching { TrainingAge.valueOf(p.trainingAge) }.getOrDefault(TrainingAge.INTERMEDIATE)
             }
             weak = coach.aiWeakTrainingGroups(goal).toSet()
-            val pending = coach.pendingLog.also { coach.pendingLog = null }
-            _state.value = _state.value.copy(
-                weightKg = measurementDao.latestWeightKg() ?: 75.0,
-                strength = pending?.sport?.let { it == Sport.STRENGTH } ?: true,
-                title = pending?.title ?: "Workout",
-                sport = pending?.sport?.takeIf { it != Sport.STRENGTH } ?: Sport.RUNNING,
-                minutes = pending?.minutes ?: 45,
-                intensity = pending?.intensity ?: Intensity.MODERATE,
-            )
-            pending?.exercises?.forEach { addExercise(it.name, it.group) }
+            lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
+            val weight = measurementDao.latestWeightKg() ?: 75.0
+            loaded.complete(Unit)
+            // Read first, then update the state as it is now.
+            _state.update {
+                it.copy(
+                    weightKg = weight,
+                    lighter = lighter,
+                    strength = pending?.sport?.let { sport -> sport == Sport.STRENGTH } ?: true,
+                    title = pending?.title ?: "Workout",
+                    sport = pending?.sport?.takeIf { sport -> sport != Sport.STRENGTH } ?: Sport.RUNNING,
+                    minutes = pending?.minutes ?: 45,
+                    intensity = pending?.intensity ?: Intensity.MODERATE,
+                )
+            }
+            addAll(pending?.exercises.orEmpty().map { it.name to it.group })
             refresh()
         }
     }
 
-    fun setStrength(strength: Boolean) { _state.value = _state.value.copy(strength = strength) }
-    fun setSport(sport: Sport) { _state.value = _state.value.copy(sport = sport, title = sport.label) }
-    fun setMinutes(minutes: Int) { _state.value = _state.value.copy(minutes = minutes.coerceIn(1, 600)) }
-    fun setIntensity(intensity: Intensity) { _state.value = _state.value.copy(intensity = intensity) }
-    fun setDistance(km: Double?) { _state.value = _state.value.copy(distanceKm = km) }
+    /**
+     * Called each time the log is shown again. An exercise handed over meanwhile (the machine
+     * scan) joins the open session instead of replacing it.
+     */
+    fun onResume() {
+        val pending = coach.pendingLog ?: return
+        coach.pendingLog = null
+        val s = _state.value
+        val empty = s.exercises.isEmpty() && s.todaysSets.isEmpty() && adding.isEmpty() && s.message == null
+        if (empty) {
+            _state.update {
+                it.copy(
+                    strength = pending.sport == Sport.STRENGTH,
+                    title = pending.title,
+                    sport = pending.sport.takeIf { sport -> sport != Sport.STRENGTH } ?: it.sport,
+                    minutes = pending.minutes,
+                    intensity = pending.intensity,
+                )
+            }
+        } else if (pending.exercises.isNotEmpty()) {
+            _state.update { it.copy(strength = true) }
+        }
+        addAll(pending.exercises.map { it.name to it.group })
+        viewModelScope.launch { refresh() }
+    }
+
+    fun setStrength(strength: Boolean) { _state.update { it.copy(strength = strength) } }
+    fun setSport(sport: Sport) { _state.update { it.copy(sport = sport, title = sport.label) } }
+    fun setMinutes(minutes: Int) { _state.update { it.copy(minutes = minutes.coerceIn(1, 600)) } }
+    fun setIntensity(intensity: Intensity) { _state.update { it.copy(intensity = intensity) } }
+    fun setDistance(km: Double?) { _state.update { it.copy(distanceKm = km) } }
 
     /** Adds an exercise with its prescription and today's suggestion from the last session. */
-    fun addExercise(name: String, knownGroup: MuscleGroup? = null) {
-        if (_state.value.exercises.any { it.name == name }) return
+    fun addExercise(name: String, knownGroup: MuscleGroup? = null) = addAll(listOf(name to knownGroup))
+
+    /**
+     * Adds several exercises in one coroutine, in the order given. Names already on the log or
+     * still being added are skipped.
+     */
+    private fun addAll(items: List<Pair<String, MuscleGroup?>>) {
+        val fresh = items.distinctBy { it.first }
+            .filter { (name, _) -> name !in adding && _state.value.exercises.none { it.name == name } }
+        if (fresh.isEmpty()) return
+        val names = fresh.map { it.first }.toSet()
+        adding += names
         viewModelScope.launch {
-            val library = ExerciseLibrary.ALL.firstOrNull { it.name == name }
-            val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
-            val group = knownGroup ?: library?.primary ?: machine?.group
-            val compound = library?.compound ?: machine?.compound ?: false
-            val lowerBody = group in LOWER
-            val p = Coaching.prescribe(goal, age, compound, group in weak)
-            val last = coach.lastSession(name)
-            val entry = ExerciseEntry(name, group, p, Coaching.next(last, p, compound, lowerBody), last, group in weak, compound, lowerBody)
-            _state.value = _state.value.copy(exercises = _state.value.exercises + entry)
+            try {
+                building.withLock {
+                    loaded.await()
+                    val entries = fresh.map { (name, group) -> entry(name, group) }
+                    _state.update { s ->
+                        s.copy(exercises = s.exercises + entries.filter { e -> s.exercises.none { it.name == e.name } })
+                    }
+                }
+            } finally {
+                adding -= names
+            }
         }
+    }
+
+    private suspend fun entry(name: String, knownGroup: MuscleGroup?): ExerciseEntry {
+        val library = ExerciseLibrary.ALL.firstOrNull { it.name == name }
+        val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
+        val group = knownGroup ?: library?.primary ?: machine?.group
+        val compound = library?.compound ?: machine?.compound ?: false
+        val lowerBody = group in LOWER
+        val planned = Coaching.prescribe(goal, age, compound, group in weak)
+        val last = coach.lastSession(name)
+        val next = Coaching.next(last, planned, compound, lowerBody)
+        if (!lighter) return ExerciseEntry(name, group, planned, next, last, group in weak, compound, lowerBody)
+
+        // A tired morning: one set fewer, one more rep in the tank and about 7.5% less load.
+        val p = planned.copy(sets = (planned.sets - 1).coerceAtLeast(1), rir = planned.rir + 1)
+        val step = Coaching.increment(compound, lowerBody)
+        val easier = next.weightKg?.takeIf { it > 0.0 }?.let { kg -> tiredLoad(kg, step) }
+        val suggestion = if (easier == null) {
+            next
+        } else {
+            next.copy(
+                weightKg = easier,
+                // English here; the screen translates it sentence by sentence.
+                reason = next.reason + " Tired today: ${fmtKg(easier)} kg, ${p.rir} in the tank.",
+            )
+        }
+        return ExerciseEntry(name, group, p, suggestion, last, group in weak, compound, lowerBody)
     }
 
     fun logSet(exercise: ExerciseEntry, weightKg: Double, reps: Int, rir: Int?) {
@@ -133,28 +253,51 @@ class WorkoutLogViewModel @Inject constructor(
         viewModelScope.launch { coach.deleteSet(set); refresh() }
     }
 
+    /** Ends the rest early. */
+    fun skipRest() {
+        _state.update { it.copy(restSetId = null) }
+    }
+
     /** Closes a strength session: its duration goes to the activity log for calories. */
     fun finishStrength() {
+        if (_state.value.finishing || _state.value.message != null) return
+        _state.update { it.copy(finishing = true) }
         viewModelScope.launch {
+            // Minutes from the session clock once it has run a while; the plan's minutes when
+            // the workout is logged afterwards.
+            val seconds = sessionSeconds()
             val s = _state.value
-            val kcal = coach.logSession(Sport.STRENGTH, s.title, s.minutes, Intensity.MODERATE, null)
+            val minutes = if (seconds >= 300) seconds / 60 else s.minutes
+            val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
-            _state.value = s.copy(
-                message = "Saved: ${s.todaysSets.size} sets, about $kcal kcal. Your nutrition plan and " +
-                    "this week's volume now include it.",
-                summary = summary,
-            )
+            val sets = coach.todaysSets().size
+            _state.update {
+                it.copy(
+                    minutes = minutes,
+                    message = "Saved: $sets sets, about $kcal kcal. Your nutrition plan and " +
+                        "this week's volume now include it.",
+                    summary = summary,
+                    finishing = false,
+                )
+            }
             refresh()
             appReview.goodMoment()
         }
     }
 
     fun saveSport() {
+        if (_state.value.finishing || _state.value.message != null) return
+        _state.update { it.copy(finishing = true) }
         viewModelScope.launch {
             val s = _state.value
             val kcal = coach.logSession(s.sport, s.title.ifBlank { s.sport.label }, s.minutes, s.intensity, s.distanceKm)
-            _state.value = s.copy(message = "Saved ${s.sport.label.lowercase()}: ${s.minutes} min, about $kcal kcal above rest.")
+            _state.update {
+                it.copy(
+                    message = "Saved ${s.sport.label.lowercase()}: ${s.minutes} min, about $kcal kcal above rest.",
+                    finishing = false,
+                )
+            }
             refresh()
             appReview.goodMoment()
         }
@@ -165,15 +308,44 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     private suspend fun refresh() {
-        // Read first, then copy the state as it is now. Copying first captured the state from
-        // before these reads, so exercises added meanwhile (today's session loading in) were
-        // overwritten and the log opened empty.
+        // Read first, then update the state as it is now. Copying first captured the state
+        // from before these reads, so exercises added meanwhile were overwritten.
         val sets = coach.todaysSets()
         val recent = coach.recentSessions(14)
-        _state.value = _state.value.copy(todaysSets = sets, recent = recent)
+        val newest = sets.maxOfOrNull { it.id } ?: 0L
+        val seen = newestSeenId
+        // A set newer than any seen while this log is open was just logged: its rest begins.
+        // The first read only sets the mark, so reopening the log starts no rest.
+        val justLogged = if (seen != null && newest > seen) newest else null
+        if (seen == null || newest > seen) newestSeenId = newest
+        val now = SystemClock.elapsedRealtime()
+        _state.update { s ->
+            s.copy(
+                todaysSets = sets,
+                recent = recent,
+                restSetId = justLogged ?: s.restSetId?.takeIf { id -> sets.any { it.id == id } },
+                restStartedAt = if (justLogged != null) now else s.restStartedAt,
+            )
+        }
+        // A card for every exercise with sets today, so a reopened log shows them all.
+        addAll(
+            sets.distinctBy { it.exerciseName }.map { set ->
+                set.exerciseName to runCatching { MuscleGroup.valueOf(set.muscleGroup) }.getOrNull()
+            },
+        )
     }
 
     private companion object {
         val LOWER = setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES)
+        const val KEY_STARTED_AT = "session_started_at"
+
+        /** About 7.5% under [kg], on the plates the exercise moves in, and always below it. */
+        fun tiredLoad(kg: Double, step: Double): Double {
+            val down = ((kg * 0.925) / step).roundToInt() * step
+            return (if (down >= kg) kg - step else down).coerceAtLeast(0.0)
+        }
+
+        fun fmtKg(kg: Double): String =
+            if (kg % 1.0 == 0.0) kg.toInt().toString() else ((kg * 10).roundToInt() / 10.0).toString()
     }
 }

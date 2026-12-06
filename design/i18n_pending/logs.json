@@ -1,0 +1,9 @@
+{
+  "Tired today: {0} kg, {1} in the tank.": "تعبان النهارده: ⁦{0}⁩ كجم، وسيب ⁦{1}⁩ في الخزان.",
+  "Recovery day: one set fewer, a lighter load": "يوم استشفاء: مجموعة أقل ووزن أخف",
+  "Tap again to delete": "دوس تاني عشان تمسح",
+  "Too easy, {0} reps. Set {1}: add reps or take a harder variation. {2}.": "سهل قوي، ⁦{0}⁩ عدّة. المجموعة ⁦{1}⁩: زوّد عدّات أو خد نسخة أصعب. {2}.",
+  "Too hard, {0} reps. Set {1}: take an easier variation and aim for {2} reps. {3}.": "صعب قوي، ⁦{0}⁩ عدّة. المجموعة ⁦{1}⁩: خد نسخة أسهل وخلّي هدفك ⁦{2}⁩ عدّة. {3}.",
+  "Good set. Set {0}: aim for {1} reps. {2}.": "مجموعة كويسة. المجموعة ⁦{0}⁩: خلّي هدفك ⁦{1}⁩ عدّة. {2}.",
+  "__remove__": ["Recovery day: one set lighter"]
+}

@@ -34,21 +34,64 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.squeeze.app.ui.components.LineIcons
 import com.squeeze.app.ui.components.PremiumIcon
 import com.squeeze.app.ui.i18n.Text
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 private val Gold = Color(0xFFF5C55E)
 private val Soft = Color(0xFFC9D6F0)
 
-/** The week's numbers, handed in from the app's state. */
+/**
+ * The week's numbers, handed in from the app's state.
+ *
+ * @param week the story's Monday to Sunday, as epoch days (see [storyWeek])
+ * @param sessionsDone sessions logged in [week]; the screen counts them itself when null
+ */
 data class WeekStory(
     val bodyFatChange: Double?,
     val leanChange: Double?,
-    val sessionsDone: Int,
+    val sessionsDone: Int?,
     val sessionsPlanned: Int?,
     val checkIns: Int,
     val targetBodyFat: Double?,
     val currentBodyFat: Double?,
+    val week: LongRange = storyWeek(java.time.LocalDate.now()),
 )
+
+/**
+ * The Monday to Sunday the story tells: the week ending today on a Sunday, otherwise the week
+ * that ended last Sunday. On a Monday that is the week just finished, not the one just begun.
+ */
+fun storyWeek(today: java.time.LocalDate): LongRange {
+    val sunday = today.minusDays((today.dayOfWeek.value % 7).toLong())
+    return sunday.minusDays(6).toEpochDay()..sunday.toEpochDay()
+}
+
+/** The change in a trend over [week]: null unless a reading falls inside it. */
+fun weekChange(points: List<com.squeeze.core.trend.TrendPoint>, week: LongRange): Double? {
+    val last = points.lastOrNull { it.epochDay in week } ?: return null
+    val before = points.lastOrNull { it.epochDay < week.first } ?: return null
+    return last.level - before.level
+}
+
+/** Counts the sessions logged in the story's week. */
+@dagger.hilt.android.lifecycle.HiltViewModel
+class WeekStoryViewModel @javax.inject.Inject constructor(
+    private val coach: com.squeeze.app.data.CoachRepository,
+) : androidx.lifecycle.ViewModel() {
+    private val _sessions = MutableStateFlow<Int?>(null)
+    val sessions: StateFlow<Int?> = _sessions.asStateFlow()
+
+    fun load(week: LongRange) {
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now().toEpochDay()
+            val logged = coach.recentSessions((today - week.first).coerceAtLeast(0))
+            _sessions.value = logged.count { it.epochDay in week }
+        }
+    }
+}
 
 /**
  * Sunday's recap as five cards to swipe: the cover, the body, the training, the best moment and
@@ -60,8 +103,12 @@ fun WeeklyStoryScreen(
     onClose: () -> Unit,
     onShare: () -> Unit,
     insights: com.squeeze.app.ui.insights.InsightsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    weekSessions: WeekStoryViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { insights.refresh() }
+    LaunchedEffect(story.week) { if (story.sessionsDone == null) weekSessions.load(story.week) }
+    val counted by weekSessions.sessions.collectAsStateWithLifecycle()
+    val sessionsDone = story.sessionsDone ?: counted ?: 0
     val log by insights.log.collectAsStateWithLifecycle()
     val streak = log?.let {
         com.squeeze.core.insights.Insights.streakWeeks(
@@ -87,8 +134,8 @@ fun WeeklyStoryScreen(
                     0 -> {
                         PremiumIcon(LineIcons.Award, size = 72.dp, gold = true)
                         Big("Your week")
-                        Line(java.time.LocalDate.now().minusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())) + " · " +
-                            java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())))
+                        Line(java.time.LocalDate.ofEpochDay(story.week.first).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())) + " · " +
+                            java.time.LocalDate.ofEpochDay(story.week.last).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())))
                     }
                     1 -> {
                         PremiumIcon(LineIcons.Scan, size = 64.dp)
@@ -110,7 +157,7 @@ fun WeeklyStoryScreen(
                     2 -> {
                         PremiumIcon(LineIcons.Train, size = 64.dp)
                         Kicker("YOUR TRAINING")
-                        Big("⁦${story.sessionsDone}${story.sessionsPlanned?.let { " / $it" } ?: ""}⁩")
+                        Big("⁦${sessionsDone}${story.sessionsPlanned?.let { " / $it" } ?: ""}⁩")
                         Line("sessions this week")
                         if (streak > 0) Line(com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streak⁩"))
                     }
@@ -120,7 +167,7 @@ fun WeeklyStoryScreen(
                         Big(
                             when {
                                 (story.bodyFatChange ?: 0.0) < -0.05 -> com.squeeze.app.i18n.tr("Leaner than last week")
-                                story.sessionsPlanned != null && story.sessionsDone >= story.sessionsPlanned -> com.squeeze.app.i18n.tr("Every session done")
+                                story.sessionsPlanned != null && sessionsDone >= story.sessionsPlanned -> com.squeeze.app.i18n.tr("Every session done")
                                 streak >= 2 -> com.squeeze.app.i18n.tr("The streak lives on")
                                 else -> com.squeeze.app.i18n.tr("You showed up")
                             },
