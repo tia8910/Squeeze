@@ -1,6 +1,12 @@
 package com.squeeze.app
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.UserManager
+import androidx.core.content.ContextCompat
 import com.squeeze.app.billing.BillingManager
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -8,15 +14,37 @@ import javax.inject.Inject
 @HiltAndroidApp
 class SqueezeApplication : Application() {
 
-    @Inject lateinit var billingManager: BillingManager
+    /** Lazy: the coach alarm starts the app before the first unlock, when billing cannot load. */
+    @Inject lateinit var billingManager: dagger.Lazy<BillingManager>
 
     override fun onCreate() {
         super.onCreate()
+        // After a reboot the coach alarm wakes the app before the phone is first unlocked, when
+        // only the alarm's own device storage can be read. Everything else waits for the unlock.
+        val users = getSystemService(UserManager::class.java)
+        if (users != null && !users.isUserUnlocked) {
+            ContextCompat.registerReceiver(
+                this,
+                object : BroadcastReceiver() {
+                    override fun onReceive(context: Context, intent: Intent) {
+                        runCatching { unregisterReceiver(this) }
+                        startUnlocked()
+                    }
+                },
+                IntentFilter(Intent.ACTION_USER_UNLOCKED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            return
+        }
+        startUnlocked()
+    }
+
+    private fun startUnlocked() {
         // Before anything draws or posts: the app's language, and how numbers and dates read.
         com.squeeze.app.i18n.Translator.apply(this)
 
         // Restores Pro from the Play Store's cache (works offline) and loads the plans.
-        billingManager.start()
+        billingManager.get().start()
 
         // Reminders are booked with the alarm clock, so they arrive while the app is closed.
         com.squeeze.app.notify.Reminders.schedule(this)
@@ -25,6 +53,7 @@ class SqueezeApplication : Application() {
     /** The phone's language changed: follow it when the app is set to the phone's language. */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        com.squeeze.app.i18n.Translator.apply(this)
+        // Before the first unlock the language setting cannot be read yet.
+        runCatching { com.squeeze.app.i18n.Translator.apply(this) }
     }
 }

@@ -1,9 +1,31 @@
 package com.squeeze.app.ui.alarm
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +71,7 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 private val Gold = Color(0xFFF5C55E)
 
 /** Sets the coach alarm: the time, the days, how the coach wakes you, and what happens after. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AlarmScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -81,6 +104,66 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
     }
     DisposableEffect(Unit) { onDispose { stop() } }
 
+    // What Android allows: read again each time the screen comes back from Settings.
+    var canNotify by remember { mutableStateOf(CoachAlarm.canNotify(context)) }
+    var canFullScreen by remember { mutableStateOf(CoachAlarm.canShowFullScreen(context)) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canNotify = CoachAlarm.canNotify(context)
+                canFullScreen = CoachAlarm.canShowFullScreen(context)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    fun openNotificationSettings() {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+    fun openFullScreenSettings() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + context.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+    }
+    val notificationAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        canNotify = CoachAlarm.canNotify(context)
+        // Asked before and turned down: Android shows nothing, so Settings opens instead.
+        if (!granted && !canNotify) {
+            openNotificationSettings()
+        } else if (!CoachAlarm.canShowFullScreen(context)) {
+            openFullScreenSettings()
+        }
+    }
+    // Turning the alarm on asks for what it needs to ring: notifications, then the full screen.
+    fun askForRingPermissions() {
+        canNotify = CoachAlarm.canNotify(context)
+        canFullScreen = CoachAlarm.canShowFullScreen(context)
+        if (!canNotify) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                runCatching { notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS) }
+            } else {
+                openNotificationSettings()
+            }
+        } else if (!canFullScreen) {
+            openFullScreenSettings()
+        }
+    }
+    var picking by remember { mutableStateOf(false) }
+
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -94,43 +177,99 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("WAKE ME AT", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Switch(checked = s.enabled, onCheckedChange = { change(s.copy(enabled = it)) })
+                Switch(
+                    checked = s.enabled,
+                    onCheckedChange = {
+                        change(s.copy(enabled = it))
+                        if (it) askForRingPermissions()
+                    },
+                )
             }
+            val setTimeLabel = com.squeeze.app.i18n.tr("Set time")
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Round("−") { change(s.copy(minutes = (s.minutes + 1440 - 5) % 1440)) }
+                    Round("−", com.squeeze.app.i18n.tr("5 minutes earlier")) { change(s.copy(minutes = (s.minutes + 1440 - 5) % 1440)) }
                     androidx.compose.material3.Text(
-                        "%02d:%02d".format(s.minutes / 60, s.minutes % 60),
+                        clockText(s.minutes),
                         color = Color.White,
                         fontSize = 56.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                            .clickable(onClickLabel = setTimeLabel, role = Role.Button) { picking = true },
                     )
-                    Round("+") { change(s.copy(minutes = (s.minutes + 5) % 1440)) }
+                    Round("+", com.squeeze.app.i18n.tr("5 minutes later")) { change(s.copy(minutes = (s.minutes + 5) % 1440)) }
                 }
             }
-            val next = CoachAlarm.next(s.copy(enabled = true))
-            next?.let {
-                val mins = java.time.Duration.between(java.time.LocalDateTime.now(), it).toMinutes()
-                Text(
-                    com.squeeze.app.i18n.tr("Rings in {0} h {1} min").replace("{0}", "⁦${mins / 60}⁩").replace("{1}", "⁦${mins % 60}⁩"),
-                    color = Color(0xFFC9D6F0),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            if (s.enabled) {
+                CoachAlarm.next(s)?.let {
+                    val mins = java.time.Duration.between(java.time.LocalDateTime.now(), it).toMinutes()
+                    Text(
+                        com.squeeze.app.i18n.tr("Rings in {0} h {1} min").replace("{0}", "⁦${mins / 60}⁩").replace("{1}", "⁦${mins % 60}⁩"),
+                        color = Color(0xFFC9D6F0),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEachIndexed { i, d ->
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (i in 0 until 7) {
                     val day = i + 1
                     val on = day in s.days
-                    val label = if (com.squeeze.app.i18n.Translator.arabic) listOf("ن", "ث", "ر", "خ", "ج", "س", "ح")[i] else d
                     Box(
-                        Modifier.size(38.dp).clip(CircleShape).background(if (on) Gold else Color(0x6607101F))
-                            .clickable { change(s.copy(days = if (on) s.days - day else s.days + day)) },
+                        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                            .background(if (on) Gold else Color(0x6607101F))
+                            .toggleable(value = on, role = Role.Checkbox) {
+                                change(s.copy(days = if (on) s.days - day else s.days + day))
+                            }
+                            .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        androidx.compose.material3.Text(label, color = if (on) Color(0xFF1A1408) else Color(0xFFC9D6F0), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                        androidx.compose.material3.Text(
+                            com.squeeze.app.ui.training.dayShort(i),
+                            color = if (on) Color(0xFF1A1408) else Color(0xFFC9D6F0),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.sp,
+                        )
                     }
+                }
+            }
+        }
+
+        if (picking) {
+            AlarmTimeDialog(
+                minutes = s.minutes,
+                onDismiss = { picking = false },
+                onSet = {
+                    picking = false
+                    change(s.copy(minutes = it))
+                },
+            )
+        }
+
+        if (s.enabled && (!canNotify || !canFullScreen)) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card)
+                    .border(1.5.dp, Gold, RoundedCornerShape(18.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("The alarm cannot ring yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                if (!canNotify) {
+                    PermissionRow("Allow notifications for Squeeze.fit.") {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            runCatching { notificationAsk.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                        } else {
+                            openNotificationSettings()
+                        }
+                    }
+                }
+                if (!canFullScreen) {
+                    PermissionRow("Allow full screen alarms for Squeeze.fit.") { openFullScreenSettings() }
                 }
             }
         }
@@ -209,11 +348,55 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
     }
 }
 
+/** The alarm time as 06:30, in Western digits whatever the language. */
+private fun clockText(minutes: Int): String =
+    (minutes / 60).toString().padStart(2, '0') + ":" + (minutes % 60).toString().padStart(2, '0')
+
 @Composable
-private fun Round(symbol: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x6607101F)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun Round(symbol: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(Color(0x6607101F))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
         androidx.compose.material3.Text(symbol, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
     }
+}
+
+@Composable
+private fun PermissionRow(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text("Open settings", color = Gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+/** Picks the alarm time on a clock face, in 24 hours. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlarmTimeDialog(minutes: Int, onDismiss: () -> Unit, onSet: (Int) -> Unit) {
+    val state = rememberTimePickerState(initialHour = minutes / 60, initialMinute = minutes % 60, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { onSet(state.hour * 60 + state.minute) }) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+        text = {
+            androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = state)
+                }
+            }
+        },
+    )
 }
 
 @Composable
