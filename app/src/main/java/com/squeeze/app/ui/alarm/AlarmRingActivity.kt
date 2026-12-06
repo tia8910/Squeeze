@@ -1,13 +1,24 @@
 package com.squeeze.app.ui.alarm
 
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.lifecycleScope
+import com.squeeze.app.BuildConfig
+import com.squeeze.app.notify.CoachAlarmService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -80,10 +91,11 @@ internal val ALARM_LINES = mapOf(
  */
 class AlarmRingActivity : ComponentActivity() {
 
-    private var player: MediaPlayer? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android resets the default locale as the screen is created; set the app's again.
+        // Before the first unlock after a reboot the setting cannot be read, so English stays.
+        runCatching { com.squeeze.app.i18n.Translator.apply(this) }
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
@@ -92,11 +104,37 @@ class AlarmRingActivity : ComponentActivity() {
             window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Back does not stop an alarm; slide, the wake button or snooze does. A callback, so it
+        // also holds with predictive back.
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = Unit
+            },
+        )
         val settings = CoachAlarm.load(this)
         val snoozed = intent.getBooleanExtra(CoachAlarm.EXTRA_SNOOZED, false)
-        start(settings)
+        if (savedInstanceState == null && !CoachAlarmService.ringing.value) {
+            if (CoachAlarm.ringingNow(this)) {
+                // The sound could not start when the alarm rang; this screen starts it.
+                CoachAlarm.startSound(this, snoozed)
+            } else {
+                // An old notification tapped after the ring ended: nothing plays.
+                CoachAlarm.stop(this)
+                finish()
+                return
+            }
+        }
+        // Stopped from the notification, or timed out: the screen goes with it.
+        lifecycleScope.launch {
+            CoachAlarmService.ringing.first { it }
+            CoachAlarmService.ringing.first { !it }
+            if (!isFinishing) finish()
+        }
+        val female = runCatching {
+            getSharedPreferences("squeeze_ui", MODE_PRIVATE).getBoolean("female_coach", false)
+        }.getOrDefault(false)
         setContent {
-            val female = getSharedPreferences("squeeze_ui", MODE_PRIVATE).getBoolean("female_coach", false)
             com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
               androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides female) {
                 RingScreen(
@@ -111,65 +149,43 @@ class AlarmRingActivity : ComponentActivity() {
         }
     }
 
-    private fun start(s: com.squeeze.app.notify.AlarmSettings) {
-        player = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-                resources.openRawResourceFd(s.voice.track).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-                isLooping = true
-                setVolume(if (s.gentleRise) 0.15f else 1f, if (s.gentleRise) 0.15f else 1f)
-                prepare()
-                start()
-            }
-        }.getOrNull()
-    }
-
-    internal fun setVolume(v: Float) {
-        runCatching { player?.setVolume(v, v) }
-    }
-
-    private fun release() {
-        runCatching { player?.stop() }
-        runCatching { player?.release() }
-        player = null
-        CoachAlarm.dismissNotification(this)
+    /**
+     * Whether the user has Pro, read from the entitlement cache. False when it cannot be read,
+     * such as before the first unlock after a reboot.
+     */
+    private fun isPro(): Boolean {
+        if (BuildConfig.DEBUG || !BuildConfig.PRO_ON_SALE) return true
+        return runCatching {
+            val p = getSharedPreferences("squeeze_entitlements", MODE_PRIVATE)
+            p.getBoolean("pro", false) || p.getBoolean("review_access", false)
+        }.getOrDefault(false)
     }
 
     private fun wake(s: com.squeeze.app.notify.AlarmSettings) {
-        release()
+        CoachAlarm.stop(this)
         if (s.morningRoutine) {
-            startActivity(
-                Intent(this, com.squeeze.app.MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra(Reminders.EXTRA_OPEN, "morning"),
-            )
+            // Morning activation is Pro: a free user lands on the home screen, not a locked one.
+            val open = Intent(this, com.squeeze.app.MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            if (isPro()) open.putExtra(Reminders.EXTRA_OPEN, "morning")
+            runCatching { startActivity(open) }
         }
         finish()
     }
 
     private fun snooze() {
-        release()
+        CoachAlarm.stop(this)
         CoachAlarm.snooze(this)
         finish()
     }
 
     private fun stopAndClose() {
-        release()
+        CoachAlarm.stop(this)
         finish()
     }
 
-    override fun onDestroy() {
-        release()
-        super.onDestroy()
-    }
-
-    @Deprecated("Back does not stop an alarm; slide or snooze does.")
-    override fun onBackPressed() = Unit
+    // Leaving this screen (Home, or the system closing it) does not stop the alarm: the sound
+    // plays in CoachAlarmService, and its notification brings this screen back.
 
     @Composable
     private fun RingScreen(voice: AlarmVoice, canSnooze: Boolean, onWake: () -> Unit, onSnooze: () -> Unit, onTimeout: () -> Unit) {
@@ -177,14 +193,12 @@ class AlarmRingActivity : ComponentActivity() {
         var now by remember { mutableIntStateOf(0) }
         var line by remember { mutableIntStateOf(0) }
         val lines = ALARM_LINES.getValue(voice)
-        val gentle = remember { CoachAlarm.load(this).gentleRise }
         LaunchedEffect(Unit) {
             var t = 0
             while (true) {
                 delay(1000)
                 t++
                 now = t
-                if (gentle && t <= 30) setVolume(0.15f + 0.85f * t / 30f)
                 if (t % 6 == 0) line = (line + 1) % lines.size
                 if (t >= 600) {
                     onTimeout()
@@ -207,7 +221,7 @@ class AlarmRingActivity : ComponentActivity() {
             ) {
                 Text("Coach alarm", color = gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp))
                 androidx.compose.material3.Text(
-                    clock.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                    clock.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", com.squeeze.app.i18n.Translator.formatLocale())),
                     color = Color.White,
                     fontSize = 84.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -223,19 +237,25 @@ class AlarmRingActivity : ComponentActivity() {
                         .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(22.dp)).padding(16.dp),
                 ) {
                     Text("YOUR COACH IS TALKING", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-                    Text("“" + com.squeeze.app.i18n.tr(lines[line]) + "”", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                    Text(
+                        "“" + com.squeeze.app.i18n.tr(lines[line]) + "”",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
                 }
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                     SlideToWake(onWake, Modifier.padding(top = 16.dp))
                 }
-                if (canSnooze) {
-                    Text(
-                        "Snooze 5 min",
-                        color = Color(0xFFC9D6F0),
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onSnooze).padding(vertical = 12.dp),
-                    )
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    RingButton("Wake up", onWake, Modifier.weight(1f))
+                    if (canSnooze) RingButton("Snooze 5 min", onSnooze, Modifier.weight(1f))
                 }
             }
         }
@@ -244,9 +264,18 @@ class AlarmRingActivity : ComponentActivity() {
     @Composable
     private fun SlideToWake(onWake: () -> Unit, modifier: Modifier = Modifier) {
         val gold = Color(0xFFF5C55E)
+        val wakeLabel = com.squeeze.app.i18n.tr("Wake up")
         BoxWithConstraints(
             modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(50)).background(Color(0x66FFFFFF).copy(alpha = 0.14f))
-                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(50)),
+                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(50))
+                // TalkBack and switch access wake with a double tap instead of the drag.
+                .semantics(mergeDescendants = true) {
+                    role = Role.Button
+                    onClick(label = wakeLabel) {
+                        onWake()
+                        true
+                    }
+                },
             contentAlignment = Alignment.CenterStart,
         ) {
             val density = LocalDensity.current
@@ -269,6 +298,24 @@ class AlarmRingActivity : ComponentActivity() {
             ) {
                 androidx.compose.material3.Text("☀", fontSize = 24.sp, color = Color(0xFF1A1408))
             }
+        }
+    }
+
+    @Composable
+    private fun RingButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+        Box(
+            modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF))
+                .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label,
+                color = Color(0xFFC9D6F0),
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

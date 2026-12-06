@@ -106,7 +106,35 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)?.let { openRequest = it }
+        takeOpenRequest(intent)?.let { openRequest = it }
+    }
+
+    /**
+     * The screen a notification asked for, removed from [intent] so a recreated activity does
+     * not open it again. Null for anything unreadable: this activity is exported, so the extras
+     * can come from anywhere.
+     */
+    private fun takeOpenRequest(intent: android.content.Intent?): String? {
+        if (intent == null) return null
+        val open = try {
+            intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
+        } catch (e: Exception) {
+            null
+        }
+        try {
+            intent.removeExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
+        } catch (e: Exception) {
+            // An extras bundle that cannot be read has nothing to remove.
+        }
+        return open
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_EVER_UNLOCKED, everUnlocked)
+        // Still unlocked here (older Android saves before onStop): the user was in until now.
+        outState.putLong(STATE_LEFT_AT, if (unlocked) SystemClock.elapsedRealtime() else leftForegroundAt)
+        outState.putString(STATE_OPEN, openRequest)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -121,9 +149,27 @@ class MainActivity : FragmentActivity() {
         // With no enrolled biometric there is nothing to prompt for. Blocking access would
         // lock the user out of their own data with no recovery path, since there is no
         // account to reset against.
-        unlocked = !biometricsAvailable()
-        everUnlocked = unlocked
-        openRequest = intent?.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
+        val lockOn = biometricsAvailable()
+        // With the lock on, the recents thumbnail stays blank: the cover drawn in onStop
+        // comes after Android has taken it.
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!lockOn)
+        if (savedInstanceState == null) {
+            unlocked = !lockOn
+            everUnlocked = unlocked
+            openRequest = takeOpenRequest(intent)
+        } else {
+            // Recreated (rotation, a language change, or the process coming back): the unlock
+            // and a not yet opened request carry over, and the deep link is not read again.
+            // The unlock itself is not restored: onStart lets the user straight back in when the
+            // saved time is inside the grace period, as after a rotation, and asks otherwise.
+            leftForegroundAt = savedInstanceState.getLong(STATE_LEFT_AT, 0L)
+            val recent = leftForegroundAt != 0L &&
+                SystemClock.elapsedRealtime() - leftForegroundAt in 0L until GRACE_PERIOD_MS
+            unlocked = !lockOn
+            everUnlocked = unlocked ||
+                (savedInstanceState.getBoolean(STATE_EVER_UNLOCKED, false) && recent)
+            openRequest = savedInstanceState.getString(STATE_OPEN)
+        }
 
         setContent {
             // Read here rather than inside SqueezeApp so the lock screen — which renders
@@ -362,5 +408,8 @@ class MainActivity : FragmentActivity() {
         const val REVIEW_DELAY_MS = 1_500L
         const val NOTIFICATION_ASK_DELAY_MS = 1_200L
         const val UNLOCK_CHECK_MS = 450L
+        const val STATE_EVER_UNLOCKED = "ever_unlocked"
+        const val STATE_LEFT_AT = "left_foreground_at"
+        const val STATE_OPEN = "open_request"
     }
 }

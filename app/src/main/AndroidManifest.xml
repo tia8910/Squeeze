@@ -31,6 +31,10 @@
     <!-- The coach alarm: rings on time and opens its wake screen over the lock screen. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- The ringing alarm's sound plays in a short foreground service, so it is heard even
+         when the wake screen cannot open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -102,20 +106,32 @@
                 android:resource="@xml/widget_scan_info" />
         </receiver>
 
+        <!-- Direct boot aware: the alarm rings and shows before the first unlock after a
+             reboot. Handles its own rotation so the ring is not torn down. -->
         <activity
             android:name=".ui.alarm.AlarmRingActivity"
             android:exported="false"
+            android:directBootAware="true"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:theme="@style/Theme.Squeeze"
             tools:targetApi="27" />
 
+        <service
+            android:name=".notify.CoachAlarmService"
+            android:exported="false"
+            android:directBootAware="true"
+            android:foregroundServiceType="mediaPlayback" />
+
         <receiver
             android:name=".notify.CoachAlarmReceiver"
+            android:directBootAware="true"
             android:exported="false">
             <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />

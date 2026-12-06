@@ -117,6 +117,7 @@ class CompareViewModel @Inject constructor(
  */
 @Composable
 fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltViewModel()) {
+    com.squeeze.app.ui.components.SecureScreen()
     LaunchedEffect(Unit) { viewModel.load() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var split by remember { mutableFloatStateOf(0.5f) }

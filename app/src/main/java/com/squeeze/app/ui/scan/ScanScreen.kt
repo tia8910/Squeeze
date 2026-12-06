@@ -1393,6 +1393,7 @@ private fun ResultStep(
     onSave: (Circumferences, Double?, Double?, Double?) -> Unit,
     onRetake: () -> Unit,
 ) {
+    com.squeeze.app.ui.components.SecureScreen()
     val result = state.result ?: return
     // A body under clothing gives no number at all. Every method here reads the outline or
     // the skin, and through a hoodie both are the hoodie's: a reading would be a guess dressed
