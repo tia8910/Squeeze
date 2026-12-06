@@ -201,9 +201,9 @@ fun PhysiquePose.coachPoster(): Int = when (this) {
 /** The clip for each step of the coached video check. */
 fun VideoCheck.Step.coachClip(): Int = when (this) {
     VideoCheck.Step.FRONT -> R.raw.coach_pose_front
-    VideoCheck.Step.FRONT_FLEXED -> R.raw.coach_pose_front_flexed
-    VideoCheck.Step.QUARTER -> R.raw.coach_pose_quarter
-    VideoCheck.Step.SIDE -> R.raw.coach_pose_side
+    VideoCheck.Step.RIGHT, VideoCheck.Step.LEFT -> R.raw.coach_pose_side
     VideoCheck.Step.BACK -> R.raw.coach_pose_back_flexed
-    VideoCheck.Step.TURN -> R.raw.coach_turn_360
+    VideoCheck.Step.FRONT_DOUBLE_BICEPS, VideoCheck.Step.FRONT_LAT_SPREAD, VideoCheck.Step.ABS_AND_THIGH -> R.raw.coach_pose_front_flexed
+    VideoCheck.Step.SIDE_CHEST -> R.raw.coach_pose_quarter
+    VideoCheck.Step.BACK_DOUBLE_BICEPS, VideoCheck.Step.BACK_LAT_SPREAD -> R.raw.coach_pose_back_flexed
 }

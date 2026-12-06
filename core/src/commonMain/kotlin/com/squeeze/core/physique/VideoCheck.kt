@@ -14,13 +14,21 @@ object VideoCheck {
      * @param flexed whether the muscles are tensed, so a flexed read is never compared with a
      *   relaxed one
      */
+    /**
+     * The routine as it runs on a stage: the quarter turns relaxed, then the mandatory poses.
+     * [pose] is the body's direction to the camera, which the frame picker checks against.
+     */
     enum class Step(val pose: PhysiquePose?, val flexed: Boolean, val label: String, val cue: String, val icon: String) {
-        FRONT(PhysiquePose.FRONT, false, "Front, relaxed", "Face the camera, arms a hand away", "🧍"),
-        FRONT_FLEXED(PhysiquePose.FRONT, true, "Front, flexed", "Flex your arms and chest, and hold", "💪"),
-        QUARTER(PhysiquePose.QUARTER, false, "Quarter turn", "Turn a quarter to your right, and hold", "↗"),
-        SIDE(PhysiquePose.SIDE, false, "Side on", "Keep turning until you are side on", "➡"),
-        BACK(PhysiquePose.BACK, true, "Back, flexed", "Back to the camera, spread your back and squeeze", "🔙"),
-        TURN(null, false, "One full turn", "Arms crossed on your chest, turn slowly all the way round", "↻"),
+        FRONT(PhysiquePose.FRONT, false, "Front relaxed", "Face the camera, stand tall, lats wide, abs tight", "🧍"),
+        RIGHT(PhysiquePose.SIDE, false, "Quarter turn right", "Turn slowly to show your right side, stay tall", "➡"),
+        BACK(PhysiquePose.BACK, false, "Back relaxed", "Keep turning, back to the camera, stay tall", "🔙"),
+        LEFT(PhysiquePose.SIDE, false, "Quarter turn left", "Keep turning to show your left side", "⬅"),
+        FRONT_DOUBLE_BICEPS(PhysiquePose.FRONT, true, "Front double biceps", "Face the camera, arms up, flex both biceps", "💪"),
+        FRONT_LAT_SPREAD(PhysiquePose.FRONT, true, "Front lat spread", "Fists on your waist, spread your lats wide", "🦅"),
+        SIDE_CHEST(PhysiquePose.SIDE, true, "Side chest", "Turn side on, chest up, squeeze arm and chest", "🏆"),
+        BACK_DOUBLE_BICEPS(PhysiquePose.BACK, true, "Back double biceps", "Back to the camera, arms up, flex hard", "💪"),
+        BACK_LAT_SPREAD(PhysiquePose.BACK, true, "Back lat spread", "Back to the camera, spread your lats wide", "🦅"),
+        ABS_AND_THIGH(PhysiquePose.FRONT, true, "Abs and thigh", "Face the camera, hands behind your head, one leg out, crunch your abs", "🔥"),
     }
 
     val steps: List<Step> = Step.entries

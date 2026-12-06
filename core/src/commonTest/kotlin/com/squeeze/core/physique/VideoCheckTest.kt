@@ -9,12 +9,21 @@ import kotlin.test.assertTrue
 class VideoCheckTest {
 
     @Test
-    fun `six steps, ending with the turn`() {
-        assertEquals(6, VideoCheck.steps.size)
-        assertEquals(VideoCheck.Step.TURN, VideoCheck.steps.last())
-        assertNull(VideoCheck.Step.TURN.pose)
-        assertEquals(VideoCheck.Step.FRONT_FLEXED, VideoCheck.next(VideoCheck.Step.FRONT))
-        assertNull(VideoCheck.next(VideoCheck.Step.TURN))
+    fun `quarter turns first, then the mandatory poses`() {
+        assertEquals(10, VideoCheck.steps.size)
+        assertEquals(VideoCheck.Step.RIGHT, VideoCheck.next(VideoCheck.Step.FRONT))
+        assertEquals(VideoCheck.Step.ABS_AND_THIGH, VideoCheck.steps.last())
+        assertNull(VideoCheck.next(VideoCheck.Step.ABS_AND_THIGH))
+    }
+
+    @Test
+    fun `each pose owns its stretch of the video`() {
+        val w = VideoCheck.windows(listOf(VideoCheck.Step.FRONT to 0L, VideoCheck.Step.RIGHT to 7_000L), 13_500L)
+        assertEquals(Triple(VideoCheck.Step.FRONT, 0L, 7_000L), w[0])
+        assertEquals(Triple(VideoCheck.Step.RIGHT, 7_000L, 13_500L), w[1])
+        assertEquals(listOf(0L, 250L, 500L, 750L), VideoCheck.sampleTimes(0, 1_000))
+        assertEquals(2.5, VideoCheck.median(listOf(4.0, 1.0, 2.0, 3.0))!!, 1e-9)
+        assertNull(VideoCheck.median(emptyList()))
     }
 
     @Test

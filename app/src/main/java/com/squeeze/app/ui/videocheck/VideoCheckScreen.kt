@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,9 +117,9 @@ fun VideoCheckScreen(
         when (state.stage) {
             CheckStage.INTRO -> {
                 kotlinx.coroutines.delay(600)
-                voice.say("Six poses, about a minute. I will tell you when each one is locked in.", force = true)
+                voice.say("On stage. Quarter turns, then the mandatory poses. Follow my calls.", force = true)
             }
-            CheckStage.ANALYSING -> voice.say("All six done. Analysing your video now.", force = true)
+            CheckStage.ANALYSING -> voice.say("That is a wrap. Reading your video now.", force = true)
             else -> Unit
         }
     }
@@ -130,7 +131,7 @@ fun VideoCheckScreen(
                 onRecords = onRecords,
             )
             CheckStage.RECORDING -> Recording(state, viewModel)
-            CheckStage.ANALYSING -> Analysing(state.analysed)
+            CheckStage.ANALYSING -> Analysing(state.analysed, state.framesRead, state.framesTotal)
             CheckStage.REPORT -> Report(state, onSave = viewModel::save)
             CheckStage.FAILED -> Failed(state.failure.orEmpty(), viewModel::again)
         }
@@ -168,9 +169,9 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
             Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(24.dp)),
             poster = com.squeeze.app.R.drawable.coach2_front,
         )
-        Text("Your coached video check", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+        Text("On stage with your coach", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
         Text(
-            "The coach leads six poses while your phone records. Body fat, every muscle, balance and posture in one report, with the video and photos kept in your records.",
+            "Quarter turns and the mandatory poses, called by the coach while your phone records. Then your video is read frame by frame into a judges' card: muscularity, conditioning, symmetry and presentation.",
             color = Muted, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp),
         )
         Column(Modifier.padding(top = 16.dp)) {
@@ -223,30 +224,18 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
             val file = viewModel.videoFile
             val provider = awaitProvider(context)
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-            val analysis = ImageAnalysis.Builder()
-                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                .build()
-            analysis.setAnalyzer(executor) { proxy ->
-                val frame = runCatching { proxy.toBitmap() }.getOrNull()
-                val rotation = proxy.imageInfo.rotationDegrees
-                proxy.close()
-                if (frame == null) return@setAnalyzer
-                viewModel.onFrame(frame.uprightAndMirrored(rotation, mirror = false), SystemClock.uptimeMillis())
-            }
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                 .build()
             val video = VideoCapture.withOutput(recorder)
             provider.unbindAll()
-            // Video beside the live read where the phone allows all three; otherwise the check
-            // still runs, with photos and report but no video.
+            // Only the preview and the recording: the video is read after it ends.
             val withVideo = runCatching {
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis, video)
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video)
             }.isSuccess
-            if (!withVideo) {
-                runCatching { provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis) }
-            } else if (file != null) {
+            if (!withVideo || file == null) {
+                viewModel.noVideo()
+            } else {
                 recording = runCatching {
                     recorder.prepareRecording(context, FileOutputOptions.Builder(file).build())
                         .start(ContextCompat.getMainExecutor(context)) { event ->
@@ -277,7 +266,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                     Box(
                         Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(99.dp)).background(
                             when {
-                                i < at || (i == at && state.held) -> Green
+                                i < at -> Green
                                 i == at -> Color.White
                                 else -> Color.White.copy(alpha = 0.25f)
                             },
@@ -291,7 +280,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 13.5.sp,
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .background(if (state.held) Color(0x4D22C55E) else Color(0x4736A0FF)).padding(horizontal = 12.dp, vertical = 10.dp),
+                    .background(Color(0x4736A0FF)).padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
         Column(
@@ -308,40 +297,46 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                     Text(state.step.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                    val sweep = if (state.step == VideoCheck.Step.TURN) state.turnDegrees.toFloat() else (state.holdProgress * 360).toFloat()
+                    val sweep = (state.holdProgress * 360).toFloat()
                     Canvas(Modifier.fillMaxSize()) {
                         drawArc(Color.White.copy(alpha = 0.12f), -90f, 360f, false, style = Stroke(10f))
                         drawArc(Green, -90f, sweep, false, style = Stroke(10f, cap = StrokeCap.Round))
                     }
                     androidx.compose.material3.Text(
-                        if (state.step == VideoCheck.Step.TURN) "${state.turnDegrees}°" else if (state.held) "✓" else "${state.secondsLeft}",
+                        "${state.secondsLeft}",
                         color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
                     )
                 }
             }
             WhiteButton(
-                if (state.step == VideoCheck.Step.TURN) "Finish and analyse" else "Next pose",
+                if (state.step == VideoCheck.steps.last()) "Finish and analyse" else "Next pose",
                 onClick = { viewModel.advance() },
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Text("Each pose locks in by itself after a 3 second hold", color = Color(0xFF7F8FB2), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+            Text("Follow the coach's calls. Your video is read when you finish.", color = Color(0xFF7F8FB2), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun Analysing(done: Int) {
+private fun Analysing(done: Int, framesRead: Int, framesTotal: Int) {
     val steps = listOf(
-        "Finding the clearest frame of each pose",
-        "Measuring neck, waist and hips from the turn",
-        "Reading every muscle from every angle",
+        "Reading every frame of your video",
+        "Measuring neck, waist and hips from every angle",
+        "Reading every muscle across the video",
         "Symmetry and posture",
-        "Building your report and photos",
+        "Your judges' card",
     )
     Column(Modifier.fillMaxSize().padding(top = 110.dp, start = 28.dp, end = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         CircularProgressIndicator(color = Blue, modifier = Modifier.size(64.dp))
         Text("Analysing your video", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
-        Text("On your phone, nothing leaves it", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        Text("It all stays on your phone", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        if (done == 0 && framesTotal > 0) {
+            Text(
+                com.squeeze.app.i18n.tr("Frame {0} of {1}").replace("{0}", "$framesRead").replace("{1}", "$framesTotal"),
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp),
+            )
+        }
         Column(Modifier.padding(top = 22.dp).fillMaxWidth()) {
             steps.forEachIndexed { i, line ->
                 val ok = i < done
@@ -372,6 +367,7 @@ private fun Report(state: VideoCheckUi, onSave: () -> Unit) {
                 photos = VideoCheck.steps.mapNotNull { s -> state.photos[s]?.let { s to it } },
                 video = null,
             )
+            state.judges?.let { JudgesCardView(it) }
             state.report?.let { PhysiqueCard(it, posture = state.posture) }
         }
         WhiteButton(
@@ -409,7 +405,7 @@ internal fun ReportBody(
                     )
                 }
                 Text(
-                    if (calibrated) "Tuned to your lab result" else "Video, 6 poses",
+                    if (calibrated) "Tuned to your lab result" else "Read from your video",
                     color = Color(0xFF93C5FD), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(99.dp)).background(Blue.copy(alpha = 0.16f)).padding(horizontal = 11.dp, vertical = 6.dp),
                 )
@@ -434,6 +430,53 @@ internal fun ReportBody(
             }
         }
         Text("The clearest frame of each pose, picked from the video.", color = Muted, fontSize = 11.5.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
+    }
+}
+
+/** The judges' card: each line out of 10, and the overall score. */
+@Composable
+private fun JudgesCardView(card: com.squeeze.core.physique.JudgesCard) {
+    val gold = Color(0xFFF5C55E)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF2A1F06), Color(0xFF101A2C))))
+            .border(1.5.dp, gold.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("JUDGES' CARD", color = gold, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Your stage score", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            androidx.compose.material3.Text(
+                "%.1f".format(card.overall),
+                color = gold, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        listOf(
+            "Muscularity" to card.muscularity,
+            "Conditioning" to card.conditioning,
+            "Symmetry" to card.symmetry,
+            "Presentation" to card.presentation,
+        ).forEach { (name, value) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(118.dp))
+                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f))) {
+                    if (value != null) {
+                        Box(
+                            Modifier.fillMaxWidth((value / 10.0).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight()
+                                .clip(RoundedCornerShape(99.dp)).background(Brush.horizontalGradient(listOf(Blue, gold))),
+                        )
+                    }
+                }
+                androidx.compose.material3.Text(
+                    value?.let { "%.1f".format(it) } ?: "·",
+                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.width(44.dp).padding(start = 10.dp),
+                )
+            }
+        }
     }
 }
 
