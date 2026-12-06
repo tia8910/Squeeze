@@ -759,6 +759,8 @@ private fun CaptureStep(
                 }
             }
 
+            // The camera is running: the screen stays awake.
+            com.squeeze.app.ui.components.KeepScreenOn()
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()

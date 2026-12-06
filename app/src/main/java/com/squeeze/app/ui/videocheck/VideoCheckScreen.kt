@@ -219,6 +219,8 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
+        // The camera is running: the screen stays awake.
+        com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         LaunchedEffect(Unit) {
             val file = viewModel.videoFile

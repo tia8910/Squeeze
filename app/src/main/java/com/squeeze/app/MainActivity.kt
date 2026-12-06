@@ -97,8 +97,9 @@ class MainActivity : FragmentActivity() {
     /** Elapsed-realtime clock reading from when the app last left the foreground. */
     private var leftForegroundAt = 0L
 
+    /** The lock is on only when the user chose it and the phone has a biometric enrolled. */
     private fun biometricsAvailable(): Boolean =
-        BiometricManager.from(this)
+        securitySettings.isLockEnabled() && BiometricManager.from(this)
             .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
             BiometricManager.BIOMETRIC_SUCCESS
 
