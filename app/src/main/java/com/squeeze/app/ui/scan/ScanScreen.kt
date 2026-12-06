@@ -219,6 +219,7 @@ fun ScanScreen(
             },
             cameraBlocked = cameraBlocked,
             onCapture = viewModel::onPhotoCaptured,
+            onExtraShots = viewModel::onExtraFrontShots,
             onPhotoPicked = viewModel::onPhotoPicked,
             onCheckFraming = viewModel::checkFraming,
         )
@@ -305,8 +306,8 @@ private fun WeightStep(
             Box(
                 Modifier.fillMaxSize().background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to androidx.compose.ui.graphics.Color(0x8C07101F), 0.3f to androidx.compose.ui.graphics.Color.Transparent,
-                        0.65f to androidx.compose.ui.graphics.Color(0x99081C45), 1f to MaterialTheme.colorScheme.background,
+                        0f to androidx.compose.ui.graphics.Color(0x8C07101F), 0.28f to androidx.compose.ui.graphics.Color.Transparent,
+                        0.55f to androidx.compose.ui.graphics.Color(0xB3081C45), 0.82f to androidx.compose.ui.graphics.Color(0xF0081C45), 1f to MaterialTheme.colorScheme.background,
                     ),
                 ),
             )
@@ -314,7 +315,7 @@ private fun WeightStep(
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("BODY SCAN", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                 Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
-                Text("Phone at chest height, then step back, head to feet.", color = soft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                Text("Phone at chest height, then step back, head to feet.", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             }
         }
 
@@ -426,11 +427,12 @@ private fun ScanWay(
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape)
+            .background(card)
             .background(
                 if (selected) {
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x471768FF), card))
+                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x331768FF), androidx.compose.ui.graphics.Color(0x0D1768FF)))
                 } else {
-                    androidx.compose.ui.graphics.SolidColor(card)
+                    androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Transparent)
                 },
             )
             .border(if (selected) 1.5.dp else 1.dp, if (selected) gold else line, shape).clickable(onClick = onClick).padding(14.dp),
@@ -481,6 +483,7 @@ private fun CaptureStep(
     cameraBlocked: Boolean,
     onCapture: (Bitmap) -> Unit,
     onPhotoPicked: (Uri) -> Unit,
+    onExtraShots: (List<Bitmap>) -> Unit = {},
     /**
      * Judges a live preview frame, returning advice to fix or null when it is worth shooting.
      *
@@ -541,31 +544,51 @@ private fun CaptureStep(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri: Uri? -> uri?.let(onPhotoPicked) }
 
+    // The front photo is a burst of three, half a second apart; its girths are the median
+    // of the three, so one breath or twist cannot move them. Side and back stay single.
+    val burst = if (step == ScanStep.FRONT) 3 else 1
+    val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+
     fun shoot() {
         captureFailed = false
-        imageCapture.takePicture(
-            ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageCapturedCallback() {
-                override fun onCaptureSuccess(image: ImageProxy) {
-                    // Only on a frame that actually decoded. A shutter sound for a capture
-                    // that produced nothing would tell the user the opposite of the truth.
-                    val bitmap = image.decodeToBitmap()
-                    image.close()
-                    if (bitmap == null) {
-                        captureFailed = true
-                    } else {
-                        sound?.play(Cue.CAPTURE)
-                        onCapture(bitmap)
+        val shots = mutableListOf<Bitmap>()
+        fun deliver() {
+            if (shots.isEmpty()) {
+                captureFailed = true
+            } else {
+                onExtraShots(shots.drop(1))
+                onCapture(shots.first())
+            }
+        }
+        fun take(n: Int) {
+            imageCapture.takePicture(
+                ContextCompat.getMainExecutor(context),
+                object : ImageCapture.OnImageCapturedCallback() {
+                    override fun onCaptureSuccess(image: ImageProxy) {
+                        // Only on a frame that actually decoded. A shutter sound for a capture
+                        // that produced nothing would tell the user the opposite of the truth.
+                        val bitmap = image.decodeToBitmap()
+                        image.close()
+                        if (bitmap != null) {
+                            if (shots.isEmpty()) sound?.play(Cue.CAPTURE)
+                            shots += bitmap
+                        }
+                        if (bitmap != null && n + 1 < burst) {
+                            mainHandler.postDelayed({ take(n + 1) }, BURST_GAP_MS)
+                        } else {
+                            deliver()
+                        }
                     }
-                }
 
-                override fun onError(exception: ImageCaptureException) {
-                    // The step is unchanged; the message says so, so the user taps again
-                    // instead of waiting for a photo that is not coming.
-                    captureFailed = true
-                }
-            },
-        )
+                    override fun onError(exception: ImageCaptureException) {
+                        // The step is unchanged when nothing was taken; the message says so,
+                        // so the user taps again instead of waiting for a photo.
+                        deliver()
+                    }
+                },
+            )
+        }
+        take(0)
     }
 
     // Auto-detect: watch the preview and take the photo when the framing is actually right,
@@ -1361,6 +1384,30 @@ private fun ResultStep(
         mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
     }
     var knownPercent by remember(c) { mutableStateOf("") }
+    // A waist measured with a tape at the navel, typed in. It replaces the photo's waist,
+    // the largest error a photo scan carries.
+    var waistTape by remember(c) { mutableStateOf("") }
+    val tapeWaist = waistTape.toCm()?.takeIf { it in 45.0..200.0 }
+    val cUsed = tapeWaist?.let { c.copy(waistCm = it) } ?: c
+    val female = state.profile?.sex == com.squeeze.core.model.Sex.FEMALE
+    // A woman's readings, each named, recomputed when a tape waist is typed in.
+    val femaleReadings: List<Pair<String, BodyFatEstimate>> = state.profile?.takeIf { female }?.let { p ->
+        listOfNotNull(
+            com.squeeze.core.bodycomp.FemaleBodyFat.rfm(p.heightCm, cUsed, measuredDepth = tapeWaist != null || state.abdominalBodyFatPercent != null)
+                ?.let { "Waist and height" to it },
+            state.abdominalBodyFatPercent?.let {
+                "Side photo" to BodyFatEstimate(it, com.squeeze.core.model.EstimationMethod.PHOTO_ABDOMINAL_PROFILE, com.squeeze.core.model.EstimationMethod.PHOTO_ABDOMINAL_PROFILE.standardErrorPercent)
+            },
+            (if (tapeWaist != null) com.squeeze.core.bodycomp.BodyFatCalculator.navy(p, cUsed)?.copy(standardErrorPercent = 4.0) else state.tape)
+                ?.let { "Neck, waist and hips" to it },
+            state.shape?.let { "Waist to hip" to com.squeeze.core.bodycomp.FemaleBodyFat.shape(it) },
+        )
+    }.orEmpty()
+    val femaleHeadline = if (female && tapeWaist != null) {
+        com.squeeze.core.bodycomp.MethodFusion.combine(femaleReadings.map { it.second })?.combined
+    } else {
+        state.femaleRead
+    }
     var visualPercent by remember(c) { mutableStateOf<Double?>(null) }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
@@ -1396,7 +1443,8 @@ private fun ResultStep(
         // words "not resolved by the photo" while a real measurement sat unused beside it.
         val bounded = shape != null &&
             shape.standardErrorPercent >= SilhouetteBodyFat.PLATEAU_ERROR_PERCENT &&
-            state.tape == null
+            state.tape == null &&
+            femaleHeadline == null
 
         // The appearance match, as an estimate rather than a number, so it carries its own
         // error alongside it.
@@ -1428,7 +1476,8 @@ private fun ResultStep(
         // about 15% on 10.3%. A band the user picks on the ladder still overrides it, because
         // that is their own call on their own body.
         val ai = state.appearanceShown ?: state.appearance
-        val headline = visual.takeIf { bounded } ?: ai ?: state.tape ?: shape
+        // A woman's scan leads with every measurement merged (see FemaleBodyFat).
+        val headline = visual.takeIf { bounded } ?: ai ?: femaleHeadline ?: state.tape ?: shape
         val fromAi = ai != null && headline === ai
 
         // The answer first and large; how it was reached is one tap away.
@@ -1452,6 +1501,11 @@ private fun ResultStep(
                 },
                 photo = state.resultPhoto,
             )
+            state.sexMismatch?.let { SexMismatchCard(it) }
+            state.profile?.let { p ->
+                BandScale(h.percent, p.sex, java.time.LocalDate.now().year - p.birthYear)
+            }
+            if (female) HowItReads(femaleReadings)
         }
 
         headline?.let { h ->
@@ -1475,7 +1529,7 @@ private fun ResultStep(
                     com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in state.photoIssues ->
                     "Next time: arms a hand away from your sides"
                 com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in state.photoIssues ->
-                    "Next time: shorts, so your legs are read too"
+                    "Next time: wear shorts"
                 else -> null
             },
             "Shorts instead of loose trousers, so chest and legs are read too."
@@ -1497,7 +1551,7 @@ private fun ResultStep(
             openAtStart = bounded,
         ) {
             MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
-            KnownBodyFatCard(knownPercent) { knownPercent = it }
+            MeasurementField("Waist by tape at the navel (cm)", waistTape, { waistTape = it }, missing = false)
             state.profile?.let { profile ->
                 VisualMatchSection(
                     sex = profile.sex,
@@ -1510,6 +1564,9 @@ private fun ResultStep(
         }
 
         if (state.abdominalBodyFatPercent == null) SidePhotoChip(onRetake)
+
+        // Calibrating once with a lab result tunes every later scan to this body.
+        if (headline?.calibrated != true) KnownBodyFatCard(knownPercent) { knownPercent = it }
     }
 
     // Save and retake stay in reach while the result scrolls beneath them.
@@ -1529,7 +1586,7 @@ private fun ResultStep(
             // A band the user picked wins over the AI's reading: their own call on their body.
             onClick = {
                 onSave(
-                    c,
+                    cUsed,
                     weight.toCm(),
                     visualPercent ?: state.appearance?.percent,
                     knownPercent.toCm(),
@@ -1556,6 +1613,9 @@ private fun ResultStep(
  *
  * Named to avoid colliding with CameraX's own `ImageProxy.toBitmap()` extension.
  */
+/** The pause between the front burst's shots. */
+private const val BURST_GAP_MS = 450L
+
 private fun ImageProxy.decodeToBitmap(): Bitmap? {
     val plane = planes.firstOrNull() ?: return null
     val buffer = plane.buffer

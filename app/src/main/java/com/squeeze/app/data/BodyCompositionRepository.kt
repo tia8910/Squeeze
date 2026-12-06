@@ -386,6 +386,22 @@ class BodyCompositionRepository @Inject constructor(
             )
         }
 
+        // A woman's photo scan: Relative Fat Mass joins, and the outline's waist to hip counts
+        // for less. A 360 scan whose neck was not seen well enough for the tape equation
+        // answers from waist and height the same way, for men too. See FemaleBodyFat.
+        val female = profile.sex == com.squeeze.core.model.Sex.FEMALE
+        val turnWithoutTape = fromTurn && candidates.none { it.method == EstimationMethod.PHOTO_TURN_SCAN }
+        if ((female && (fromPhoto || fromTurn)) || turnWithoutTape) {
+            val measuredDepth = entity.source == MeasurementSource.PHOTO.name ||
+                entity.source == MeasurementSource.PHOTO_TURN.name
+            com.squeeze.core.bodycomp.FemaleBodyFat.rfm(profile.heightCm, entity.toCircumferences(), measuredDepth, profile.sex)
+                ?.let { candidates += if (fromTurn) it.copy(method = EstimationMethod.PHOTO_TURN_SCAN) else it }
+        }
+        if (female && (fromPhoto || fromTurn)) {
+            val shapeAt = candidates.indexOfFirst { it.method == EstimationMethod.PHOTO_SHAPE }
+            if (shapeAt >= 0) candidates[shapeAt] = com.squeeze.core.bodycomp.FemaleBodyFat.shape(candidates[shapeAt])
+        }
+
         // Every method that could run, merged rather than ranked. Two routes to the same
         // quantity constrain it better than the better one alone, and MethodFusion handles
         // the two things that would otherwise make that a false economy: the methods are

@@ -164,21 +164,23 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 color = muted,
             )
 
-            Text("WHAT OPENS UP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8DB3FF))
-            BrandCard(Modifier.fillMaxWidth().entrance(2)) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    PRO_FEATURES.forEach { (icon, title, detail) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            com.squeeze.app.ui.components.PremiumIcon(icon, size = 42.dp)
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
+            PRO_SECTIONS.forEachIndexed { section, (header, items) ->
+                Text(header, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF8DB3FF))
+                BrandCard(Modifier.fillMaxWidth().entrance(2 + section)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items.forEach { (icon, title, detail) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                com.squeeze.app.ui.components.PremiumIcon(icon, size = 42.dp)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                                    Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
+                                }
                             }
                         }
                     }
-                    Text("Body scans are always free", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF8DB3FF))
                 }
             }
+            Text("Body scans are always free. Everything stays on your phone.", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = Color(0xFF8DB3FF))
 
             if (state.plan == Products.REVIEW_ACCESS) {
                 Text("Unlocked with an access code.", style = MaterialTheme.typography.bodyMedium, color = muted)
@@ -587,7 +589,7 @@ fun PlanOfferScreen(
     val gold = Color(0xFFF5C55E)
 
     Box(Modifier.fillMaxSize().background(Color(0xFF07101F))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 150.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 190.dp)) {
             // The coach on video, the plan's name over him.
             Box(Modifier.fillMaxWidth().height(400.dp)) {
                 com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_welcome, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
@@ -614,10 +616,13 @@ fun PlanOfferScreen(
                 ) {
                     listOf(
                         Triple(com.squeeze.app.ui.components.LineIcons.Scan, "Body scan and trend" to "A weekly check-in from one photo", true),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week for your goal" to "Gym, calisthenics and skill ladders", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Meals on a timeline" to "From foods you love, around your training", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body" to "Your weak points first, the next weight ready", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love" to "Calories, macros and 11 micronutrients", false),
                         Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach" to "Counts your reps, fixes your form", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Insights and forecast" to "The date you reach your goal", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check" to "Every muscle read live, with symmetry", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check" to "Six coached poses, one report", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan" to "Any gym machine, explained", false),
+                        Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation" to "Five coached minutes, by voice", false),
                     ).forEachIndexed { i, (icon, text, free) ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1C2840)))
                         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -641,7 +646,11 @@ fun PlanOfferScreen(
         }
 
         // The free week and the free path, always in reach at the bottom.
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF07101F)))).navigationBarsPadding().padding(16.dp)) {
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color(0xFF07101F), 1f to Color(0xFF07101F)))
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp),
+        ) {
             Text(
                 if (yearly == null) "Connecting to Google Play…" else "Start $trialDays days free",
                 color = Color.White,
@@ -872,15 +881,24 @@ private fun ProStories(modifier: Modifier = Modifier, status: String? = null, on
 }
 
 
-/** What Pro opens, each with its premium icon. */
-private val PRO_FEATURES = listOf(
-    Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Counts your reps and fixes your form out loud"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Steps, "Calisthenics ladders and skills", "8 skills with every step and a guide for each move"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Clock, "Your meals on a timeline", "From foods you love, timed around your training"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Insights, "Full insights", "Forecast, body balance, a report every week"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "Six coached poses, one report with your video"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Cloud, "Google Drive backup", "Automatic, to your own Drive"),
+/** What Pro opens, in two groups, each with its premium icon. Only what Pro truly unlocks. */
+private val PRO_SECTIONS = listOf(
+    "YOUR LIVE COACH" to listOf(
+        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "The camera counts every rep and a voice fixes your form as you move"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "A live read of every muscle as you pose, with symmetry and posture"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "The coach leads six poses and builds one report with your video"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "Point at any gym machine and see how to use it"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation", "Five coached minutes to wake your body, by voice"),
+    ),
+    "YOUR PLAN" to listOf(
+        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body", "Your weak points first, every set coached, the next weight ready"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love", "Calories, macros and 11 micronutrients, timed around your training"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Notebook, "Every set logged", "Progressive overload on every lift and a summary of every workout"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Cloud, "Automatic Google Drive backup", "Every day, to your own Drive"),
+    ),
 )
+
+private val PRO_FEATURES = PRO_SECTIONS.flatMap { it.second }
 
 /**
  * The top of the Pro screen: the coach live on video, the user's own goal as the headline, and

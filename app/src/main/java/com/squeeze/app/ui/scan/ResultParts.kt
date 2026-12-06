@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,7 +84,7 @@ internal fun ResultHero(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(206.dp)
+            .heightIn(min = 206.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(HeroGradient),
     ) {
@@ -93,7 +94,7 @@ internal fun ResultHero(
                 Modifier
                     .align(Alignment.CenterEnd)
                     .padding(12.dp)
-                    .fillMaxHeight()
+                    .height(182.dp)
                     .width(124.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF0B1A3E))
@@ -113,7 +114,7 @@ internal fun ResultHero(
                 }
             }
         }
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(end = if (photo != null) 136.dp else 0.dp).padding(18.dp)) {
             Box(Modifier.size(108.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.size(108.dp)) {
                     val stroke = 10.dp.toPx()
@@ -381,6 +382,104 @@ internal fun ExpandableSection(title: String, content: @Composable () -> Unit) {
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 content()
+            }
+        }
+    }
+}
+
+
+/** Shown when the photo plainly looks like the other sex from the one set at the start. */
+@Composable
+internal fun SexMismatchCard(looksLike: com.squeeze.core.model.Sex) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(Color(0x1AF97316))
+            .border(1.dp, Color(0x66F97316), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Color(0xFFF97316), modifier = Modifier.size(24.dp))
+        Text(
+            if (looksLike == com.squeeze.core.model.Sex.MALE) {
+                "This photo looks like a man, and you set up the app as a woman."
+            } else {
+                "This photo looks like a woman, and you set up the app as a man."
+            },
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+        )
+    }
+}
+
+/** The reading on the population scale for this sex and age: Athletic to Above. */
+@Composable
+internal fun BandScale(percent: Double, sex: com.squeeze.core.model.Sex, age: Int) {
+    val b = com.squeeze.core.bodycomp.ReferenceBands.bodyFatBounds(sex, age)
+    val lo = b[0]
+    val hi = b[3] + 9.0
+    val dark = LocalIsDarkTheme.current
+    val colors = listOf(Color(0xFF36A0FF), Color(0xFF34D399), Color(0xFFF5C55E), Color(0xFFF97316))
+    val edges = listOf(lo, b[1], b[2], b[3], hi)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card)
+            .border(1.dp, if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line, RoundedCornerShape(20.dp))
+            .padding(14.dp),
+    ) {
+        Text("WHERE YOU SIT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).height(24.dp)) {
+                Row(Modifier.fillMaxWidth().height(12.dp).align(Alignment.Center).clip(RoundedCornerShape(99.dp))) {
+                    colors.forEachIndexed { i, c ->
+                        Box(Modifier.weight(((edges[i + 1] - edges[i]) / (hi - lo)).toFloat().coerceAtLeast(0.01f)).fillMaxHeight().background(c))
+                    }
+                }
+                val x = (((percent - lo) / (hi - lo)).coerceIn(0.0, 1.0) * maxWidth.value).dp
+                Box(
+                    Modifier.offset(x = (x - 2.dp).coerceAtLeast(0.dp)).width(4.dp).fillMaxHeight()
+                        .clip(RoundedCornerShape(4.dp)).background(if (dark) Color.White else Color(0xFF0B1B3F)),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("Athletic", "Fitness", "Average", "Above").forEach {
+                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/** A woman's readings, each with how much it counted in her number. */
+@Composable
+internal fun HowItReads(readings: List<Pair<String, BodyFatEstimate>>) {
+    if (readings.size < 2) return
+    val weights = readings.map { 1.0 / (it.second.standardErrorPercent * it.second.standardErrorPercent) }
+    val total = weights.sum()
+    val dark = LocalIsDarkTheme.current
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card)
+            .border(1.dp, if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line, RoundedCornerShape(20.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("HOW IT READS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        readings.zip(weights).sortedByDescending { it.second }.forEach { (r, w) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(r.first, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))) {
+                        Box(Modifier.fillMaxWidth((w / total).toFloat()).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Color(0xFFF5C55E)))))
+                    }
+                }
+                androidx.compose.material3.Text(
+                    "%.1f%%".format(r.second.percent),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(start = 14.dp),
+                )
             }
         }
     }

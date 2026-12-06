@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -67,7 +68,9 @@ private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes pos
     key(clip) {
         var visible by remember { mutableStateOf(true) }
         Box(
-            modifier.onGloballyPositioned { coords ->
+            // Clipped: the video is scaled to fill, and a TextureView draws past its box
+            // otherwise, behind whatever sits below the clip.
+            modifier.clipToBounds().onGloballyPositioned { coords ->
                 val shown = coords.boundsInWindow()
                 visible = shown.width > 1f && shown.height > 1f
             },

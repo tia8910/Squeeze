@@ -67,6 +67,15 @@ class TurnScanTest {
     }
 
     @Test
+    fun `the neck is read from a few directions because it is nearly round`() {
+        // Seen only over a third of the half turn: too little for a waist, enough for a neck.
+        val frames = turn(16.0, 12.0, from = 0.0, to = 60.0)
+        assertNull(TurnScan.girth(frames, Level.WAIST))
+        val neck = assertNotNull(TurnScan.girth(frames, Level.NECK))
+        assertEquals(PI * 12.0, neck.centimetres, 0.5)
+    }
+
+    @Test
     fun `a few frames with an arm in the outline cannot move the median`() {
         val clean = turn(16.0, 12.0)
         val armed = clean.mapIndexed { i, f ->

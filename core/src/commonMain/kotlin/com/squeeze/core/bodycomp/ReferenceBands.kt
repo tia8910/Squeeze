@@ -40,6 +40,20 @@ object ReferenceBands {
      * Age shifts these upward — the same percentage is more ordinary at 55 than at 25 — so
      * the boundaries move with [age] rather than pretending one table fits every decade.
      */
+    /**
+     * The four boundaries [bodyFat] uses, in order: essential, athletic, fitness, average.
+     * For drawing the scale the reading sits on.
+     */
+    fun bodyFatBounds(sex: Sex, age: Int): List<Double> {
+        val drift = ((age - 30).coerceIn(0, 40)) * 0.1
+        return listOf(
+            if (sex == Sex.MALE) 5.0 else 13.0,
+            (if (sex == Sex.MALE) 13.0 else 20.0) + drift,
+            (if (sex == Sex.MALE) 17.0 else 24.0) + drift,
+            (if (sex == Sex.MALE) 24.0 else 31.0) + drift,
+        )
+    }
+
     fun bodyFat(percent: Double, sex: Sex, age: Int): ReferenceBand {
         // ACE publishes its table for younger adults. Body fat rises with age at constant
         // habits, so holding the young-adult boundaries would put most healthy people over
