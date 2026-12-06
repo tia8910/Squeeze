@@ -186,6 +186,7 @@ fun ScanScreen(
         ScanStep.WEIGHT -> WeightStep(
             onClose = onClose,
             knownWeightKg = state.knownWeightKg,
+            heightCm = state.profileHeightCm,
             onConfirm = viewModel::confirmWeight,
             onTurnScan = onTurnScan,
             onVideoCheck = onVideoCheck,
@@ -280,6 +281,7 @@ private fun ScanModeCard(icon: String, title: String, sub: String, onClick: () -
 private fun WeightStep(
     onClose: () -> Unit,
     knownWeightKg: Double?,
+    heightCm: Double? = null,
     onConfirm: (Double?) -> Unit,
     onTurnScan: ((Double?) -> Unit)? = null,
     onVideoCheck: ((Double?) -> Unit)? = null,
@@ -294,9 +296,12 @@ private fun WeightStep(
     val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
     val card = if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card
     val line = if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line
+    // The last weight is in the field already. With none saved yet, plus and minus start
+    // from a typical weight for the height, so reaching the right number takes few taps.
     fun nudge(by: Double) {
-        val now = weight.toCm() ?: knownWeightKg ?: 75.0
-        weight = "%.1f".format(java.util.Locale.ENGLISH, (now + by).coerceIn(30.0, 300.0))
+        val now = weight.toCm() ?: knownWeightKg ?: heightCm?.let { 22.5 * (it / 100.0) * (it / 100.0) - by } ?: 75.0
+        val next = kotlin.math.round((now + by) * 10.0) / 10.0
+        weight = "%.1f".format(java.util.Locale.ENGLISH, next.coerceIn(30.0, 300.0))
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -327,7 +332,7 @@ private fun WeightStep(
                 Text("YOUR WEIGHT TODAY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RoundStep("−") { nudge(-0.5) }
+                        RoundStep("−") { nudge(-0.1) }
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                             androidx.compose.foundation.text.BasicTextField(
                                 value = weight,
@@ -351,7 +356,7 @@ private fun WeightStep(
                             )
                             androidx.compose.material3.Text(" kg", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
                         }
-                        RoundStep("+") { nudge(0.5) }
+                        RoundStep("+") { nudge(0.1) }
                     }
                 }
                 Text(
@@ -403,10 +408,31 @@ private fun WeightStep(
     }
 }
 
+/** A round minus or plus: a tap moves one step, holding it keeps going, faster. */
 @Composable
 private fun RoundStep(symbol: String, onClick: () -> Unit) {
+    val step by androidx.compose.runtime.rememberUpdatedState(onClick)
+    val scope = rememberCoroutineScope()
     Box(
-        Modifier.size(46.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick),
+        Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectTapGestures(
+                    onPress = {
+                        step()
+                        val repeat = scope.launch {
+                            delay(400)
+                            var gap = 120L
+                            while (true) {
+                                step()
+                                delay(gap)
+                                gap = (gap - 10).coerceAtLeast(40L)
+                            }
+                        }
+                        tryAwaitRelease()
+                        repeat.cancel()
+                    },
+                )
+            },
         contentAlignment = Alignment.Center,
     ) { androidx.compose.material3.Text(symbol, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface) }
 }
@@ -1381,7 +1407,8 @@ private fun ResultStep(
     // from the last recorded one so the number is right before anything is typed, and
     // recomputed on every keystroke so correcting the weight corrects the answer.
     var weight by remember(c) {
-        mutableStateOf(state.knownWeightKg?.let { "%.1f".format(it) }.orEmpty())
+        // The weight set at the start of this scan, else the last one saved.
+        mutableStateOf((state.enteredWeightKg ?: state.knownWeightKg)?.let { "%.1f".format(java.util.Locale.ENGLISH, it) }.orEmpty())
     }
     var knownPercent by remember(c) { mutableStateOf("") }
     // A waist measured with a tape at the navel, typed in. It replaces the photo's waist,
