@@ -146,7 +146,7 @@ fun SettingsScreen(
                 sex = sex,
                 onHeight = { sheet = "height" },
                 onBirthYear = { sheet = "year" },
-                onSex = { onProfileChange(heightCm, birthYear, if (sex == Sex.FEMALE) Sex.MALE else Sex.FEMALE) },
+                onSex = { sheet = "sex" },
                 saved = saved,
             )
         }
@@ -254,6 +254,10 @@ fun SettingsScreen(
         }, onDismiss = { sheet = null })
         "year" -> NumberSheet("Year of birth", birthYear ?: 1995, 1930..(java.time.LocalDate.now().year - 13), "", onDone = {
             onProfileChange(heightCm, it, sex)
+            sheet = null
+        }, onDismiss = { sheet = null })
+        "sex" -> SexSheet(sex, onPick = {
+            if (it != sex) onProfileChange(heightCm, birthYear, it)
             sheet = null
         }, onDismiss = { sheet = null })
         "goal" -> TileSheet({ sheet = null }) {

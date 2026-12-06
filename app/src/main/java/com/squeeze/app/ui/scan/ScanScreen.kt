@@ -1396,7 +1396,8 @@ private fun ResultStep(
         // words "not resolved by the photo" while a real measurement sat unused beside it.
         val bounded = shape != null &&
             shape.standardErrorPercent >= SilhouetteBodyFat.PLATEAU_ERROR_PERCENT &&
-            state.tape == null
+            state.tape == null &&
+            state.femaleRead == null
 
         // The appearance match, as an estimate rather than a number, so it carries its own
         // error alongside it.
@@ -1428,7 +1429,8 @@ private fun ResultStep(
         // about 15% on 10.3%. A band the user picks on the ladder still overrides it, because
         // that is their own call on their own body.
         val ai = state.appearanceShown ?: state.appearance
-        val headline = visual.takeIf { bounded } ?: ai ?: state.tape ?: shape
+        // A woman's scan leads with every measurement merged (see FemaleBodyFat).
+        val headline = visual.takeIf { bounded } ?: ai ?: state.femaleRead ?: state.tape ?: shape
         val fromAi = ai != null && headline === ai
 
         // The answer first and large; how it was reached is one tap away.

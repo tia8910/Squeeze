@@ -204,6 +204,38 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
     }
 }
 
+/**
+ * Man or woman, picked on purpose. Body fat is read with different equations for each, so
+ * this is a sheet with two clear choices rather than a tap that flips it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SexSheet(current: Sex?, onPick: (Sex) -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF0E1728)) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Sex", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            listOf(Sex.MALE to "Man", Sex.FEMALE to "Woman").forEach { (s, label) ->
+                val on = current == s
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(Color(0xFF16223A), Color(0xFF16223A))))
+                        .border(1.5.dp, if (on) Gold.copy(alpha = 0.85f) else Color(0xFF22304A), RoundedCornerShape(16.dp))
+                        .clickable { onPick(s) }
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Text(if (s == Sex.MALE) "♂" else "♀", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
+                    if (on) androidx.compose.material3.Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SheetRound(symbol: String, onClick: () -> Unit) {
     Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF16223A)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {

@@ -229,6 +229,8 @@ data class ScanUiState(
      * written for.
      */
     val tape: BodyFatEstimate? = null,
+    /** A woman's reading with every measurement merged; null for men. See FemaleBodyFat. */
+    val femaleRead: BodyFatEstimate? = null,
     /**
      * How much abdominal structure the front photograph showed, in arbitrary units.
      *
@@ -883,6 +885,44 @@ class ScanViewModel @Inject constructor(
             delay(if (reading != null) VERDICT_DWELL_MS else BODY_FOUND_DWELL_MS)
         }
 
+        // The tape equation on the girths this photograph produced, carrying the same
+        // widened interval the saved row will get.
+        val tape = BodyFatCalculator.navy(profile.toScanProfile(), result.circumferences)
+            ?.let { navy ->
+                val fromScale = if (front.scale?.source == ScaleSource.TRUNK_SPAN) {
+                    BodyFatCalculator.navyScaleSensitivityPercent(
+                        profile.toScanProfile(),
+                        result.circumferences,
+                        LandmarkStature.TRUNK_SPAN_SCALE_ERROR,
+                    ) ?: 0.0
+                } else {
+                    0.0
+                }
+                val base = EstimationMethod.PHOTO_FRONT_ONLY.standardErrorPercent
+                navy.copy(
+                    method = EstimationMethod.PHOTO_FRONT_ONLY,
+                    standardErrorPercent = kotlin.math.sqrt(
+                        base * base + fromScale * fromScale,
+                    ),
+                )
+            }
+
+        // A woman's answer: every measurement merged, the same way the saved row merges them.
+        val femaleRead = if (!isMale) {
+            com.squeeze.core.bodycomp.FemaleBodyFat.fromScan(
+                heightCm = profile.heightCm,
+                circumferences = result.circumferences,
+                measuredDepth = side != null,
+                tape = tape,
+                abdominalPercent = abdominal,
+                shape = shapeEstimate,
+            )?.let { read ->
+                com.squeeze.core.bodycomp.LeanMassPlausibility.clampToRange(read, profile.toScanProfile(), knownWeight)
+            }
+        } else {
+            null
+        }
+
         _state.value = _state.value.copy(
             step = ScanStep.RESULT,
             scanner = null,
@@ -909,25 +949,8 @@ class ScanViewModel @Inject constructor(
             // The tape equation on the girths this photograph produced, carrying the same
             // widened interval the saved row will get, so the card and the record agree
             // rather than quietly differing by a couple of points.
-            tape = BodyFatCalculator.navy(profile.toScanProfile(), result.circumferences)
-                ?.let { navy ->
-                    val fromScale = if (front.scale?.source == ScaleSource.TRUNK_SPAN) {
-                        BodyFatCalculator.navyScaleSensitivityPercent(
-                            profile.toScanProfile(),
-                            result.circumferences,
-                            LandmarkStature.TRUNK_SPAN_SCALE_ERROR,
-                        ) ?: 0.0
-                    } else {
-                        0.0
-                    }
-                    val base = EstimationMethod.PHOTO_FRONT_ONLY.standardErrorPercent
-                    navy.copy(
-                        method = EstimationMethod.PHOTO_FRONT_ONLY,
-                        standardErrorPercent = kotlin.math.sqrt(
-                            base * base + fromScale * fromScale,
-                        ),
-                    )
-                },
+            tape = tape,
+            femaleRead = femaleRead,
             abdominalBodyFatPercent = abdominal,
             poseAdvice = ArmClearance.verdict(front.profile, front.anchors),
             lightingAdvice = lighting?.advice,
