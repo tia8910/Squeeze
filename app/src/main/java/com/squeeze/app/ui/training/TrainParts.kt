@@ -52,9 +52,9 @@ import com.squeeze.core.workout.HybridWeek
 import com.squeeze.core.workout.PlannedDay
 import com.squeeze.core.workout.PlannedSession
 
-/** Train's own accent: violet, so the tab reads as its own place. */
-internal val TrainViolet = Color(0xFFA855F7)
-internal val TrainVioletDeep = Color(0xFF6D28D9)
+/** Train's accent: the brand blues, so every tab reads as one product. */
+internal val TrainViolet = Color(0xFF36A0FF)
+internal val TrainVioletDeep = Color(0xFF0757EA)
 
 private val AR_DAYS = listOf("اتنين", "تلات", "أربع", "خميس", "جمعة", "سبت", "حد")
 private val EN_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -89,8 +89,8 @@ private fun Discipline.short(): String = when (this) {
 internal fun Discipline.gradient(): List<Color> = when (kind) {
     DisciplineKind.STRENGTH -> if (this == Discipline.CALISTHENICS) listOf(Color(0xFF0E7A4A), Color(0xFF062B1C)) else listOf(Color(0xFF1F5BFF), Color(0xFF0B1A3E))
     DisciplineKind.ENDURANCE -> listOf(Color(0xFF0891B2), Color(0xFF082F3A))
-    DisciplineKind.CONDITIONING -> listOf(Color(0xFFEA580C), Color(0xFF3A1708))
-    DisciplineKind.MOBILITY -> listOf(Color(0xFF9333EA), Color(0xFF2A0B45))
+    DisciplineKind.CONDITIONING -> listOf(Color(0xFF36A0FF), Color(0xFF0B1A3E))
+    DisciplineKind.MOBILITY -> listOf(Color(0xFF5B7CB8), Color(0xFF081C45))
     DisciplineKind.SKILL -> listOf(Color(0xFFDC2626), Color(0xFF3B0A0A))
 }
 
@@ -330,7 +330,8 @@ internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> 
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("This week", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            com.squeeze.app.ui.components.Eyebrow("Train")
+            Text("This week", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 2.dp))
             Text(caption, style = MaterialTheme.typography.bodySmall, color = muted(), maxLines = 2)
         }
         Text(
@@ -462,11 +463,11 @@ internal fun DayHero(
                                             "★ priority",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFFFDBA74),
+                                            color = Color(0xFFF5C55E),
                                             modifier = Modifier
                                                 .padding(start = 6.dp)
                                                 .clip(RoundedCornerShape(50))
-                                                .background(Color(0x29F97316))
+                                                .background(Color(0x29F5C55E))
                                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                                         )
                                     }
@@ -561,7 +562,7 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
                             .background(
                                 when {
                                     full -> Brush.horizontalGradient(listOf(Brand.Success, Brand.Success))
-                                    row.weakPoint -> Brush.horizontalGradient(listOf(Color(0xFFF97316), Color(0xFFFDBA74)))
+                                    row.weakPoint -> Brush.horizontalGradient(listOf(Color(0xFFE9B23E), Color(0xFFF5C55E)))
                                     else -> Brush.horizontalGradient(listOf(Brand.IconBlueLight, Brand.IconBlueLight))
                                 },
                             ),
