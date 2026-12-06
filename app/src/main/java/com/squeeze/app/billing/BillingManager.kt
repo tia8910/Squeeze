@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.resume
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,7 +46,19 @@ data class PlanOption(
     val introMicros: Long = 0,
     /** How many months the intro price lasts, across all its billing cycles. */
     val introMonths: Int = 0,
+    /** ISO 4217 code of [price], such as "EGP", for formatting other amounts in it. */
+    val priceCurrencyCode: String = "",
 )
+
+/** What a purchase or a restore came to, for a short line on the Pro screen. */
+enum class BillingMessage { CHECKING, RESTORED, NOTHING_FOUND, PENDING, ERROR }
+
+/** Lets composables outside a Hilt ViewModel read the plans, for the trial wording. */
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface BillingEntryPoint {
+    fun billing(): BillingManager
+}
 
 /**
  * Drives Google Play Billing without a backend.
@@ -72,67 +86,131 @@ class BillingManager @Inject constructor(
                 .enablePrepaidPlans()
                 .build(),
         )
+        // Billing 8: a call made after the Play Store connection dropped reconnects by itself.
+        .enableAutoServiceReconnection()
         .build()
 
-    private var connected = false
+    private val connectLock = Mutex()
+    private val reconcileLock = Mutex()
     private var details: ProductDetails? = null
 
     /** Trial length of the plan whose purchase sheet is open, so its end can be recorded. */
     private var pendingTrialDays = 0
+
+    /** The plan whose purchase sheet is open, so the trial reminder can name its price. */
+    private var pendingPlan: PlanOption? = null
 
     private val _plans = MutableStateFlow<List<PlanOption>>(emptyList())
 
     /** The plans on offer, once Play has answered; empty before that or when offline. */
     val plans: StateFlow<List<PlanOption>> = _plans.asStateFlow()
 
-    /** Connects and reconciles entitlement. Safe to call repeatedly. */
-    fun start() {
-        if (connected) {
-            scope.launch { reconcile(); loadPlans() }
-            return
-        }
+    private val _message = MutableStateFlow<BillingMessage?>(null)
 
-        client.startConnection(object : BillingClientStateListener {
-            override fun onBillingSetupFinished(result: BillingResult) {
-                connected = result.responseCode == BillingClient.BillingResponseCode.OK
-                if (connected) scope.launch { reconcile(); loadPlans() }
-            }
+    /** The outcome of the last purchase or restore, until the Pro screen clears it. */
+    val message: StateFlow<BillingMessage?> = _message.asStateFlow()
 
-            override fun onBillingServiceDisconnected() {
-                // Not retried in a loop: the cached entitlement stays valid and the next
-                // start() reconnects, without draining battery for someone offline.
-                connected = false
-            }
-        })
+    fun clearMessage() {
+        _message.value = null
     }
 
-    /** Reads every owned product and subscription and updates [Entitlements]. */
-    suspend fun reconcile() {
-        if (!connected) return
-
-        val owned = buildList {
-            for (type in listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP)) {
-                val result = client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build())
-                if (result.billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    addAll(result.purchasesList.filter { it.isTrustworthy() })
-                }
+    /** Connects, reconciles entitlement and loads the plans. Safe to call repeatedly. */
+    fun start() {
+        scope.launch {
+            if (connect()) {
+                reconcile()
+                loadPlans()
             }
+        }
+    }
+
+    /** "Restore purchase": reconciles with Play and says what it found. */
+    fun restore() {
+        _message.value = BillingMessage.CHECKING
+        scope.launch {
+            val outcome = if (connect()) reconcile() else Reconcile.FAILED
+            _message.value = when (outcome) {
+                Reconcile.PRO -> BillingMessage.RESTORED
+                Reconcile.PENDING -> BillingMessage.PENDING
+                Reconcile.NONE -> BillingMessage.NOTHING_FOUND
+                Reconcile.FAILED -> BillingMessage.ERROR
+            }
+            if (outcome != Reconcile.FAILED && _plans.value.isEmpty()) loadPlans()
+        }
+    }
+
+    /** Connects to the Play Store; true once connected. */
+    private suspend fun connect(): Boolean = connectLock.withLock {
+        if (client.isReady) return@withLock true
+        suspendCancellableCoroutine { cont ->
+            client.startConnection(object : BillingClientStateListener {
+                override fun onBillingSetupFinished(result: BillingResult) {
+                    if (cont.isActive) cont.resume(result.responseCode == BillingClient.BillingResponseCode.OK)
+                }
+
+                override fun onBillingServiceDisconnected() {
+                    // Auto reconnection brings it back on the next call; the cached
+                    // entitlement stays valid meanwhile.
+                    if (cont.isActive) cont.resume(false)
+                }
+            })
+        }
+    }
+
+    /** What a reconcile found. Only [FAILED] leaves the cached entitlement untouched. */
+    enum class Reconcile { PRO, PENDING, NONE, FAILED }
+
+    /**
+     * Reads every owned product and subscription and updates [Entitlements].
+     *
+     * The entitlement is written only when both queries answer OK. A Play error keeps the
+     * cached state, so a paying user does not lose Pro to a bad connection.
+     */
+    suspend fun reconcile(): Reconcile = reconcileLock.withLock {
+        if (!client.isReady) return@withLock Reconcile.FAILED
+
+        val owned = mutableListOf<Purchase>()
+        for (type in listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP)) {
+            val result = client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build())
+            if (result.billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+                return@withLock Reconcile.FAILED
+            }
+            owned += result.purchasesList
         }
 
         var plan: String? = null
+        var pending = false
         for (purchase in owned) {
-            when {
-                Products.PRO_SUBSCRIPTION in purchase.products -> plan = plan ?: Products.PRO_SUBSCRIPTION
-                Products.PRO_LIFETIME in purchase.products -> plan = Products.PRO_LIFETIME
+            val ours = Products.PRO_SUBSCRIPTION in purchase.products || Products.PRO_LIFETIME in purchase.products
+            when (purchase.purchaseState) {
+                Purchase.PurchaseState.PURCHASED -> {
+                    // Acknowledged whatever the signature says: Play refunds anything left
+                    // unacknowledged for 3 days, so a wrong key must not refund every sale.
+                    // The signature decides the entitlement only.
+                    acknowledgeIfNeeded(purchase)
+                    if (ours && purchase.isVerified()) {
+                        plan = if (Products.PRO_LIFETIME in purchase.products) {
+                            Products.PRO_LIFETIME
+                        } else {
+                            plan ?: Products.PRO_SUBSCRIPTION
+                        }
+                    }
+                }
+                Purchase.PurchaseState.PENDING -> if (ours) pending = true
+                else -> Unit
             }
-            acknowledgeIfNeeded(purchase)
         }
         entitlements.update(pro = plan != null, plan = plan)
+        when {
+            plan != null -> Reconcile.PRO
+            pending -> Reconcile.PENDING
+            else -> Reconcile.NONE
+        }
     }
 
     /** Fetches the subscription's plans and trial offers from Play. */
     suspend fun loadPlans() {
-        if (!connected) return
+        if (!client.isReady) return
         val product = QueryProductDetailsParams.Product.newBuilder()
             .setProductId(Products.PRO_SUBSCRIPTION)
             .setProductType(BillingClient.ProductType.SUBS)
@@ -146,14 +224,18 @@ class BillingManager @Inject constructor(
             .mapNotNull { (basePlan, offers) ->
                 // Play only returns offers this user is eligible for. Prefer the one with the
                 // most for them: a free trial and an intro price, then either, then the base plan.
-                fun score(o: com.android.billingclient.api.ProductDetails.SubscriptionOfferDetails): Int {
+                fun score(o: ProductDetails.SubscriptionOfferDetails): Int {
                     val ph = o.pricingPhases.pricingPhaseList
                     val base = ph.last().priceAmountMicros
                     val free = ph.any { it.priceAmountMicros == 0L }
                     val intro = ph.dropLast(1).any { it.priceAmountMicros in 1 until base }
                     return (if (free) 2 else 0) + (if (intro) 1 else 0)
                 }
-                val chosen = offers.maxByOrNull { score(it) * 10 + if (it.offerId == null) 0 else 1 } ?: offers.first()
+                // Offers carrying tags (win-back, retention, upgrade) are for the screens made
+                // for them, so they never become the default. The base plan has no offer id.
+                val open = offers.filter { it.offerId == null || it.offerTags.isEmpty() }
+                if (open.isEmpty()) return@mapNotNull null
+                val chosen = open.maxByOrNull { score(it) * 10 + if (it.offerId == null) 0 else 1 } ?: open.first()
                 val phases = chosen.pricingPhases.pricingPhaseList
                 val recurring = phases.last()
                 val trial = phases.firstOrNull { it.priceAmountMicros == 0L }
@@ -168,6 +250,7 @@ class BillingManager @Inject constructor(
                     introPrice = intro?.formattedPrice,
                     introMicros = intro?.priceAmountMicros ?: 0,
                     introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
+                    priceCurrencyCode = recurring.priceCurrencyCode,
                 )
             }
             .sortedByDescending { it.periodMonths }
@@ -187,9 +270,16 @@ class BillingManager @Inject constructor(
 
     /** Opens Google Play's purchase sheet for [plan]. */
     fun subscribe(activity: Activity, plan: PlanOption) {
-        val product = details ?: return
+        val product = details
+        if (product == null) {
+            _message.value = BillingMessage.ERROR
+            start()
+            return
+        }
+        _message.value = null
         pendingTrialDays = plan.trialDays
-        client.launchBillingFlow(
+        pendingPlan = plan
+        val result = client.launchBillingFlow(
             activity,
             BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(
@@ -202,28 +292,62 @@ class BillingManager @Inject constructor(
                 )
                 .build(),
         )
+        when (result.responseCode) {
+            BillingClient.BillingResponseCode.OK -> Unit
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> recover()
+            BillingClient.BillingResponseCode.USER_CANCELED -> pendingTrialDays = 0
+            else -> {
+                pendingTrialDays = 0
+                _message.value = BillingMessage.ERROR
+            }
+        }
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {
-        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            pendingTrialDays = 0
-            return
+        when (result.responseCode) {
+            BillingClient.BillingResponseCode.OK -> {
+                val plan = pendingPlan
+                purchases
+                    ?.firstOrNull { Products.PRO_SUBSCRIPTION in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED }
+                    ?.let { entitlements.trialStarted(it.purchaseTime, pendingTrialDays, plan?.price, plan?.periodMonths ?: 0) }
+                pendingTrialDays = 0
+                scope.launch {
+                    _message.value = when (reconcile()) {
+                        Reconcile.PRO -> null
+                        Reconcile.PENDING -> BillingMessage.PENDING
+                        Reconcile.NONE, Reconcile.FAILED -> BillingMessage.ERROR
+                    }
+                }
+            }
+            // Play says it is already bought: the entitlement here was lost, so read it again.
+            BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> recover()
+            BillingClient.BillingResponseCode.USER_CANCELED -> pendingTrialDays = 0
+            else -> {
+                pendingTrialDays = 0
+                _message.value = BillingMessage.ERROR
+            }
         }
-        purchases
-            ?.firstOrNull { Products.PRO_SUBSCRIPTION in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED }
-            ?.let { entitlements.trialStarted(it.purchaseTime, pendingTrialDays) }
+    }
+
+    /** Reconciles after Play reports the item as already owned. */
+    private fun recover() {
         pendingTrialDays = 0
-        scope.launch { reconcile() }
+        scope.launch {
+            val outcome = if (connect()) reconcile() else Reconcile.FAILED
+            _message.value = when (outcome) {
+                Reconcile.PRO -> BillingMessage.RESTORED
+                Reconcile.PENDING -> BillingMessage.PENDING
+                Reconcile.NONE, Reconcile.FAILED -> BillingMessage.ERROR
+            }
+        }
     }
 
     /**
-     * A purchase counts only when Play reports it as purchased *and* its signature checks
-     * out. Pending purchases are ignored until they settle.
+     * A purchase unlocks Pro only when its signature checks out. A release build without a
+     * Play key fails closed; a debug build, which Play cannot sell to, trusts Play's answer.
      */
-    private fun Purchase.isTrustworthy(): Boolean {
-        if (purchaseState != Purchase.PurchaseState.PURCHASED) return false
-        // No key configured (a build with no Play Console behind it): trust Play's answer.
-        if (!PurchaseVerifier.isConfigured(BuildConfig.PLAY_PUBLIC_KEY)) return true
+    private fun Purchase.isVerified(): Boolean {
+        if (!PurchaseVerifier.isConfigured(BuildConfig.PLAY_PUBLIC_KEY)) return BuildConfig.DEBUG
         return PurchaseVerifier.verify(BuildConfig.PLAY_PUBLIC_KEY, originalJson, signature)
     }
 
