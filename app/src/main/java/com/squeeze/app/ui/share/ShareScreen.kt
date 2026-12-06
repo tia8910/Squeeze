@@ -145,6 +145,7 @@ private val Styles = listOf(
  */
 @Composable
 fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
+    com.squeeze.app.ui.components.SecureScreen()
     LaunchedEffect(Unit) { viewModel.load() }
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val context = LocalContext.current

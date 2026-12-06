@@ -253,6 +253,7 @@ private enum class Stage { INTRO, LIVE, DONE }
  */
 @Composable
 fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewModel = hiltViewModel()) {
+    com.squeeze.app.ui.components.SecureScreen()
     var stage by remember { mutableStateOf(Stage.INTRO) }
     val context = LocalContext.current
     LaunchedEffect(stage) { if (stage != Stage.LIVE) viewModel.load() }
