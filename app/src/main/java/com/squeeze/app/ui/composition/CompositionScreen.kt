@@ -35,6 +35,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.clickable
+import com.squeeze.app.ui.components.Figure
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -139,7 +142,17 @@ fun CompositionScreen(
         // Where the body is, first — then the one next step and a line from every feature.
         // The dashboard is the way into everything, and each finished step knocks over the next.
         if (latest != null) {
-            HeroCard(latest, calibration, trend, leanMassTrend.lastOrNull()?.level)
+            EditorialHero(
+                latest = latest,
+                calibration = calibration,
+                leanMassKg = leanMassTrend.lastOrNull()?.level,
+                weightKg = weightTrend.lastOrNull()?.level ?: latestWeight(measurements),
+                waistCm = measurements.filter { it.waistCm != null }.maxByOrNull { it.epochDay }?.waistCm,
+                profile = profile,
+                daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it },
+                onScan = onStartScan,
+            )
+            ToolsList(actions)
             RecordsStrip(trend, leanMassTrend, measurements)
         }
 
@@ -302,7 +315,7 @@ private fun FilteredTrend(
                     selected = option == factor,
                     onClick = { chosen = option },
                     label = { Text(option.label) },
-                )
+            )
             }
         }
 
@@ -322,86 +335,85 @@ private fun FilteredTrend(
 }
 
 /**
- * The hero: current estimate, its interval, its calibration status, and the trend line.
- *
- * The interval is never omitted. An estimate shown without it is the central dishonesty of
- * this app category, and it is what destroys trust the first time the app disagrees with a
- * scan the user has paid for.
+ * The editorial hero: the number giant and thin, where it sits on the ruler, the four figures
+ * that explain it, and when it was last read with the way to read it again.
  */
 @Composable
-private fun HeroCard(
+private fun EditorialHero(
     latest: TrendPoint,
     calibration: PersonalCalibration,
-    trend: List<TrendPoint>,
     leanMassKg: Double?,
+    weightKg: Double?,
+    waistCm: Double?,
+    profile: Profile?,
+    daysSinceScan: Long?,
+    onScan: () -> Unit,
 ) {
-    val dark = LocalIsDarkTheme.current
-    val subColour = if (dark) Brand.DarkSub else Brand.Sub
-    val muted = if (dark) Brand.DarkMuted else Brand.Muted
-    val heroShape = RoundedCornerShape(26.dp)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .entrance(0)
-            .clip(heroShape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1768FF), androidx.compose.ui.graphics.Color(0xFF0B2A6B), androidx.compose.ui.graphics.Color(0xFF081C45))))
-            .border(1.dp, androidx.compose.ui.graphics.Color(0xA6F5C55E), heroShape)
-            .padding(18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The ring is the body-fat scale from 0 to 40%: a picture of where the number sits.
-            com.squeeze.app.ui.components.ProgressRing(
-                progress = (latest.level / 40.0).toFloat(),
-                size = 118.dp,
-                stroke = 10.dp,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left) {
-                        com.squeeze.app.ui.components.AnimatedNumber(
-                            value = latest.level,
-                            decimals = 1,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = androidx.compose.ui.graphics.Color.White,
-                        )
-                        Text("%", style = MaterialTheme.typography.labelLarge, color = HeroSoft, modifier = Modifier.padding(bottom = 4.dp))
-                    }
-                    Text("body fat", style = MaterialTheme.typography.labelSmall, color = HeroSoft)
-                }
-            }
-            Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("YOUR BODY NOW", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = HeroGold)
-                leanMassKg?.let {
-                    Text(
-                        "⁦%.1f kg⁩".format(it),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = androidx.compose.ui.graphics.Color.White,
-                    )
-                    Text("lean mass", style = MaterialTheme.typography.labelSmall, color = HeroSoft)
-                }
-                if (trend.size >= 2) {
-                    Sparkline(values = trend.map { it.level }, modifier = Modifier.padding(vertical = 2.dp), height = 40.dp, strokeWidth = 2.5.dp, dotRadius = 3.5.dp)
-                }
-                val chip = if (latest.isChangeSignificant) {
-                    "%s%.2f pts / week".format(if (latest.weeklyChange < 0) "−" else "+", abs(latest.weeklyChange))
-                } else {
-                    "Holding steady"
-                }
-                Text(
-                    chip,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = HeroGold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(HeroGold.copy(alpha = 0.16f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                )
+    val ink = com.squeeze.app.ui.components.Ink
+    Column(Modifier.fillMaxWidth().entrance(0)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.Eyebrow("Body fat · today", Modifier.weight(1f))
+            val down = latest.weeklyChange < 0
+            if (latest.isChangeSignificant) {
+                com.squeeze.app.ui.components.Eyebrow(
+                    "%s ⁦%.1f⁩ %s".format(if (down) "▼" else "▲", abs(latest.weeklyChange), com.squeeze.app.i18n.tr("this week")),
+                    color = if (down) ink.good else ink.gold,
+            )
+            } else {
+                com.squeeze.app.ui.components.Eyebrow("Holding steady", color = ink.mute)
             }
         }
-        if (calibration.isActive) {
-            Text("Tuned to your body.", style = MaterialTheme.typography.bodySmall, color = HeroSoft, modifier = Modifier.padding(top = 12.dp))
+        com.squeeze.app.ui.components.ThinNumber("%.1f".format(latest.level), "%", Modifier.padding(top = 4.dp), size = 112.dp)
+        com.squeeze.app.ui.components.BodyFatRuler(
+            percent = latest.level,
+            female = profile?.sex == com.squeeze.core.model.Sex.FEMALE,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        com.squeeze.app.ui.components.Hairline(Modifier.padding(top = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+            Figure("Lean", leanMassKg?.let { "%.1f".format(it) } ?: "--", "kg")
+            Figure("Fat", weightKg?.let { "%.1f".format(it * latest.level / 100.0) } ?: "--", "kg")
+            Figure(
+                "FFMI",
+                leanMassKg?.let { lean -> profile?.heightCm?.takeIf { it > 0 }?.let { h -> "%.1f".format(lean / ((h / 100.0) * (h / 100.0))) } } ?: "--",
+            )
+            Figure("Waist", waistCm?.let { "%.0f".format(it) } ?: "--", "cm")
         }
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            val when_ = when (daysSinceScan) {
+                null -> com.squeeze.app.i18n.tr("No photo scan yet")
+                0L -> com.squeeze.app.i18n.tr("Last scan today")
+                1L -> com.squeeze.app.i18n.tr("Last scan yesterday")
+                else -> com.squeeze.app.i18n.tr("Last scan") + " · ⁦$daysSinceScan⁩ " + com.squeeze.app.i18n.tr("days ago")
+            }
+            Text(
+                if (calibration.isActive) when_ + " · " + com.squeeze.app.i18n.tr("Tuned to your body.") else when_,
+                color = ink.sub,
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "Scan again ›",
+                color = ink.accent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onScan).padding(vertical = 6.dp, horizontal = 2.dp),
+            )
+        }
+    }
+}
+
+/** Every coached tool in one quiet list, right under the numbers they work on. */
+@Composable
+private fun ToolsList(actions: HomeActions) {
+    val icons = com.squeeze.app.ui.components.LineIcons
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        com.squeeze.app.ui.components.Eyebrow("Your tools", Modifier.padding(bottom = 6.dp))
+        com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
+        com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
+        com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then vs now", actions.onCompare)
+        com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
+        com.squeeze.app.ui.components.Hairline()
     }
 }
 
@@ -579,7 +591,7 @@ private fun HistorySection(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = com.squeeze.app.i18n.tr("Open"),
                     tint = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
-                )
+            )
             }
         }
 
@@ -676,20 +688,20 @@ private fun EmptyState(
                         .size(9.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
-                )
+            )
                 Text(
                     text = "Body fat",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 8.dp),
-                )
+            )
             }
 
             if (!blocked) {
                 com.squeeze.app.ui.components.ScanPulse(
                     size = 160.dp,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp),
-                )
+            )
             }
 
             if (blocked) Row(
@@ -701,13 +713,13 @@ private fun EmptyState(
                     text = "--",
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            )
                 Text(
                     text = "%",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 10.dp, start = 3.dp),
-                )
+            )
             }
 
             Text(

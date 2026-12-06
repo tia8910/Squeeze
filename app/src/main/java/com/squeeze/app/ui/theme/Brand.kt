@@ -40,12 +40,12 @@ object Brand {
     val Muted = Color(0xFF5B6479)
 
     /** `--line`. Hairline borders. Depth comes from these rather than from elevation. */
-    val Line = Color(0xFFE7EBF3)
+    val Line = Color(0xFFE2E8F4)
 
     val Card = Color(0xFFFFFFFF)
 
     /** A cool off-white, so white cards float on it rather than merging into it. */
-    val Ground = Color(0xFFF6F8FC)
+    val Ground = Color(0xFFF4F7FF)
 
     /** `.stat` background. A hair off white — enough to separate, not enough to read as grey. */
     val Sunken = Color(0xFFFAFBFE)
@@ -71,21 +71,28 @@ object Brand {
 
     // --- Dark: designed against the dark ground, not derived by inversion ---
 
-    val DarkGround = Color(0xFF07101F)
-    val DarkCard = Color(0xFF101A2C)
-    val DarkSunken = Color(0xFF16223A)
-    val DarkRowFill = Color(0xFF16223A)
-    val DarkLine = Color(0xFF22304A)
-    val DarkMuted = Color(0xFF93A0BA)
-    val DarkSub = Color(0xFFB4C0D6)
-    val DarkInk = Color(0xFFE9EFFB)
+    val DarkGround = Color(0xFF050B18)
+    val DarkCard = Color(0xFF0B1426)
+    val DarkSunken = Color(0xFF111C33)
+    val DarkRowFill = Color(0xFF111C33)
+    val DarkLine = Color(0xFF1B2843)
+    val DarkMuted = Color(0xFF8D9CBC)
+    val DarkSub = Color(0xFFA9B8D6)
+    val DarkInk = Color(0xFFF2F6FF)
 
     /** The accent lifted so it still carries against the dark ground. */
     val DarkBlue = Color(0xFF4C8CFF)
     /** The dark counterpart to [Ice]: a blue-tinted sunken fill for notices and chips. */
-    val DarkIce = Color(0xFF13233F)
+    val DarkIce = Color(0xFF0F1D38)
 
     val Success = Color(0xFF16A34A)
     val Warning = Color(0xFFF59E0B)
     val Danger = Color(0xFFDC2626)
+
+    /** Gold: records and Pro only. [GoldInk] is the same gold dark enough to read on white. */
+    val Gold = Color(0xFFF5C55E)
+    val GoldInk = Color(0xFF9A6B0E)
+
+    /** The lighter blue that carries links and figures on the dark ground. */
+    val BlueLight = Color(0xFF36A0FF)
 }

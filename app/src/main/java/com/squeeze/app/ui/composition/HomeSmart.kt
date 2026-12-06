@@ -47,6 +47,10 @@ data class HomeActions(
     val onScan: () -> Unit = {},
     val onStory: () -> Unit = {},
     val onPro: () -> Unit = {},
+    val onVideoCheck: () -> Unit = {},
+    val onFormCoach: () -> Unit = {},
+    val onCompare: () -> Unit = {},
+    val onAwards: () -> Unit = {},
 )
 
 /** How the user feels this morning, asked once a day. Train reads it to lighten the session. */
