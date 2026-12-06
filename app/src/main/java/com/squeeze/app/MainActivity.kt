@@ -64,6 +64,7 @@ class MainActivity : FragmentActivity() {
     @Inject lateinit var appUpdates: com.squeeze.app.play.AppUpdates
     @Inject lateinit var appReview: com.squeeze.app.play.AppReview
     @Inject lateinit var coachRepository: com.squeeze.app.data.CoachRepository
+    @Inject lateinit var billing: com.squeeze.app.billing.BillingManager
 
     /** Play's update sheet. A cancelled flexible update is remembered so it is not re-asked. */
     private val updateLauncher = registerForActivityResult(
@@ -324,6 +325,13 @@ class MainActivity : FragmentActivity() {
                 .setNegativeButtonText(getString(R.string.lock_cancel))
                 .build(),
         )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Picks up promo codes redeemed in the Play Store, pending purchases that settled, and
+        // subscriptions that lapsed or were refunded while the app was away.
+        billing.start()
     }
 
     override fun onStop() {

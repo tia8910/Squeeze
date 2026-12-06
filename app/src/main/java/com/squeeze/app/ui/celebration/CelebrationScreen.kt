@@ -271,8 +271,12 @@ private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
             fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
         )
         Text("Your training week and meals, built on this result, with your coach every rep.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium)
-        com.squeeze.app.ui.components.PrimaryButton(text = "Start 7 days free", onClick = onOpenPro, modifier = Modifier.padding(top = 4.dp))
-        Text("Nothing to pay today.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        // The trial Play really offers this user; none for someone who has had one.
+        val trialDays = com.squeeze.app.ui.pro.rememberOfferTrialDays()
+        com.squeeze.app.ui.components.PrimaryButton(text = com.squeeze.app.ui.pro.trialCta(trialDays), onClick = onOpenPro, modifier = Modifier.padding(top = 4.dp))
+        if (trialDays != null && trialDays > 0) {
+            Text("Nothing to pay today.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 

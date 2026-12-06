@@ -73,7 +73,7 @@ class Entitlements @Inject constructor(
     fun update(pro: Boolean, plan: String?) {
         val edit = prefs.edit().putBoolean(KEY_PRO, pro).putString(KEY_PLAN, plan)
         // A lapsed subscription takes its trial with it, so a later one starts clean.
-        if (!pro) edit.remove(KEY_TRIAL_ENDS)
+        if (!pro) edit.remove(KEY_TRIAL_ENDS).remove(KEY_TRIAL_DAYS).remove(KEY_TRIAL_PRICE).remove(KEY_TRIAL_PERIOD)
         edit.apply()
         _state.value = load()
     }
@@ -82,10 +82,18 @@ class Entitlements @Inject constructor(
      * Records the end of a free trial bought through this app, from the purchase time Play
      * reports. Play does not say which offer a purchase used, so this is only ever set by the
      * purchase flow that started the trial; a restore on a new phone shows plain Pro.
+     *
+     * @param price the price charged when the trial ends, as Play formatted it, for the reminder
+     * @param periodMonths how often [price] is charged: 12 for a year, 1 for a month
      */
-    fun trialStarted(purchaseTimeMs: Long, days: Int) {
+    fun trialStarted(purchaseTimeMs: Long, days: Int, price: String? = null, periodMonths: Int = 0) {
         if (days <= 0) return
-        prefs.edit().putLong(KEY_TRIAL_ENDS, purchaseTimeMs + days * DAY_MS).commit()
+        prefs.edit()
+            .putLong(KEY_TRIAL_ENDS, purchaseTimeMs + days * DAY_MS)
+            .putInt(KEY_TRIAL_DAYS, days)
+            .putString(KEY_TRIAL_PRICE, price)
+            .putInt(KEY_TRIAL_PERIOD, periodMonths)
+            .commit()
         _state.value = load()
         // Books the reminder two days before the trial ends.
         runCatching { com.squeeze.app.notify.Reminders.schedule(appContext) }
@@ -123,7 +131,11 @@ class Entitlements @Inject constructor(
         const val KEY_PRO = "pro"
         const val KEY_PLAN = "plan"
         const val KEY_REVIEW = "review_access"
+        // Read by notify.Reminders by these names, for the trial reminder.
         const val KEY_TRIAL_ENDS = "trial_ends_at"
+        const val KEY_TRIAL_DAYS = "trial_days"
+        const val KEY_TRIAL_PRICE = "trial_price"
+        const val KEY_TRIAL_PERIOD = "trial_period_months"
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
