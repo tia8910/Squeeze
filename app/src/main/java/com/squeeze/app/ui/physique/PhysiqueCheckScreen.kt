@@ -557,6 +557,8 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1222))) {
         if (allowed) {
             val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
+            // The camera is running: the screen stays awake.
+            com.squeeze.app.ui.components.KeepScreenOn()
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
             LaunchedEffect(front) {

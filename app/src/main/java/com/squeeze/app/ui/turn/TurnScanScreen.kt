@@ -252,6 +252,8 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
     Box(Modifier.fillMaxSize()) {
+        // The camera is running: the screen stays awake.
+        com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         LaunchedEffect(front) {
             val provider = awaitProvider(context)

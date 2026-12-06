@@ -281,7 +281,21 @@ fun SettingsScreen(
             }
         }
         "privacy" -> TileSheet({ sheet = null }) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var lock by remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.data.settings.SecuritySettings.lockEnabled(context)) }
             GroupCard {
+                if (com.squeeze.app.data.settings.SecuritySettings.canLock(context)) {
+                    ToggleRow(
+                        icon = com.squeeze.app.ui.components.LineIcons.Lock,
+                        title = "Lock with your fingerprint",
+                        detail = "Asked each time you open the app.",
+                        checked = lock,
+                        onCheckedChange = {
+                            lock = it
+                            com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, it)
+                        },
+                    )
+                }
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Shield,
                     title = "Block screenshots",

@@ -39,9 +39,27 @@ class SecuritySettings @Inject constructor(context: Context) {
         _blockScreenshots.value = enabled
     }
 
-    private companion object {
-        const val PREFS = "squeeze_security"
-        const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
+    /** Whether the app asks for a fingerprint or face on the way in. Off until the user turns it on. */
+    fun isLockEnabled(): Boolean = prefs.getBoolean(KEY_LOCK, false)
+
+    companion object {
+        private const val PREFS = "squeeze_security"
+        private const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
+        private const val KEY_LOCK = "biometric_lock"
+
+        /** Read and set from screens that have a context but no injected settings. */
+        fun lockEnabled(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LOCK, false)
+
+        fun setLockEnabled(context: Context, on: Boolean) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LOCK, on).apply()
+        }
+
+        /** Whether this phone has a fingerprint or face enrolled to lock with. */
+        fun canLock(context: Context): Boolean =
+            androidx.biometric.BiometricManager.from(context)
+                .canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
 
         /**
          * Screenshots are permitted by default.
@@ -55,6 +73,6 @@ class SecuritySettings @Inject constructor(context: Context) {
          * Screens that display captured photos should apply `FLAG_SECURE` unconditionally
          * regardless of this setting; see MainActivity's documentation.
          */
-        const val DEFAULT_BLOCK_SCREENSHOTS = false
+        private const val DEFAULT_BLOCK_SCREENSHOTS = false
     }
 }

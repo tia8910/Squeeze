@@ -599,6 +599,38 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
             Text(it, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
         }
     }
+    LockChoice()
+}
+
+/** Lock the app with a fingerprint or face: the user's choice, off unless turned on here or in You. */
+@Composable
+private fun LockChoice() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (!com.squeeze.app.data.settings.SecuritySettings.canLock(context)) return
+    var on by remember { mutableStateOf(com.squeeze.app.data.settings.SecuritySettings.lockEnabled(context)) }
+    Row(
+        Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
+            .border(1.dp, if (on) Gold else Line, RoundedCornerShape(20.dp))
+            .clickable {
+                on = !on
+                com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, on)
+            }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PremiumIcon(LineIcons.Lock, size = 42.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Lock with your fingerprint", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text("Asked each time you open the app. Change it any time in You.", color = Soft, style = MaterialTheme.typography.bodySmall)
+        }
+        androidx.compose.material3.Switch(
+            checked = on,
+            onCheckedChange = {
+                on = it
+                com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, it)
+            },
+        )
+    }
 }
 
 /** The plan, assembling itself line by line from the answers, then the first scan on video. */

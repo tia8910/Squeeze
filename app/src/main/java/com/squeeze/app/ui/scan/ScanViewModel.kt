@@ -176,6 +176,8 @@ data class ScanUiState(
      * number for every photograph of one person at one weight. That is gone.
      */
     val enteredWeightKg: Double? = null,
+    /** The profile's height, for a typical starting weight when none was ever saved. */
+    val profileHeightCm: Double? = null,
     /**
      * Body fat read from the abdomen's side-on depth, when a side photograph was taken.
      *
@@ -400,7 +402,8 @@ class ScanViewModel @Inject constructor(
         // common case becomes one tap rather than one typing task.
         viewModelScope.launch {
             val known = measurementDao.latestWeightKg()
-            _state.value = _state.value.copy(knownWeightKg = known, enteredWeightKg = known)
+            val height = profileDao.get()?.heightCm
+            _state.value = _state.value.copy(knownWeightKg = known, enteredWeightKg = known, profileHeightCm = height)
         }
     }
 
