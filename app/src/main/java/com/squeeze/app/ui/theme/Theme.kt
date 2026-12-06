@@ -124,39 +124,47 @@ private val DarkColors = darkColorScheme(
  * Tracking is scaled with the size rather than copied, since -5px at 74px and -5px at 48px
  * are very different tightnesses. The ratio (about -0.068em) is what stays constant.
  */
-/** Plus Jakarta Sans (SIL OFL, third_party/plus-jakarta-sans), bundled so it never fetches. */
-val Jakarta = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_regular, FontWeight.Normal),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_medium, FontWeight.Medium),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_semibold, FontWeight.SemiBold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_bold, FontWeight.Bold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_extrabold, FontWeight.ExtraBold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.jakarta_extrabold, FontWeight.Black),
-)
-
-private fun TextStyle.jakarta() = copy(fontFamily = Jakarta)
-
 /**
- * Alexandria (SIL OFL, third_party/alexandria), for Arabic. A geometric face drawn by an Egyptian
- * designer, with Latin letters that sit well beside Plus Jakarta Sans, so numbers and the odd
- * English word inside Arabic text still look like the brand.
+ * One family drawn from a variable font: a [Font] for each standard weight, each pinned to that
+ * weight on the font's own axis, so `FontWeight.ExtraBold` on any Text still finds a real face.
+ * [min] and [max] are the axis range; weights outside it are clamped rather than faked.
  */
-val Alexandria = androidx.compose.ui.text.font.FontFamily(
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_regular, FontWeight.Normal),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_medium, FontWeight.Medium),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_semibold, FontWeight.SemiBold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_bold, FontWeight.Bold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_extrabold, FontWeight.ExtraBold),
-    androidx.compose.ui.text.font.Font(com.squeeze.app.R.font.alexandria_extrabold, FontWeight.Black),
-)
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun variableFamily(res: Int, min: Int = 100, max: Int = 900): androidx.compose.ui.text.font.FontFamily =
+    androidx.compose.ui.text.font.FontFamily(
+        listOf(100, 200, 300, 400, 500, 600, 700, 800, 900).map { w ->
+            androidx.compose.ui.text.font.Font(
+                res,
+                FontWeight(w),
+                variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                    androidx.compose.ui.text.font.FontVariation.weight(w.coerceIn(min, max)),
+                ),
+            )
+        },
+    )
+
+/** Outfit (SIL OFL, third_party/outfit): the big thin numbers and headings. */
+val Outfit = variableFamily(com.squeeze.app.R.font.outfit)
+
+/** Inter (SIL OFL, third_party/inter): everything you read. */
+val Inter = variableFamily(com.squeeze.app.R.font.inter)
+
+private fun TextStyle.display() = copy(fontFamily = Outfit)
+private fun TextStyle.reading() = copy(fontFamily = Inter)
 
 /**
- * The same scale for Arabic: Alexandria, no letter spacing (it pulls joined letters apart), and
+ * Readex Pro (SIL OFL, third_party/readex-pro), for Arabic. Drawn for Arabic and Latin together,
+ * so numbers and the odd English word inside Arabic text still look like the brand.
+ */
+val ArabicFont = variableFamily(com.squeeze.app.R.font.readex_pro, min = 160, max = 700)
+
+/**
+ * The same scale for Arabic: Readex Pro, no letter spacing (it pulls joined letters apart), and
  * line heights left to the font, whose taller marks above and below the line would be clipped by
  * the Latin heights.
  */
 private fun TextStyle.arabic() = copy(
-    fontFamily = Alexandria,
+    fontFamily = ArabicFont,
     letterSpacing = 0.sp,
     lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified,
 )
@@ -165,34 +173,34 @@ private val SqueezeTypography = Typography().run {
     copy(
         // `.metric` — the hero number, the whole point of the home screen.
         displayLarge = displayLarge.copy(
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 64.sp,
-            lineHeight = 68.sp,
-            letterSpacing = (-2.5).sp,
+            fontWeight = FontWeight.ExtraLight,
+            fontSize = 72.sp,
+            lineHeight = 74.sp,
+            letterSpacing = (-3).sp,
         ),
         // `.wordmark` at the design's phone breakpoint.
         displayMedium = displayMedium.copy(
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.Light,
             fontSize = 48.sp,
-            lineHeight = 50.sp,
-            letterSpacing = (-3.2).sp,
+            lineHeight = 52.sp,
+            letterSpacing = (-1.6).sp,
         ),
         displaySmall = displaySmall.copy(
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Light,
             fontSize = 34.sp,
             lineHeight = 40.sp,
-            letterSpacing = (-1.2).sp,
+            letterSpacing = (-0.8).sp,
         ),
         // `.celebrate h2`
         headlineMedium = headlineMedium.copy(
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Normal,
             fontSize = 28.sp,
             lineHeight = 34.sp,
-            letterSpacing = (-0.6).sp,
+            letterSpacing = (-0.5).sp,
         ),
         // `.panel h3`
         headlineSmall = headlineSmall.copy(
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Medium,
             fontSize = 22.sp,
             lineHeight = 28.sp,
             letterSpacing = (-0.4).sp,
@@ -246,21 +254,21 @@ private val SqueezeTypography = Typography().run {
     )
 }.let { t ->
     t.copy(
-        displayLarge = t.displayLarge.jakarta(),
-        displayMedium = t.displayMedium.jakarta(),
-        displaySmall = t.displaySmall.jakarta(),
-        headlineLarge = t.headlineLarge.jakarta(),
-        headlineMedium = t.headlineMedium.jakarta(),
-        headlineSmall = t.headlineSmall.jakarta(),
-        titleLarge = t.titleLarge.jakarta(),
-        titleMedium = t.titleMedium.jakarta(),
-        titleSmall = t.titleSmall.jakarta(),
-        bodyLarge = t.bodyLarge.jakarta(),
-        bodyMedium = t.bodyMedium.jakarta(),
-        bodySmall = t.bodySmall.jakarta(),
-        labelLarge = t.labelLarge.jakarta(),
-        labelMedium = t.labelMedium.jakarta(),
-        labelSmall = t.labelSmall.jakarta(),
+        displayLarge = t.displayLarge.display(),
+        displayMedium = t.displayMedium.display(),
+        displaySmall = t.displaySmall.display(),
+        headlineLarge = t.headlineLarge.display(),
+        headlineMedium = t.headlineMedium.display(),
+        headlineSmall = t.headlineSmall.display(),
+        titleLarge = t.titleLarge.reading(),
+        titleMedium = t.titleMedium.reading(),
+        titleSmall = t.titleSmall.reading(),
+        bodyLarge = t.bodyLarge.reading(),
+        bodyMedium = t.bodyMedium.reading(),
+        bodySmall = t.bodySmall.reading(),
+        labelLarge = t.labelLarge.reading(),
+        labelMedium = t.labelMedium.reading(),
+        labelSmall = t.labelSmall.reading(),
     )
 }
 

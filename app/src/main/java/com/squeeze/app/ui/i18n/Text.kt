@@ -15,7 +15,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import com.squeeze.app.i18n.Translator
-import com.squeeze.app.ui.theme.Alexandria
+import com.squeeze.app.ui.theme.ArabicFont
 import com.squeeze.app.ui.theme.LocalArabic
 
 /**
@@ -24,7 +24,7 @@ import com.squeeze.app.ui.theme.LocalArabic
  * Every screen imports this instead of `androidx.compose.material3.Text`, with the same
  * parameters, so the whole app is translated at the one place text is drawn. In Arabic it also
  * drops letter spacing and fixed line heights tuned for Latin letters, which pull joined Arabic
- * letters apart and clip its marks, and draws in Alexandria.
+ * letters apart and clip its marks, and draws in Readex Pro.
  */
 @Composable
 fun Text(
@@ -77,7 +77,7 @@ fun Text(
         fontSize = fontSize,
         fontStyle = fontStyle,
         fontWeight = fontWeight,
-        fontFamily = Alexandria,
+        fontFamily = ArabicFont,
         letterSpacing = TextUnit.Unspecified,
         textDecoration = textDecoration,
         textAlign = textAlign,
@@ -87,7 +87,7 @@ fun Text(
         maxLines = maxLines,
         minLines = minLines,
         onTextLayout = onTextLayout,
-        style = style.copy(fontFamily = Alexandria, letterSpacing = TextUnit.Unspecified, lineHeight = TextUnit.Unspecified),
+        style = style.copy(fontFamily = ArabicFont, letterSpacing = TextUnit.Unspecified, lineHeight = TextUnit.Unspecified),
     )
 }
 

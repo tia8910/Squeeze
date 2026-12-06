@@ -265,9 +265,9 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         this.alpha = alpha
         textSize = size
         typeface = if (arabic) {
-            androidx.core.content.res.ResourcesCompat.getFont(
-                context,
-                if (bold) com.squeeze.app.R.font.alexandria_bold else com.squeeze.app.R.font.alexandria_regular,
+            Typeface.create(
+                androidx.core.content.res.ResourcesCompat.getFont(context, com.squeeze.app.R.font.readex_pro),
+                if (bold) Typeface.BOLD else Typeface.NORMAL,
             )
         } else {
             Typeface.create(Typeface.DEFAULT, if (bold) Typeface.BOLD else Typeface.NORMAL)

@@ -178,9 +178,9 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         listOf(
-            Triple("Protein", target.proteinG to (eaten?.first), Color(0xFFF97316)),
+            Triple("Protein", target.proteinG to (eaten?.first), Color(0xFF1768FF)),
             Triple("Carbs", target.carbsG to (eaten?.second), Brand.IconBlueLight),
-            Triple("Fat", target.fatG to (eaten?.third), Color(0xFFFACC15)),
+            Triple("Fat", target.fatG to (eaten?.third), Color(0xFFE9B23E)),
         ).forEach { (label, values, colour) ->
             val (goal, got) = values
             val fill by animateFloatAsState(((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "macro")
@@ -241,10 +241,10 @@ internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: In
 }
 
 private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, List<Color>> = when (name) {
-    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFFFDBA74), Color(0xFFC2410C))
-    "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel to listOf(Color(0xFF4ADE80), Color(0xFF15803D))
-    "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt to listOf(Color(0xFF60A5FA), Color(0xFF1D4ED8))
-    else -> com.squeeze.app.ui.components.LineIcons.Moon to listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
+    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFFF5C55E), Color(0xFF9A6B0E))
+    "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel to listOf(Color(0xFF36A0FF), Color(0xFF0757EA))
+    "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt to listOf(Color(0xFF1768FF), Color(0xFF081C45))
+    else -> com.squeeze.app.ui.components.LineIcons.Moon to listOf(Color(0xFF5B7CB8), Color(0xFF081C45))
 }
 
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */

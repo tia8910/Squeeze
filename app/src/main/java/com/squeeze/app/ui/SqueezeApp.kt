@@ -453,6 +453,10 @@ fun SqueezeApp(
                             onScan = { navController.navigate(ROUTE_SCAN) },
                             onStory = { navController.navigate(ROUTE_STORY) },
                             onPro = openPro,
+                            onVideoCheck = { navController.navigate(ROUTE_VIDEO_CHECK) },
+                            onFormCoach = { navController.navigate(ROUTE_FORM) },
+                            onCompare = { navController.navigate(ROUTE_COMPARE) },
+                            onAwards = { navController.navigate(ROUTE_ACHIEVEMENTS) },
                         ),
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,
