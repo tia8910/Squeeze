@@ -35,7 +35,7 @@ object Products {
  * guessed from the hash. Like the entitlement cache, it guards a sale, not anyone's data.
  */
 object ReviewAccess {
-    private const val CODE_SHA256 = "caac55522065838e4672a0526a3c19fa2c99fc08d15dcb84801b1793c0ba9a3b"
+    private const val CODE_SHA256 = "4ac2650ab8f0880a9e6219ff296f416c90d4a4b50cbd4d97228e2c413f4f0f29"
 
     /** Spaces, dashes and case are ignored, so the code can be typed however it was copied. */
     fun matches(code: String): Boolean {
