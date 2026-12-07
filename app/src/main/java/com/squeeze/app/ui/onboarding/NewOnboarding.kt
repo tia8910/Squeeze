@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -70,9 +71,9 @@ import java.time.LocalDate
 
 private val Night = Color(0xFF07101F)
 private val Card = Color(0xFF101A2C)
-private val Line = Color(0xFF22304A)
-private val Soft = Color(0xFFC9D6F0)
-private val Muted = Color(0xFF93A0BA)
+private val Line = Color(0xFF233457)
+private val Soft = Color(0xFFD3DDF2)
+private val Muted = Color(0xFFA9BAD9)
 private val Gold = Color(0xFFF5C55E)
 private val Action = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
 
@@ -104,7 +105,7 @@ fun NewOnboardingScreen(
 
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
       androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (sex == Sex.FEMALE)) {
-        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF0E2C6B), Night), radius = 1400f))) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Night, Night)))) {
             if (step == 0) {
                 Welcome(onBegin = { step = 1 })
                 return@Box
@@ -123,7 +124,7 @@ fun NewOnboardingScreen(
                             2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it })
                             3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
                             4 -> AccountStep(themeMode, onThemeChange)
-                            else -> PlanStep(option, days.value.size)
+                            else -> PlanStep(option, days.value)
                         }
                     }
                 }
@@ -137,7 +138,7 @@ fun NewOnboardingScreen(
                     text = when (step) {
                         3 -> "Build my plan"
                         4 -> if (signedIn) "Continue" else "Not now"
-                        STEPS -> "Let's go"
+                        STEPS -> "Start my first scan"
                         else -> "Continue"
                     },
                     enabled = ready,
@@ -176,60 +177,61 @@ private fun Cta(text: String, enabled: Boolean, quiet: Boolean = false, onClick:
     Text(
         text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         color = Color.White,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (quiet) Brush.linearGradient(listOf(Card, Card)) else Action)
-            .border(if (quiet) 1.dp else 1.5.dp, if (quiet) Line else Gold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+            .padding(top = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (quiet) Card else Color(0xFF1768FF))
+            .border(1.dp, if (quiet) Line else Color(0xFF36A0FF), RoundedCornerShape(16.dp))
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 17.dp),
     )
 }
 
-/** The coach full screen, the brand, one clear headline, and the way in. */
+/**
+ * The first screens: the coach live with a scan running over him, the form coach counting a
+ * rep, then every feature at a glance. Swipe or wait; "Let's begin" works from any of them.
+ */
 @Composable
 private fun Welcome(onBegin: () -> Unit) {
     var restore by remember { mutableStateOf(false) }
+    val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
+    LaunchedEffect(pager.currentPage) {
+        delay(5200)
+        pager.animateScrollToPage((pager.currentPage + 1) % 3)
+    }
     Box(Modifier.fillMaxSize()) {
-        CoachClip(R.raw.coach_welcome, Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Night.copy(alpha = 0.7f), 0.22f to Color.Transparent, 0.42f to Color.Transparent,
-                    0.64f to Color(0xC7081C45), 0.84f to Night,
-                ),
-            ),
-        )
+        androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            when (page) {
+                0 -> ScanSlide()
+                1 -> CoachSlide()
+                else -> FeaturesSlide()
+            }
+        }
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.brand.SqueezeWordmark(markSize = 30.dp, fontSize = 17.sp)
+            com.squeeze.app.ui.brand.SqueezeWordmark(markSize = 28.dp, fontSize = 17.sp)
             Spacer(Modifier.weight(1f))
             LanguageSwitch()
         }
-        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 18.dp)) {
-            StoryBars()
-            Text("Your coach, in your pocket", color = Color.White, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 16.dp))
-            Text(
-                "He watches every rep, talks you through it, and builds your training and meals around your body.",
-                color = Soft,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(com.squeeze.app.ui.components.LineIcons.Mic to "Coach voice", com.squeeze.app.ui.components.LineIcons.Lock to "Private", com.squeeze.app.ui.components.LineIcons.Clock to "One minute").forEach { (icon, label) ->
-                    Row(
-                        Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        androidx.compose.material3.Icon(icon, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
-                        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 5.dp))
-                    }
+        Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(3) { i ->
+                    val on = i == pager.currentPage
+                    val w by androidx.compose.animation.core.animateDpAsState(if (on) 22.dp else 6.dp, label = "dot")
+                    Box(Modifier.width(w).height(6.dp).clip(CircleShape).background(if (on) Color.White else Color.White.copy(alpha = 0.3f)))
                 }
             }
+            val (title, body) = when (pager.currentPage) {
+                0 -> "Your body, read in 30 seconds." to "One photo becomes body fat, muscle and every measurement. It stays on your phone."
+                1 -> "A coach who counts every rep." to "Point your camera. He counts, checks depth and tells you out loud what to fix."
+                else -> "Everything in one app." to "Scan, train, eat and check your shape, with the coach beside you."
+            }
+            Text(title, color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 14.dp))
+            Text(body, color = Soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
             Cta("Let's begin", enabled = true, onClick = onBegin)
             Text(
                 "Already a member? Restore",
@@ -243,28 +245,541 @@ private fun Welcome(onBegin: () -> Unit) {
     }
 }
 
-/** Three bars that fill one after another, like stories: the screen is alive, not a poster. */
+/** The coach on video with a scan line sweeping him and the numbers it reads. */
 @Composable
-private fun StoryBars() {
-    var at by remember { mutableIntStateOf(0) }
-    val fill = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(at) {
-        fill.snapTo(0f)
-        fill.animateTo(1f, tween(3200, easing = androidx.compose.animation.core.LinearEasing))
-        delay(150)
-        at = (at + 1) % 3
+private fun ScanSlide() {
+    Box(Modifier.fillMaxSize()) {
+        CoachClip(R.raw.coach_welcome, Modifier.fillMaxWidth().fillMaxHeight(0.72f), poster = R.drawable.coach2_front)
+        Box(
+            Modifier.fillMaxWidth().fillMaxHeight(0.72f).background(
+                Brush.verticalGradient(0f to Night.copy(alpha = 0.6f), 0.2f to Color.Transparent, 0.55f to Color.Transparent, 1f to Night),
+            ),
+        )
+        val sweep = androidx.compose.animation.core.rememberInfiniteTransition(label = "scan")
+        val y by sweep.animateFloat(
+            0.12f, 0.62f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(2200), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "line",
+        )
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val yy = size.height * y
+            drawRect(
+                Brush.verticalGradient(listOf(Color.Transparent, Color(0x5536A0FF), Color.Transparent), startY = yy - 40f, endY = yy + 40f),
+                topLeft = androidx.compose.ui.geometry.Offset(0f, yy - 40f),
+                size = androidx.compose.ui.geometry.Size(size.width, 80f),
+            )
+            drawLine(Color(0xFF7CC8FF), androidx.compose.ui.geometry.Offset(0f, yy), androidx.compose.ui.geometry.Offset(size.width, yy), strokeWidth = 3f)
+        }
+        Column(Modifier.statusBarsPadding().padding(start = 18.dp, top = 64.dp)) {
+            LiveBadge()
+        }
+        ReadChip("Shoulders", "121 cm", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 230.dp))
+        ReadChip("Waist", "81 cm", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 330.dp))
+        ReadChip("Body fat", "14.8%", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 430.dp), gold = true)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        repeat(3) { i ->
-            Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.25f))) {
-                val f = when {
-                    i < at -> 1f
-                    i == at -> fill.value
-                    else -> 0f
+}
+
+@Composable
+private fun LiveBadge() {
+    Row(
+        Modifier.clip(CircleShape).background(Night.copy(alpha = 0.75f)).border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFEF4444)))
+        Text("Coach live", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** A reading on a solid chip, so it stays legible over any part of the video. */
+@Composable
+private fun ReadChip(label: String, value: String, modifier: Modifier = Modifier, gold: Boolean = false) {
+    Row(
+        modifier.clip(CircleShape).background(Night.copy(alpha = 0.88f)).border(1.dp, if (gold) Gold else Color(0x8036A0FF), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text("⁦$value⁩", color = if (gold) Gold else Color(0xFF7CC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** The coach mid squat in the camera frame: the rep count, the depth, and his spoken cue. */
+@Composable
+private fun CoachSlide() {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 64.dp).fillMaxWidth().fillMaxHeight(0.6f)
+                .clip(RoundedCornerShape(28.dp)).border(1.dp, Line, RoundedCornerShape(28.dp)),
+        ) {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(R.drawable.demo_back_squat_b),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to Night.copy(alpha = 0.8f))))
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReadChip("Depth", "92°")
+                ReadChip("Tempo", "3-1-1")
+            }
+            val reps by androidx.compose.animation.core.rememberInfiniteTransition(label = "reps").animateFloat(
+                0.5f, 0.8f,
+                androidx.compose.animation.core.infiniteRepeatable(tween(2600), androidx.compose.animation.core.RepeatMode.Reverse),
+                label = "ring",
+            )
+            Box(Modifier.align(Alignment.TopEnd).padding(14.dp).size(104.dp).clip(CircleShape).background(Night.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+                    drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(7.dp.toPx()))
+                    drawArc(Color(0xFF36A0FF), -90f, 360f * reps, false, style = androidx.compose.ui.graphics.drawscope.Stroke(7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
-                Box(Modifier.fillMaxWidth(f).height(3.dp).background(Color.White))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    androidx.compose.material3.Text("⁦${(reps * 10).toInt()}/10⁩", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Light)
+                    Text("Reps", color = Soft, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            Row(
+                Modifier.align(Alignment.BottomStart).padding(14.dp).clip(RoundedCornerShape(16.dp)).background(Night.copy(alpha = 0.9f))
+                    .border(1.dp, Color(0x803DDC97), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Icon(LineIcons.Mic, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(18.dp))
+                Text("“Chest up, good depth”", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
         }
+    }
+}
+
+/** Every feature, named, with what it does and whether it is free. */
+@Composable
+private fun FeaturesSlide() {
+    val features = listOf(
+        Triple(LineIcons.Scan, "Body scan", "Fat, muscle, girths") to true,
+        Triple(LineIcons.Insights, "Trend", "Every scan on a line") to true,
+        Triple(LineIcons.Mic, "Form coach", "Counts reps by voice") to false,
+        Triple(LineIcons.Person, "Physique check", "Muscles read live") to false,
+        Triple(LineIcons.Film, "Video check", "Ten stage poses") to false,
+        Triple(LineIcons.Train, "Your week", "Plan for your body") to false,
+        Triple(LineIcons.Fuel, "Meals", "Foods you like") to false,
+        Triple(LineIcons.Camera, "Machine scan", "Learn any machine") to false,
+        Triple(LineIcons.Sun, "Morning", "Five coached minutes") to false,
+        Triple(LineIcons.Bell, "Coach alarm", "Wakes you to train") to false,
+    )
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 64.dp)) {
+        features.chunked(2).forEach { row ->
+            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { (f, free) ->
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(f.first, contentDescription = null, tint = if (free) Color(0xFF3DDC97) else Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                if (free) "FREE" else "PRO",
+                                color = if (free) Color(0xFF3DDC97) else Gold,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp,
+                            )
+                        }
+                        Text(f.second, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
+                        Text(f.third, color = Soft, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Back, the five steps by name, and the coach saying one line for the step. */
+@Composable
+private fun Header(step: Int, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White)
+        }
+        listOf("Goal", "Body", "Week", "You", "Plan").forEachIndexed { i, name ->
+            val state = when {
+                i + 1 < step -> 0
+                i + 1 == step -> 1
+                else -> 2
+            }
+            Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(
+                        when (state) {
+                            0 -> Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF36A0FF)))
+                            1 -> Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Gold))
+                            else -> Brush.linearGradient(listOf(Line, Line))
+                        },
+                    ),
+                )
+                Text(
+                    name,
+                    color = if (state == 2) Muted else Color.White,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 5.dp),
+                )
+            }
+        }
+    }
+    Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(R.drawable.pose_m_front_double_biceps),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, Gold, CircleShape),
+        )
+        Text(
+            "“" + Translator.tr(
+                when (step) {
+                    1 -> "Tell me where you want to get, I will handle the rest."
+                    2 -> "Your height sets the scale for every scan."
+                    3 -> "Pick the days you can really keep."
+                    4 -> "Pick your look, and keep your progress safe."
+                    else -> "Done. This is built on your body."
+                },
+            ) + "”",
+            color = Color(0xFFF5D58A),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun StepTitle(text: String) {
+    Text(text, color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(bottom = 18.dp))
+}
+
+/** A photo card that can be picked: the picture, a dark fade, the words on it, a tick when chosen. */
+@Composable
+private fun PhotoChoice(photo: Int, title: String, detail: String?, on: Boolean, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(height).clip(RoundedCornerShape(20.dp))
+            .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick),
+    ) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(photo),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (on) 1f else 0.7f },
+        )
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.35f to Color.Transparent, 0.75f to Night.copy(alpha = 0.97f))))
+        if (on) {
+            Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(24.dp).clip(CircleShape).background(Color(0xFF36A0FF)), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(LineIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            }
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            detail?.let { Text(it, color = Soft, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+}
+
+private fun GoalOption.photo() = when (this) {
+    GoalOption.LOSE_FAT -> R.drawable.pose_f_front_double_biceps
+    GoalOption.BUILD_MUSCLE -> R.drawable.pose_m_front_double_biceps
+    GoalOption.RECOMP -> R.drawable.pose_m_side_chest
+    else -> R.drawable.pose_f_front
+}
+
+private fun GoalOption.week() = when (this) {
+    GoalOption.LOSE_FAT -> "Your week keeps your lifts heavy and eats a little under what you burn."
+    GoalOption.BUILD_MUSCLE -> "Your week leans on heavier sets and a small calorie surplus."
+    GoalOption.RECOMP -> "Your week trains hard and eats right at what you burn."
+    else -> "Your week walks you to the number by the date you pick."
+}
+
+@Composable
+private fun GoalStep(selected: GoalOption, onSelect: (GoalOption) -> Unit) {
+    StepTitle("What do you want to change?")
+    GoalOption.entries.chunked(2).forEach { row ->
+        Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { option ->
+                PhotoChoice(option.photo(), option.label, option.blurb, option == selected, 190.dp, Modifier.weight(1f)) { onSelect(option) }
+            }
+        }
+    }
+    Row(
+        Modifier.padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x241768FF)).border(1.dp, Color(0x4D36A0FF), RoundedCornerShape(14.dp)).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(LineIcons.Train, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
+        Text(selected.week(), color = Color.White, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+@Composable
+private fun BodyStep(
+    sex: Sex?,
+    onSex: (Sex) -> Unit,
+    height: Float,
+    onHeight: (Float) -> Unit,
+    year: Float,
+    onYear: (Float) -> Unit,
+) {
+    StepTitle("Tell me about your body")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PhotoChoice(R.drawable.pose_m_front, "Man", null, sex == Sex.MALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.MALE) }
+        PhotoChoice(R.drawable.pose_f_front, "Woman", null, sex == Sex.FEMALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.FEMALE) }
+    }
+    NumberPicker("Height", height, "cm", 140f..210f, onHeight, Modifier.padding(top = 20.dp))
+    NumberPicker(
+        "Born",
+        year,
+        "",
+        1940f..(LocalDate.now().year - 13).toFloat(),
+        onYear,
+        Modifier.padding(top = 14.dp),
+        note = "${LocalDate.now().year - year.toInt()} " + Translator.tr("years"),
+    )
+    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(LineIcons.Lock, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
+        Text("Your details stay on this phone", color = Soft, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** A label, a big thin number with minus and plus, and a slider under it for big jumps. */
+@Composable
+private fun NumberPicker(
+    label: String,
+    value: Float,
+    unit: String,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    note: String? = null,
+) {
+    Column(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.Eyebrow(label, Modifier.weight(1f), color = Muted)
+            note?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Step("−") { onChange((value - 1).coerceIn(range)) }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    androidx.compose.material3.Text("${value.toInt()}", color = Color.White, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.ExtraLight)
+                    if (unit.isNotEmpty()) androidx.compose.material3.Text(" $unit", color = Color(0xFF7CC8FF), fontSize = 16.sp, modifier = Modifier.padding(bottom = 10.dp))
+                }
+                Step("+") { onChange((value + 1).coerceIn(range)) }
+            }
+            Slider(
+                value = value,
+                onValueChange = { onChange(kotlin.math.round(it)) },
+                valueRange = range,
+                colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF36A0FF), inactiveTrackColor = Line),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Step(symbol: String, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, Line, CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Text(symbol, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Light)
+    }
+}
+
+/** The seven days on a ring around how many were picked, then the usual time along a sun path. */
+@Composable
+private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, time: TrainingTime?, onTime: (TrainingTime) -> Unit) {
+    StepTitle("When will you train?")
+    Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
+        val share by animateFloatAsState(days.size / 7f, tween(400), label = "ring")
+        androidx.compose.foundation.Canvas(Modifier.size(200.dp)) {
+            drawCircle(Line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            drawArc(Color(0xFF36A0FF), -90f, 360f * share, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.material3.Text("${days.size}", color = Color.White, fontSize = 60.sp, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.ExtraLight)
+            Text(if (days.size == 1) "day a week" else "days a week", color = Soft, style = MaterialTheme.typography.bodyMedium)
+        }
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        DayOfWeek.entries.forEachIndexed { i, day ->
+            val angle = Math.toRadians(-90.0 + i * 360.0 / 7)
+            val x = (100 * kotlin.math.cos(angle) * if (rtl) -1 else 1).toFloat()
+            val y = (100 * kotlin.math.sin(angle)).toFloat()
+            val on = day in days
+            Box(
+                Modifier
+                    .graphicsLayer { translationX = x.dp.toPx(); translationY = y.dp.toPx() }
+                    .size(46.dp)
+                    .clip(CircleShape)
+                    .background(if (on) Color(0xFF1768FF) else Card)
+                    .border(1.dp, if (on) Color(0xFF36A0FF) else Line, CircleShape)
+                    .clickable { onDays(if (on) days - day else days + day) },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    com.squeeze.app.ui.training.dayShort(day.value - 1),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    color = if (on) Color.White else Soft,
+                )
+            }
+        }
+    }
+    com.squeeze.app.ui.components.Eyebrow("Usual time", Modifier.padding(top = 10.dp, bottom = 10.dp), color = Muted)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf(
+            Triple(TrainingTime.EARLY_MORNING, LineIcons.Sun, "Morning"),
+            Triple(TrainingTime.AFTERNOON, LineIcons.Sun, "Midday"),
+            Triple(TrainingTime.EVENING, LineIcons.Moon, "Evening"),
+            Triple(TrainingTime.NIGHT, LineIcons.Moon, "Late"),
+        ).forEachIndexed { i, (value, icon, label) ->
+            val on = value == time
+            Column(
+                Modifier.weight(1f).padding(top = if (i == 1 || i == 2) 0.dp else 18.dp).clickable { onTime(value) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(if (on) 46.dp else 38.dp).clip(CircleShape).background(if (on) Gold else Card).border(1.dp, if (on) Gold else Line, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (on) Color(0xFF1A1205) else Soft, modifier = Modifier.size(18.dp)) }
+                Text(label, color = if (on) Color.White else Soft, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+
+    // A real line from the coach, in the language chosen on the first screen.
+    val context = LocalContext.current
+    val voice = remember { com.squeeze.app.ui.scan.VoiceGuide(context) }
+    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    Row(
+        Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp))
+            .clickable { voice.say("Go a little deeper.", force = true) }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Gold.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Text("▶", fontSize = 13.sp, color = Gold)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Hear your coach", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("One cue, four seconds", color = Soft, style = MaterialTheme.typography.bodySmall)
+        }
+        androidx.compose.material3.Icon(LineIcons.Mic, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The app's look, dark or light, then a backup to the user's own Drive and the fingerprint lock. */
+@Composable
+private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit) {
+    StepTitle("Make it yours")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            com.squeeze.app.ui.theme.ThemeMode.DARK to "Dark",
+            com.squeeze.app.ui.theme.ThemeMode.LIGHT to "Light",
+        ).forEach { (mode, label) ->
+            val on = themeMode == mode || (mode == com.squeeze.app.ui.theme.ThemeMode.DARK && themeMode == com.squeeze.app.ui.theme.ThemeMode.SYSTEM)
+            val lightLook = mode == com.squeeze.app.ui.theme.ThemeMode.LIGHT
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (on) Color(0x261768FF) else Card)
+                    .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, RoundedCornerShape(18.dp))
+                    .clickable { onThemeChange(mode) }
+                    .padding(8.dp),
+            ) {
+                // A real preview: the hero number in that look.
+                Column(
+                    Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (lightLook) Color(0xFFF4F7FF) else Night).padding(10.dp),
+                ) {
+                    androidx.compose.material3.Text("BODY FAT", color = if (lightLook) Color(0xFF4E5A72) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    androidx.compose.material3.Text("14.8", color = if (lightLook) Color(0xFF081C45) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraLight, fontFamily = com.squeeze.app.ui.theme.Outfit)
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(2.dp).background(if (lightLook) Color(0xFFE2E8F4) else Line)) {
+                        Box(Modifier.fillMaxWidth(0.44f).height(2.dp).background(if (lightLook) Color(0xFF1768FF) else Color(0xFF36A0FF)))
+                    }
+                }
+                Row(Modifier.padding(top = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(if (lightLook) LineIcons.Sun else LineIcons.Moon, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                    Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                    if (on) androidx.compose.material3.Icon(LineIcons.Check, contentDescription = null, tint = Color(0xFF36A0FF), modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
+    com.squeeze.app.ui.components.Eyebrow("Safety", Modifier.padding(top = 22.dp, bottom = 10.dp), color = Muted)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(14.dp)) {
+        Text("Back up to your Google Drive", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text("Numbers and logs, every day. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+        com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
+    }
+    LockChoice()
+}
+
+/** The plan, assembling itself from the answers, then what comes first. */
+@Composable
+private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
+    var shown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (shown < 4) { delay(450); shown++ } }
+    Row(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(18.dp))) {
+        listOf(R.drawable.pose_f_back_lat_spread, R.drawable.pose_m_back_double_biceps).forEach {
+            androidx.compose.foundation.Image(
+                androidx.compose.ui.res.painterResource(it),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                alignment = Alignment.TopCenter,
+                modifier = Modifier.weight(1f).fillMaxSize(),
+            )
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    StepTitle(if (shown < 4) "Building your plan…" else "Your plan is ready.")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        PlanRing(shown > 0, days.size / 7f, Color(0xFF36A0FF), "${days.size}", if (days.size == 1) "day" else "days", "Training")
+        PlanRing(shown > 1, 1f, Gold, "✓", "", option.label)
+        PlanRing(shown > 2, 1f, Color(0xFF7CC8FF), if (Translator.arabic) "مصري" else "EN", "", "Coach voice")
+        PlanRing(shown > 3, 0.5f, Color(0xFF3DDC97), "30", "sec", "First scan")
+    }
+    Row(Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(12.dp)) {
+        DayOfWeek.entries.forEach { day ->
+            val on = day in days
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.height(40.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.width(10.dp).height(if (on) 40.dp else 8.dp).clip(CircleShape).background(if (on) Color(0xFF36A0FF) else Line))
+                }
+                androidx.compose.material3.Text(com.squeeze.app.ui.training.dayShort(day.value - 1), color = if (on) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+    }
+    Row(
+        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.16f), Card))).border(1.dp, Gold.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(LineIcons.Scan, contentDescription = null, tint = Gold, modifier = Modifier.size(22.dp))
+        Column(Modifier.padding(start = 12.dp)) {
+            com.squeeze.app.ui.components.Eyebrow("First up", color = Gold)
+            Text("A 30 second scan sets your starting line", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun PlanRing(ready: Boolean, share: Float, colour: Color, big: String, small: String, label: String) {
+    val p by animateFloatAsState(if (ready) share else 0f, tween(700), label = "plan ring")
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(74.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawArc(Color.White.copy(alpha = 0.1f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx()))
+                drawArc(colour, -90f, 360f * p, false, style = androidx.compose.ui.graphics.drawscope.Stroke(5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(big, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal, maxLines = 1)
+                if (small.isNotEmpty()) Text(small, color = Soft, fontSize = 9.5.sp)
+            }
+        }
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
@@ -331,277 +846,6 @@ private fun RestoreSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** Progress, a way back, and the coach saying one line for the step. */
-@Composable
-private fun Header(step: Int, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(12.dp)).clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White) }
-        val progress by animateFloatAsState(step / STEPS.toFloat(), tween(500), label = "progress")
-        Box(Modifier.weight(1f).padding(horizontal = 12.dp).height(6.dp).clip(CircleShape).background(Line)) {
-            Box(Modifier.fillMaxWidth(progress).height(6.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Gold))))
-        }
-        androidx.compose.material3.Text("$step/$STEPS", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-    }
-    Row(
-        Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0x1F1768FF)).border(1.dp, Color(0x338DB3FF), RoundedCornerShape(18.dp)).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(46.dp).clip(CircleShape).border(1.5.dp, Gold, CircleShape)) {
-            CoachClip(R.raw.coach_pose_front_flexed, Modifier.fillMaxSize().clip(CircleShape), poster = R.drawable.coach2_front)
-        }
-        Text(
-            "“" + Translator.tr(
-                when (step) {
-                    1 -> "Tell me where you want to get, I will handle the rest."
-                    2 -> "I need these to get your meals and training right."
-                    3 -> "Pick the days you can really keep."
-                    4 -> "Pick your look, and keep your progress safe."
-                    else -> "Done, your plan is ready!"
-                },
-            ) + "”",
-            color = Color(0xFFE9EFFB),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-    }
-}
-
-@Composable
-private fun StepTitle(text: String) {
-    Text(text, color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 14.dp))
-}
-
-private fun GoalOption.icon() = when (this) {
-    GoalOption.LOSE_FAT -> LineIcons.Flame
-    GoalOption.BUILD_MUSCLE -> LineIcons.Train
-    GoalOption.RECOMP -> LineIcons.Compare
-    else -> LineIcons.Target
-}
-
-@Composable
-private fun GoalStep(selected: GoalOption, onSelect: (GoalOption) -> Unit) {
-    StepTitle("What do you want to change?")
-    GoalOption.entries.forEach { option ->
-        val on = option == selected
-        Row(
-            Modifier
-                .padding(bottom = 10.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .background(if (on) Brush.linearGradient(listOf(Color(0xFF13213D), Color(0xFF0B1B3F))) else Brush.linearGradient(listOf(Card, Card)))
-                .border(if (on) 1.5.dp else 1.dp, if (on) Gold else Line, RoundedCornerShape(20.dp))
-                .clickable { onSelect(option) }
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PremiumIcon(option.icon(), size = 44.dp)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(option.label, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                Text(option.blurb, color = Muted, style = MaterialTheme.typography.bodySmall)
-            }
-            if (on) androidx.compose.material3.Text("✓", color = Gold, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
-        }
-    }
-}
-
-@Composable
-private fun BodyStep(
-    sex: Sex?,
-    onSex: (Sex) -> Unit,
-    height: Float,
-    onHeight: (Float) -> Unit,
-    year: Float,
-    onYear: (Float) -> Unit,
-) {
-    StepTitle("Tell me about you")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(Sex.MALE to "Male", Sex.FEMALE to "Female").forEach { (value, label) ->
-            val on = sex == value
-            Text(
-                label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (on) Color(0xFF0B1B3F) else Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) Color.White else Card)
-                    .border(1.dp, if (on) Color.White else Line, RoundedCornerShape(16.dp))
-                    .clickable { onSex(value) }
-                    .padding(vertical = 15.dp),
-            )
-        }
-    }
-    Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(20.dp)).padding(16.dp)) {
-        NumberPicker("HEIGHT", height, "cm", 140f..210f, onHeight)
-        Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(Line))
-        NumberPicker("YEAR OF BIRTH", year, "", 1940f..(LocalDate.now().year - 13).toFloat(), onYear)
-    }
-    Text("🔒  " + Translator.tr("Your details stay on this phone"), color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
-}
-
-/** A big number with minus and plus, and a slider under it for big jumps. */
-@Composable
-private fun NumberPicker(label: String, value: Float, unit: String, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
-    Text(label, color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Step("−") { onChange((value - 1).coerceIn(range)) }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                androidx.compose.material3.Text("${value.toInt()}", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-                if (unit.isNotEmpty()) androidx.compose.material3.Text(" $unit", color = Muted, fontSize = 15.sp, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            Step("+") { onChange((value + 1).coerceIn(range)) }
-        }
-        Slider(
-            value = value,
-            onValueChange = { onChange(kotlin.math.round(it)) },
-            valueRange = range,
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFF36A0FF), inactiveTrackColor = Line),
-        )
-    }
-}
-
-@Composable
-private fun Step(symbol: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF16223A)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Text(symbol, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, time: TrainingTime?, onTime: (TrainingTime) -> Unit) {
-    StepTitle("When will you train?")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        DayOfWeek.entries.forEach { day ->
-            val on = day in days
-            Box(
-                Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(if (on) Action else Brush.linearGradient(listOf(Card, Card)))
-                    .border(if (on) 1.5.dp else 1.dp, if (on) Gold.copy(alpha = 0.8f) else Line, CircleShape)
-                    .clickable { onDays(if (on) days - day else days + day) },
-                contentAlignment = Alignment.Center,
-            ) {
-                androidx.compose.material3.Text(
-                    com.squeeze.app.ui.training.dayShort(day.value - 1),
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    color = if (on) Color.White else Muted,
-                )
-            }
-        }
-    }
-    Text(
-        if (days.size == 1) "1 day a week" else "${days.size} days a week",
-        color = Gold,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier.padding(top = 12.dp),
-    )
-    Text("WHAT TIME, USUALLY?", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp, bottom = 10.dp))
-    listOf(
-        TrainingTime.EARLY_MORNING to "🌅  Early morning",
-        TrainingTime.AFTERNOON to "☀️  Midday",
-        TrainingTime.EVENING to "🌇  Evening",
-        TrainingTime.NIGHT to "🌙  Late",
-    ).chunked(2).forEach { row ->
-        Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { (value, label) ->
-                val on = value == time
-                Text(
-                    label,
-                    color = if (on) Color(0xFF0B1B3F) else Color.White,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(if (on) Color.White else Card)
-                        .border(1.dp, if (on) Color.White else Line, RoundedCornerShape(99.dp)).clickable { onTime(value) }.padding(vertical = 12.dp),
-                )
-            }
-        }
-    }
-
-    // A real line from the coach, in the language chosen on the first screen.
-    val context = LocalContext.current
-    val voice = remember { com.squeeze.app.ui.scan.VoiceGuide(context) }
-    DisposableEffect(Unit) { onDispose { voice.shutdown() } }
-    Row(
-        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(20.dp))
-            .clickable { voice.say("Go a little deeper.", force = true) }.padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PremiumIcon(LineIcons.Mic, size = 40.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("Hear your coach", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-            Text("Tap to play a cue", color = Muted, style = MaterialTheme.typography.bodySmall)
-        }
-        androidx.compose.material3.Text("▶", fontSize = 18.sp, color = Gold)
-    }
-}
-
-/** The app's look, dark or light, then Continue with Google for a backup in the user's own Drive. */
-@Composable
-private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit) {
-    StepTitle("Make it yours")
-    Text("YOUR LOOK", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
-            com.squeeze.app.ui.theme.ThemeMode.DARK to "Dark",
-            com.squeeze.app.ui.theme.ThemeMode.LIGHT to "Light",
-        ).forEach { (mode, label) ->
-            val on = themeMode == mode || (mode == com.squeeze.app.ui.theme.ThemeMode.DARK && themeMode == com.squeeze.app.ui.theme.ThemeMode.SYSTEM)
-            val lightLook = mode == com.squeeze.app.ui.theme.ThemeMode.LIGHT
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .border(if (on) 1.5.dp else 1.dp, if (on) Gold else Line, RoundedCornerShape(18.dp))
-                    .clickable { onThemeChange(mode) }
-                    .padding(8.dp),
-            ) {
-                // A tiny preview of the app in that look.
-                Column(
-                    Modifier.fillMaxWidth().height(88.dp).clip(RoundedCornerShape(12.dp))
-                        .background(if (lightLook) Color(0xFFF4F7FC) else Night).padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF081C45)))))
-                    Box(Modifier.fillMaxWidth(0.8f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (lightLook) Color.White else Card))
-                    Box(Modifier.fillMaxWidth(0.6f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (lightLook) Color.White else Card))
-                }
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (lightLook) "☀️  $label" else "🌙  $label", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    if (on) androidx.compose.material3.Text("✓", color = Gold, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
-    }
-    PremiumIcon(LineIcons.Cloud, size = 48.dp, modifier = Modifier.padding(top = 24.dp))
-    Text("Keep your progress safe", color = Color.White, fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))
-    Text(
-        "Sign in with Google and your numbers and logs back up to your own Google Drive, so a new phone gets everything back.",
-        color = Soft,
-        style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.padding(top = 8.dp, bottom = 18.dp),
-    )
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(20.dp)).padding(14.dp)) {
-        com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
-    }
-    Column(Modifier.padding(top = 14.dp)) {
-        listOf("✓  Backs up by itself every day", "✓  Restore on any phone", "🔒  Photos stay on this phone").forEach {
-            Text(it, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
-        }
-    }
-    LockChoice()
-}
-
 /** Lock the app with a fingerprint or face: the user's choice, off unless turned on here or in You. */
 @Composable
 private fun LockChoice() {
@@ -630,40 +874,5 @@ private fun LockChoice() {
                 com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, it)
             },
         )
-    }
-}
-
-/** The plan, assembling itself line by line from the answers, then the first scan on video. */
-@Composable
-private fun PlanStep(option: GoalOption, days: Int) {
-    var shown by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { while (shown < 4) { delay(550); shown++ } }
-    StepTitle(if (shown < 4) "Building your plan…" else "Your plan is ready")
-    val rows = listOf(
-        "Training week" to if (days == 1) "1 day" else "$days days",
-        "Your goal" to option.label,
-        "Coach voice" to if (Translator.arabic) "مصري" else "English",
-        "First scan" to "30 s",
-    )
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
-        rows.forEachIndexed { i, (label, value) ->
-            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1C2840)))
-            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (i < shown) PremiumIcon(LineIcons.Check, size = 32.dp) else CircularProgressIndicator(Modifier.size(28.dp), color = Color(0xFF36A0FF), strokeWidth = 3.dp)
-                Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                if (i < shown) Text(value, color = Gold, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-    }
-    if (shown >= 4) {
-        Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, Gold.copy(alpha = 0.45f), RoundedCornerShape(20.dp))) {
-            CoachClip(R.raw.coach_scan_setup, Modifier.fillMaxSize(), poster = R.drawable.coach2_quarter)
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF2081C45), Color(0xBF081C45), Color(0x1A081C45)))))
-            Column(Modifier.align(Alignment.CenterStart).padding(start = 16.dp, end = 120.dp)) {
-                Text("FIRST UP", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-                Text("A 30 second photo sets your starting point", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
-                Text("The coach talks you through it.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
     }
 }
