@@ -304,20 +304,72 @@ object HybridPlanner {
         }
         return split.take(n).map { day ->
             val groups = day.groups.sortedByDescending { it in weak }
+            val options = groups.associateWith { ExerciseLibrary.forGroup(it, equipment) }
+            val counts = gymCounts(groups, weak, options.mapValues { it.value.size })
             val items = groups.flatMap { group ->
-                val options = ExerciseLibrary.forGroup(group, equipment)
                 val isWeak = group in weak
-                options.take(if (isWeak) 2 else 1).map { ex ->
+                options.getValue(group).take(counts.getValue(group)).map { ex ->
                     val p = Coaching.prescribe(goal, age, ex.compound, isWeak)
                     PlannedItem(ex.name, p.summary, group, ex.compound, p, isWeak)
                 }
             }
             PlannedSession(
-                Discipline.GYM, "Gym, ${day.name}", minutes = 45 + 5 * items.size.coerceAtMost(6),
+                Discipline.GYM, "Gym, ${day.name}", minutes = gymMinutes(items),
                 intensity = Intensity.MODERATE, items = items,
                 why = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}.",
             )
         }
+    }
+
+    /** Muscles big enough to carry two movements in one session: a heavy compound and a second angle. */
+    private val BIG_GROUPS = setOf(
+        MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS,
+        MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES,
+    )
+
+    /** A real gym session: five to seven movements. Fewer leaves the hour half used, more piles up junk volume. */
+    private const val MIN_MOVES = 5
+    private const val MAX_MOVES = 7
+
+    /**
+     * How many movements each muscle gets today. A big muscle gets two (a compound and a second
+     * angle), a small one gets one, and a weak point gets one more. A short day is filled up one
+     * movement at a time, weak points and the day's main muscle first, until it reaches five;
+     * a crowded day is trimmed from the last, least important muscle down to seven.
+     */
+    internal fun gymCounts(groups: List<MuscleGroup>, weak: List<MuscleGroup>, available: Map<MuscleGroup, Int>): Map<MuscleGroup, Int> {
+        val counts = groups.associateWith { g ->
+            val base = (if (g in BIG_GROUPS) 2 else 1) + (if (g in weak) 1 else 0)
+            base.coerceAtMost(available[g] ?: 0)
+        }.toMutableMap()
+        var added = true
+        while (counts.values.sum() < MIN_MOVES && added) {
+            added = false
+            for (g in groups) {
+                if (counts.values.sum() >= MIN_MOVES) break
+                if (counts.getValue(g) < (available[g] ?: 0) && counts.getValue(g) < 3) {
+                    counts[g] = counts.getValue(g) + 1
+                    added = true
+                }
+            }
+        }
+        for (g in groups.reversed()) {
+            while (counts.values.sum() > MAX_MOVES && counts.getValue(g) > 1) counts[g] = counts.getValue(g) - 1
+        }
+        return counts
+    }
+
+    /**
+     * How long the session really takes: about 45 seconds a set plus its rest, and ten minutes
+     * to warm up, rounded to five.
+     */
+    internal fun gymMinutes(items: List<PlannedItem>): Int {
+        val seconds = items.sumOf { item ->
+            val p = item.prescription ?: return@sumOf 0
+            p.sets * (45 + p.restSeconds)
+        }
+        val minutes = 10 + seconds / 60
+        return ((minutes + 4) / 5 * 5).coerceIn(30, 90)
     }
 
     /** Each calisthenics pattern as a ladder, easiest first. */

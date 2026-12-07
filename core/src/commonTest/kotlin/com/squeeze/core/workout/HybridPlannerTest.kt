@@ -120,4 +120,19 @@ class HybridPlannerTest {
         assertTrue(workouts.size >= 4)
         assertTrue(EquipmentCatalog.workouts(EquipmentCatalog.byId("treadmill")!!).isEmpty())
     }
+
+    @Test
+    fun `a gym day is a full session, not three moves`() {
+        for (days in 3..6) {
+            val week = HybridPlanner.plan(setOf(Discipline.GYM), days, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE)
+            week.days.flatMap { it.sessions }.filter { it.discipline == Discipline.GYM }.forEach { s ->
+                assertTrue(s.items.size in 4..7, "${s.title} has ${s.items.size} moves")
+                assertEquals(s.items.size, s.items.map { it.name }.distinct().size)
+                assertTrue(s.minutes in 30..90)
+            }
+        }
+        val push = HybridPlanner.plan(setOf(Discipline.GYM), 6, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE)
+            .days.flatMap { it.sessions }.first { it.title == "Gym, Push A" }
+        assertTrue(push.items.size >= 5)
+    }
 }
