@@ -607,9 +607,9 @@
   },
   {
    "id": "sw_go",
-   "en": "Let's go! Clock is running. Show me what you've got!",
-   "ar": "يلّا بينا! التايمر بدأ، ورّيني هتعمل إيه!",
-   "screen": "Let's go! Clock is running. Show me what you've got!",
+   "en": "Let's go! The clock is on. Show me what you've got!",
+   "ar": "يلّا بينا! الوقت بدأ، ورّيني هتعمل إيه!",
+   "screen": "Let's go! The clock is on. Show me what you've got!",
    "ar_model": "eleven_multilingual_v2"
   },
   {
@@ -635,16 +635,16 @@
   },
   {
    "id": "sw_lap",
-   "en": "Nice! Next one faster!",
-   "ar": "حلو أوي! اللي جاية أسرع!",
-   "screen": "Nice! Next one faster!",
+   "en": "Got it, logged! Keep going.",
+   "ar": "تمام، اتسجّلت! كمّل.",
+   "screen": "Got it, logged! Keep going.",
    "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_best",
-   "en": "Beast mode! Your fastest lap today!",
-   "ar": "عاش يا وحش! ده أسرع لاب ليك النهارده!",
-   "screen": "Beast mode! Your fastest lap today!",
+   "en": "Beast mode! Your fastest one today!",
+   "ar": "عاش يا وحش! دي أسرع مرة ليك النهارده!",
+   "screen": "Beast mode! Your fastest one today!",
    "ar_model": "eleven_multilingual_v2"
   },
   {

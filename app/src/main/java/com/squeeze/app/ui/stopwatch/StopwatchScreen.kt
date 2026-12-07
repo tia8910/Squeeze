@@ -75,9 +75,9 @@ import kotlin.math.sin
  * on screen is the same line, so it reads and sounds the same.
  */
 
-private const val LINE_GO = "Let's go! Clock is running. Show me what you've got!"
-private const val LINE_LAP = "Nice! Next one faster!"
-private const val LINE_BEST = "Beast mode! Your fastest lap today!"
+private const val LINE_GO = "Let's go! The clock is on. Show me what you've got!"
+private const val LINE_LAP = "Got it, logged! Keep going."
+private const val LINE_BEST = "Beast mode! Your fastest one today!"
 private const val LINE_PAUSE = "Quick break. Come back stronger."
 private const val LINE_WORK = "Go! Give it everything you have got!"
 private const val LINE_REST = "Rest. Get ready for the next one."
