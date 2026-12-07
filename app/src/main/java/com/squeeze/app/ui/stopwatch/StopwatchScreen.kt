@@ -75,19 +75,27 @@ import kotlin.math.sin
  * on screen is the same line, so it reads and sounds the same.
  */
 
-private const val LINE_GO = "Let's go! The clock is on. Show me what you've got!"
-private const val LINE_LAP = "Got it, logged! Keep going."
-private const val LINE_BEST = "Beast mode! Your fastest one today!"
+private const val LINE_GO = "Come on, champ, show us what you've got!"
+private const val LINE_LAP = "That's it, beast! Keep the same power."
+private const val LINE_BEST = "Amazing! Bravo, champ, great work!"
 private const val LINE_PAUSE = "Quick break. Come back stronger."
-private const val LINE_WORK = "Go! Give it everything you have got!"
-private const val LINE_REST = "Rest. Get ready for the next one."
-private const val LINE_HALF = "Halfway done! Do not slow down now!"
-private const val LINE_LAST = "Last round! This is the one that counts!"
-private const val LINE_DONE = "You did it! You are a champ. Proud of you!"
-private val PUSH = listOf("Looking strong! Keep it going!", "You are stronger than this! One more minute!", "Stay focused! Every second counts!")
+private const val LINE_REST = "Do not think about the tiredness. Think about the moment you reach what you want."
+private const val LINE_HALF = "Still time left. Do not slack off, you've got this!"
+private const val LINE_ALMOST = "Great, champ! Almost there. Dig deep!"
+private const val LINE_LAST = "Come on, beast, almost done! You are stronger than the tiredness and any excuse."
+private const val LINE_COUNT = "Five, four, three, two, one!"
+private const val LINE_DONE = "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you."
+private val PUSH = listOf(
+    "Dig deep and focus with me. No giving up today!",
+    "Stay steady. Every second brings you closer to your goal.",
+    "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired.",
+    "Do not watch the clock. Focus on your form. Every second counts.",
+)
+/** Work starts with the first push line: the same call to dig in. */
+private val LINE_WORK = PUSH[0]
 
-/** The get ready count before the first work round. */
-private const val LEAD_IN_MS = 3_000L
+/** The get ready before the first round: long enough for the coach to count down from five. */
+private const val LEAD_IN_MS = 4_500L
 
 private enum class Mode { STOPWATCH, INTERVALS }
 
@@ -208,7 +216,7 @@ fun StopwatchScreen() {
             sound { it.start() }
             if (banked == 0L) coach(LINE_GO) else line = ""
         } else if (banked == 0L) {
-            line = "Get ready"
+            coach(LINE_COUNT)
             store.edit().putInt("work", plan.workS).putInt("rest", plan.restS).putInt("rounds", plan.rounds).apply()
         }
     }
@@ -217,7 +225,8 @@ fun StopwatchScreen() {
         banked = elapsed()
         running = false
         buzz()
-        coach(LINE_PAUSE)
+        // A pause is the one quiet moment: the words show, the coach lets you breathe.
+        line = LINE_PAUSE
     }
 
     fun reset() {
@@ -271,6 +280,7 @@ fun StopwatchScreen() {
                         coach(
                             when {
                                 p.round == plan.rounds && plan.rounds > 1 -> LINE_LAST
+                                p.round == plan.rounds - 1 && plan.rounds >= 3 -> LINE_ALMOST
                                 halfway -> LINE_HALF
                                 else -> LINE_WORK
                             },
@@ -291,13 +301,14 @@ fun StopwatchScreen() {
                     Kind.READY -> Unit
                 }
             }
-            // The last three seconds of every phase: a pip each, and the count on the get ready.
+            // The last three seconds of every phase: a pip each. On the get ready the coach is
+            // already counting down out loud, so the pips only stand in when his voice is off.
             val second = (p.leftMs + 999) / 1000
-            if (p.kind != Kind.DONE && second in 1..3 && second != lastSecond) {
+            val counting = p.kind == Kind.READY && voiceOn
+            if (p.kind != Kind.DONE && !counting && second in 1..3 && second != lastSecond) {
                 lastSecond = second
                 sound { it.pip() }
                 buzz()
-                if (p.kind == Kind.READY && voiceOn) voice.say("$second", force = true)
             }
         }
     }

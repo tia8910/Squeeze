@@ -85,6 +85,9 @@ def main() -> None:
     for line in data["lines"]:
         if not line["id"].startswith(a.ids):
             continue
+        # A line someone recorded by hand is kept as it is, even with --force.
+        if line.get(f"{a.lang}_source"):
+            continue
         out = OUT[a.lang] / f"vo_{line['id']}.mp3"
         if out.exists() and not a.force:
             continue
