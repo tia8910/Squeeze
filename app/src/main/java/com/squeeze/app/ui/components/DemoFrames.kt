@@ -19,6 +19,7 @@ object DemoFrames {
         "bulgarian split squat" to (R.drawable.demo_bulgarian_split_squat_a to R.drawable.demo_bulgarian_split_squat_b),
         "split squat" to (R.drawable.demo_split_squat_a to R.drawable.demo_split_squat_b),
         "dumbbell romanian deadlift" to (R.drawable.demo_dumbbell_romanian_deadlift_a to R.drawable.demo_dumbbell_romanian_deadlift_b),
+        "romanian deadlift" to (R.drawable.demo_dumbbell_romanian_deadlift_a to R.drawable.demo_dumbbell_romanian_deadlift_b),
         "hip thrust" to (R.drawable.demo_hip_thrust_a to R.drawable.demo_hip_thrust_b),
         "smith machine hip thrust" to (R.drawable.demo_hip_thrust_a to R.drawable.demo_hip_thrust_b),
         "lying leg curl" to (R.drawable.demo_lying_leg_curl_a to R.drawable.demo_lying_leg_curl_b),

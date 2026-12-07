@@ -121,9 +121,7 @@ object HybridPlanner {
         skill: CaliSkill? = null,
         skillLevel: Int = 0,
     ): HybridWeek {
-        this.caliLevels = caliLevels
-        this.skill = skill
-        this.skillLevel = skillLevel
+        val cali = CaliInput(caliLevels, skill, skillLevel)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         val days = daysPerWeek.coerceIn(1, 7)
         val notes = mutableListOf<String>()
@@ -137,7 +135,7 @@ object HybridPlanner {
         val strengthSessions = mutableListOf<PlannedSession>()
         val otherSessions = mutableListOf<PlannedSession>()
         counts.forEach { (discipline, n) ->
-            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment)
+            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment, cali)
             if (discipline.kind == DisciplineKind.STRENGTH) strengthSessions += sessions else otherSessions += sessions
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
@@ -285,9 +283,10 @@ object HybridPlanner {
         age: TrainingAge,
         weak: List<MuscleGroup>,
         equipment: Set<Equipment>,
+        cali: CaliInput,
     ): List<PlannedSession> = when (d) {
         Discipline.GYM -> gym(n, goal, age, weak, equipment)
-        Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak)
+        Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak, cali)
         Discipline.PILATES -> (0 until n).map { pilates(it) }
         Discipline.YOGA -> (0 until n).map { yoga(it) }
         Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> endurance(d, n, goal, age)
@@ -302,74 +301,17 @@ object HybridPlanner {
         } else {
             SplitPlanner.plan(n.coerceIn(2, 6))
         }
-        return split.take(n).map { day ->
-            val groups = day.groups.sortedByDescending { it in weak }
-            val options = groups.associateWith { ExerciseLibrary.forGroup(it, equipment) }
-            val counts = gymCounts(groups, weak, options.mapValues { it.value.size })
-            val items = groups.flatMap { group ->
-                val isWeak = group in weak
-                options.getValue(group).take(counts.getValue(group)).map { ex ->
-                    val p = Coaching.prescribe(goal, age, ex.compound, isWeak)
-                    PlannedItem(ex.name, p.summary, group, ex.compound, p, isWeak)
-                }
-            }
+        val week = split.take(n)
+        val weekly = GymSessions.weeklyTargets(goal, age, weak)
+        return week.indices.map { i ->
+            val day = week[i]
+            val items = GymSessions.session(week, i, weekly, goal, age, weak, equipment)
             PlannedSession(
-                Discipline.GYM, "Gym, ${day.name}", minutes = gymMinutes(items),
+                Discipline.GYM, "Gym, ${day.name}", minutes = GymSessions.minutes(items),
                 intensity = Intensity.MODERATE, items = items,
                 why = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}.",
             )
         }
-    }
-
-    /** Muscles big enough to carry two movements in one session: a heavy compound and a second angle. */
-    private val BIG_GROUPS = setOf(
-        MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS,
-        MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES,
-    )
-
-    /** A real gym session: five to seven movements. Fewer leaves the hour half used, more piles up junk volume. */
-    private const val MIN_MOVES = 5
-    private const val MAX_MOVES = 7
-
-    /**
-     * How many movements each muscle gets today. A big muscle gets two (a compound and a second
-     * angle), a small one gets one, and a weak point gets one more. A short day is filled up one
-     * movement at a time, weak points and the day's main muscle first, until it reaches five;
-     * a crowded day is trimmed from the last, least important muscle down to seven.
-     */
-    internal fun gymCounts(groups: List<MuscleGroup>, weak: List<MuscleGroup>, available: Map<MuscleGroup, Int>): Map<MuscleGroup, Int> {
-        val counts = groups.associateWith { g ->
-            val base = (if (g in BIG_GROUPS) 2 else 1) + (if (g in weak) 1 else 0)
-            base.coerceAtMost(available[g] ?: 0)
-        }.toMutableMap()
-        var added = true
-        while (counts.values.sum() < MIN_MOVES && added) {
-            added = false
-            for (g in groups) {
-                if (counts.values.sum() >= MIN_MOVES) break
-                if (counts.getValue(g) < (available[g] ?: 0) && counts.getValue(g) < 3) {
-                    counts[g] = counts.getValue(g) + 1
-                    added = true
-                }
-            }
-        }
-        for (g in groups.reversed()) {
-            while (counts.values.sum() > MAX_MOVES && counts.getValue(g) > 1) counts[g] = counts.getValue(g) - 1
-        }
-        return counts
-    }
-
-    /**
-     * How long the session really takes: about 45 seconds a set plus its rest, and ten minutes
-     * to warm up, rounded to five.
-     */
-    internal fun gymMinutes(items: List<PlannedItem>): Int {
-        val seconds = items.sumOf { item ->
-            val p = item.prescription ?: return@sumOf 0
-            p.sets * (45 + p.restSeconds)
-        }
-        val minutes = 10 + seconds / 60
-        return ((minutes + 4) / 5 * 5).coerceIn(30, 90)
     }
 
     /** Each calisthenics pattern as a ladder, easiest first. */
@@ -387,11 +329,13 @@ object HybridPlanner {
 
     private val HOLDS = setOf("Hollow body hold", "L-sit", "Wall handstand hold")
 
-    private var caliLevels: Map<CaliTrack, Int> = emptyMap()
-    private var skill: CaliSkill? = null
-    private var skillLevel: Int = 0
+    /**
+     * The user's calisthenics state for one call. Passed along rather than kept on this object,
+     * which is shared: two weeks built at once must not see each other's levels.
+     */
+    internal data class CaliInput(val levels: Map<CaliTrack, Int>, val skill: CaliSkill?, val skillLevel: Int)
 
-    private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>): List<PlannedSession> {
+    private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         val level = when (age) {
             TrainingAge.NOVICE -> 0
             TrainingAge.INTERMEDIATE -> 2
@@ -414,7 +358,7 @@ object HybridPlanner {
                 val track = Calisthenics.trackFor(group)
                 if (track != null) {
                     val steps = Calisthenics.tracks.getValue(track)
-                    val at = (caliLevels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
+                    val at = (cali.levels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
                     // Core gets two moves: the ladder step, and a hold that trains the other
                     // direction, so the trunk is braced both ways and not only flexed.
                     val picks = if (track == CaliTrack.CORE) {
@@ -433,10 +377,10 @@ object HybridPlanner {
                 }
             }.let { list ->
                 // The skill comes first on the first day, while the user is fresh.
-                val sk = skill
+                val sk = cali.skill
                 if (i == 0 && sk != null) {
-                    val step = sk.steps[skillLevel.coerceIn(0, sk.steps.lastIndex)]
-                    listOf(caliItem(step, sk.steps.getOrNull(skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
+                    val step = sk.steps[cali.skillLevel.coerceIn(0, sk.steps.lastIndex)]
+                    listOf(caliItem(step, sk.steps.getOrNull(cali.skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
                 } else {
                     list
                 }

@@ -12,7 +12,7 @@ S = {
 "bulgarian_split_squat":(["Bulgarian Split Squat","Bulgarian split squat"],"Bulgarian split squat, rear foot on a bench","standing tall on the front leg","front thigh parallel to the ground, rear knee near the floor"),
 "split_squat":(["Split squat"],"Split squat, feet staggered","standing tall","back knee just above the floor, front thigh parallel"),
 "romanian_deadlift":(["Romanian Deadlift"],"Barbell Romanian deadlift","standing tall holding the barbell at the thighs","hips pushed back, bar at mid-shin, back flat, knees soft"),
-"dumbbell_romanian_deadlift":(["Dumbbell Romanian Deadlift"],"Dumbbell Romanian deadlift","standing tall holding dumbbells at the thighs","hips pushed back, dumbbells at mid-shin, back flat"),
+"dumbbell_romanian_deadlift":(["Dumbbell Romanian Deadlift","Romanian Deadlift"],"Dumbbell Romanian deadlift","standing tall holding dumbbells at the thighs","hips pushed back, dumbbells at mid-shin, back flat"),
 "hip_thrust":(["Hip Thrust","Smith Machine Hip Thrust"],"Barbell hip thrust, upper back on a bench, bar across the hips","hips down near the floor","hips driven up, body flat from shoulders to knees"),
 "lying_leg_curl":(["Lying Leg Curl"],"Lying leg curl machine","legs straight","heels curled to the glutes"),
 "standing_calf_raise":(["Standing Calf Raise"],"Standing calf raise on a step holding a dumbbell","heels dropped below the step","high on the toes"),
