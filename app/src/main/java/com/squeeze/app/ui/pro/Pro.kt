@@ -54,6 +54,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -759,8 +763,9 @@ fun PlanOfferScreen(
     // A purchase made here lands back on the dashboard, already unlocked.
     LaunchedEffect(state.pro) { if (state.pro && !state.debugUnlocked) onClose() }
 
-    // The yearly plan, or the monthly one where yearly is not sold.
-    val offer = defaultPlan(plans)
+    // The plan picked here, the yearly one until another is tapped.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val offer = plans.firstOrNull { it.basePlanId == chosen } ?: defaultPlan(plans)
     val trialDays = offer?.trialDays ?: 0
     val goalName = when (goal) {
         com.squeeze.core.model.Goal.CUT -> "Lose fat"
@@ -770,74 +775,67 @@ fun PlanOfferScreen(
         com.squeeze.core.model.Goal.MAKE_WEIGHT -> "Make weight"
     }
     val weeks = targetEpochDay?.let { ((it - java.time.LocalDate.now().toEpochDay()) / 7).toInt() }?.takeIf { it > 0 }
-    val headline = when {
+    val goalLine = when {
         targetBodyFatPercent != null && weeks != null -> "$goalName to ${"%.0f".format(targetBodyFatPercent)}% in $weeks weeks"
         else -> "Your $goalName plan"
     }
-    val soft = Color(0xFFC9D6F0)
+    val soft = Color(0xFFD3DDF2)
     val gold = Color(0xFFF5C55E)
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF07101F))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 210.dp)) {
-            // The coach on video, the plan's name over him.
-            Box(Modifier.fillMaxWidth().height(400.dp)) {
-                com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_welcome, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x8C07101F), 0.25f to Color.Transparent, 0.62f to Color(0x99081C45), 1f to Color(0xFF07101F))))
-                Row(
-                    Modifier.padding(top = 44.dp, start = 18.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)).padding(horizontal = 11.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFF34D399)))
-                    Text("Your plan is ready", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
-                }
-                Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                    Text("BUILT ON YOUR BODY", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-                    Text(headline, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
-                    Text("Your coach at every step. Your first scan sets the start line.", color = soft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
-
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("INSIDE YOUR PLAN", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF101A2C))
-                        .border(1.dp, Color(0xFF22304A), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 4.dp),
-                ) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Color(0xFF050B18), Color(0xFF050B18))))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 260.dp)) {
+            CrownOrbit(Modifier.padding(top = 16.dp).fillMaxWidth().height(250.dp))
+            Column(Modifier.padding(horizontal = 22.dp)) {
+                Text(
+                    com.squeeze.app.i18n.tr("Squeeze Pro") + if (trialDays > 0) " · " + com.squeeze.app.i18n.tr("{0} days free").replace("{0}", "⁦$trialDays⁩") else "",
+                    color = gold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "Unlock your whole coach.",
+                    color = Color.White,
+                    style = MaterialTheme.typography.displaySmall,
+                    fontWeight = FontWeight.Light,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                )
+                Text(goalLine, color = soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                Column(Modifier.padding(top = 18.dp)) {
                     listOf(
-                        Triple(com.squeeze.app.ui.components.LineIcons.Scan, "Body scan and trend" to "A weekly check-in from one photo", true),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body" to "Your weak points first, the next weight ready", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love" to "Calories, macros and 11 micronutrients", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach" to "Counts your reps, fixes your form", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check" to "Every muscle read live, with symmetry", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check" to "Six coached poses, one report", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan" to "Any gym machine, explained", false),
-                        Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation" to "Five coached minutes, by voice", false),
-                    ).forEachIndexed { i, (icon, text, free) ->
-                        if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1C2840)))
-                        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            com.squeeze.app.ui.components.PremiumIcon(icon, size = 40.dp)
-                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                Text(text.first, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                Text(text.second, color = Color(0xFF93A0BA), style = MaterialTheme.typography.bodySmall)
-                            }
-                            Text(
-                                if (free) "Free" else "Pro",
-                                color = if (free) Color(0xFF34D399) else gold,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.clip(RoundedCornerShape(99.dp)).background((if (free) Color(0xFF34D399) else gold).copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                        "Live form coach that counts every rep",
+                        "Physique and video check, with a judges card",
+                        "Your training week and meals from foods you like",
+                        "Machine scan, morning activation and the coach alarm",
+                    ).forEach { line ->
+                        Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Check, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp))
+                            Text(line, color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                    Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(18.dp))
+                        Text("Body scan and trend stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+                if (plans.isNotEmpty()) {
+                    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        plans.sortedByDescending { it.periodMonths }.take(2).forEach { plan ->
+                            OfferPlan(plan, plan.basePlanId == offer?.basePlanId, Modifier.weight(1f)) { chosen = plan.basePlanId }
                         }
                     }
                 }
-                if (offer != null && trialDays > 0) TrialTimeline(trialDays)
+                if (offer != null && trialDays > 0) TrialTimeline(trialDays, Modifier.padding(top = 16.dp))
             }
         }
 
         // The offer and the free path, always in reach at the bottom.
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color(0xFF07101F), 1f to Color(0xFF07101F)))
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color(0xFF050B18), 1f to Color(0xFF050B18)))
                 .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp),
         ) {
             message?.let { BillingNote(it, Color(0xFF8DB3FF), Modifier.padding(bottom = 8.dp)) }
@@ -857,15 +855,14 @@ fun PlanOfferScreen(
                     trialDays > 0 -> trialCta(trialDays)
                     else -> "Subscribe"
                 },
-                color = Color.White,
+                color = Color(0xFF1A1205),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.Blue, Brand.IconBlueDeep)))
-                    .border(1.5.dp, gold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF7D27A), Color(0xFFE0A93A))))
                     .clickable(enabled = (offer != null && activity != null) || timedOut, role = Role.Button) {
                         when {
                             offer != null && activity != null -> viewModel.subscribe(activity, offer)
@@ -894,6 +891,91 @@ fun PlanOfferScreen(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onClose).padding(vertical = 10.dp),
             )
         }
+    }
+}
+
+/** A gold crown with the Pro features turning around it on a dashed ring. */
+@Composable
+private fun CrownOrbit(modifier: Modifier = Modifier) {
+    val gold = Color(0xFFF5C55E)
+    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "orbit").animateFloat(
+        0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(40000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "turn",
+    )
+    val icons = listOf(
+        com.squeeze.app.ui.components.LineIcons.Mic,
+        com.squeeze.app.ui.components.LineIcons.Film,
+        com.squeeze.app.ui.components.LineIcons.Person,
+        com.squeeze.app.ui.components.LineIcons.Fuel,
+        com.squeeze.app.ui.components.LineIcons.Camera,
+        com.squeeze.app.ui.components.LineIcons.Sun,
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(230.dp)) {
+            drawCircle(gold.copy(alpha = 0.3f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            drawCircle(
+                gold.copy(alpha = 0.5f),
+                radius = size.minDimension * 0.37f,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 10f))),
+            )
+        }
+        icons.forEachIndexed { i, icon ->
+            val angle = Math.toRadians((turn + i * 60.0))
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        translationX = (115.dp.toPx() * kotlin.math.cos(angle)).toFloat()
+                        translationY = (115.dp.toPx() * kotlin.math.sin(angle)).toFloat()
+                    }
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0E1A34))
+                    .border(1.dp, gold.copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp)) }
+        }
+        Box(
+            Modifier.size(116.dp).shadow(30.dp, CircleShape, ambientColor = gold, spotColor = gold).clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFFF7D27A), Color(0xFFB7861F)))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = Color(0xFF1A1205), modifier = Modifier.size(46.dp)) }
+    }
+}
+
+/** One plan to pick: its name, Play's price, and the price a month for longer plans. */
+@Composable
+private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val gold = Color(0xFFF5C55E)
+    val name = when (plan.periodMonths) {
+        12 -> "Yearly"
+        1 -> "Monthly"
+        else -> com.squeeze.app.i18n.tr("{0} months").replace("{0}", "⁦${plan.periodMonths}⁩")
+    }
+    val monthly = if (plan.periodMonths > 1 && plan.priceCurrencyCode.isNotEmpty()) {
+        runCatching {
+            java.text.NumberFormat.getCurrencyInstance(java.util.Locale.ENGLISH).apply {
+                currency = java.util.Currency.getInstance(plan.priceCurrencyCode)
+                maximumFractionDigits = 0
+            }.format(plan.priceMicros / 1_000_000.0 / plan.periodMonths)
+        }.getOrNull()
+    } else {
+        null
+    }
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(if (selected) gold.copy(alpha = 0.10f) else Color(0xFF0B1426))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) gold else Color(0xFF233457), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+    ) {
+        Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.Text("⁦${plan.price}⁩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            monthly?.let { "⁦$it⁩ " + com.squeeze.app.i18n.tr("a month") } ?: if (plan.periodMonths == 1) "a month" else "",
+            color = Color(0xFFD3DDF2),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

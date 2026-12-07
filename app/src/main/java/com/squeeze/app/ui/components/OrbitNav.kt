@@ -138,42 +138,20 @@ data class OrbitItem(
 )
 
 /**
- * The resting bar: where you are on one side, a Scan shortcut on the other, and a gap in the
- * middle where the orb sits. Goes in the Scaffold's bottom bar, so content stops above it.
+ * Room for the floating orb at the foot of every tab: no bar, only a fade into the page so
+ * content stops above the orb and slides under it softly. Goes in the Scaffold's bottom bar.
  */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun OrbitDock(currentLabel: String, currentIcon: ImageVector, scanLabel: String, onScan: () -> Unit) {
+    val ground = androidx.compose.material3.MaterialTheme.colorScheme.background
     Box(
         Modifier
             .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground.copy(alpha = 0.92f), ground)))
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
-            .height(58.dp)
-            .shadow(16.dp, RoundedCornerShape(22.dp), ambientColor = Navy, spotColor = Navy)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xF2101A2C), Color(0xF2081C45))))
-            .border(1.dp, Color(0x388DB3FF), RoundedCornerShape(22.dp)),
-    ) {
-        Row(Modifier.align(Alignment.CenterStart).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(BrandBlue.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(currentIcon, contentDescription = null, tint = Color(0xFF8DB3FF), modifier = Modifier.size(20.dp)) }
-            Text(currentLabel, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp).width(84.dp))
-        }
-        Row(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .clip(RoundedCornerShape(14.dp))
-                .clickable(role = Role.Button, onClick = onScan)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(scanLabel, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-            Icon(LineIcons.Scan, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
-        }
-    }
+            .height(96.dp),
+    )
 }
 
 /**
@@ -268,25 +246,39 @@ fun BoxScope.OrbitOverlay(
             }
         }
 
-        // The orb: brand blue, a soft breathing glow, a thin gold ring.
+        if (progress > 0.05f) {
+            Text(
+                com.squeeze.app.i18n.tr("Tap the orb to scan"),
+                color = Accent,
+                fontSize = labelSize * 1.1f,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                modifier = Modifier.offset(y = (-92).dp).graphicsLayer { alpha = progress.coerceIn(0f, 1f) },
+            )
+        }
+
+        // The orb: a ring of the brand blues with a thread of gold around a deep navy core,
+        // turning slowly, with a soft breathing glow.
+        val spin by glow.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
         val interaction = remember { MutableInteractionSource() }
         Box(
             Modifier
-                .size(74.dp)
+                .size(72.dp)
                 .shadow((14 + 8 * pulse).dp, CircleShape, ambientColor = BrandBlue, spotColor = BrandBlue)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF5BB4FF), BrandBlue, IconBlueDeep, Navy)))
-                .border(1.5.dp, Accent.copy(alpha = 0.85f), CircleShape)
                 .pressScale(interaction)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                LineIcons.Plus,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(28.dp).graphicsLayer { rotationZ = 135f * progress },
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.clip(CircleShape)
+                    .background(Brush.sweepGradient(listOf(IconBlueDeep, IconBlueLight, Accent, BrandBlue, IconBlueDeep))),
             )
+            Box(
+                Modifier.size(62.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1E3E86), Navy))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(LineIcons.Scan, contentDescription = com.squeeze.app.i18n.tr("Scan"), tint = Color.White, modifier = Modifier.size(26.dp))
+            }
         }
     }
 }
