@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -377,6 +378,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            HaveACode(viewModel::redeem)
             }
         }
       }
@@ -398,6 +400,72 @@ private fun PricesPending(timedOut: Boolean, onRetry: () -> Unit) {
             )
             if (timedOut) TextButton(onClick = onRetry) { Text("Retry") }
         }
+    }
+}
+
+/**
+ * "Have a code?": a link that opens a field and an Apply button. The access code unlocks Pro on
+ * this phone at once; any other code is a Google Play promo code, so Play opens to apply it.
+ */
+@Composable
+internal fun HaveACode(onRedeem: (String) -> Boolean) {
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var note by rememberSaveable { mutableStateOf<String?>(null) }
+    val gold = Color(0xFFF5C55E)
+    if (!open) {
+        Text(
+            "Have a code?",
+            color = gold,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp),
+        )
+        return
+    }
+    Column(
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1426))
+            .border(1.dp, Color(0xFF233457), RoundedCornerShape(14.dp)).padding(12.dp),
+    ) {
+        Text("Have a code?", color = Color(0xFFA9BAD9), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.text.BasicTextField(
+                value = code,
+                onValueChange = { code = it.uppercase().take(32); note = null },
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF36A0FF)),
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF))
+                    .border(1.dp, Color(0xFF36A0FF), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+            Text(
+                "Apply",
+                color = Color(0xFF050B18),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                    .clickable(enabled = code.isNotBlank()) {
+                        if (onRedeem(code)) {
+                            note = "Pro unlocked on this phone"
+                        } else {
+                            // Any other code is a Play promo code: Play applies it to the purchase.
+                            note = "Opening Google Play to apply your code"
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://play.google.com/redeem?code=" + android.net.Uri.encode(code.trim())),
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
+        note?.let { Text(it, color = Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
     }
 }
 
@@ -816,6 +884,7 @@ fun PlanOfferScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
+            HaveACode(viewModel::redeem)
             Text(
                 "Continue with the free scan",
                 color = soft,
