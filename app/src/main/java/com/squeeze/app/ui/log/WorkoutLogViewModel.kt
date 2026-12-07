@@ -107,6 +107,13 @@ class WorkoutLogViewModel @Inject constructor(
     /** Names whose cards are still being built, so a double tap does not add one twice. */
     private val adding = mutableSetOf<String>()
 
+    /**
+     * What today's plan prescribed for each exercise it handed over. The log keeps to it, so the
+     * sets on the plan card and the sets on the log are the same; an exercise added by hand
+     * falls back to the coaching rules.
+     */
+    private val planned = mutableMapOf<String, Prescription>()
+
     /** The newest set id seen so far; a newer one is a set just logged, and starts the rest. */
     private var newestSeenId: Long? = null
 
@@ -149,6 +156,7 @@ class WorkoutLogViewModel @Inject constructor(
                     intensity = pending?.intensity ?: Intensity.MODERATE,
                 )
             }
+            rememberPlan(pending?.exercises.orEmpty())
             addAll(pending?.exercises.orEmpty().map { it.name to it.group })
             refresh()
         }
@@ -176,8 +184,13 @@ class WorkoutLogViewModel @Inject constructor(
         } else if (pending.exercises.isNotEmpty()) {
             _state.update { it.copy(strength = true) }
         }
+        rememberPlan(pending.exercises)
         addAll(pending.exercises.map { it.name to it.group })
         viewModelScope.launch { refresh() }
+    }
+
+    private fun rememberPlan(items: List<com.squeeze.core.workout.PlannedItem>) {
+        items.forEach { item -> item.prescription?.let { planned[item.name] = it } }
     }
 
     fun setStrength(strength: Boolean) { _state.update { it.copy(strength = strength) } }
@@ -220,13 +233,13 @@ class WorkoutLogViewModel @Inject constructor(
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
         val lowerBody = group in LOWER
-        val planned = Coaching.prescribe(goal, age, compound, group in weak)
+        val prescription = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak)
         val last = coach.lastSession(name)
-        val next = Coaching.next(last, planned, compound, lowerBody)
-        if (!lighter) return ExerciseEntry(name, group, planned, next, last, group in weak, compound, lowerBody)
+        val next = Coaching.next(last, prescription, compound, lowerBody)
+        if (!lighter) return ExerciseEntry(name, group, prescription, next, last, group in weak, compound, lowerBody)
 
         // A tired morning: one set fewer, one more rep in the tank and about 7.5% less load.
-        val p = planned.copy(sets = (planned.sets - 1).coerceAtLeast(1), rir = planned.rir + 1)
+        val p = prescription.copy(sets = (prescription.sets - 1).coerceAtLeast(1), rir = prescription.rir + 1)
         val step = Coaching.increment(compound, lowerBody)
         val easier = next.weightKg?.takeIf { it > 0.0 }?.let { kg -> tiredLoad(kg, step) }
         val suggestion = if (easier == null) {
