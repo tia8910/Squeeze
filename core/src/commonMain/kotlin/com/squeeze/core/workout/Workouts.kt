@@ -187,7 +187,7 @@ object Coaching {
                 )
             }
             anyBelow && top > 0 -> {
-                val back = (top * 0.9 / 2.5).roundToInt() * 2.5
+                val back = backOff(top, increment(compound, lowerBody))
                 Suggestion(
                     back,
                     prescription.reps,
@@ -268,7 +268,7 @@ object Coaching {
                     "Set $setNumber: go up to ${fmt(up)} kg for ${range.first}–${range.last}. $rest.", finished = false)
             }
             last.reps < range.first || (spare == 0 && done.size < prescription.sets - 1) -> {
-                val down = kotlin.math.max(0.0, ((last.weightKg * 0.9) / step).roundToInt() * step)
+                val down = backOff(last.weightKg, step)
                 SetAdvice(down, range.first, "Too heavy, ${last.reps} reps${if (spare == 0) " to failure" else ""}. " +
                     "Set $setNumber: drop to ${fmt(down)} kg so the rest of your sets count. $rest.", finished = false)
             }
@@ -278,6 +278,15 @@ object Coaching {
                     "$target reps. $rest.", finished = false)
             }
         }
+    }
+
+    /**
+     * About 10% under [kg], on the steps the exercise moves in, and always a real drop: rounding
+     * 10 kg on a 1 kg step, or 20 kg on a 5 kg step, must not land back on the same weight.
+     */
+    fun backOff(kg: Double, step: Double): Double {
+        val down = ((kg * 0.9) / step).roundToInt() * step
+        return (if (down >= kg) kg - step else down).coerceAtLeast(0.0)
     }
 
     /** Epley: an estimate of the one-rep max, for tracking strength across rep ranges. */

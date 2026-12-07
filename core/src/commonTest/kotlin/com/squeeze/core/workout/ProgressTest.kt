@@ -96,4 +96,19 @@ class ProgressTest {
         assertEquals(null, good.weightKg)
         assertEquals(9, good.reps)
     }
+
+    @Test
+    fun `a back-off is always a real drop on the exercise's own steps`() {
+        // A curl at 10 kg on 1 kg steps, a squat at 20 kg on 5 kg steps, a bench at 60 kg on 2.5 kg.
+        assertEquals(9.0, Coaching.backOff(10.0, 1.0))
+        assertEquals(15.0, Coaching.backOff(20.0, 5.0))
+        assertEquals(55.0, Coaching.backOff(60.0, 2.5))
+        assertEquals(0.0, Coaching.backOff(2.0, 5.0))
+        val curl = Prescription(3, 10..15, 1, 75)
+        val missed = Coaching.next(List(3) { LoggedSet(10.0, 8) }, curl, compound = false, lowerBody = false)
+        assertEquals(9.0, missed.weightKg)
+        val squat = Prescription(3, 6..10, 2, 120)
+        val heavy = Coaching.nextSet(listOf(LoggedSet(20.0, 4, 0)), squat, compound = true, lowerBody = true)
+        assertEquals(15.0, heavy.weightKg)
+    }
 }

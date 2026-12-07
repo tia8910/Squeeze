@@ -121,9 +121,7 @@ object HybridPlanner {
         skill: CaliSkill? = null,
         skillLevel: Int = 0,
     ): HybridWeek {
-        this.caliLevels = caliLevels
-        this.skill = skill
-        this.skillLevel = skillLevel
+        val cali = CaliInput(caliLevels, skill, skillLevel)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         val days = daysPerWeek.coerceIn(1, 7)
         val notes = mutableListOf<String>()
@@ -137,7 +135,7 @@ object HybridPlanner {
         val strengthSessions = mutableListOf<PlannedSession>()
         val otherSessions = mutableListOf<PlannedSession>()
         counts.forEach { (discipline, n) ->
-            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment)
+            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment, cali)
             if (discipline.kind == DisciplineKind.STRENGTH) strengthSessions += sessions else otherSessions += sessions
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
@@ -285,9 +283,10 @@ object HybridPlanner {
         age: TrainingAge,
         weak: List<MuscleGroup>,
         equipment: Set<Equipment>,
+        cali: CaliInput,
     ): List<PlannedSession> = when (d) {
         Discipline.GYM -> gym(n, goal, age, weak, equipment)
-        Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak)
+        Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak, cali)
         Discipline.PILATES -> (0 until n).map { pilates(it) }
         Discipline.YOGA -> (0 until n).map { yoga(it) }
         Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> endurance(d, n, goal, age)
@@ -302,18 +301,13 @@ object HybridPlanner {
         } else {
             SplitPlanner.plan(n.coerceIn(2, 6))
         }
-        return split.take(n).map { day ->
-            val groups = day.groups.sortedByDescending { it in weak }
-            val items = groups.flatMap { group ->
-                val options = ExerciseLibrary.forGroup(group, equipment)
-                val isWeak = group in weak
-                options.take(if (isWeak) 2 else 1).map { ex ->
-                    val p = Coaching.prescribe(goal, age, ex.compound, isWeak)
-                    PlannedItem(ex.name, p.summary, group, ex.compound, p, isWeak)
-                }
-            }
+        val week = split.take(n)
+        val weekly = GymSessions.weeklyTargets(goal, age, weak)
+        return week.indices.map { i ->
+            val day = week[i]
+            val items = GymSessions.session(week, i, weekly, goal, age, weak, equipment)
             PlannedSession(
-                Discipline.GYM, "Gym, ${day.name}", minutes = 45 + 5 * items.size.coerceAtMost(6),
+                Discipline.GYM, "Gym, ${day.name}", minutes = GymSessions.minutes(items),
                 intensity = Intensity.MODERATE, items = items,
                 why = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}.",
             )
@@ -335,11 +329,13 @@ object HybridPlanner {
 
     private val HOLDS = setOf("Hollow body hold", "L-sit", "Wall handstand hold")
 
-    private var caliLevels: Map<CaliTrack, Int> = emptyMap()
-    private var skill: CaliSkill? = null
-    private var skillLevel: Int = 0
+    /**
+     * The user's calisthenics state for one call. Passed along rather than kept on this object,
+     * which is shared: two weeks built at once must not see each other's levels.
+     */
+    internal data class CaliInput(val levels: Map<CaliTrack, Int>, val skill: CaliSkill?, val skillLevel: Int)
 
-    private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>): List<PlannedSession> {
+    private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         val level = when (age) {
             TrainingAge.NOVICE -> 0
             TrainingAge.INTERMEDIATE -> 2
@@ -362,7 +358,7 @@ object HybridPlanner {
                 val track = Calisthenics.trackFor(group)
                 if (track != null) {
                     val steps = Calisthenics.tracks.getValue(track)
-                    val at = (caliLevels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
+                    val at = (cali.levels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
                     // Core gets two moves: the ladder step, and a hold that trains the other
                     // direction, so the trunk is braced both ways and not only flexed.
                     val picks = if (track == CaliTrack.CORE) {
@@ -381,10 +377,10 @@ object HybridPlanner {
                 }
             }.let { list ->
                 // The skill comes first on the first day, while the user is fresh.
-                val sk = skill
+                val sk = cali.skill
                 if (i == 0 && sk != null) {
-                    val step = sk.steps[skillLevel.coerceIn(0, sk.steps.lastIndex)]
-                    listOf(caliItem(step, sk.steps.getOrNull(skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
+                    val step = sk.steps[cali.skillLevel.coerceIn(0, sk.steps.lastIndex)]
+                    listOf(caliItem(step, sk.steps.getOrNull(cali.skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
                 } else {
                     list
                 }

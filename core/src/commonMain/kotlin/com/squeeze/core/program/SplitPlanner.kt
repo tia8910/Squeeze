@@ -27,7 +27,7 @@ object SplitPlanner {
         4 -> listOf(
             SplitDay("Upper A", listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS)),
             SplitDay("Lower A", listOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.CALVES)),
-            SplitDay("Upper B", listOf(MuscleGroup.BACK, MuscleGroup.CHEST, MuscleGroup.BICEPS, MuscleGroup.TRICEPS)),
+            SplitDay("Upper B", listOf(MuscleGroup.BACK, MuscleGroup.CHEST, MuscleGroup.SHOULDERS, MuscleGroup.BICEPS, MuscleGroup.TRICEPS)),
             SplitDay("Lower B", listOf(MuscleGroup.GLUTES, MuscleGroup.HAMSTRINGS, MuscleGroup.QUADS, MuscleGroup.ABS)),
         )
 
@@ -42,10 +42,10 @@ object SplitPlanner {
         else -> listOf(
             SplitDay("Push A", listOf(MuscleGroup.CHEST, MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS)),
             SplitDay("Pull A", listOf(MuscleGroup.BACK, MuscleGroup.BICEPS)),
-            SplitDay("Legs A", listOf(MuscleGroup.QUADS, MuscleGroup.CALVES)),
+            SplitDay("Legs A", listOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.CALVES)),
             SplitDay("Push B", listOf(MuscleGroup.SHOULDERS, MuscleGroup.CHEST, MuscleGroup.TRICEPS)),
             SplitDay("Pull B", listOf(MuscleGroup.BACK, MuscleGroup.BICEPS, MuscleGroup.ABS)),
-            SplitDay("Legs B", listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES)),
+            SplitDay("Legs B", listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.QUADS, MuscleGroup.CALVES)),
         )
     }
 }
