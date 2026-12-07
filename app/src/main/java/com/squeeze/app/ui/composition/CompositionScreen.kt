@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import com.squeeze.app.ui.components.Figure
@@ -520,7 +521,14 @@ private fun Greeting() {
             fontWeight = FontWeight.SemiBold,
             color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
         )
-        Text(hello, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsState()
+        val arabic = com.squeeze.app.ui.theme.LocalArabic.current
+        Text(
+            com.squeeze.app.i18n.tr(hello) + (nick?.let { (if (arabic) " يا " else ", ") + it } ?: ""),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
     }
 }
 

@@ -526,7 +526,8 @@ private fun BodyStep(
     onYear: (Float) -> Unit,
 ) {
     StepTitle("Tell me about your body")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    NicknameField()
+    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PhotoChoice(R.drawable.pose_m_front, "Man", null, sex == Sex.MALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.MALE) }
         PhotoChoice(R.drawable.pose_f_front, "Woman", null, sex == Sex.FEMALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.FEMALE) }
     }
@@ -544,6 +545,33 @@ private fun BodyStep(
         androidx.compose.material3.Icon(LineIcons.Lock, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
         Text("Your details stay on this phone", color = Soft, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
     }
+}
+
+/** "What should I call you?": optional, saved as typed, used by the coach to greet the user. */
+@Composable
+private fun NicknameField() {
+    val context = LocalContext.current
+    val saved by com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle()
+    var nick by remember { mutableStateOf(saved.orEmpty()) }
+    com.squeeze.app.ui.components.Eyebrow("What should I call you?", color = Muted)
+    androidx.compose.foundation.text.BasicTextField(
+        value = nick,
+        onValueChange = {
+            nick = it.take(com.squeeze.app.data.settings.Nickname.MAX_LENGTH)
+            com.squeeze.app.data.settings.Nickname.set(context, nick)
+        },
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF36A0FF)),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                if (nick.isEmpty()) Text("Your nickname (optional)", color = Muted, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                inner()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Box(Modifier.fillMaxWidth().height(1.dp).background(if (nick.isEmpty()) Line else Color(0xFF36A0FF)))
 }
 
 /** A label, a big thin number with minus and plus, and a slider under it for big jumps. */
