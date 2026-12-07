@@ -625,7 +625,7 @@ private fun androidx.compose.foundation.layout.RowScope.Toggle(label: String, on
             .clip(CircleShape)
             .border(1.dp, if (on) Ink.accent else Ink.line, CircleShape)
             .clickable { onChange(!on) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Ink.accent else Ink.line))
@@ -634,8 +634,10 @@ private fun androidx.compose.foundation.layout.RowScope.Toggle(label: String, on
             color = Ink.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
         )
-        Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
