@@ -134,16 +134,13 @@ fun NewOnboardingScreen(
                     3 -> days.value.isNotEmpty()
                     else -> true
                 }
-                val signedIn = step == 4 && backupSignedIn()
                 Cta(
                     text = when (step) {
                         3 -> "Build my plan"
-                        4 -> if (signedIn) "Continue" else "Not now"
                         STEPS -> "Start my first scan"
                         else -> "Continue"
                     },
                     enabled = ready,
-                    quiet = step == 4 && !signedIn,
                 ) {
                     if (step < STEPS) step++ else onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time)
                 }
@@ -164,13 +161,6 @@ private fun LightStatusIcons() {
         controller?.isAppearanceLightStatusBars = false
         onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
-}
-
-@Composable
-private fun backupSignedIn(): Boolean {
-    val vm: com.squeeze.app.ui.backup.BackupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
-    val status by vm.status.collectAsStateWithLifecycle()
-    return status.email != null
 }
 
 @Composable
