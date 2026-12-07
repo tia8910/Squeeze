@@ -85,16 +85,20 @@ def main() -> None:
     for line in data["lines"]:
         if not line["id"].startswith(a.ids):
             continue
+        # A line someone recorded by hand is kept as it is, even with --force.
+        if line.get(f"{a.lang}_source"):
+            continue
         out = OUT[a.lang] / f"vo_{line['id']}.mp3"
         if out.exists() and not a.force:
             continue
-        text = line.get(a.lang)
+        # A line can carry its own spoken text (with delivery tags such as [excited]) and model.
+        text = line.get(f"{a.lang}_speak") or line.get(a.lang)
         if text:
             todo.append((line, out, text))
 
     print(f"{len(todo)} {a.lang} lines to generate")
     for line, out, text in todo:
-        model = data["model"].get("ar_numbers" if a.lang == "ar" and line["id"].startswith("num_") else a.lang)
+        model = line.get(f"{a.lang}_model") or data["model"].get("ar_numbers" if a.lang == "ar" and line["id"].startswith("num_") else a.lang)
         print(f"  {line['id']}: {text}")
         if a.dry_run:
             continue

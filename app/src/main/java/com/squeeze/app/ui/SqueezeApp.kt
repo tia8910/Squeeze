@@ -106,6 +106,7 @@ private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
 private const val ROUTE_ALARM = "coach_alarm"
+private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
 
@@ -300,6 +301,7 @@ fun SqueezeApp(
                         currentRoute == ROUTE_FORM -> Text("Form coach")
                         currentRoute == ROUTE_MORNING -> Text("Morning activation")
                         currentRoute == ROUTE_ALARM -> Text("Coach alarm")
+                        currentRoute == ROUTE_STOPWATCH -> Text("Stopwatch")
                         currentRoute == ROUTE_SHARE -> Text("Share progress")
                         currentRoute == ROUTE_COMPARE -> Text("Compare photos")
                         currentRoute == ROUTE_ACHIEVEMENTS -> Text("Awards")
@@ -501,6 +503,7 @@ fun SqueezeApp(
                         onFormCoach = { navController.navigate(ROUTE_FORM) },
                         onPhysiqueCheck = { navController.navigate(ROUTE_PHYSIQUE) },
                         onMorningRoutine = { navController.navigate(ROUTE_MORNING) },
+                        onStopwatch = { navController.navigate(ROUTE_STOPWATCH) },
                     )
                 }
 
@@ -542,6 +545,10 @@ fun SqueezeApp(
                         return@composable
                     }
                     com.squeeze.app.ui.physique.PhysiqueCheckScreen(onDone = { navController.popBackStack() })
+                }
+
+                composable(ROUTE_STOPWATCH) {
+                    com.squeeze.app.ui.stopwatch.StopwatchScreen()
                 }
 
                 composable(ROUTE_MORNING) {

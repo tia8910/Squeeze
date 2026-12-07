@@ -604,6 +604,97 @@
    "id": "alarm_tough_3",
    "en": "Five more minutes? No. Up, champ!",
    "ar": "خمس دقايق كمان؟ لأ. قوم يا بطل!"
+  },
+  {
+   "id": "sw_go",
+   "en": "Come on, champ, show us what you've got!",
+   "ar": "يلا يا بطل، ورّينا شطارتك!",
+   "screen": "Come on, champ, show us what you've got!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_push_1",
+   "en": "Dig deep and focus with me. No giving up today!",
+   "ar": "شد حيلك وركز معايا، النهارده مفيش استسلام!",
+   "screen": "Dig deep and focus with me. No giving up today!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_push_2",
+   "en": "Stay steady. Every second brings you closer to your goal.",
+   "ar": "خليك ثابت، كل ثانية بتعدي بتقربك من هدفك.",
+   "screen": "Stay steady. Every second brings you closer to your goal.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_push_3",
+   "en": "Give it everything you've got. Nothing comes easy. Real strength is finishing when you're tired.",
+   "ar": "عايزك تطلع كل اللي عندك، مفيش حاجة بتيجي بالساهل، والقوة مش إنك تبدأ بقوة، القوة إنك تعرف تكمل حتى لما تتعب.",
+   "screen": "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_push_4",
+   "en": "Don't watch the clock. Focus on your form. Every second counts.",
+   "ar": "متبصش على الوقت، ركز في أدائك، كل ثانية ليها تمن.",
+   "screen": "Do not watch the clock. Focus on your form. Every second counts.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_lap",
+   "en": "That's it, beast! Keep the same power.",
+   "ar": "عاش يا وحش! كده تمام، كمّل بنفس القوة.",
+   "screen": "That's it, beast! Keep the same power.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_best",
+   "en": "Amazing! Bravo, champ, great work!",
+   "ar": "الله عليك! برافو يا بطل، شغل عالي!",
+   "screen": "Amazing! Bravo, champ, great work!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_rest",
+   "en": "Don't think about the tiredness. Think about the moment you reach what you want.",
+   "ar": "متفكرش في التعب، فكر في اللحظة اللي هتوصل فيها للي إنت عايزه.",
+   "screen": "Do not think about the tiredness. Think about the moment you reach what you want.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_half",
+   "en": "Still time left. Don't slack off, you've got this!",
+   "ar": "لسه معانا وقت، متكسلش، إنت قدها!",
+   "screen": "Still time left. Do not slack off, you've got this!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_almost",
+   "en": "Great, champ! Almost there. Dig deep!",
+   "ar": "عاش يا بطل! فاضل شوية، قربنا نخلص، شد حيلك!",
+   "screen": "Great, champ! Almost there. Dig deep!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_last",
+   "en": "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
+   "ar": "يلا يا وحش، قربت تخلص! إنت أقوى من التعب، وأقوى من أي عذر.",
+   "screen": "Come on, beast, almost done! You are stronger than the tiredness and any excuse.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_count",
+   "en": "Five... four... three... two... one!",
+   "ar": "خمسة... أربعة... تلاتة... اتنين... واحد!",
+   "screen": "Five, four, three, two, one!",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "iv_done",
+   "en": "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You're not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
+   "ar": "الله عليك! برافو يا بطل، شغل عالي! خد نفسك وافتخر باللي عملته النهارده. افتكر دايماً إنك مش بتنافس حد، إنت بتنافس نفسك وبتحاول تبقى أحسن من امبارح. استمر، والنتيجة هتتكلم عنك!",
+   "screen": "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
+   "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   }
  ],
  "model": {

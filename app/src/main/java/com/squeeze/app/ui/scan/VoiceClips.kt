@@ -72,6 +72,19 @@ internal object VoiceClips {
         "Step back until your head and feet are in view" to "turn_step_back",
         "Six poses, about a minute. I will tell you when each one is locked in." to "vc_intro",
         "Flex your arms and chest, and hold" to "vc_front_flexed",
+        "Come on, champ, show us what you've got!" to "sw_go",
+        "Dig deep and focus with me. No giving up today!" to "sw_push_1",
+        "Stay steady. Every second brings you closer to your goal." to "sw_push_2",
+        "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired." to "sw_push_3",
+        "Do not watch the clock. Focus on your form. Every second counts." to "sw_push_4",
+        "That's it, beast! Keep the same power." to "sw_lap",
+        "Amazing! Bravo, champ, great work!" to "sw_best",
+        "Do not think about the tiredness. Think about the moment you reach what you want." to "iv_rest",
+        "Still time left. Do not slack off, you've got this!" to "iv_half",
+        "Great, champ! Almost there. Dig deep!" to "iv_almost",
+        "Come on, beast, almost done! You are stronger than the tiredness and any excuse." to "iv_last",
+        "Five, four, three, two, one!" to "iv_count",
+        "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you." to "iv_done",
     )
 
     /**
