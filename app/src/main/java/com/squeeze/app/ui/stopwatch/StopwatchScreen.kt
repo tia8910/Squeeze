@@ -75,16 +75,16 @@ import kotlin.math.sin
  * on screen is the same line, so it reads and sounds the same.
  */
 
-private const val LINE_GO = "Clock is running. Let's work."
-private const val LINE_LAP = "Lap. Nice pace."
-private const val LINE_BEST = "Best lap yet."
-private const val LINE_PAUSE = "Paused. Catch your breath."
-private const val LINE_WORK = "Work. Give it everything."
-private const val LINE_REST = "Rest. Shake it out."
-private const val LINE_HALF = "Halfway there. Stay with me."
-private const val LINE_LAST = "Last round. Empty the tank."
-private const val LINE_DONE = "Every round done. Proud of you."
-private val PUSH = listOf("Keep moving. You are doing great.", "Strong. Stay with it.", "Breathe, and keep going.")
+private const val LINE_GO = "Let's go! Clock is running. Show me what you've got!"
+private const val LINE_LAP = "Nice! Next one faster!"
+private const val LINE_BEST = "Beast mode! Your best time today!"
+private const val LINE_PAUSE = "Quick break. Come back stronger."
+private const val LINE_WORK = "Go! Give it everything you have got!"
+private const val LINE_REST = "Rest. Get ready for the next one."
+private const val LINE_HALF = "Halfway done! Do not slow down now!"
+private const val LINE_LAST = "Last round! This is the one that counts!"
+private const val LINE_DONE = "You did it! You are a champ. Proud of you!"
+private val PUSH = listOf("Looking strong! Keep it going!", "You are stronger than this! One more minute!", "Stay focused! Every second counts!")
 
 /** The get ready count before the first work round. */
 private const val LEAD_IN_MS = 3_000L
