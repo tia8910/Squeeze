@@ -401,7 +401,6 @@ internal fun DayHero(
     /** Opens the guide for a move: its video, how to do it and the mistakes to avoid. */
     onOpen: ((String) -> Unit)? = null,
 ) {
-    var showAll by androidx.compose.runtime.saveable.rememberSaveable(day.index) { androidx.compose.runtime.mutableStateOf(false) }
     val session = day.sessions.firstOrNull()
     val colors = session?.discipline?.gradient() ?: RestGradient
     Column(
@@ -445,7 +444,7 @@ internal fun DayHero(
                         .background(Color(0x59050B18))
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                 ) {
-                    items.take(if (showAll) items.size else 3).forEachIndexed { i, item ->
+                    items.forEachIndexed { i, item ->
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                         Row(
                             Modifier.then(if (onOpen != null) Modifier.clickable { onOpen(item.name) } else Modifier).padding(vertical = 10.dp),
@@ -488,15 +487,6 @@ internal fun DayHero(
                                 ) { androidx.compose.material3.Text("▶", fontSize = 11.sp, color = Color.White) }
                             }
                         }
-                    }
-                    if (items.size > 3 && !showAll) {
-                        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
-                        Text(
-                            "+ ${items.size - 3} more exercises",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.fillMaxWidth().clickable { showAll = true }.padding(vertical = 10.dp),
-                        )
                     }
                 }
             }
