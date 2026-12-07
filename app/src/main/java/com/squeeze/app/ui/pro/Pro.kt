@@ -177,16 +177,22 @@ private fun BillingNote(message: BillingMessage, color: Color, modifier: Modifie
  * words. Prices only ever come from Google Play, in the user's currency.
  */
 @Composable
-fun PaywallScreen(onClose: () -> Unit, goalLine: String? = null, viewModel: ProViewModel = hiltViewModel()) {
+fun PaywallScreen(onClose: () -> Unit, goalLine: String? = null, viewModel: ProViewModel = hiltViewModel(), onOpen: (String) -> Unit = {}) {
     // Always the dark premium look, whatever the app theme: the one screen that is a showcase.
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PaywallContent(onClose, goalLine, viewModel)
+        PaywallContent(onClose, goalLine, viewModel, onOpen)
     }
 }
 
 @Composable
-private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel) {
+private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel, onOpen: (String) -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Pro arriving while this screen is open is a purchase just made: welcome them in.
+    val wasPro = remember { state.pro }
+    if (state.pro && !wasPro && !state.debugUnlocked) {
+        ProWelcome(onStart = { onClose(); onOpen("form_coach") }, onDone = onClose)
+        return
+    }
     val plans by viewModel.plans.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -236,6 +242,24 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!showBar) message?.let { BillingNote(it, label) }
+
+            if (state.pro && !state.debugUnlocked) {
+                ProMember(
+                    planName = when (state.plan) {
+                        Products.YEARLY -> "Yearly"
+                        Products.MONTHLY -> "Monthly"
+                        Products.REVIEW_ACCESS -> "Access code"
+                        else -> null
+                    },
+                    trialDaysLeft = state.trialDaysLeft,
+                    onOpen = { route -> onClose(); onOpen(route) },
+                    onRedeem = viewModel::redeem,
+                    onManage = { openSubscriptions(context) },
+                    onDone = onClose,
+                    showManage = state.plan != Products.REVIEW_ACCESS,
+                )
+                return@Column
+            }
 
             Text(
                 "A coach that plans your week, watches your form and talks you through every rep, privately on your phone.",
@@ -761,7 +785,11 @@ fun PlanOfferScreen(
     val timedOut = rememberPlayTimeout(viewModel, attempt)
     DisposableEffect(Unit) { onDispose { viewModel.clearMessage() } }
     // A purchase made here lands back on the dashboard, already unlocked.
-    LaunchedEffect(state.pro) { if (state.pro && !state.debugUnlocked) onClose() }
+    val wasPro = remember { state.pro }
+    if (state.pro && !wasPro && !state.debugUnlocked) {
+        ProWelcome(onStart = onClose, onDone = onClose)
+        return
+    }
 
     // The plan picked here, the yearly one until another is tapped.
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -892,6 +920,137 @@ fun PlanOfferScreen(
             )
         }
     }
+}
+
+/** Every Pro tool, with where it opens. */
+private val PRO_TOOLS = listOf(
+    Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", "form_coach"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "physique_check"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "video_check"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "machine"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning", "morning_routine"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Bell, "Coach alarm", "coach_alarm"),
+)
+
+/** The nickname, if the user gave one, for the coach's lines. */
+@Composable
+private fun rememberNick(): String? {
+    val context = LocalContext.current
+    return com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle().value
+}
+
+/** Right after subscribing: the crown, everything that just opened, and where to start. */
+@Composable
+private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
+    val gold = Color(0xFFF5C55E)
+    val nick = rememberNick()
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Color(0xFF050B18), Color(0xFF050B18))))) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp)) {
+            CrownOrbit(Modifier.padding(top = 12.dp).fillMaxWidth().height(230.dp))
+            Text("WELCOME TO SQUEEZE PRO", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text(
+                com.squeeze.app.i18n.tr("You're Pro") + (nick?.let { ", " + it } ?: "") + ".",
+                color = Color.White,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Light,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+            Text("Your whole coach is open. Cancel any time in Google Play.", color = Color(0xFFD3DDF2), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                (PRO_TOOLS.map { it.first to it.second } + listOf(
+                    com.squeeze.app.ui.components.LineIcons.Train to "Your training week",
+                    com.squeeze.app.ui.components.LineIcons.Fuel to "Your meals",
+                )).chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (icon, name) ->
+                            Row(
+                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(icon, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp))
+                                Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                                Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "Start your first coached workout",
+                color = Color(0xFF1A1205),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFF7D27A), Color(0xFFE0A93A)))).clickable(onClick = onStart).padding(vertical = 16.dp),
+            )
+            Text(
+                "Done",
+                color = Color(0xFFD3DDF2),
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onDone).padding(vertical = 14.dp),
+            )
+        }
+    }
+}
+
+/** The Pro page for a member: their plan, every tool one tap away, code and management. */
+@Composable
+private fun ProMember(
+    planName: String?,
+    trialDaysLeft: Int?,
+    onOpen: (String) -> Unit,
+    onRedeem: (String) -> Boolean,
+    onManage: () -> Unit,
+    onDone: () -> Unit,
+    showManage: Boolean,
+) {
+    val gold = Color(0xFFF5C55E)
+    val nick = rememberNick()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(gold.copy(alpha = 0.22f), Color(0xE60E1A34))))
+            .border(1.dp, gold.copy(alpha = 0.55f), RoundedCornerShape(22.dp)).padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFF7D27A), Color(0xFFB7861F)))), contentAlignment = Alignment.Center) {
+                Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = Color(0xFF1A1205), modifier = Modifier.size(20.dp))
+            }
+            Column(Modifier.padding(start = 12.dp)) {
+                Text(com.squeeze.app.i18n.tr("You're Pro") + (nick?.let { ", " + it } ?: ""), color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text(
+                    "Squeeze Pro" + (planName?.let { " · " + com.squeeze.app.i18n.tr(it) } ?: ""),
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        trialDaysLeft?.let {
+            Text(com.squeeze.app.ui.settings.trialLine(it), color = Color(0xFFD3DDF2), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp))
+        }
+    }
+    com.squeeze.app.ui.components.Eyebrow("Your Pro tools", Modifier.padding(top = 6.dp))
+    PRO_TOOLS.chunked(3).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (icon, name, route) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), RoundedCornerShape(16.dp))
+                        .clickable { onOpen(route) }.padding(12.dp),
+                ) {
+                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x331768FF)), contentAlignment = Alignment.Center) {
+                        Icon(icon, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
+                    }
+                    Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+    }
+    HaveACode(onRedeem)
+    if (showManage) PrimaryButton(text = "Manage in Google Play", onClick = onManage)
+    TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
 }
 
 /** A gold crown with the Pro features turning around it on a dashed ring. */

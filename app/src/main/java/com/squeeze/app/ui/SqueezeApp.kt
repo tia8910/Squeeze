@@ -631,6 +631,7 @@ fun SqueezeApp(
                     val target = state.profile?.targetBodyFatPercent
                     val by = state.profile?.targetEpochDay
                     com.squeeze.app.ui.pro.PaywallScreen(
+                        onOpen = { route -> navController.navigate(route) },
                         onClose = { navController.popBackStack() },
                         goalLine = if (target != null && by != null) {
                             "Your road to %.0f%% body fat by %s".format(

@@ -126,7 +126,7 @@ fun CompositionScreen(
     ) {
         val latest = trend.lastOrNull()
 
-        Greeting()
+        Greeting(pro)
 
         // The one thing worth doing now, then the morning check, the week's story and, for a
         // lapsed member, the way back.
@@ -506,7 +506,7 @@ private fun RecordTile(record: BodyRecord) {
 
 /** "Good evening" and today's date — the dashboard greets before it reports. */
 @Composable
-private fun Greeting() {
+private fun Greeting(pro: Boolean = false) {
     val now = java.time.LocalDateTime.now()
     val hello = when (now.hour) {
         in 5..11 -> "Good morning"
@@ -524,11 +524,24 @@ private fun Greeting() {
         val context = androidx.compose.ui.platform.LocalContext.current
         val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsState()
         val arabic = com.squeeze.app.ui.theme.LocalArabic.current
-        Text(
-            com.squeeze.app.i18n.tr(hello) + (nick?.let { (if (arabic) " يا " else ", ") + it } ?: ""),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                com.squeeze.app.i18n.tr(hello) + (nick?.let { (if (arabic) " يا " else ", ") + it } ?: ""),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (pro) {
+                val gold = com.squeeze.app.ui.components.Ink.gold
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(gold.copy(alpha = 0.16f)).border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(13.dp))
+                    androidx.compose.material3.Text("PRO", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.padding(start = 5.dp))
+                }
+            }
+        }
     }
 }
 
