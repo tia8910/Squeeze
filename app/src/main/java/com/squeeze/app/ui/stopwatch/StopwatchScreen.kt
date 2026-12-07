@@ -77,7 +77,7 @@ import kotlin.math.sin
 
 private const val LINE_GO = "Let's go! Clock is running. Show me what you've got!"
 private const val LINE_LAP = "Nice! Next one faster!"
-private const val LINE_BEST = "Beast mode! Your best time today!"
+private const val LINE_BEST = "Beast mode! Your fastest lap today!"
 private const val LINE_PAUSE = "Quick break. Come back stronger."
 private const val LINE_WORK = "Go! Give it everything you have got!"
 private const val LINE_REST = "Rest. Get ready for the next one."

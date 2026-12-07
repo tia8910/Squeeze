@@ -77,7 +77,7 @@ internal object VoiceClips {
         "You are stronger than this! One more minute!" to "sw_push_2",
         "Stay focused! Every second counts!" to "sw_push_3",
         "Nice! Next one faster!" to "sw_lap",
-        "Beast mode! Your best time today!" to "sw_best",
+        "Beast mode! Your fastest lap today!" to "sw_best",
         "Quick break. Come back stronger." to "sw_pause",
         "Go! Give it everything you have got!" to "iv_work",
         "Rest. Get ready for the next one." to "iv_rest",

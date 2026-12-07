@@ -608,98 +608,86 @@
   {
    "id": "sw_go",
    "en": "Let's go! Clock is running. Show me what you've got!",
-   "ar": "يلا بينا! الساعة اشتغلت، وريني هتعمل إيه!",
+   "ar": "يلّا بينا! التايمر بدأ، ورّيني هتعمل إيه!",
    "screen": "Let's go! Clock is running. Show me what you've got!",
-   "ar_speak": "[excited] يلا بينا! الساعة اشتغلت، وريني هتعمل إيه!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_push_1",
    "en": "Looking strong! Keep it going!",
-   "ar": "إيه الجمال ده! كمّل كده، ماتقفش!",
+   "ar": "عاش يا بطل! كمّل كده!",
    "screen": "Looking strong! Keep it going!",
-   "ar_speak": "[excited] إيه الجمال ده! كمّل كده، ماتقفش!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_push_2",
    "en": "You're stronger than this! One more minute!",
-   "ar": "إنت أقوى من كده! يلا، دقيقة كمان!",
+   "ar": "إنت أقوى من كده! دقيقة كمان!",
    "screen": "You are stronger than this! One more minute!",
-   "ar_speak": "[excited] إنت أقوى من كده! يلا، دقيقة كمان!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_push_3",
    "en": "Stay focused! Every second counts!",
-   "ar": "ركّز معايا! كل ثانية بتفرق!",
+   "ar": "ركّز! كل ثانية فارقة!",
    "screen": "Stay focused! Every second counts!",
-   "ar_speak": "[excited] ركّز معايا! كل ثانية بتفرق!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_lap",
    "en": "Nice! Next one faster!",
-   "ar": "تمام! اللي جاية أسرع، يلا!",
+   "ar": "حلو أوي! اللي جاية أسرع!",
    "screen": "Nice! Next one faster!",
-   "ar_speak": "[excited] تمام! اللي جاية أسرع، يلا!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_best",
-   "en": "Beast mode! Your best time today!",
-   "ar": "يا وحش! ده أحسن زمن ليك النهارده!",
-   "screen": "Beast mode! Your best time today!",
-   "ar_speak": "[excited] يا وحش! ده أحسن زمن ليك النهارده!",
-   "ar_model": "eleven_v3"
+   "en": "Beast mode! Your fastest lap today!",
+   "ar": "عاش يا وحش! ده أسرع لاب ليك النهارده!",
+   "screen": "Beast mode! Your fastest lap today!",
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "sw_pause",
    "en": "Quick break. Come back stronger.",
-   "ar": "وقفة صغيرة. ريّح شوية ونرجع أقوى.",
+   "ar": "خد بريك صغير، وارجع أقوى.",
    "screen": "Quick break. Come back stronger.",
-   "ar_speak": "وقفة صغيرة. ريّح شوية ونرجع أقوى.",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "iv_work",
    "en": "Go! Give it everything you've got!",
-   "ar": "يلا! طلّع كل اللي عندك!",
+   "ar": "يلّا! طلّع كل اللي عندك!",
    "screen": "Go! Give it everything you have got!",
-   "ar_speak": "[shouting] يلا! طلّع كل اللي عندك!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "iv_rest",
    "en": "Rest. Get ready for the next one.",
-   "ar": "ريّح. استعد للي جاي.",
+   "ar": "ريست! ريّح شوية وجهّز للي جاي.",
    "screen": "Rest. Get ready for the next one.",
-   "ar_speak": "ريّح. استعد للي جاي.",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "iv_half",
    "en": "Halfway done! Don't slow down now!",
-   "ar": "عدّينا النص! ماتهداش دلوقتي!",
+   "ar": "عدّينا النص! ماتهدّيش دلوقتي!",
    "screen": "Halfway done! Do not slow down now!",
-   "ar_speak": "[excited] عدّينا النص! ماتهداش دلوقتي!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "iv_last",
    "en": "Last round! This is the one that counts!",
-   "ar": "آخر جولة! دي اللي بتفرق، يلا!",
+   "ar": "آخر راوند! دي اللي بتفرق، يلّا!",
    "screen": "Last round! This is the one that counts!",
-   "ar_speak": "[shouting] آخر جولة! دي اللي بتفرق، يلا!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   },
   {
    "id": "iv_done",
    "en": "You did it! You're a champ. Proud of you!",
-   "ar": "خلّصت! إنت بطل بجد، فخور بيك!",
+   "ar": "خلّصت يا بطل! عاش، فخور بيك!",
    "screen": "You did it! You are a champ. Proud of you!",
-   "ar_speak": "[excited] خلّصت! إنت بطل بجد، فخور بيك!",
-   "ar_model": "eleven_v3"
+   "ar_model": "eleven_multilingual_v2"
   }
  ],
  "model": {
