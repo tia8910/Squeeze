@@ -604,6 +604,78 @@
    "id": "alarm_tough_3",
    "en": "Five more minutes? No. Up, champ!",
    "ar": "خمس دقايق كمان؟ لأ. قوم يا بطل!"
+  },
+  {
+   "id": "sw_go",
+   "en": "Clock's running. Let's work.",
+   "ar": "الساعة شغالة. يلا بينا.",
+   "screen": "Clock is running. Let's work."
+  },
+  {
+   "id": "sw_push_1",
+   "en": "Keep moving. You're doing great.",
+   "ar": "كمّل، إنت ماشي حلو.",
+   "screen": "Keep moving. You are doing great."
+  },
+  {
+   "id": "sw_push_2",
+   "en": "Strong. Stay with it.",
+   "ar": "جامد. خليك معايا.",
+   "screen": "Strong. Stay with it."
+  },
+  {
+   "id": "sw_push_3",
+   "en": "Breathe, and keep going.",
+   "ar": "خد نفس، وكمّل.",
+   "screen": "Breathe, and keep going."
+  },
+  {
+   "id": "sw_lap",
+   "en": "Lap. Nice pace.",
+   "ar": "لفّة. سرعتك حلوة.",
+   "screen": "Lap. Nice pace."
+  },
+  {
+   "id": "sw_best",
+   "en": "Best lap yet. That's the one!",
+   "ar": "أحسن لفّة لحد دلوقتي!",
+   "screen": "Best lap yet."
+  },
+  {
+   "id": "sw_pause",
+   "en": "Paused. Catch your breath.",
+   "ar": "وقفنا. خد نفسك.",
+   "screen": "Paused. Catch your breath."
+  },
+  {
+   "id": "iv_work",
+   "en": "Work! Give it everything.",
+   "ar": "شغل! ادّي كل اللي عندك.",
+   "screen": "Work. Give it everything."
+  },
+  {
+   "id": "iv_rest",
+   "en": "Rest. Shake it out.",
+   "ar": "راحة. فكّ جسمك.",
+   "screen": "Rest. Shake it out."
+  },
+  {
+   "id": "iv_half",
+   "en": "Halfway there. Stay with me.",
+   "ar": "نص الطريق. خليك معايا.",
+   "screen": "Halfway there. Stay with me."
+  },
+  {
+   "id": "iv_last",
+   "en": "Last round. Empty the tank!",
+   "ar": "آخر جولة. طلّع كل اللي فيك!",
+   "screen": "Last round. Empty the tank."
+  },
+  {
+   "id": "iv_done",
+   "en": "Done. Every single round. Proud of you.",
+   "ar": "خلصنا كل الجولات. فخور بيك.",
+   "screen": "Every round done. Proud of you."
   }
  ],
  "model": {

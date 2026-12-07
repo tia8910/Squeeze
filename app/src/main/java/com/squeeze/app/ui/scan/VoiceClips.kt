@@ -72,6 +72,18 @@ internal object VoiceClips {
         "Step back until your head and feet are in view" to "turn_step_back",
         "Six poses, about a minute. I will tell you when each one is locked in." to "vc_intro",
         "Flex your arms and chest, and hold" to "vc_front_flexed",
+        "Clock is running. Let's work." to "sw_go",
+        "Keep moving. You are doing great." to "sw_push_1",
+        "Strong. Stay with it." to "sw_push_2",
+        "Breathe, and keep going." to "sw_push_3",
+        "Lap. Nice pace." to "sw_lap",
+        "Best lap yet." to "sw_best",
+        "Paused. Catch your breath." to "sw_pause",
+        "Work. Give it everything." to "iv_work",
+        "Rest. Shake it out." to "iv_rest",
+        "Halfway there. Stay with me." to "iv_half",
+        "Last round. Empty the tank." to "iv_last",
+        "Every round done. Proud of you." to "iv_done",
     )
 
     /**
