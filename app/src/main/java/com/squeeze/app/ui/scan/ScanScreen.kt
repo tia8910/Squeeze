@@ -1729,6 +1729,9 @@ private suspend fun ListenableFuture<ProcessCameraProvider>.awaitProvider(): Pro
  * it and wonder why the number is off, or take it and resent the extra step. Neither is
  * necessary when the trade-off fits in a sentence.
  */
+/** Seconds the extras step waits before building the report on its own. */
+private const val AUTO_REPORT_SECONDS = 8
+
 @Composable
 private fun OptionalExtrasStep(
     hasSide: Boolean,
@@ -1823,14 +1826,40 @@ private fun OptionalExtrasStep(
             onClick = onAddBack,
         )
 
-        Spacer(Modifier.height(8.dp))
-        if (!hasSide) {
-            PrimaryButton(text = "Add side photo", onClick = onAddSide, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = onMeasureNow, modifier = Modifier.fillMaxWidth()) {
-                Text("Measure now", fontWeight = FontWeight.Bold)
+        // The report builds on its own after a short count, unless another photo is chosen.
+        var secondsLeft by remember(hasSide, hasBack) { mutableIntStateOf(AUTO_REPORT_SECONDS) }
+        LaunchedEffect(hasSide, hasBack) {
+            while (secondsLeft > 0) {
+                kotlinx.coroutines.delay(1000)
+                secondsLeft--
             }
-        } else {
-            PrimaryButton(text = "Measure now", onClick = onMeasureNow, modifier = Modifier.fillMaxWidth())
+            onMeasureNow()
+        }
+        val countdown by androidx.compose.animation.core.animateFloatAsState(
+            secondsLeft / AUTO_REPORT_SECONDS.toFloat(),
+            androidx.compose.animation.core.tween(1000, easing = androidx.compose.animation.core.LinearEasing),
+            label = "auto report",
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Your report in ⁦$secondsLeft⁩ s",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Box(
+            Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.outline),
+        ) {
+            Box(Modifier.fillMaxWidth(countdown).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+        }
+        PrimaryButton(text = "Show my report now", onClick = onMeasureNow, modifier = Modifier.fillMaxWidth())
+        if (!hasSide) {
+            TextButton(onClick = onAddSide, modifier = Modifier.fillMaxWidth()) {
+                Text("Add side photo first", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

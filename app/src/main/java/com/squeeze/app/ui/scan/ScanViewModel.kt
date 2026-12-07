@@ -595,6 +595,8 @@ class ScanViewModel @Inject constructor(
                     hasSide = sideBody != null,
                     hasBack = backBody != null,
                 )
+                // Every photo taken: nothing left to choose, so the report builds straight away.
+                if (sideBody != null && backBody != null) measureNow()
             }
         }
     }
