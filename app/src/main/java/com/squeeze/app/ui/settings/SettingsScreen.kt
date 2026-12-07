@@ -134,6 +134,7 @@ fun SettingsScreen(
             .padding(bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        NicknameRow { sheet = "nick" }
         Box(Modifier.entrance(0)) {
             Passport(
                 level = level.number,
@@ -256,6 +257,7 @@ fun SettingsScreen(
             onProfileChange(heightCm, it, sex)
             sheet = null
         }, onDismiss = { sheet = null })
+        "nick" -> NicknameSheet(onDismiss = { sheet = null })
         "sex" -> SexSheet(sex, onPick = {
             if (it != sex) onProfileChange(heightCm, birthYear, it)
             sheet = null
@@ -689,4 +691,48 @@ private fun LanguageChoice() {
             }
         },
     )
+}
+
+/** "Hi, Sam" with a way to change what the coach calls you. */
+@Composable
+private fun NicknameRow(onEdit: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle()
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            nick?.let { com.squeeze.app.i18n.tr("Hi") + ", " + it } ?: com.squeeze.app.i18n.tr("What should I call you?"),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        Text(if (nick == null) "Add" else "Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun NicknameSheet(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var nick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.data.settings.Nickname.flow(context).value.orEmpty()) }
+    TileSheet(onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("What should I call you?", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.OutlinedTextField(
+                value = nick,
+                onValueChange = { nick = it.take(com.squeeze.app.data.settings.Nickname.MAX_LENGTH) },
+                singleLine = true,
+                placeholder = { Text("Your nickname (optional)") },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+            androidx.compose.material3.Button(
+                onClick = {
+                    com.squeeze.app.data.settings.Nickname.set(context, nick)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            ) { Text("Save") }
+        }
+    }
 }

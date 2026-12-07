@@ -320,71 +320,89 @@ private fun WeightStep(
             GlassRound(androidx.compose.material.icons.Icons.Rounded.Close, onClose, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("BODY SCAN", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-                Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 4.dp))
                 Text("Phone at chest height, then step back, head to feet.", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             }
         }
 
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(
-                Modifier.padding(top = 8.dp).fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(card)
-                    .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(16.dp),
-            ) {
-                Text("YOUR WEIGHT TODAY", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RoundStep("−") { nudge(-0.1) }
-                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                            androidx.compose.foundation.text.BasicTextField(
-                                value = weight,
-                                onValueChange = { t -> weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
-                                singleLine = true,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
-                                textStyle = androidx.compose.ui.text.TextStyle(
-                                    fontSize = 44.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                ),
-                                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                                decorationBox = { inner ->
-                                    Box(contentAlignment = Alignment.Center) {
-                                        if (weight.isEmpty()) androidx.compose.material3.Text("--.-", fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f))
-                                        inner()
-                                    }
-                                },
-                                modifier = Modifier.width(150.dp),
-                            )
-                            androidx.compose.material3.Text(" kg", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
-                        }
-                        RoundStep("+") { nudge(0.1) }
-                    }
-                }
-                Text(
-                    "Step on the scale in the morning before eating",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
+            // Today's weight: a big thin number on a fine ruler, the last one already in.
+            val ink = com.squeeze.app.ui.components.Ink
+            Row(Modifier.padding(top = 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.Eyebrow("Weight today", Modifier.weight(1f))
+                knownWeightKg?.let { com.squeeze.app.ui.components.Eyebrow(com.squeeze.app.i18n.tr("Last") + " · ⁦" + "%.1f".format(java.util.Locale.ENGLISH, it) + "⁩", color = ink.mute) }
             }
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    RoundStep("−") { nudge(-0.1) }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = weight,
+                            onValueChange = { t -> weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
+                            singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                            textStyle = androidx.compose.ui.text.TextStyle(
+                                fontFamily = com.squeeze.app.ui.theme.Outfit,
+                                fontSize = 64.sp,
+                                fontWeight = FontWeight.ExtraLight,
+                                letterSpacing = (-2).sp,
+                                color = ink.text,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            ),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(ink.accent),
+                            decorationBox = { inner ->
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (weight.isEmpty()) androidx.compose.material3.Text("--.-", fontSize = 64.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight, color = ink.mute)
+                                    inner()
+                                }
+                            },
+                            modifier = Modifier.width(180.dp),
+                        )
+                        androidx.compose.material3.Text("kg", fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
+                    }
+                    RoundStep("+") { nudge(0.1) }
+                }
+                // The ruler slides under the needle as the weight moves by tenths.
+                val tenth = ((weight.toCm() ?: 0.0) * 10).toInt() % 10
+                val major = ink.text
+                val minor = ink.mute
+                val needle = ink.accent
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                    val gap = size.width / 40f
+                    val shift = tenth * gap
+                    for (i in -2..42) {
+                        val x = i * gap - shift
+                        if (x < 0f || x > size.width) continue
+                        val big = (i + 100) % 10 == 0
+                        val h = if (big) 14.dp.toPx() else 7.dp.toPx()
+                        drawLine(if (big) major.copy(alpha = 0.6f) else minor.copy(alpha = 0.45f), androidx.compose.ui.geometry.Offset(x, size.height), androidx.compose.ui.geometry.Offset(x, size.height - h), strokeWidth = 1.dp.toPx())
+                    }
+                    drawLine(needle, androidx.compose.ui.geometry.Offset(size.width / 2, size.height + 2f), androidx.compose.ui.geometry.Offset(size.width / 2, 0f), strokeWidth = 2.dp.toPx())
+                }
+            }
+            Text(
+                "Step on the scale in the morning before eating",
+                style = MaterialTheme.typography.bodySmall,
+                color = ink.sub,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-            Text("CHOOSE HOW", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-            ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back", card, line, selected = way == 0, badge = "FREE") { way = 0 }
+            com.squeeze.app.ui.components.Eyebrow("Choose how", Modifier.padding(top = 10.dp))
+            ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back · 30 s", card, line, selected = way == 0, badge = "FREE") { way = 0 }
             onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, crown = true) { way = 1 } }
-            onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "The coach reads your shape as you move", card, line, selected = way == 2, crown = true) { way = 2 } }
+            onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "Ten poses, one judges card", card, line, selected = way == 2, crown = true) { way = 2 } }
 
             Text(
-                "Start scan",
+                "Start the scan",
                 color = androidx.compose.ui.graphics.Color.White,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                    .background(com.squeeze.app.ui.theme.Golden.Action)
-                    .border(1.5.dp, gold.copy(alpha = 0.85f), androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .background(com.squeeze.app.ui.theme.Brand.Blue)
                     .clickable {
                         val kg = weight.toCm()
                         when (way) {
@@ -439,6 +457,7 @@ private fun RoundStep(symbol: String, onClick: () -> Unit) {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 private fun ScanWay(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
@@ -450,35 +469,26 @@ private fun ScanWay(
     crown: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val gold = androidx.compose.ui.graphics.Color(0xFFF5C55E)
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(card)
-            .background(
-                if (selected) {
-                    androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0x331768FF), androidx.compose.ui.graphics.Color(0x0D1768FF)))
-                } else {
-                    androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Transparent)
-                },
+    val ink = com.squeeze.app.ui.components.Ink
+    Column {
+        com.squeeze.app.ui.components.Hairline()
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (selected) ink.accent else ink.mute, modifier = Modifier.size(22.dp))
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.text)
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = ink.sub)
+            }
+            when {
+                badge != null -> com.squeeze.app.ui.components.InkChip("Free", color = ink.good, fill = ink.good.copy(alpha = 0.14f))
+                crown -> com.squeeze.app.ui.components.InkChip("Pro", color = ink.gold, fill = ink.gold.copy(alpha = 0.14f))
+            }
+            Box(
+                Modifier.padding(start = 12.dp).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .border(if (selected) 6.dp else 1.5.dp, if (selected) ink.accent else ink.mute, androidx.compose.foundation.shape.CircleShape),
             )
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) gold else line, shape).clickable(onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        when {
-            badge != null -> Text(
-                badge,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = androidx.compose.ui.graphics.Color(0xFF34D399),
-                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Color(0x2434D399)).padding(horizontal = 9.dp, vertical = 4.dp),
-            )
-            crown -> com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 28.dp)
         }
     }
 }

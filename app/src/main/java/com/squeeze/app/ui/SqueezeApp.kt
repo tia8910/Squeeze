@@ -631,6 +631,7 @@ fun SqueezeApp(
                     val target = state.profile?.targetBodyFatPercent
                     val by = state.profile?.targetEpochDay
                     com.squeeze.app.ui.pro.PaywallScreen(
+                        onOpen = { route -> navController.navigate(route) },
                         onClose = { navController.popBackStack() },
                         goalLine = if (target != null && by != null) {
                             "Your road to %.0f%% body fat by %s".format(
@@ -823,19 +824,23 @@ fun SqueezeApp(
     }
 
     if (!isFullScreenTask) {
-        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS)
+        // Tap the orb: the tabs fan out. Tap it again: the scan.
+        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
         run {
             OrbitOverlay(
                 open = orbitOpen,
                 items = fan.map { d ->
-                    if (d == null) {
-                        com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr("Scan"), com.squeeze.app.ui.components.LineIcons.Scan, selected = false, scan = true, onClick = openScan)
-                    } else {
-                        com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
-                    }
+                    com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
                 },
                 currentIcon = shownTab.lineIcon(),
-                onToggle = { orbitOpen = !orbitOpen },
+                onToggle = {
+                    if (orbitOpen) {
+                        orbitOpen = false
+                        openScan()
+                    } else {
+                        orbitOpen = true
+                    }
+                },
                 onDismiss = { orbitOpen = false },
             )
         }
