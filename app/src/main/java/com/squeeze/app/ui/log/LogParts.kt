@@ -52,7 +52,7 @@ private val Soft = Color(0xFFC9D6F0)
 /** The session's header: the coach on video, the title, a live clock and calories, sets done. */
 @Composable
 internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsDone: Int, setsPlanned: Int) {
-    Box(Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(26.dp))) {
+    Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(26.dp))) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_pose_front_flexed,
             Modifier.fillMaxSize(),
@@ -61,7 +61,11 @@ internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsD
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x6607101F), 0.35f to Color.Transparent, 0.65f to Color(0x99081C45), 1f to Color(0xF207101F))))
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text("TODAY'S SESSION", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                // A soft shadow keeps the gold label readable over any part of the photo.
+                Text(
+                    "TODAY'S SESSION", color = Gold, fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 6f)),
+                )
                 Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
                 ClockPills(startedAt, weightKg)
             }
@@ -120,23 +124,32 @@ private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: and
 
 /** The rest between sets: a gold ring counting down, with Skip. */
 @Composable
-internal fun RestRing(total: Int, left: Int, onSkip: () -> Unit) {
+internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) {
+    // Night blue in both themes, so the rest stands out from the white exercise cards.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Gold.copy(alpha = 0.1f)).border(1.dp, Gold.copy(alpha = 0.3f), RoundedCornerShape(18.dp)).padding(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Navy).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ring(left.toFloat() / total.coerceAtLeast(1), 44.dp, 5.dp) {
-            androidx.compose.material3.Text("${left}s", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        Ring(left.toFloat() / total.coerceAtLeast(1), 48.dp, 5.dp) {
+            androidx.compose.material3.Text(
+                "${left / 60}:${(left % 60).toString().padStart(2, '0')}",
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+            )
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("Rest", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-            Text("Your next set is ready when the ring closes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Rest", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(
+                next?.let { com.squeeze.app.i18n.tr("Next: {0}").replace("{0}", it) } ?: com.squeeze.app.i18n.tr("Your next set is ready when the ring closes"),
+                color = Soft,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+            )
         }
         Box(
             Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = onSkip).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Skip", fontWeight = FontWeight.ExtraBold)
+            Text("Skip", color = Brand.BlueLight, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -146,7 +159,7 @@ internal fun RestRing(total: Int, left: Int, onSkip: () -> Unit) {
  * milliseconds) so a rotation or a trip away keeps the time left. Gone once it reaches 0.
  */
 @Composable
-internal fun RestTimer(total: Int, startedAt: Long, onSkip: () -> Unit) {
+internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit) {
     fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
     var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
     LaunchedEffect(startedAt, total) {
@@ -155,7 +168,7 @@ internal fun RestTimer(total: Int, startedAt: Long, onSkip: () -> Unit) {
             secondsLeft = left()
         }
     }
-    if (secondsLeft > 0) RestRing(total, secondsLeft, onSkip)
+    if (secondsLeft > 0) RestRing(total, secondsLeft, next, onSkip)
 }
 
 /**
