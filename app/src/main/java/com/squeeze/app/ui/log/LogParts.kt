@@ -165,9 +165,15 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(startedAt, total) {
         val counted = secondsLeft > 0
+        var beat = secondsLeft <= 3
         while (secondsLeft > 0) {
             delay(1000)
             secondsLeft = left()
+            // Three seconds out: three heartbeats lead into the bell.
+            if (!beat && secondsLeft in 1..3) {
+                beat = true
+                com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.COUNTDOWN)
+            }
         }
         // Rest ran out while it was on screen: one ring of the bell. Skipping it is quiet.
         if (counted) {

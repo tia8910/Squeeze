@@ -707,6 +707,7 @@ private fun CaptureStep(
                         countdown = 0
                         if (!abandoned) {
                             shoot()
+                            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
                             if (voiceOn) voice.say("Got it.", force = true)
                         }
                         return@launch

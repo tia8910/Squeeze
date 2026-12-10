@@ -42,6 +42,18 @@ enum class GymSound(val res: Int) {
 
     /** A countdown starts: the gym interval timer. */
     TIMER(R.raw.sfx_timer),
+
+    /** The last three seconds of a rest: three heartbeats, ending on the bell. */
+    COUNTDOWN(R.raw.sfx_countdown),
+
+    /** Water is logged: a pour into a glass. */
+    POUR(R.raw.sfx_pour),
+
+    /** A new award to see: medals clink. */
+    MEDAL(R.raw.sfx_medal),
+
+    /** A scan photo is taken: the shutter. */
+    SHUTTER(R.raw.sfx_shutter),
 }
 
 /**

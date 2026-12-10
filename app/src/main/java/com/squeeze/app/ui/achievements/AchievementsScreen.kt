@@ -80,6 +80,14 @@ fun AchievementsScreen(viewModel: AchievementsViewModel = hiltViewModel()) {
     val list by viewModel.list.collectAsStateWithLifecycle()
     val all = list ?: return
     val earned = all.count { it.earned }
+    // An award earned since this screen was last opened: the medals clink.
+    val medalSound = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(earned) {
+        val seen = medalSound.getSharedPreferences("sound", android.content.Context.MODE_PRIVATE)
+        val before = seen.getInt("awards_seen", -1)
+        if (before in 0 until earned) com.squeeze.app.audio.GymSounds.play(medalSound, com.squeeze.app.audio.GymSound.MEDAL, delayMs = 300)
+        seen.edit().putInt("awards_seen", earned).apply()
+    }
     val latest = Achievements.latest(all)
     val next = Achievements.next(all)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
