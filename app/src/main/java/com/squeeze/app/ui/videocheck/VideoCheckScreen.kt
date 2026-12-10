@@ -481,11 +481,21 @@ private fun JudgesCardView(card: com.squeeze.core.physique.JudgesCard) {
                         )
                     }
                 }
-                androidx.compose.material3.Text(
-                    value?.let { "%.1f".format(it) } ?: "·",
-                    color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.width(44.dp).padding(start = 10.dp),
-                )
+                if (value != null) {
+                    androidx.compose.material3.Text(
+                        "%.1f".format(value),
+                        color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.width(64.dp).padding(start = 10.dp),
+                    )
+                } else {
+                    // A line the video could not show is said plainly, not left as a dot.
+                    Text(
+                        "Not read",
+                        color = Color.White.copy(alpha = 0.6f), fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.width(64.dp).padding(start = 10.dp),
+                    )
+                }
             }
         }
     }
