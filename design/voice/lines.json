@@ -815,6 +815,1503 @@
    "id": "sw_cheer_24",
    "en": "Keep moving!",
    "screen": "Keep moving!"
+  },
+  {
+   "id": "sw_start_1",
+   "en": "Clock's running. Let's work!",
+   "screen": "Clock's running. Let's work!"
+  },
+  {
+   "id": "sw_start_2",
+   "en": "Here we go. Strong start!",
+   "screen": "Here we go. Strong start!"
+  },
+  {
+   "id": "sw_start_3",
+   "en": "Time to earn it. Go!",
+   "screen": "Time to earn it. Go!"
+  },
+  {
+   "id": "sw_start_4",
+   "en": "Let's make this one count!",
+   "screen": "Let's make this one count!"
+  },
+  {
+   "id": "sw_start_5",
+   "en": "Ready, set, let's move!",
+   "screen": "Ready, set, let's move!"
+  },
+  {
+   "id": "sw_resume_1",
+   "en": "Back to it!",
+   "screen": "Back to it!"
+  },
+  {
+   "id": "sw_resume_2",
+   "en": "And we're back. Let's go!",
+   "screen": "And we're back. Let's go!"
+  },
+  {
+   "id": "sw_resume_3",
+   "en": "Break's over. Work!",
+   "screen": "Break's over. Work!"
+  },
+  {
+   "id": "sw_resume_4",
+   "en": "Here we go again!",
+   "screen": "Here we go again!"
+  },
+  {
+   "id": "sw_early_01",
+   "en": "Settle in. Find your rhythm.",
+   "screen": "Settle in. Find your rhythm."
+  },
+  {
+   "id": "sw_early_02",
+   "en": "Easy breathing. Build into it.",
+   "screen": "Easy breathing. Build into it."
+  },
+  {
+   "id": "sw_early_03",
+   "en": "Nice start. Stay smooth.",
+   "screen": "Nice start. Stay smooth."
+  },
+  {
+   "id": "sw_early_04",
+   "en": "Good. Find your pace.",
+   "screen": "Good. Find your pace."
+  },
+  {
+   "id": "sw_early_05",
+   "en": "Loosen the shoulders. Breathe.",
+   "screen": "Loosen the shoulders. Breathe."
+  },
+  {
+   "id": "sw_early_06",
+   "en": "Strong start, keep it controlled.",
+   "screen": "Strong start, keep it controlled."
+  },
+  {
+   "id": "sw_early_07",
+   "en": "Warm up into it. No rush.",
+   "screen": "Warm up into it. No rush."
+  },
+  {
+   "id": "sw_early_08",
+   "en": "That's the rhythm. Hold it.",
+   "screen": "That's the rhythm. Hold it."
+  },
+  {
+   "id": "sw_early_09",
+   "en": "Breathe in, breathe out. Steady.",
+   "screen": "Breathe in, breathe out. Steady."
+  },
+  {
+   "id": "sw_early_10",
+   "en": "Good start, champ.",
+   "screen": "Good start, champ."
+  },
+  {
+   "id": "sw_cheer_25",
+   "en": "Steady hands, strong mind.",
+   "screen": "Steady hands, strong mind."
+  },
+  {
+   "id": "sw_cheer_26",
+   "en": "That's how it's done!",
+   "screen": "That's how it's done!"
+  },
+  {
+   "id": "sw_cheer_27",
+   "en": "Stay with me!",
+   "screen": "Stay with me!"
+  },
+  {
+   "id": "sw_cheer_28",
+   "en": "Keep the engine running!",
+   "screen": "Keep the engine running!"
+  },
+  {
+   "id": "sw_cheer_29",
+   "en": "Smooth and strong!",
+   "screen": "Smooth and strong!"
+  },
+  {
+   "id": "sw_cheer_30",
+   "en": "You're in the zone now!",
+   "screen": "You're in the zone now!"
+  },
+  {
+   "id": "sw_cheer_31",
+   "en": "Head up, keep going!",
+   "screen": "Head up, keep going!"
+  },
+  {
+   "id": "sw_cheer_32",
+   "en": "Great work, keep it rolling!",
+   "screen": "Great work, keep it rolling!"
+  },
+  {
+   "id": "sw_cheer_33",
+   "en": "Control the breath!",
+   "screen": "Control the breath!"
+  },
+  {
+   "id": "sw_cheer_34",
+   "en": "This is where it counts!",
+   "screen": "This is where it counts!"
+  },
+  {
+   "id": "sw_cheer_35",
+   "en": "Look at you go!",
+   "screen": "Look at you go!"
+  },
+  {
+   "id": "sw_cheer_36",
+   "en": "Right on pace!",
+   "screen": "Right on pace!"
+  },
+  {
+   "id": "sw_cheer_37",
+   "en": "Strong body, strong mind!",
+   "screen": "Strong body, strong mind!"
+  },
+  {
+   "id": "sw_cheer_38",
+   "en": "Make it look easy!",
+   "screen": "Make it look easy!"
+  },
+  {
+   "id": "sw_late_01",
+   "en": "This is where champions are made.",
+   "screen": "This is where champions are made."
+  },
+  {
+   "id": "sw_late_02",
+   "en": "Tired is normal. Keep going.",
+   "screen": "Tired is normal. Keep going."
+  },
+  {
+   "id": "sw_late_03",
+   "en": "Your body can. Convince your mind.",
+   "screen": "Your body can. Convince your mind."
+  },
+  {
+   "id": "sw_late_04",
+   "en": "Don't drop the pace now!",
+   "screen": "Don't drop the pace now!"
+  },
+  {
+   "id": "sw_late_05",
+   "en": "Fight for every second!",
+   "screen": "Fight for every second!"
+  },
+  {
+   "id": "sw_late_06",
+   "en": "It burns for a reason. Keep moving.",
+   "screen": "It burns for a reason. Keep moving."
+  },
+  {
+   "id": "sw_late_07",
+   "en": "You've come too far to quit.",
+   "screen": "You've come too far to quit."
+  },
+  {
+   "id": "sw_late_08",
+   "en": "Dig deeper, there's more in you!",
+   "screen": "Dig deeper, there's more in you!"
+  },
+  {
+   "id": "sw_late_09",
+   "en": "Hold your form, even now.",
+   "screen": "Hold your form, even now."
+  },
+  {
+   "id": "sw_late_10",
+   "en": "Ugly is fine. Just keep going!",
+   "screen": "Ugly is fine. Just keep going!"
+  },
+  {
+   "id": "sw_late_11",
+   "en": "Grit time. Show me!",
+   "screen": "Grit time. Show me!"
+  },
+  {
+   "id": "sw_late_12",
+   "en": "Breathe through it. You're okay.",
+   "screen": "Breathe through it. You're okay."
+  },
+  {
+   "id": "sw_late_13",
+   "en": "Stay tough, champ!",
+   "screen": "Stay tough, champ!"
+  },
+  {
+   "id": "sw_late_14",
+   "en": "Nobody's watching. Do it anyway!",
+   "screen": "Nobody's watching. Do it anyway!"
+  },
+  {
+   "id": "sw_push_5",
+   "en": "Keep going. You're building something today.",
+   "screen": "Keep going. You're building something today."
+  },
+  {
+   "id": "sw_push_6",
+   "en": "Long efforts build strong people. Stay with it.",
+   "screen": "Long efforts build strong people. Stay with it."
+  },
+  {
+   "id": "sw_push_7",
+   "en": "Every minute you hold is a win.",
+   "screen": "Every minute you hold is a win."
+  },
+  {
+   "id": "sw_push_8",
+   "en": "Stay patient. Strength is built right here.",
+   "screen": "Stay patient. Strength is built right here."
+  },
+  {
+   "id": "sw_lap_2",
+   "en": "Lap in the bag. Go again!",
+   "screen": "Lap in the bag. Go again!"
+  },
+  {
+   "id": "sw_lap_3",
+   "en": "Lap done. Same energy!",
+   "screen": "Lap done. Same energy!"
+  },
+  {
+   "id": "sw_lap_4",
+   "en": "Good lap. Keep that rhythm!",
+   "screen": "Good lap. Keep that rhythm!"
+  },
+  {
+   "id": "sw_lap_5",
+   "en": "Banked it. Next one!",
+   "screen": "Banked it. Next one!"
+  },
+  {
+   "id": "sw_lap_6",
+   "en": "Nice split. Stay on it!",
+   "screen": "Nice split. Stay on it!"
+  },
+  {
+   "id": "sw_best_2",
+   "en": "New best lap! Huge!",
+   "screen": "New best lap! Huge!"
+  },
+  {
+   "id": "sw_best_3",
+   "en": "Fastest lap yet, champ!",
+   "screen": "Fastest lap yet, champ!"
+  },
+  {
+   "id": "sw_best_4",
+   "en": "That's your best. Brilliant!",
+   "screen": "That's your best. Brilliant!"
+  },
+  {
+   "id": "sw_best_5",
+   "en": "Record lap! Keep it coming!",
+   "screen": "Record lap! Keep it coming!"
+  },
+  {
+   "id": "iv_work_1",
+   "en": "Work! Go hard!",
+   "screen": "Work! Go hard!"
+  },
+  {
+   "id": "iv_work_2",
+   "en": "Go time! Full effort!",
+   "screen": "Go time! Full effort!"
+  },
+  {
+   "id": "iv_work_3",
+   "en": "Here we go. Attack it!",
+   "screen": "Here we go. Attack it!"
+  },
+  {
+   "id": "iv_work_4",
+   "en": "Work round. Make it count!",
+   "screen": "Work round. Make it count!"
+  },
+  {
+   "id": "iv_work_5",
+   "en": "Bell's gone. Move!",
+   "screen": "Bell's gone. Move!"
+  },
+  {
+   "id": "iv_work_6",
+   "en": "Let's go! Strong and fast!",
+   "screen": "Let's go! Strong and fast!"
+  },
+  {
+   "id": "iv_rest_2",
+   "en": "Rest. Shake out the arms.",
+   "screen": "Rest. Shake out the arms."
+  },
+  {
+   "id": "iv_rest_3",
+   "en": "Breathe deep. Slow it down.",
+   "screen": "Breathe deep. Slow it down."
+  },
+  {
+   "id": "iv_rest_4",
+   "en": "Good round. Recover now.",
+   "screen": "Good round. Recover now."
+  },
+  {
+   "id": "iv_rest_5",
+   "en": "Rest up. Next round's coming.",
+   "screen": "Rest up. Next round's coming."
+  },
+  {
+   "id": "iv_rest_6",
+   "en": "Walk it off. Breathe.",
+   "screen": "Walk it off. Breathe."
+  },
+  {
+   "id": "iv_rest_7",
+   "en": "Nice work. Get your breath back.",
+   "screen": "Nice work. Get your breath back."
+  },
+  {
+   "id": "iv_half_2",
+   "en": "Halfway there. Keep the pace!",
+   "screen": "Halfway there. Keep the pace!"
+  },
+  {
+   "id": "iv_half_3",
+   "en": "Half done. The second half is yours!",
+   "screen": "Half done. The second half is yours!"
+  },
+  {
+   "id": "iv_half_4",
+   "en": "Halfway! Don't fade now!",
+   "screen": "Halfway! Don't fade now!"
+  },
+  {
+   "id": "iv_almost_2",
+   "en": "Two rounds left. Push!",
+   "screen": "Two rounds left. Push!"
+  },
+  {
+   "id": "iv_almost_3",
+   "en": "Nearly there. Stay sharp!",
+   "screen": "Nearly there. Stay sharp!"
+  },
+  {
+   "id": "iv_almost_4",
+   "en": "So close now. Dig in!",
+   "screen": "So close now. Dig in!"
+  },
+  {
+   "id": "iv_last_2",
+   "en": "Last round! Empty the tank!",
+   "screen": "Last round! Empty the tank!"
+  },
+  {
+   "id": "iv_last_3",
+   "en": "Final round. Everything you've got!",
+   "screen": "Final round. Everything you've got!"
+  },
+  {
+   "id": "iv_last_4",
+   "en": "This is the last one. Finish it!",
+   "screen": "This is the last one. Finish it!"
+  },
+  {
+   "id": "iv_done_2",
+   "en": "Done! That was a serious session.",
+   "screen": "Done! That was a serious session."
+  },
+  {
+   "id": "iv_done_3",
+   "en": "Finished! Be proud of that one.",
+   "screen": "Finished! Be proud of that one."
+  },
+  {
+   "id": "iv_done_4",
+   "en": "That's a wrap, champ. Great work!",
+   "screen": "That's a wrap, champ. Great work!"
+  },
+  {
+   "id": "iv_done_5",
+   "en": "Session done. You showed up today!",
+   "screen": "Session done. You showed up today!"
+  },
+  {
+   "id": "sw_min_01",
+   "en": "One minute in. Nice work!",
+   "screen": "One minute in. Nice work!"
+  },
+  {
+   "id": "sw_min_02",
+   "en": "Two minutes down. Keep going!",
+   "screen": "Two minutes down. Keep going!"
+  },
+  {
+   "id": "sw_min_03",
+   "en": "Three minutes! You're rolling!",
+   "screen": "Three minutes! You're rolling!"
+  },
+  {
+   "id": "sw_min_04",
+   "en": "Four minutes. Stay strong!",
+   "screen": "Four minutes. Stay strong!"
+  },
+  {
+   "id": "sw_min_05",
+   "en": "Five minutes! Halfway to ten!",
+   "screen": "Five minutes! Halfway to ten!"
+  },
+  {
+   "id": "sw_min_06",
+   "en": "Six minutes. Don't let up!",
+   "screen": "Six minutes. Don't let up!"
+  },
+  {
+   "id": "sw_min_07",
+   "en": "Seven minutes. Pure grit!",
+   "screen": "Seven minutes. Pure grit!"
+  },
+  {
+   "id": "sw_min_08",
+   "en": "Eight minutes! Keep fighting!",
+   "screen": "Eight minutes! Keep fighting!"
+  },
+  {
+   "id": "sw_min_09",
+   "en": "Nine minutes. Almost at ten!",
+   "screen": "Nine minutes. Almost at ten!"
+  },
+  {
+   "id": "sw_min_10",
+   "en": "Ten minutes! That's huge!",
+   "screen": "Ten minutes! That's huge!"
+  },
+  {
+   "id": "form_ready_2",
+   "en": "Get set. First rep whenever you're ready.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_ready_3",
+   "en": "In position? Let's see that first rep.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_ready_4",
+   "en": "Alright champ, start when you're ready.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_deeper_2",
+   "en": "Bit lower this time.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_deeper_3",
+   "en": "Sink a little deeper.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_deeper_4",
+   "en": "More depth, you've got it.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_chest_up_2",
+   "en": "Lift that chest.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_chest_up_3",
+   "en": "Proud chest, champ.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_chest_up_4",
+   "en": "Keep your chest tall.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_lower_chest_2",
+   "en": "Chest closer to the floor.",
+   "screen": "Lower your chest a little more."
+  },
+  {
+   "id": "form_lower_chest_3",
+   "en": "All the way down, nice and low.",
+   "screen": "Lower your chest a little more."
+  },
+  {
+   "id": "form_hips_line_2",
+   "en": "Hips in line. Straight body.",
+   "screen": "Keep your hips in line with your body."
+  },
+  {
+   "id": "form_hips_line_3",
+   "en": "Don't let the hips sag. Brace.",
+   "screen": "Keep your hips in line with your body."
+  },
+  {
+   "id": "form_curl_up_2",
+   "en": "Full curl, squeeze at the top.",
+   "screen": "Curl all the way up."
+  },
+  {
+   "id": "form_curl_up_3",
+   "en": "Bring it all the way up.",
+   "screen": "Curl all the way up."
+  },
+  {
+   "id": "form_no_swing_2",
+   "en": "No swinging. Let the arms work.",
+   "screen": "Keep your body still, no swinging."
+  },
+  {
+   "id": "form_no_swing_3",
+   "en": "Stay still, control the weight.",
+   "screen": "Keep your body still, no swinging."
+  },
+  {
+   "id": "form_elbows_2",
+   "en": "Elbows pinned to your sides.",
+   "screen": "Keep your elbows by your sides."
+  },
+  {
+   "id": "form_elbows_3",
+   "en": "Tuck those elbows in.",
+   "screen": "Keep your elbows by your sides."
+  },
+  {
+   "id": "form_step_back_2",
+   "en": "Back up a bit, I need all of you.",
+   "screen": "Step back so I can see your whole body."
+  },
+  {
+   "id": "form_step_back_3",
+   "en": "Step back, head to feet in view.",
+   "screen": "Step back so I can see your whole body."
+  },
+  {
+   "id": "pc_step_in_2",
+   "en": "Come into view, champ.",
+   "screen": "Step into the picture so I can see you."
+  },
+  {
+   "id": "pc_step_in_3",
+   "en": "I can't see you yet. Step in.",
+   "screen": "Step into the picture so I can see you."
+  },
+  {
+   "id": "pc_feet_2",
+   "en": "Back a step, I need your feet.",
+   "screen": "Step back a little so I can see your feet."
+  },
+  {
+   "id": "pc_feet_3",
+   "en": "Feet are cut off. Step back a little.",
+   "screen": "Step back a little so I can see your feet."
+  },
+  {
+   "id": "pc_head_2",
+   "en": "Back a step, your head is cut off.",
+   "screen": "Step back a little so your head is in the picture."
+  },
+  {
+   "id": "pc_head_3",
+   "en": "Step back so I can see your head.",
+   "screen": "Step back a little so your head is in the picture."
+  },
+  {
+   "id": "pc_closer_2",
+   "en": "Take a step toward me.",
+   "screen": "Come a little closer to the camera."
+  },
+  {
+   "id": "pc_closer_3",
+   "en": "A little closer, please.",
+   "screen": "Come a little closer to the camera."
+  },
+  {
+   "id": "pc_middle_2",
+   "en": "Center yourself in the frame.",
+   "screen": "Move to the middle of the picture."
+  },
+  {
+   "id": "pc_middle_3",
+   "en": "Shift to the middle.",
+   "screen": "Move to the middle of the picture."
+  },
+  {
+   "id": "pc_face_2",
+   "en": "Face me straight on.",
+   "screen": "Turn to face the camera."
+  },
+  {
+   "id": "pc_face_3",
+   "en": "Square up to the camera.",
+   "screen": "Turn to face the camera."
+  },
+  {
+   "id": "pc_back_square_2",
+   "en": "Back to me, nice and square.",
+   "screen": "Turn your back square to the camera."
+  },
+  {
+   "id": "pc_turn_more_quarter_2",
+   "en": "Keep turning, halfway to the side.",
+   "screen": "Turn a little more, about halfway to side on."
+  },
+  {
+   "id": "pc_turn_back_2",
+   "en": "Ease back toward the camera.",
+   "screen": "Turn back a little toward the camera."
+  },
+  {
+   "id": "pc_turn_more_side_2",
+   "en": "Bit more, full side on.",
+   "screen": "Turn a little more, side on to the camera."
+  },
+  {
+   "id": "pc_arms_2",
+   "en": "Arms slightly out from your body.",
+   "screen": "Arms a little away from your sides."
+  },
+  {
+   "id": "pc_arms_3",
+   "en": "Give your arms a little space.",
+   "screen": "Arms a little away from your sides."
+  },
+  {
+   "id": "pc_hold_2",
+   "en": "That's it. Freeze right there.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_hold_3",
+   "en": "Perfect spot. Stay still.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_hold_4",
+   "en": "Nice. Don't move.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_got_it_2",
+   "en": "Nailed it.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_got_it_3",
+   "en": "Got that one.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_got_it_4",
+   "en": "Perfect, captured.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_all_four_2",
+   "en": "Got it. All four poses done.",
+   "screen": "Got it. That is all four."
+  },
+  {
+   "id": "pc_done_2",
+   "en": "That's everything. Nice job.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pc_done_3",
+   "en": "All done, champ. Well done.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pc_done_4",
+   "en": "Finished. Great work today.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pos_upright_2",
+   "en": "Stand up straight, facing me.",
+   "screen": "Stand upright, facing the camera."
+  },
+  {
+   "id": "pos_back_full_2",
+   "en": "Step back, I need you head to feet.",
+   "screen": "Step back. I need to see you from head to feet."
+  },
+  {
+   "id": "pos_back_feet_2",
+   "en": "Back a little, I can't see your feet.",
+   "screen": "Step back a little, so your feet are in the picture."
+  },
+  {
+   "id": "pos_edge_2",
+   "en": "You're at the edge. Step back a bit.",
+   "screen": "Step back a little. You are right at the edge."
+  },
+  {
+   "id": "pos_closer_2",
+   "en": "One step toward me.",
+   "screen": "Come one step closer."
+  },
+  {
+   "id": "pos_left_2",
+   "en": "Small step left.",
+   "screen": "Take a small step to your left."
+  },
+  {
+   "id": "pos_right_2",
+   "en": "Small step right.",
+   "screen": "Take a small step to your right."
+  },
+  {
+   "id": "pos_relax_arms_2",
+   "en": "Drop your arms and relax. No flexing.",
+   "screen": "Relax your arms and lower them. No flexing."
+  },
+  {
+   "id": "pos_arms_front_2",
+   "en": "Arms away from your front, please.",
+   "screen": "Move your arms away from the front of your body."
+  },
+  {
+   "id": "pos_arms_out_2",
+   "en": "Lift your arms a hand's width out.",
+   "screen": "Lift your arms a hand's width away from your sides."
+  },
+  {
+   "id": "pos_level_2",
+   "en": "Level shoulders, stand tall.",
+   "screen": "Stand straight, with your shoulders level."
+  },
+  {
+   "id": "turn_keep_2",
+   "en": "Slow and steady, keep turning",
+   "screen": "Keep going, nice and slow"
+  },
+  {
+   "id": "turn_keep_3",
+   "en": "Nice pace, keep going",
+   "screen": "Keep going, nice and slow"
+  },
+  {
+   "id": "turn_half_2",
+   "en": "Halfway round, keep it slow",
+   "screen": "Halfway, keep turning"
+  },
+  {
+   "id": "turn_almost_2",
+   "en": "Nearly round, keep going",
+   "screen": "Almost there"
+  },
+  {
+   "id": "turn_done_2",
+   "en": "That's the full turn. Hold still",
+   "screen": "Done, hold still"
+  },
+  {
+   "id": "mr_cat_cow_half_2",
+   "en": "Nice and slow, four more.",
+   "screen": "Keep it slow. Four more."
+  },
+  {
+   "id": "mr_vac_half_2",
+   "en": "Ten seconds, hold it in.",
+   "screen": "Ten seconds. Keep it in."
+  },
+  {
+   "id": "mr_squat_half_2",
+   "en": "Halfway there. Keep breathing.",
+   "screen": "Halfway. Breathe."
+  },
+  {
+   "id": "mr_squat_half_3",
+   "en": "Half done. Stay relaxed.",
+   "screen": "Halfway. Breathe."
+  },
+  {
+   "id": "mr_plank_half_2",
+   "en": "Twenty seconds to go. Stay tight.",
+   "screen": "Twenty seconds left."
+  },
+  {
+   "id": "mr_plank_half_3",
+   "en": "Twenty left, squeeze those glutes.",
+   "screen": "Twenty seconds left."
+  },
+  {
+   "id": "mr_done_2",
+   "en": "That's your morning done. Nice work.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "mr_done_3",
+   "en": "Finished! You're ready for the day.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "mr_done_4",
+   "en": "Done, champ. Great way to start.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "form_rep_2",
+   "en": "Nice one!"
+  },
+  {
+   "id": "form_rep_3",
+   "en": "Solid!"
+  },
+  {
+   "id": "form_rep_4",
+   "en": "That's it!"
+  },
+  {
+   "id": "form_rep_5",
+   "en": "Beautiful!"
+  },
+  {
+   "id": "form_rep_6",
+   "en": "Clean rep!"
+  },
+  {
+   "id": "form_rep_7",
+   "en": "Strong!"
+  },
+  {
+   "id": "log_start_01",
+   "en": "Let's get to work. First exercise is up.",
+   "screen": "Let's get to work. First exercise is up."
+  },
+  {
+   "id": "log_start_02",
+   "en": "Session's on. Warm up that first set.",
+   "screen": "Session's on. Warm up that first set."
+  },
+  {
+   "id": "log_start_03",
+   "en": "Plan's loaded. Let's go, champ.",
+   "screen": "Plan's loaded. Let's go, champ."
+  },
+  {
+   "id": "log_start_04",
+   "en": "Time to train. Make every set count.",
+   "screen": "Time to train. Make every set count."
+  },
+  {
+   "id": "log_start_05",
+   "en": "Here we go. Focus on good reps today.",
+   "screen": "Here we go. Focus on good reps today."
+  },
+  {
+   "id": "log_set_01",
+   "en": "Good set.",
+   "screen": "Good set."
+  },
+  {
+   "id": "log_set_02",
+   "en": "Nice work, rest up.",
+   "screen": "Nice work, rest up."
+  },
+  {
+   "id": "log_set_03",
+   "en": "Solid set, champ.",
+   "screen": "Solid set, champ."
+  },
+  {
+   "id": "log_set_04",
+   "en": "That's how you do it.",
+   "screen": "That's how you do it."
+  },
+  {
+   "id": "log_set_05",
+   "en": "Clean reps. Well done.",
+   "screen": "Clean reps. Well done."
+  },
+  {
+   "id": "log_set_06",
+   "en": "Strong set.",
+   "screen": "Strong set."
+  },
+  {
+   "id": "log_set_07",
+   "en": "Good. Breathe and recover.",
+   "screen": "Good. Breathe and recover."
+  },
+  {
+   "id": "log_set_08",
+   "en": "Nice, keep that quality.",
+   "screen": "Nice, keep that quality."
+  },
+  {
+   "id": "log_set_09",
+   "en": "That's one more in the bank.",
+   "screen": "That's one more in the bank."
+  },
+  {
+   "id": "log_set_10",
+   "en": "Great control on that one.",
+   "screen": "Great control on that one."
+  },
+  {
+   "id": "log_set_11",
+   "en": "Good effort. Next one's yours.",
+   "screen": "Good effort. Next one's yours."
+  },
+  {
+   "id": "log_set_12",
+   "en": "Well done. Stay focused.",
+   "screen": "Well done. Stay focused."
+  },
+  {
+   "id": "log_pr_01",
+   "en": "New best! That beats last time!",
+   "screen": "New best! That beats last time!"
+  },
+  {
+   "id": "log_pr_02",
+   "en": "That's a record, champ!",
+   "screen": "That's a record, champ!"
+  },
+  {
+   "id": "log_pr_03",
+   "en": "Stronger than last session. Huge!",
+   "screen": "Stronger than last session. Huge!"
+  },
+  {
+   "id": "log_pr_04",
+   "en": "New personal best! Brilliant!",
+   "screen": "New personal best! Brilliant!"
+  },
+  {
+   "id": "log_pr_05",
+   "en": "You just beat your last best!",
+   "screen": "You just beat your last best!"
+  },
+  {
+   "id": "log_pr_06",
+   "en": "Progress! That's a new best set!",
+   "screen": "Progress! That's a new best set!"
+  },
+  {
+   "id": "log_ex_done_01",
+   "en": "That exercise is done. Great work.",
+   "screen": "That exercise is done. Great work."
+  },
+  {
+   "id": "log_ex_done_02",
+   "en": "All sets done. Move to the next one.",
+   "screen": "All sets done. Move to the next one."
+  },
+  {
+   "id": "log_ex_done_03",
+   "en": "Finished that one. Nice job.",
+   "screen": "Finished that one. Nice job."
+  },
+  {
+   "id": "log_ex_done_04",
+   "en": "Done with this one. Onto the next.",
+   "screen": "Done with this one. Onto the next."
+  },
+  {
+   "id": "log_ex_done_05",
+   "en": "Every set done. Well played.",
+   "screen": "Every set done. Well played."
+  },
+  {
+   "id": "log_ex_done_06",
+   "en": "That's the last set. Great work.",
+   "screen": "That's the last set. Great work."
+  },
+  {
+   "id": "log_rest_01",
+   "en": "Rest's over. Next set!",
+   "screen": "Rest's over. Next set!"
+  },
+  {
+   "id": "log_rest_02",
+   "en": "Time's up. Let's go again.",
+   "screen": "Time's up. Let's go again."
+  },
+  {
+   "id": "log_rest_03",
+   "en": "Back to the bar, champ.",
+   "screen": "Back to the bar, champ."
+  },
+  {
+   "id": "log_rest_04",
+   "en": "Rest done. Get set.",
+   "screen": "Rest done. Get set."
+  },
+  {
+   "id": "log_rest_05",
+   "en": "Okay, next set. Let's move.",
+   "screen": "Okay, next set. Let's move."
+  },
+  {
+   "id": "log_rest_06",
+   "en": "Break's over. Make it count.",
+   "screen": "Break's over. Make it count."
+  },
+  {
+   "id": "log_rest_07",
+   "en": "Up you get. Next set.",
+   "screen": "Up you get. Next set."
+  },
+  {
+   "id": "log_rest_08",
+   "en": "Ready? Next set now.",
+   "screen": "Ready? Next set now."
+  },
+  {
+   "id": "log_light_1",
+   "en": "Lighter today. Quality reps, no ego.",
+   "screen": "Lighter today. Quality reps, no ego."
+  },
+  {
+   "id": "log_light_2",
+   "en": "Easy day on the body. Clean reps only.",
+   "screen": "Easy day on the body. Clean reps only."
+  },
+  {
+   "id": "log_light_3",
+   "en": "Taking it lighter today. Smart training.",
+   "screen": "Taking it lighter today. Smart training."
+  },
+  {
+   "id": "log_back_1",
+   "en": "Welcome back. We ease in today.",
+   "screen": "Welcome back. We ease in today."
+  },
+  {
+   "id": "log_back_2",
+   "en": "Good to see you again. Let's build back up.",
+   "screen": "Good to see you again. Let's build back up."
+  },
+  {
+   "id": "log_back_3",
+   "en": "You're back. Steady start, no rush.",
+   "screen": "You're back. Steady start, no rush."
+  },
+  {
+   "id": "log_beat_1",
+   "en": "Today's a day to beat last week.",
+   "screen": "Today's a day to beat last week."
+  },
+  {
+   "id": "log_beat_2",
+   "en": "You're ready for more today. Let's beat last time.",
+   "screen": "You're ready for more today. Let's beat last time."
+  },
+  {
+   "id": "log_beat_3",
+   "en": "New numbers on the table today. Let's go.",
+   "screen": "New numbers on the table today. Let's go."
+  },
+  {
+   "id": "log_ten_1",
+   "en": "Ten seconds. Chalk up.",
+   "screen": "Ten seconds. Chalk up."
+  },
+  {
+   "id": "log_ten_2",
+   "en": "Ten seconds. Get set.",
+   "screen": "Ten seconds. Get set."
+  },
+  {
+   "id": "log_ten_3",
+   "en": "Ten seconds. Breathe and get ready.",
+   "screen": "Ten seconds. Breathe and get ready."
+  },
+  {
+   "id": "log_ten_4",
+   "en": "Ten more seconds. Next set's yours.",
+   "screen": "Ten more seconds. Next set's yours."
+  },
+  {
+   "id": "log_ten_5",
+   "en": "Ten seconds. Grip it tight.",
+   "screen": "Ten seconds. Grip it tight."
+  },
+  {
+   "id": "form_two_1",
+   "en": "Two more.",
+   "screen": "Two more."
+  },
+  {
+   "id": "form_two_2",
+   "en": "Two left, stay strong.",
+   "screen": "Two left, stay strong."
+  },
+  {
+   "id": "form_two_3",
+   "en": "Two more, keep it clean.",
+   "screen": "Two more, keep it clean."
+  },
+  {
+   "id": "form_last_1",
+   "en": "Last rep, make it clean.",
+   "screen": "Last rep, make it clean."
+  },
+  {
+   "id": "form_last_2",
+   "en": "Last one. Best one.",
+   "screen": "Last one. Best one."
+  },
+  {
+   "id": "form_last_3",
+   "en": "Final rep, own it.",
+   "screen": "Final rep, own it."
+  },
+  {
+   "id": "form_target_1",
+   "en": "That's the set. Save it when you're ready.",
+   "screen": "That's the set. Save it when you're ready."
+  },
+  {
+   "id": "form_target_2",
+   "en": "Target hit. Great set.",
+   "screen": "Target hit. Great set."
+  },
+  {
+   "id": "form_target_3",
+   "en": "That's your reps. Nice work.",
+   "screen": "That's your reps. Nice work."
+  },
+  {
+   "id": "form_slow_1",
+   "en": "Slow on the way down.",
+   "screen": "Slow on the way down."
+  },
+  {
+   "id": "form_slow_2",
+   "en": "Control it. Slower down.",
+   "screen": "Control it. Slower down."
+  },
+  {
+   "id": "form_slow_3",
+   "en": "Don't rush. Own every rep.",
+   "screen": "Don't rush. Own every rep."
+  },
+  {
+   "id": "form_sum_clean_1",
+   "en": "Great set, every rep clean.",
+   "screen": "Great set, every rep clean."
+  },
+  {
+   "id": "form_sum_clean_2",
+   "en": "Perfect set. All clean.",
+   "screen": "Perfect set. All clean."
+  },
+  {
+   "id": "form_sum_clean_3",
+   "en": "Clean from first rep to last. Well done.",
+   "screen": "Clean from first rep to last. Well done."
+  },
+  {
+   "id": "form_sum_most_1",
+   "en": "Solid set, most reps clean.",
+   "screen": "Solid set, most reps clean."
+  },
+  {
+   "id": "form_sum_most_2",
+   "en": "Good set. Nearly all clean.",
+   "screen": "Good set. Nearly all clean."
+  },
+  {
+   "id": "form_sum_most_3",
+   "en": "Nice work, just a couple to tidy up.",
+   "screen": "Nice work, just a couple to tidy up."
+  },
+  {
+   "id": "form_sum_work_1",
+   "en": "Good effort. Follow the cues next set.",
+   "screen": "Good effort. Follow the cues next set."
+  },
+  {
+   "id": "form_sum_work_2",
+   "en": "Some reps to tidy up. Slow it down next set.",
+   "screen": "Some reps to tidy up. Slow it down next set."
+  },
+  {
+   "id": "form_sum_work_3",
+   "en": "Keep working. Quality over speed next set.",
+   "screen": "Keep working. Quality over speed next set."
+  },
+  {
+   "id": "ex_barbell_bench_press",
+   "en": "Next up, Barbell Bench Press.",
+   "screen": "Next up, Barbell Bench Press."
+  },
+  {
+   "id": "ex_incline_dumbbell_press",
+   "en": "Next up, Incline Dumbbell Press.",
+   "screen": "Next up, Incline Dumbbell Press."
+  },
+  {
+   "id": "ex_cable_fly",
+   "en": "Next up, Cable Fly.",
+   "screen": "Next up, Cable Fly."
+  },
+  {
+   "id": "ex_dumbbell_bench_press",
+   "en": "Next up, Dumbbell Bench Press.",
+   "screen": "Next up, Dumbbell Bench Press."
+  },
+  {
+   "id": "ex_smith_machine_bench_press",
+   "en": "Next up, Smith Machine Bench Press.",
+   "screen": "Next up, Smith Machine Bench Press."
+  },
+  {
+   "id": "ex_push_up",
+   "en": "Next up, Push-Up.",
+   "screen": "Next up, Push-Up."
+  },
+  {
+   "id": "ex_barbell_row",
+   "en": "Next up, Barbell Row.",
+   "screen": "Next up, Barbell Row."
+  },
+  {
+   "id": "ex_lat_pulldown",
+   "en": "Next up, Lat Pulldown.",
+   "screen": "Next up, Lat Pulldown."
+  },
+  {
+   "id": "ex_seated_cable_row",
+   "en": "Next up, Seated Cable Row.",
+   "screen": "Next up, Seated Cable Row."
+  },
+  {
+   "id": "ex_pull_up",
+   "en": "Next up, Pull-Up.",
+   "screen": "Next up, Pull-Up."
+  },
+  {
+   "id": "ex_one_arm_dumbbell_row",
+   "en": "Next up, One-Arm Dumbbell Row.",
+   "screen": "Next up, One-Arm Dumbbell Row."
+  },
+  {
+   "id": "ex_close_grip_pulldown",
+   "en": "Next up, Close-Grip Pulldown.",
+   "screen": "Next up, Close-Grip Pulldown."
+  },
+  {
+   "id": "ex_straight_arm_pulldown",
+   "en": "Next up, Straight-Arm Pulldown.",
+   "screen": "Next up, Straight-Arm Pulldown."
+  },
+  {
+   "id": "ex_australian_row",
+   "en": "Next up, Australian Row.",
+   "screen": "Next up, Australian Row."
+  },
+  {
+   "id": "ex_back_squat",
+   "en": "Next up, Back Squat.",
+   "screen": "Next up, Back Squat."
+  },
+  {
+   "id": "ex_leg_press",
+   "en": "Next up, Leg Press.",
+   "screen": "Next up, Leg Press."
+  },
+  {
+   "id": "ex_bulgarian_split_squat",
+   "en": "Next up, Bulgarian Split Squat.",
+   "screen": "Next up, Bulgarian Split Squat."
+  },
+  {
+   "id": "ex_front_squat",
+   "en": "Next up, Front Squat.",
+   "screen": "Next up, Front Squat."
+  },
+  {
+   "id": "ex_goblet_squat",
+   "en": "Next up, Goblet Squat.",
+   "screen": "Next up, Goblet Squat."
+  },
+  {
+   "id": "ex_split_squat",
+   "en": "Next up, Split Squat.",
+   "screen": "Next up, Split Squat."
+  },
+  {
+   "id": "ex_romanian_deadlift",
+   "en": "Next up, Romanian Deadlift.",
+   "screen": "Next up, Romanian Deadlift."
+  },
+  {
+   "id": "ex_lying_leg_curl",
+   "en": "Next up, Lying Leg Curl.",
+   "screen": "Next up, Lying Leg Curl."
+  },
+  {
+   "id": "ex_dumbbell_romanian_deadlift",
+   "en": "Next up, Dumbbell Romanian Deadlift.",
+   "screen": "Next up, Dumbbell Romanian Deadlift."
+  },
+  {
+   "id": "ex_nordic_curl",
+   "en": "Next up, Nordic Curl.",
+   "screen": "Next up, Nordic Curl."
+  },
+  {
+   "id": "ex_hip_thrust",
+   "en": "Next up, Hip Thrust.",
+   "screen": "Next up, Hip Thrust."
+  },
+  {
+   "id": "ex_smith_machine_hip_thrust",
+   "en": "Next up, Smith Machine Hip Thrust.",
+   "screen": "Next up, Smith Machine Hip Thrust."
+  },
+  {
+   "id": "ex_glute_bridge",
+   "en": "Next up, Glute Bridge.",
+   "screen": "Next up, Glute Bridge."
+  },
+  {
+   "id": "ex_single_leg_glute_bridge",
+   "en": "Next up, Single-Leg Glute Bridge.",
+   "screen": "Next up, Single-Leg Glute Bridge."
+  },
+  {
+   "id": "ex_overhead_press",
+   "en": "Next up, Overhead Press.",
+   "screen": "Next up, Overhead Press."
+  },
+  {
+   "id": "ex_dumbbell_lateral_raise",
+   "en": "Next up, Dumbbell Lateral Raise.",
+   "screen": "Next up, Dumbbell Lateral Raise."
+  },
+  {
+   "id": "ex_seated_dumbbell_shoulder_press",
+   "en": "Next up, Seated Dumbbell Shoulder Press.",
+   "screen": "Next up, Seated Dumbbell Shoulder Press."
+  },
+  {
+   "id": "ex_cable_lateral_raise",
+   "en": "Next up, Cable Lateral Raise.",
+   "screen": "Next up, Cable Lateral Raise."
+  },
+  {
+   "id": "ex_face_pull",
+   "en": "Next up, Face Pull.",
+   "screen": "Next up, Face Pull."
+  },
+  {
+   "id": "ex_reverse_pec_deck",
+   "en": "Next up, Reverse Pec Deck.",
+   "screen": "Next up, Reverse Pec Deck."
+  },
+  {
+   "id": "ex_pike_push_up",
+   "en": "Next up, Pike Push-Up.",
+   "screen": "Next up, Pike Push-Up."
+  },
+  {
+   "id": "ex_barbell_curl",
+   "en": "Next up, Barbell Curl.",
+   "screen": "Next up, Barbell Curl."
+  },
+  {
+   "id": "ex_incline_dumbbell_curl",
+   "en": "Next up, Incline Dumbbell Curl.",
+   "screen": "Next up, Incline Dumbbell Curl."
+  },
+  {
+   "id": "ex_cable_curl",
+   "en": "Next up, Cable Curl.",
+   "screen": "Next up, Cable Curl."
+  },
+  {
+   "id": "ex_dumbbell_curl",
+   "en": "Next up, Dumbbell Curl.",
+   "screen": "Next up, Dumbbell Curl."
+  },
+  {
+   "id": "ex_preacher_hammer_curl",
+   "en": "Next up, Preacher Hammer Curl.",
+   "screen": "Next up, Preacher Hammer Curl."
+  },
+  {
+   "id": "ex_triceps_pushdown",
+   "en": "Next up, Triceps Pushdown.",
+   "screen": "Next up, Triceps Pushdown."
+  },
+  {
+   "id": "ex_overhead_cable_extension",
+   "en": "Next up, Overhead Cable Extension.",
+   "screen": "Next up, Overhead Cable Extension."
+  },
+  {
+   "id": "ex_ez_bar_skull_crusher",
+   "en": "Next up, E Z Bar Skull Crusher.",
+   "screen": "Next up, EZ Bar Skull Crusher."
+  },
+  {
+   "id": "ex_parallel_bar_dip",
+   "en": "Next up, Parallel-Bar Dip.",
+   "screen": "Next up, Parallel-Bar Dip."
+  },
+  {
+   "id": "ex_bench_dip",
+   "en": "Next up, Bench Dip.",
+   "screen": "Next up, Bench Dip."
+  },
+  {
+   "id": "ex_standing_calf_raise",
+   "en": "Next up, Standing Calf Raise.",
+   "screen": "Next up, Standing Calf Raise."
+  },
+  {
+   "id": "ex_leg_press_calf_raise",
+   "en": "Next up, Leg Press Calf Raise.",
+   "screen": "Next up, Leg Press Calf Raise."
+  },
+  {
+   "id": "ex_single_leg_calf_raise",
+   "en": "Next up, Single-Leg Calf Raise.",
+   "screen": "Next up, Single-Leg Calf Raise."
+  },
+  {
+   "id": "ex_cable_crunch",
+   "en": "Next up, Cable Crunch.",
+   "screen": "Next up, Cable Crunch."
+  },
+  {
+   "id": "ex_hanging_leg_raise",
+   "en": "Next up, Hanging Leg Raise.",
+   "screen": "Next up, Hanging Leg Raise."
+  },
+  {
+   "id": "ex_hanging_knee_raise",
+   "en": "Next up, Hanging Knee Raise.",
+   "screen": "Next up, Hanging Knee Raise."
+  },
+  {
+   "id": "ex_dead_bug",
+   "en": "Next up, Dead Bug.",
+   "screen": "Next up, Dead Bug."
+  },
+  {
+   "id": "w_sets_of",
+   "en": "sets of"
+  },
+  {
+   "id": "w_to",
+   "en": "to"
   }
  ],
  "model": {

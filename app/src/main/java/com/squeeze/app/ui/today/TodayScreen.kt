@@ -562,6 +562,7 @@ private fun WaterItem() {
         onClick = {
             ml = (ml + 250).coerceAtMost(WATER_GOAL_ML * 2)
             prefs.edit().putInt(key, ml).apply()
+            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.POUR)
         },
     )
 }

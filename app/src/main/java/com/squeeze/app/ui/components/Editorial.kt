@@ -172,7 +172,7 @@ fun ToolRow(icon: ImageVector, title: String, detail: String, onClick: () -> Uni
             Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = null, tint = Ink.accent, modifier = Modifier.size(21.dp))
+            PremiumIcon(icon, size = 36.dp)
             Text(title, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 14.dp))
             Text(detail, color = Ink.mute, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp))
             Text("›", color = Ink.mute, fontSize = 18.sp)

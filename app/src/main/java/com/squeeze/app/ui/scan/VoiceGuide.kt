@@ -82,14 +82,18 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
 
     /**
      * @param force speak even if the same words were just said, for countdowns and confirmations
+     * @param ids the clips to play for a line built from parts, such as a next exercise call;
+     *   when one is missing the phone's voice reads [text] instead
      */
-    fun say(text: String, force: Boolean = false) {
-        val clips = VoiceClips.idsFor(text)?.map(::clip)?.takeIf { ids -> ids.all { it != 0 } }
-        if (clips == null && (!ready || !ttsMatches)) return
+    fun say(text: String, force: Boolean = false, ids: List<String>? = null) {
         val now = SystemClock.elapsedRealtime()
         if (!force && text == last && now - lastAt < REPEAT_MS) return
         // A different instruction may cut in, but not mid-word every frame.
         if (!force && text != last && speaking() && now - lastAt < MIN_GAP_MS) return
+        // The coach words it his own way each time; the screen keeps the main line.
+        val words = CoachLines.vary(text)
+        val clips = (ids ?: VoiceClips.idsFor(words) ?: VoiceClips.idsFor(text))?.map(::clip)?.takeIf { found -> found.all { it != 0 } }
+        if (clips == null && (!ready || !ttsMatches)) return
         last = text
         lastAt = now
         stopPlayer()
@@ -98,7 +102,7 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         if (clips != null) {
             play(clips)
         } else {
-            tts.speak(if (speaksArabic) com.squeeze.app.i18n.tr(text) else text, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
+            tts.speak(if (speaksArabic) com.squeeze.app.i18n.tr(text) else words, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
         }
     }
 

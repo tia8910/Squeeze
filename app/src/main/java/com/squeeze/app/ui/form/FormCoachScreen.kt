@@ -90,6 +90,12 @@ import kotlin.coroutines.suspendCoroutine
 
 @HiltViewModel
 class FormCoachViewModel @Inject constructor(private val coach: CoachRepository) : ViewModel() {
+    /** The top of the rep range this week's plan gives the exercise, or ten when it has none. */
+    suspend fun targetReps(exercise: FormExercise): Int = runCatching {
+        coach.week()?.days.orEmpty().asSequence().flatMap { it.sessions }.flatMap { it.items }
+            .firstOrNull { it.name == exercise.logName && it.prescription != null }?.prescription?.reps?.last
+    }.getOrNull()?.takeIf { it in 3..20 } ?: 10
+
     /** Saves the set to today's workout log. Bodyweight moves are logged at 0 kg. */
     fun save(exercise: FormExercise, reps: Int, weightKg: Double) {
         if (reps <= 0) return
@@ -142,13 +148,33 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
     var exercise by remember { mutableStateOf(FormExercise.SQUAT) }
     var analyzer by remember { mutableStateOf(FormAnalyzer(FormExercise.SQUAT)) }
     var set by remember { mutableIntStateOf(1) }
+    var target by remember { mutableIntStateOf(10) }
+    LaunchedEffect(exercise) { target = viewModel.targetReps(exercise) }
+
+    // At the end of each set the coach sums it up: how clean the reps were.
+    val context = LocalContext.current
+    val summaryVoice = remember { VoiceGuide(context) }
+    val summaryLines = remember { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
+    DisposableEffect(Unit) { onDispose { summaryVoice.shutdown() } }
+    LaunchedEffect(stage) {
+        val reps = analyzer.history
+        if (stage != Stage.DONE || reps.isEmpty()) return@LaunchedEffect
+        val clean = reps.count { it.clean }.toDouble() / reps.size
+        val moment = when {
+            clean >= 1.0 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SUM_CLEAN
+            clean >= 0.7 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SUM_MOST
+            else -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SUM_WORK
+        }
+        kotlinx.coroutines.delay(400)
+        summaryVoice.say(summaryLines.pick(moment), force = true)
+    }
 
     when (stage) {
         Stage.PICK -> PickStep(exercise, onPick = { exercise = it }, onStart = {
             analyzer = FormAnalyzer(exercise)
             stage = Stage.LIVE
         })
-        Stage.LIVE -> LiveStep(exercise, analyzer, set, onFinish = { stage = Stage.DONE })
+        Stage.LIVE -> LiveStep(exercise, analyzer, set, target, onFinish = { stage = Stage.DONE })
         Stage.DONE -> DoneStep(
             exercise = exercise,
             set = set,
@@ -229,6 +255,9 @@ private fun PickStep(selected: FormExercise, onPick: (FormExercise) -> Unit, onS
 }
 
 /** The coach picture that shows how to stand for each exercise. */
+/** A rep faster than this, start to start, is rushed: the coach asks for control. */
+private const val FAST_REP_MS = 1_100L
+
 internal fun coachFor(ex: FormExercise) = if (ex.sideOn) CoachView.QUARTER else CoachView.FRONT
 
 /** Lines between landmarks that make the skeleton. */
@@ -238,7 +267,7 @@ private val Bones = listOf(
 )
 
 @Composable
-private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, onFinish: () -> Unit) {
+private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, target: Int, onFinish: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var allowed by remember {
@@ -254,6 +283,10 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, o
     var front by remember { mutableStateOf(false) }
 
     val voice = remember { VoiceGuide(context) }
+    val lines = remember { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
+    // When the last rep finished and when the coach last asked to slow down, for the pace cue.
+    var lastRepAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var slowSaidAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val pose = remember { LivePose(context) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(Unit) {
@@ -295,8 +328,27 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, o
                         joints = found
                         update = result
                         result.cue?.let { cue ->
-                            voice.say(cue, force = result.completed != null)
                             banner = cue to (result.completed?.clean ?: false)
+                            val rep = result.completed
+                            if (rep == null || !rep.clean) {
+                                // A correction comes first, always in its own words.
+                                voice.say(cue, force = rep != null)
+                            } else {
+                                // A clean rep: count down to the target, or ask for control when
+                                // reps come too fast, else the usual praise and count.
+                                val now = SystemClock.elapsedRealtime()
+                                val rushed = lastRepAt > 0 && now - lastRepAt < FAST_REP_MS && now - slowSaidAt > 8_000
+                                val moment = when {
+                                    target >= 3 && rep.number == target - 2 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TWO
+                                    target >= 2 && rep.number == target - 1 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_LAST
+                                    rep.number == target -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TARGET
+                                    rushed -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SLOW
+                                    else -> null
+                                }
+                                if (moment == com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SLOW) slowSaidAt = now
+                                voice.say(moment?.let(lines::pick) ?: cue, force = true)
+                            }
+                            if (rep != null) lastRepAt = SystemClock.elapsedRealtime()
                         }
                     }
                 }

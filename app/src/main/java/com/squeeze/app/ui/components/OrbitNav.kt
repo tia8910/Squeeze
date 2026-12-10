@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -211,26 +213,18 @@ fun BoxScope.OrbitOverlay(
                         scaleX = s
                         scaleY = s
                     }
-                    .size(64.dp)
-                    .shadow(if (item.selected || item.scan) 12.dp else 0.dp, shape, ambientColor = BrandBlue, spotColor = BrandBlue)
+                    .size(width = 66.dp, height = 74.dp)
                     .clip(shape)
-                    .background(
-                        when {
-                            item.selected -> Brush.linearGradient(listOf(IconBlueLight, IconBlueDeep))
-                            item.scan -> Brush.linearGradient(listOf(BrandBlue, Navy))
-                            else -> Brush.linearGradient(listOf(Color(0xEB101A2C), Color(0xEB101A2C)))
-                        },
-                    )
-                    .border(
-                        if (item.selected || item.scan) 1.5.dp else 1.dp,
-                        if (item.selected || item.scan) Accent.copy(alpha = 0.85f) else Color(0x478DB3FF),
-                        shape,
-                    )
                     .clickable(enabled = open, role = Role.Tab, onClick = item.onClick),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(item.icon, contentDescription = null, tint = if (item.selected || item.scan) Color.White else Soft, modifier = Modifier.size(24.dp))
+                // Each tab is a steel tile; the open one wears a blue ring.
+                PremiumIcon(
+                    item.icon,
+                    modifier = if (item.selected || item.scan) Modifier.border(2.dp, Accent, androidx.compose.foundation.shape.RoundedCornerShape(15.dp)) else Modifier,
+                    size = 46.dp,
+                )
                 Text(
                     item.label,
                     color = if (item.selected || item.scan) Color.White else Soft,
@@ -257,28 +251,20 @@ fun BoxScope.OrbitOverlay(
             )
         }
 
-        // The orb: a ring of the brand blues with a thread of gold around a deep navy core,
-        // turning slowly, with a soft breathing glow.
-        val spin by glow.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+        // The orb: a knurled steel plate that drifts round, spins up while the fan is out,
+        // with a soft breathing blue glow.
         val interaction = remember { MutableInteractionSource() }
+        val orbLabel = com.squeeze.app.i18n.tr(if (open) "Close" else "Scan")
         Box(
             Modifier
                 .size(72.dp)
                 .shadow((14 + 8 * pulse).dp, CircleShape, ambientColor = BrandBlue, spotColor = BrandBlue)
                 .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle),
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = orbLabel },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(IconBlueDeep, IconBlueLight, Accent, BrandBlue, IconBlueDeep))),
-            )
-            Box(
-                Modifier.size(62.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1E3E86), Navy))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(LineIcons.Scan, contentDescription = com.squeeze.app.i18n.tr("Scan"), tint = Color.White, modifier = Modifier.size(26.dp))
-            }
+            PlateOrb(open = open, glyph = LineIcons.Scan, size = 72.dp)
         }
     }
 }

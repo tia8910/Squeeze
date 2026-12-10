@@ -228,7 +228,13 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             }
         }
     }
-    if (isToday) WaterCard(plan.waterLitres, state.water, viewModel::setWater)
+    val fuelSound = androidx.compose.ui.platform.LocalContext.current
+    if (isToday) {
+        WaterCard(plan.waterLitres, state.water) { glasses ->
+            if (glasses > state.water) com.squeeze.app.audio.GymSounds.play(fuelSound, com.squeeze.app.audio.GymSound.POUR)
+            viewModel.setWater(glasses)
+        }
+    }
     if (isToday) {
         Text(
             "Tap a meal once eaten.",

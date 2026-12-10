@@ -542,6 +542,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (now - start >= HOLD_SECONDS * 1000L) {
             captured = true
             takePhoto()
+            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
             if (pose == PhysiquePose.FRONT && !flexed) viewModel.keepFrontRead()
             voice.say(if (index < PhysiquePose.entries.lastIndex) "Got it." else "Got it. That is all four.", force = true)
         }

@@ -127,12 +127,13 @@ internal object VoiceClips {
     /** The clip ids that say [text], in order, or null when it has no recording. */
     fun idsFor(text: String): List<String>? {
         fixed[text]?.let { return listOf(it) }
+        CoachLines.idFor(text)?.let { return listOf(it) }
         CHEERS.indexOf(text).takeIf { it >= 0 }?.let { return listOf("sw_cheer_" + (it + 1).toString().padStart(2, '0')) }
         reused[text]?.let { return it }
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
             // Past twenty the count itself is left to the phone voice.
-            return if (n in 1..20) listOf("form_good_rep", "num_$n") else null
+            return if (n in 1..20) listOf(CoachLines.praiseId(), "num_$n") else null
         }
         poseIntro.matchEntire(text)?.let { m ->
             return poseIds.getOrNull(m.groupValues[1].toInt() - 1)?.let(::listOf)

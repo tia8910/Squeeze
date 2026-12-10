@@ -59,7 +59,9 @@ import com.squeeze.app.ui.components.Ink
 import com.squeeze.app.ui.components.InkChip
 import com.squeeze.app.ui.components.KeepScreenOn
 import com.squeeze.app.ui.i18n.Text
+import com.squeeze.app.ui.scan.CoachLines
 import com.squeeze.app.ui.scan.VoiceGuide
+import kotlin.random.Random
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.Outfit
 import kotlin.math.cos
@@ -71,28 +73,12 @@ import kotlin.math.sin
  * on the last round and at the end. Short tones mark every change and the last three seconds
  * of each phase, with a tap of the phone to match, so the screen can stay face down.
  *
- * The coach's lines here have recordings (design/voice/lines.json, ids sw_ and iv_); the text
- * on screen is the same line, so it reads and sounds the same.
+ * The coach's lines come from CoachLines, picked by the moment and fresh each time; each has a
+ * recording (design/voice/lines.json, ids sw_ and iv_) and the text on screen is the same line.
  */
 
-private const val LINE_GO = "Come on, champ, show us what you've got!"
-private const val LINE_LAP = "That's it, beast! Keep the same power."
-private const val LINE_BEST = "Amazing! Bravo, champ, great work!"
 private const val LINE_PAUSE = "Quick break. Come back stronger."
-private const val LINE_REST = "Do not think about the tiredness. Think about the moment you reach what you want."
-private const val LINE_HALF = "Still time left. Do not slack off, you've got this!"
-private const val LINE_ALMOST = "Great, champ! Almost there. Dig deep!"
-private const val LINE_LAST = "Come on, beast, almost done! You are stronger than the tiredness and any excuse."
 private const val LINE_COUNT = "Five, four, three, two, one!"
-private const val LINE_DONE = "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you."
-private val PUSH = listOf(
-    "Dig deep and focus with me. No giving up today!",
-    "Stay steady. Every second brings you closer to your goal.",
-    "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired.",
-    "Do not watch the clock. Focus on your form. Every second counts.",
-)
-/** Work starts with the first push line: the same call to dig in. */
-private val LINE_WORK = PUSH[0]
 
 /** The shortest time between the start of one coach line and a ten second cheer. */
 private const val CHEER_GAP_MS = 4_500L
@@ -224,8 +210,8 @@ fun StopwatchScreen() {
     var pushes by remember { mutableIntStateOf(0) }
     // When the coach last spoke, so a cheer never talks over a line that just started.
     var spokeAt by remember { mutableLongStateOf(0L) }
-    // The cheers in a shuffled order, each used once before any comes back.
-    val cheers = remember { mutableListOf<String>() }
+    // Picks each line fresh for the moment, remembering what was said across sessions.
+    val lines = remember { CoachLines.Picker(context) }
 
     fun elapsed() = banked + if (running) now - since else 0L
 
@@ -235,14 +221,21 @@ fun StopwatchScreen() {
         if (voiceOn) voice.say(text, force = true)
     }
 
-    /** A short word from the coach, every ten seconds, never the same one twice in a row. */
+    /**
+     * A short word from the coach every ten seconds, fitted to how long you have gone: settling
+     * in for the first minute, cheering after, and digging for grit past three minutes.
+     */
     fun cheer() {
         if (SystemClock.elapsedRealtime() - spokeAt < CHEER_GAP_MS) return
-        if (cheers.isEmpty()) cheers += com.squeeze.app.ui.scan.VoiceClips.CHEERS.shuffled().let { fresh ->
-            // A new round must not start with the line the last one ended on.
-            if (fresh.first() == line && fresh.size > 1) fresh.drop(1) + fresh.first() else fresh
+        // On Quiet the coach keeps to the minutes, the rounds and the laps.
+        if (com.squeeze.app.audio.SoundPrefs.talk(context) == com.squeeze.app.audio.CoachTalk.QUIET) return
+        val t = elapsed()
+        val moment = when {
+            t < 60_000 -> CoachLines.Moment.EARLY
+            t >= 180_000 && Random.nextBoolean() -> CoachLines.Moment.LATE
+            else -> CoachLines.Moment.CHEER
         }
-        coach(cheers.removeAt(0))
+        coach(lines.pick(moment))
     }
 
     fun buzz(strong: Boolean = false) {
@@ -257,8 +250,8 @@ fun StopwatchScreen() {
         running = true
         buzz(true)
         if (mode == Mode.STOPWATCH) {
-            sound { it.start() }
-            if (banked == 0L) coach(LINE_GO) else line = ""
+            if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.WHISTLE)
+            coach(lines.pick(if (banked == 0L) CoachLines.Moment.START else CoachLines.Moment.RESUME))
         } else if (banked == 0L) {
             coach(LINE_COUNT)
             store.edit().putInt("work", plan.workS).putInt("rest", plan.restS).putInt("rounds", plan.rounds).apply()
@@ -289,7 +282,7 @@ fun StopwatchScreen() {
         laps.add(lapMs)
         buzz()
         sound { it.lap() }
-        coach(if (laps.size >= 2 && lapMs < laps.dropLast(1).min()) LINE_BEST else LINE_LAP)
+        coach(lines.pick(if (laps.size >= 2 && lapMs < laps.dropLast(1).min()) CoachLines.Moment.BEST else CoachLines.Moment.LAP))
     }
 
     if (running) KeepScreenOn()
@@ -320,7 +313,9 @@ fun StopwatchScreen() {
                     // On the minute: a longer push in place of the ten second word.
                     lastMinute = minute
                     sound { it.pip() }
-                    coach(PUSH[pushes++ % PUSH.size])
+                    // The first ten minutes are called out; after that, a longer push.
+                    coach(CoachLines.minute(minute) ?: lines.pick(CoachLines.Moment.PUSH))
+                    pushes++
                 } else if (tenDue) {
                     cheer()
                 }
@@ -332,29 +327,31 @@ fun StopwatchScreen() {
                 lastSecond = -1L
                 when (p.kind) {
                     Kind.WORK -> {
-                        sound { it.change() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
                         buzz(true)
                         val halfway = plan.rounds >= 4 && p.round == plan.rounds / 2 + 1
                         coach(
-                            when {
-                                p.round == plan.rounds && plan.rounds > 1 -> LINE_LAST
-                                p.round == plan.rounds - 1 && plan.rounds >= 3 -> LINE_ALMOST
-                                halfway -> LINE_HALF
-                                else -> LINE_WORK
-                            },
+                            lines.pick(
+                                when {
+                                    p.round == plan.rounds && plan.rounds > 1 -> CoachLines.Moment.LAST
+                                    p.round == plan.rounds - 1 && plan.rounds >= 3 -> CoachLines.Moment.ALMOST
+                                    halfway -> CoachLines.Moment.HALF
+                                    else -> CoachLines.Moment.WORK
+                                },
+                            ),
                         )
                     }
                     Kind.REST -> {
-                        sound { it.change() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
                         buzz(true)
-                        coach(LINE_REST)
+                        coach(lines.pick(CoachLines.Moment.REST))
                     }
                     Kind.DONE -> {
                         banked = plan.totalMs
                         running = false
-                        sound { it.finish() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL_THREE)
                         buzz(true)
-                        coach(LINE_DONE)
+                        coach(lines.pick(CoachLines.Moment.DONE))
                     }
                     Kind.READY -> Unit
                 }

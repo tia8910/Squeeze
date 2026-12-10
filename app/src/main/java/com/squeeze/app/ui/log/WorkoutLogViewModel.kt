@@ -229,6 +229,8 @@ class WorkoutLogViewModel @Inject constructor(
             }
         }
         addAll(items.map { it.name to it.group })
+        // The coach opens once the cards are built, so he can name the first exercise.
+        if (fresh) opening = true
     }
 
     private fun rememberPlan(items: List<com.squeeze.core.workout.PlannedItem>) {
@@ -242,7 +244,93 @@ class WorkoutLogViewModel @Inject constructor(
     fun setDistance(km: Double?) { _state.update { it.copy(distanceKm = km) } }
 
     /** Adds an exercise with its prescription and today's suggestion from the last session. */
-    fun addExercise(name: String, knownGroup: MuscleGroup? = null) = addAll(listOf(name to knownGroup))
+    fun addExercise(name: String, knownGroup: MuscleGroup? = null) {
+        // Picked by hand: a dumbbell goes back on the rack.
+        if (_state.value.exercises.none { it.name == name }) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.DUMBBELL)
+        addAll(listOf(name to knownGroup))
+    }
+
+    /** Exercises that have already cheered a new best this session, so each cheers once. */
+    private val cheered = mutableSetOf<String>()
+
+    /** The coach's voice on the log, with a fresh line for each moment. */
+    private val voiceHolder = lazy { com.squeeze.app.ui.scan.VoiceGuide(context) }
+    private val voice by voiceHolder
+    private val lines by lazy { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
+
+    /** Sets logged on this screen, so on Normal the coach speaks on every second one. */
+    private var setsSaid = 0
+
+    /**
+     * The coach says a line for [moment] after [delayMs], so it lands after the gym sound of the
+     * same moment. How often follows the Coach voice choice in Settings; on silent or vibrate he
+     * speaks only into earbuds, like the sounds.
+     */
+    private fun coachSays(moment: com.squeeze.app.ui.scan.CoachLines.Moment, delayMs: Long = 0L, then: List<String>? = null) {
+        if (!com.squeeze.app.audio.SoundPrefs.mayPlay(context)) return
+        val talk = com.squeeze.app.audio.SoundPrefs.talk(context)
+        val speaks = when (moment) {
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR, com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE -> true
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_TEN -> talk == com.squeeze.app.audio.CoachTalk.HYPE
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET -> talk == com.squeeze.app.audio.CoachTalk.HYPE ||
+                (talk == com.squeeze.app.audio.CoachTalk.NORMAL && ++setsSaid % 2 == 0)
+            else -> talk != com.squeeze.app.audio.CoachTalk.QUIET
+        }
+        if (!speaks) return
+        val text = lines.pick(moment)
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            voice.say(text, force = true, ids = then?.let { more -> listOfNotNull(com.squeeze.app.ui.scan.CoachLines.idFor(text)) + more })
+        }
+    }
+
+    /** Ten seconds of rest left: on Hype the coach gets you up. */
+    fun restTen() = coachSays(com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_TEN)
+
+    /** Set when today's plan starts, until the coach has opened the session. */
+    private var opening = false
+
+    /**
+     * The call for the next exercise still to finish, after [done], in the log's order:
+     * "Next up, Back Squat. Three sets of eight to twelve." Null when none is left or it has no
+     * recording.
+     */
+    private fun nextUp(done: String?): List<String>? {
+        val logged = _state.value.todaysSets.groupingBy { it.exerciseName }.eachCount()
+        val next = _state.value.exercises.firstOrNull { it.name != done && (logged[it.name] ?: 0) < it.prescription.sets } ?: return null
+        return com.squeeze.app.ui.scan.CoachLines.nextUpIds(next.name, next.prescription.sets, next.prescription.reps)
+    }
+
+    /**
+     * Opens today's session with a line that fits the day, then names the first exercise:
+     * lighter on a tired day, easing in after a week or more away, ready to beat last time
+     * when today's loads go up, or a plain start.
+     */
+    private suspend fun openSession() {
+        val today = java.time.LocalDate.now().toEpochDay()
+        val lastTrained = runCatching {
+            coach.recentSessions(60).filter { it.sport == com.squeeze.core.workout.Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
+        }.getOrNull()
+        val climbing = _state.value.exercises.any { e ->
+            val best = e.lastSets.maxOfOrNull { it.weightKg } ?: return@any false
+            (e.suggestion.weightKg ?: 0.0) > best
+        }
+        val moment = when {
+            lighter -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_LIGHT
+            lastTrained != null && today - lastTrained >= 8 -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_BACK
+            climbing -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_BEAT
+            else -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_START
+        }
+        coachSays(moment, delayMs = 600, then = nextUp(null))
+    }
+
+    /** The rest ran out on screen: the coach calls the next set. */
+    fun restOver() = coachSays(com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE, delayMs = 900)
+
+    override fun onCleared() {
+        if (voiceHolder.isInitialized()) voice.shutdown()
+        super.onCleared()
+    }
 
     /**
      * Adds several exercises in one coroutine, in the order given. Names already on the log or
@@ -261,6 +349,10 @@ class WorkoutLogViewModel @Inject constructor(
                     val entries = fresh.map { (name, group) -> entry(name, group) }
                     _state.update { s ->
                         s.copy(exercises = s.exercises + entries.filter { e -> s.exercises.none { it.name == e.name } })
+                    }
+                    if (opening) {
+                        opening = false
+                        openSession()
                     }
                 }
             } finally {
@@ -298,6 +390,24 @@ class WorkoutLogViewModel @Inject constructor(
 
     fun logSet(exercise: ExerciseEntry, weightKg: Double, reps: Int, rir: Int?) {
         if (reps <= 0) return
+        // Every set: plates onto the bar. A set past last session's best: the gym cheers too,
+        // once per exercise, so the cheer still means something on the third good set.
+        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
+        val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps }
+        val record = best != null && weightKg * 100 + reps > best && cheered.add(exercise.name)
+        if (record) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
+        // Then a word from the coach: a new best, the last planned set, or a word on the set.
+        val done = _state.value.todaysSets.count { it.exerciseName == exercise.name } + 1 == exercise.prescription.sets
+        coachSays(
+            when {
+                record -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR
+                done -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_EX_DONE
+                else -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET
+            },
+            delayMs = if (record) 1_600 else 700,
+            // The last planned set: the coach names what comes next.
+            then = if (done) nextUp(exercise.name) else null,
+        )
         viewModelScope.launch {
             coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, rir))
             refresh()
@@ -317,6 +427,8 @@ class WorkoutLogViewModel @Inject constructor(
     fun finishStrength() {
         if (_state.value.finishing || _state.value.message != null) return
         _state.update { it.copy(finishing = true) }
+        // The workout is done: the kettlebell goes down.
+        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.KETTLEBELL)
         viewModelScope.launch {
             // Minutes from the session clock once it has run a while; the plan's minutes when
             // the workout is logged afterwards.
