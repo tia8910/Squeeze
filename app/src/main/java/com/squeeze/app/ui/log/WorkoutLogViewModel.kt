@@ -257,13 +257,24 @@ class WorkoutLogViewModel @Inject constructor(
     private val voice by voiceHolder
     private val lines by lazy { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
 
+    /** Sets logged on this screen, so on Normal the coach speaks on every second one. */
+    private var setsSaid = 0
+
     /**
      * The coach says a line for [moment] after [delayMs], so it lands after the gym sound of the
-     * same moment. Quiet when the phone is on silent or vibrate, like the sounds.
+     * same moment. How often follows the Coach voice choice in Settings; on silent or vibrate he
+     * speaks only into earbuds, like the sounds.
      */
     private fun coachSays(moment: com.squeeze.app.ui.scan.CoachLines.Moment, delayMs: Long = 0L) {
-        val audio = context.getSystemService(android.media.AudioManager::class.java)
-        if (audio != null && audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+        if (!com.squeeze.app.audio.SoundPrefs.mayPlay(context)) return
+        val talk = com.squeeze.app.audio.SoundPrefs.talk(context)
+        val speaks = when (moment) {
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR, com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE -> true
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET -> talk == com.squeeze.app.audio.CoachTalk.HYPE ||
+                (talk == com.squeeze.app.audio.CoachTalk.NORMAL && ++setsSaid % 2 == 0)
+            else -> talk != com.squeeze.app.audio.CoachTalk.QUIET
+        }
+        if (!speaks) return
         val text = lines.pick(moment)
         viewModelScope.launch {
             kotlinx.coroutines.delay(delayMs)

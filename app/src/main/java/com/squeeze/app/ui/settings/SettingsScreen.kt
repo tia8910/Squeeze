@@ -118,6 +118,9 @@ fun SettingsScreen(
     }
     // Which sheet is open: a number picker, the full goal, or one tile's settings.
     var sheet by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val soundCtx = androidx.compose.ui.platform.LocalContext.current
+    var gymOn by remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.audio.SoundPrefs.gymSounds(soundCtx)) }
+    var soundTalk by remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.audio.SoundPrefs.talk(soundCtx)) }
     val saved = rememberSavedFlash(Triple(heightCm, birthYear, sex))
     val dark = themeMode == ThemeMode.DARK || (themeMode == ThemeMode.SYSTEM && LocalIsDarkTheme.current)
     val alarmContext = androidx.compose.ui.platform.LocalContext.current
@@ -210,11 +213,13 @@ fun SettingsScreen(
                     Modifier.weight(1f),
                 )
             }
-            // No sound tile: sounds belong to moments (a set logged, rest over, a new best) and
-            // follow the phone's silent mode, so there is nothing to switch here.
-            if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Sound: the gym sounds and how much the coach talks. Buttons stay silent.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YouTile(com.squeeze.app.ui.components.LineIcons.Mic, "Sound", "Coach: ${soundTalk.label}", { sheet = "sound" }, Modifier.weight(1f))
+                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
                     YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+                } else {
+                    Box(Modifier.weight(1f))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -303,10 +308,41 @@ fun SettingsScreen(
             GroupCard {
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Music,
-                    title = "Sound effects",
-                    detail = "Subtle cues on save and capture. Silent on vibrate.",
-                    checked = soundEnabled,
-                    onCheckedChange = onSoundEnabledChange,
+                    title = "Gym sounds",
+                    detail = "Plates, the bell and the cheer at your big moments. Buttons stay silent.",
+                    checked = gymOn,
+                    onCheckedChange = {
+                        gymOn = it
+                        com.squeeze.app.audio.SoundPrefs.setGymSounds(soundCtx, it)
+                    },
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Coach voice", style = MaterialTheme.typography.titleSmall)
+                    SegmentedControl(
+                        options = com.squeeze.app.audio.CoachTalk.entries.map { it.label },
+                        selected = soundTalk.ordinal,
+                        onSelect = { i ->
+                            soundTalk = com.squeeze.app.audio.CoachTalk.entries[i]
+                            com.squeeze.app.audio.SoundPrefs.setTalk(soundCtx, soundTalk)
+                        },
+                    )
+                    Text(
+                        when (soundTalk) {
+                            com.squeeze.app.audio.CoachTalk.QUIET -> "Only a new best and the end of a rest."
+                            com.squeeze.app.audio.CoachTalk.NORMAL -> "New bests, rest over, the last set of an exercise and a word every second set."
+                            com.squeeze.app.audio.CoachTalk.HYPE -> "A word on every set, and a cheer every ten seconds on the stopwatch."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Text(
+                    "With earbuds in you hear the coach and the sounds even on silent. On the speaker they follow silent mode.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 ToggleRow(

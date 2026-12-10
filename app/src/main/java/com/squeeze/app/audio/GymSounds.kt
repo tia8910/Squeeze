@@ -90,10 +90,12 @@ object GymSounds {
         pool(context)
     }
 
-    /** Plays [sound], after [delayMs], unless the phone is on silent or vibrate. */
+    /**
+     * Plays [sound], after [delayMs], when gym sounds are on in Settings and the phone may play
+     * out loud: the ringer is on, or earbuds are in (see [SoundPrefs.mayPlay]).
+     */
     fun play(context: Context, sound: GymSound, delayMs: Long = 0L) {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        if (audio != null && audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (!SoundPrefs.gymSounds(context) || !SoundPrefs.mayPlay(context)) return
         val p = pool(context) ?: return
         val id = ids[sound] ?: return
         val go = Runnable {

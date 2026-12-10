@@ -227,6 +227,8 @@ fun StopwatchScreen() {
      */
     fun cheer() {
         if (SystemClock.elapsedRealtime() - spokeAt < CHEER_GAP_MS) return
+        // On Quiet the coach keeps to the minutes, the rounds and the laps.
+        if (com.squeeze.app.audio.SoundPrefs.talk(context) == com.squeeze.app.audio.CoachTalk.QUIET) return
         val t = elapsed()
         val moment = when {
             t < 60_000 -> CoachLines.Moment.EARLY
