@@ -1869,6 +1869,449 @@
    "id": "log_rest_08",
    "en": "Ready? Next set now.",
    "screen": "Ready? Next set now."
+  },
+  {
+   "id": "log_light_1",
+   "en": "Lighter today. Quality reps, no ego.",
+   "screen": "Lighter today. Quality reps, no ego."
+  },
+  {
+   "id": "log_light_2",
+   "en": "Easy day on the body. Clean reps only.",
+   "screen": "Easy day on the body. Clean reps only."
+  },
+  {
+   "id": "log_light_3",
+   "en": "Taking it lighter today. Smart training.",
+   "screen": "Taking it lighter today. Smart training."
+  },
+  {
+   "id": "log_back_1",
+   "en": "Welcome back. We ease in today.",
+   "screen": "Welcome back. We ease in today."
+  },
+  {
+   "id": "log_back_2",
+   "en": "Good to see you again. Let's build back up.",
+   "screen": "Good to see you again. Let's build back up."
+  },
+  {
+   "id": "log_back_3",
+   "en": "You're back. Steady start, no rush.",
+   "screen": "You're back. Steady start, no rush."
+  },
+  {
+   "id": "log_beat_1",
+   "en": "Today's a day to beat last week.",
+   "screen": "Today's a day to beat last week."
+  },
+  {
+   "id": "log_beat_2",
+   "en": "You're ready for more today. Let's beat last time.",
+   "screen": "You're ready for more today. Let's beat last time."
+  },
+  {
+   "id": "log_beat_3",
+   "en": "New numbers on the table today. Let's go.",
+   "screen": "New numbers on the table today. Let's go."
+  },
+  {
+   "id": "log_ten_1",
+   "en": "Ten seconds. Chalk up.",
+   "screen": "Ten seconds. Chalk up."
+  },
+  {
+   "id": "log_ten_2",
+   "en": "Ten seconds. Get set.",
+   "screen": "Ten seconds. Get set."
+  },
+  {
+   "id": "log_ten_3",
+   "en": "Ten seconds. Breathe and get ready.",
+   "screen": "Ten seconds. Breathe and get ready."
+  },
+  {
+   "id": "log_ten_4",
+   "en": "Ten more seconds. Next set's yours.",
+   "screen": "Ten more seconds. Next set's yours."
+  },
+  {
+   "id": "log_ten_5",
+   "en": "Ten seconds. Grip it tight.",
+   "screen": "Ten seconds. Grip it tight."
+  },
+  {
+   "id": "form_two_1",
+   "en": "Two more.",
+   "screen": "Two more."
+  },
+  {
+   "id": "form_two_2",
+   "en": "Two left, stay strong.",
+   "screen": "Two left, stay strong."
+  },
+  {
+   "id": "form_two_3",
+   "en": "Two more, keep it clean.",
+   "screen": "Two more, keep it clean."
+  },
+  {
+   "id": "form_last_1",
+   "en": "Last rep, make it clean.",
+   "screen": "Last rep, make it clean."
+  },
+  {
+   "id": "form_last_2",
+   "en": "Last one. Best one.",
+   "screen": "Last one. Best one."
+  },
+  {
+   "id": "form_last_3",
+   "en": "Final rep, own it.",
+   "screen": "Final rep, own it."
+  },
+  {
+   "id": "form_target_1",
+   "en": "That's the set. Save it when you're ready.",
+   "screen": "That's the set. Save it when you're ready."
+  },
+  {
+   "id": "form_target_2",
+   "en": "Target hit. Great set.",
+   "screen": "Target hit. Great set."
+  },
+  {
+   "id": "form_target_3",
+   "en": "That's your reps. Nice work.",
+   "screen": "That's your reps. Nice work."
+  },
+  {
+   "id": "form_slow_1",
+   "en": "Slow on the way down.",
+   "screen": "Slow on the way down."
+  },
+  {
+   "id": "form_slow_2",
+   "en": "Control it. Slower down.",
+   "screen": "Control it. Slower down."
+  },
+  {
+   "id": "form_slow_3",
+   "en": "Don't rush. Own every rep.",
+   "screen": "Don't rush. Own every rep."
+  },
+  {
+   "id": "form_sum_clean_1",
+   "en": "Great set, every rep clean.",
+   "screen": "Great set, every rep clean."
+  },
+  {
+   "id": "form_sum_clean_2",
+   "en": "Perfect set. All clean.",
+   "screen": "Perfect set. All clean."
+  },
+  {
+   "id": "form_sum_clean_3",
+   "en": "Clean from first rep to last. Well done.",
+   "screen": "Clean from first rep to last. Well done."
+  },
+  {
+   "id": "form_sum_most_1",
+   "en": "Solid set, most reps clean.",
+   "screen": "Solid set, most reps clean."
+  },
+  {
+   "id": "form_sum_most_2",
+   "en": "Good set. Nearly all clean.",
+   "screen": "Good set. Nearly all clean."
+  },
+  {
+   "id": "form_sum_most_3",
+   "en": "Nice work, just a couple to tidy up.",
+   "screen": "Nice work, just a couple to tidy up."
+  },
+  {
+   "id": "form_sum_work_1",
+   "en": "Good effort. Follow the cues next set.",
+   "screen": "Good effort. Follow the cues next set."
+  },
+  {
+   "id": "form_sum_work_2",
+   "en": "Some reps to tidy up. Slow it down next set.",
+   "screen": "Some reps to tidy up. Slow it down next set."
+  },
+  {
+   "id": "form_sum_work_3",
+   "en": "Keep working. Quality over speed next set.",
+   "screen": "Keep working. Quality over speed next set."
+  },
+  {
+   "id": "ex_barbell_bench_press",
+   "en": "Next up, Barbell Bench Press.",
+   "screen": "Next up, Barbell Bench Press."
+  },
+  {
+   "id": "ex_incline_dumbbell_press",
+   "en": "Next up, Incline Dumbbell Press.",
+   "screen": "Next up, Incline Dumbbell Press."
+  },
+  {
+   "id": "ex_cable_fly",
+   "en": "Next up, Cable Fly.",
+   "screen": "Next up, Cable Fly."
+  },
+  {
+   "id": "ex_dumbbell_bench_press",
+   "en": "Next up, Dumbbell Bench Press.",
+   "screen": "Next up, Dumbbell Bench Press."
+  },
+  {
+   "id": "ex_smith_machine_bench_press",
+   "en": "Next up, Smith Machine Bench Press.",
+   "screen": "Next up, Smith Machine Bench Press."
+  },
+  {
+   "id": "ex_push_up",
+   "en": "Next up, Push-Up.",
+   "screen": "Next up, Push-Up."
+  },
+  {
+   "id": "ex_barbell_row",
+   "en": "Next up, Barbell Row.",
+   "screen": "Next up, Barbell Row."
+  },
+  {
+   "id": "ex_lat_pulldown",
+   "en": "Next up, Lat Pulldown.",
+   "screen": "Next up, Lat Pulldown."
+  },
+  {
+   "id": "ex_seated_cable_row",
+   "en": "Next up, Seated Cable Row.",
+   "screen": "Next up, Seated Cable Row."
+  },
+  {
+   "id": "ex_pull_up",
+   "en": "Next up, Pull-Up.",
+   "screen": "Next up, Pull-Up."
+  },
+  {
+   "id": "ex_one_arm_dumbbell_row",
+   "en": "Next up, One-Arm Dumbbell Row.",
+   "screen": "Next up, One-Arm Dumbbell Row."
+  },
+  {
+   "id": "ex_close_grip_pulldown",
+   "en": "Next up, Close-Grip Pulldown.",
+   "screen": "Next up, Close-Grip Pulldown."
+  },
+  {
+   "id": "ex_straight_arm_pulldown",
+   "en": "Next up, Straight-Arm Pulldown.",
+   "screen": "Next up, Straight-Arm Pulldown."
+  },
+  {
+   "id": "ex_australian_row",
+   "en": "Next up, Australian Row.",
+   "screen": "Next up, Australian Row."
+  },
+  {
+   "id": "ex_back_squat",
+   "en": "Next up, Back Squat.",
+   "screen": "Next up, Back Squat."
+  },
+  {
+   "id": "ex_leg_press",
+   "en": "Next up, Leg Press.",
+   "screen": "Next up, Leg Press."
+  },
+  {
+   "id": "ex_bulgarian_split_squat",
+   "en": "Next up, Bulgarian Split Squat.",
+   "screen": "Next up, Bulgarian Split Squat."
+  },
+  {
+   "id": "ex_front_squat",
+   "en": "Next up, Front Squat.",
+   "screen": "Next up, Front Squat."
+  },
+  {
+   "id": "ex_goblet_squat",
+   "en": "Next up, Goblet Squat.",
+   "screen": "Next up, Goblet Squat."
+  },
+  {
+   "id": "ex_split_squat",
+   "en": "Next up, Split Squat.",
+   "screen": "Next up, Split Squat."
+  },
+  {
+   "id": "ex_romanian_deadlift",
+   "en": "Next up, Romanian Deadlift.",
+   "screen": "Next up, Romanian Deadlift."
+  },
+  {
+   "id": "ex_lying_leg_curl",
+   "en": "Next up, Lying Leg Curl.",
+   "screen": "Next up, Lying Leg Curl."
+  },
+  {
+   "id": "ex_dumbbell_romanian_deadlift",
+   "en": "Next up, Dumbbell Romanian Deadlift.",
+   "screen": "Next up, Dumbbell Romanian Deadlift."
+  },
+  {
+   "id": "ex_nordic_curl",
+   "en": "Next up, Nordic Curl.",
+   "screen": "Next up, Nordic Curl."
+  },
+  {
+   "id": "ex_hip_thrust",
+   "en": "Next up, Hip Thrust.",
+   "screen": "Next up, Hip Thrust."
+  },
+  {
+   "id": "ex_smith_machine_hip_thrust",
+   "en": "Next up, Smith Machine Hip Thrust.",
+   "screen": "Next up, Smith Machine Hip Thrust."
+  },
+  {
+   "id": "ex_glute_bridge",
+   "en": "Next up, Glute Bridge.",
+   "screen": "Next up, Glute Bridge."
+  },
+  {
+   "id": "ex_single_leg_glute_bridge",
+   "en": "Next up, Single-Leg Glute Bridge.",
+   "screen": "Next up, Single-Leg Glute Bridge."
+  },
+  {
+   "id": "ex_overhead_press",
+   "en": "Next up, Overhead Press.",
+   "screen": "Next up, Overhead Press."
+  },
+  {
+   "id": "ex_dumbbell_lateral_raise",
+   "en": "Next up, Dumbbell Lateral Raise.",
+   "screen": "Next up, Dumbbell Lateral Raise."
+  },
+  {
+   "id": "ex_seated_dumbbell_shoulder_press",
+   "en": "Next up, Seated Dumbbell Shoulder Press.",
+   "screen": "Next up, Seated Dumbbell Shoulder Press."
+  },
+  {
+   "id": "ex_cable_lateral_raise",
+   "en": "Next up, Cable Lateral Raise.",
+   "screen": "Next up, Cable Lateral Raise."
+  },
+  {
+   "id": "ex_face_pull",
+   "en": "Next up, Face Pull.",
+   "screen": "Next up, Face Pull."
+  },
+  {
+   "id": "ex_reverse_pec_deck",
+   "en": "Next up, Reverse Pec Deck.",
+   "screen": "Next up, Reverse Pec Deck."
+  },
+  {
+   "id": "ex_pike_push_up",
+   "en": "Next up, Pike Push-Up.",
+   "screen": "Next up, Pike Push-Up."
+  },
+  {
+   "id": "ex_barbell_curl",
+   "en": "Next up, Barbell Curl.",
+   "screen": "Next up, Barbell Curl."
+  },
+  {
+   "id": "ex_incline_dumbbell_curl",
+   "en": "Next up, Incline Dumbbell Curl.",
+   "screen": "Next up, Incline Dumbbell Curl."
+  },
+  {
+   "id": "ex_cable_curl",
+   "en": "Next up, Cable Curl.",
+   "screen": "Next up, Cable Curl."
+  },
+  {
+   "id": "ex_dumbbell_curl",
+   "en": "Next up, Dumbbell Curl.",
+   "screen": "Next up, Dumbbell Curl."
+  },
+  {
+   "id": "ex_preacher_hammer_curl",
+   "en": "Next up, Preacher Hammer Curl.",
+   "screen": "Next up, Preacher Hammer Curl."
+  },
+  {
+   "id": "ex_triceps_pushdown",
+   "en": "Next up, Triceps Pushdown.",
+   "screen": "Next up, Triceps Pushdown."
+  },
+  {
+   "id": "ex_overhead_cable_extension",
+   "en": "Next up, Overhead Cable Extension.",
+   "screen": "Next up, Overhead Cable Extension."
+  },
+  {
+   "id": "ex_ez_bar_skull_crusher",
+   "en": "Next up, E Z Bar Skull Crusher.",
+   "screen": "Next up, EZ Bar Skull Crusher."
+  },
+  {
+   "id": "ex_parallel_bar_dip",
+   "en": "Next up, Parallel-Bar Dip.",
+   "screen": "Next up, Parallel-Bar Dip."
+  },
+  {
+   "id": "ex_bench_dip",
+   "en": "Next up, Bench Dip.",
+   "screen": "Next up, Bench Dip."
+  },
+  {
+   "id": "ex_standing_calf_raise",
+   "en": "Next up, Standing Calf Raise.",
+   "screen": "Next up, Standing Calf Raise."
+  },
+  {
+   "id": "ex_leg_press_calf_raise",
+   "en": "Next up, Leg Press Calf Raise.",
+   "screen": "Next up, Leg Press Calf Raise."
+  },
+  {
+   "id": "ex_single_leg_calf_raise",
+   "en": "Next up, Single-Leg Calf Raise.",
+   "screen": "Next up, Single-Leg Calf Raise."
+  },
+  {
+   "id": "ex_cable_crunch",
+   "en": "Next up, Cable Crunch.",
+   "screen": "Next up, Cable Crunch."
+  },
+  {
+   "id": "ex_hanging_leg_raise",
+   "en": "Next up, Hanging Leg Raise.",
+   "screen": "Next up, Hanging Leg Raise."
+  },
+  {
+   "id": "ex_hanging_knee_raise",
+   "en": "Next up, Hanging Knee Raise.",
+   "screen": "Next up, Hanging Knee Raise."
+  },
+  {
+   "id": "ex_dead_bug",
+   "en": "Next up, Dead Bug.",
+   "screen": "Next up, Dead Bug."
+  },
+  {
+   "id": "w_sets_of",
+   "en": "sets of"
+  },
+  {
+   "id": "w_to",
+   "en": "to"
   }
  ],
  "model": {

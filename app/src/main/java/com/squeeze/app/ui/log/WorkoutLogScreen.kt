@@ -184,7 +184,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         val upNext = state.exercises.firstOrNull { e -> state.todaysSets.count { it.exerciseName == e.name } < e.prescription.sets }
         val next = upNext?.let { e -> "${e.name}, " + com.squeeze.app.i18n.tr("set {0}").replace("{0}", "${state.todaysSets.count { it.exerciseName == e.name } + 1}") }
         androidx.compose.runtime.key(restSet.id) {
-            RestTimer(restFor, state.restStartedAt, next, viewModel::skipRest, viewModel::restOver)
+            RestTimer(restFor, state.restStartedAt, next, viewModel::skipRest, viewModel::restOver, viewModel::restTen)
         }
     }
 

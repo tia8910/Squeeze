@@ -159,16 +159,21 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
  * milliseconds) so a rotation or a trip away keeps the time left. Gone once it reaches 0.
  */
 @Composable
-internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit, onDone: () -> Unit = {}) {
+internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit, onDone: () -> Unit = {}, onTen: () -> Unit = {}) {
     fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
     var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(startedAt, total) {
         val counted = secondsLeft > 0
         var beat = secondsLeft <= 3
+        var ten = secondsLeft <= 10
         while (secondsLeft > 0) {
             delay(1000)
             secondsLeft = left()
+            if (!ten && secondsLeft in 4..10) {
+                ten = true
+                onTen()
+            }
             // Three seconds out: three heartbeats lead into the bell.
             if (!beat && secondsLeft in 1..3) {
                 beat = true

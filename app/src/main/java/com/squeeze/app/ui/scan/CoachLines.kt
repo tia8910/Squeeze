@@ -15,7 +15,8 @@ internal object CoachLines {
 
     enum class Moment {
         START, RESUME, EARLY, CHEER, LATE, PUSH, LAP, BEST, WORK, REST, HALF, ALMOST, LAST, DONE,
-        LOG_START, LOG_SET, LOG_PR, LOG_EX_DONE, LOG_REST_DONE,
+        LOG_START, LOG_SET, LOG_PR, LOG_EX_DONE, LOG_REST_DONE, LOG_LIGHT, LOG_BACK, LOG_BEAT, LOG_REST_TEN,
+        FORM_TWO, FORM_LAST, FORM_TARGET, FORM_SLOW, FORM_SUM_CLEAN, FORM_SUM_MOST, FORM_SUM_WORK,
     }
 
     private val pools: Map<Moment, List<Pair<String, String>>> = mapOf(
@@ -192,6 +193,63 @@ internal object CoachLines {
             "log_rest_06" to "Break's over. Make it count.",
             "log_rest_07" to "Up you get. Next set.",
             "log_rest_08" to "Ready? Next set now.",
+        ),
+        Moment.LOG_LIGHT to listOf(
+            "log_light_1" to "Lighter today. Quality reps, no ego.",
+            "log_light_2" to "Easy day on the body. Clean reps only.",
+            "log_light_3" to "Taking it lighter today. Smart training.",
+        ),
+        Moment.LOG_BACK to listOf(
+            "log_back_1" to "Welcome back. We ease in today.",
+            "log_back_2" to "Good to see you again. Let's build back up.",
+            "log_back_3" to "You're back. Steady start, no rush.",
+        ),
+        Moment.LOG_BEAT to listOf(
+            "log_beat_1" to "Today's a day to beat last week.",
+            "log_beat_2" to "You're ready for more today. Let's beat last time.",
+            "log_beat_3" to "New numbers on the table today. Let's go.",
+        ),
+        Moment.LOG_REST_TEN to listOf(
+            "log_ten_1" to "Ten seconds. Chalk up.",
+            "log_ten_2" to "Ten seconds. Get set.",
+            "log_ten_3" to "Ten seconds. Breathe and get ready.",
+            "log_ten_4" to "Ten more seconds. Next set's yours.",
+            "log_ten_5" to "Ten seconds. Grip it tight.",
+        ),
+        Moment.FORM_TWO to listOf(
+            "form_two_1" to "Two more.",
+            "form_two_2" to "Two left, stay strong.",
+            "form_two_3" to "Two more, keep it clean.",
+        ),
+        Moment.FORM_LAST to listOf(
+            "form_last_1" to "Last rep, make it clean.",
+            "form_last_2" to "Last one. Best one.",
+            "form_last_3" to "Final rep, own it.",
+        ),
+        Moment.FORM_TARGET to listOf(
+            "form_target_1" to "That's the set. Save it when you're ready.",
+            "form_target_2" to "Target hit. Great set.",
+            "form_target_3" to "That's your reps. Nice work.",
+        ),
+        Moment.FORM_SLOW to listOf(
+            "form_slow_1" to "Slow on the way down.",
+            "form_slow_2" to "Control it. Slower down.",
+            "form_slow_3" to "Don't rush. Own every rep.",
+        ),
+        Moment.FORM_SUM_CLEAN to listOf(
+            "form_sum_clean_1" to "Great set, every rep clean.",
+            "form_sum_clean_2" to "Perfect set. All clean.",
+            "form_sum_clean_3" to "Clean from first rep to last. Well done.",
+        ),
+        Moment.FORM_SUM_MOST to listOf(
+            "form_sum_most_1" to "Solid set, most reps clean.",
+            "form_sum_most_2" to "Good set. Nearly all clean.",
+            "form_sum_most_3" to "Nice work, just a couple to tidy up.",
+        ),
+        Moment.FORM_SUM_WORK to listOf(
+            "form_sum_work_1" to "Good effort. Follow the cues next set.",
+            "form_sum_work_2" to "Some reps to tidy up. Slow it down next set.",
+            "form_sum_work_3" to "Keep working. Quality over speed next set.",
         ),
     )
 
@@ -455,6 +513,30 @@ internal object CoachLines {
     }
 
     private val byText: Map<String, String> = (pools.values.flatten() + minutes + variants.values.flatten()).associate { (id, text) -> text to id }
+
+    /** The clip id that names an exercise: "Next up, Back Squat." is ex_back_squat. */
+    private fun exerciseId(name: String) = "ex_" + name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+    private val libraryNames = com.squeeze.core.program.ExerciseLibrary.ALL.map { it.name }.toSet()
+
+    /**
+     * The clips for "Next up, Back Squat. Three sets of eight to twelve.", or null when the
+     * exercise has no recording (one typed by hand), so the coach skips the call rather than
+     * switch to the phone's voice halfway through.
+     */
+    fun nextUpIds(name: String, sets: Int, reps: IntRange): List<String>? {
+        if (name !in libraryNames || sets !in 1..20 || reps.first !in 1..20 || reps.last !in 1..20) return null
+        return buildList {
+            add(exerciseId(name))
+            add("num_$sets")
+            add("w_sets_of")
+            add("num_${reps.first}")
+            if (reps.last != reps.first) {
+                add("w_to")
+                add("num_${reps.last}")
+            }
+        }
+    }
 
     /** The clip id for a coach line, or null when it is not one of these. */
     fun idFor(text: String): String? = byText[text]
