@@ -229,6 +229,7 @@ class WorkoutLogViewModel @Inject constructor(
             }
         }
         addAll(items.map { it.name to it.group })
+        if (fresh) coachSays(com.squeeze.app.ui.scan.CoachLines.Moment.LOG_START, delayMs = 600)
     }
 
     private fun rememberPlan(items: List<com.squeeze.core.workout.PlannedItem>) {
@@ -250,6 +251,33 @@ class WorkoutLogViewModel @Inject constructor(
 
     /** Exercises that have already cheered a new best this session, so each cheers once. */
     private val cheered = mutableSetOf<String>()
+
+    /** The coach's voice on the log, with a fresh line for each moment. */
+    private val voiceHolder = lazy { com.squeeze.app.ui.scan.VoiceGuide(context) }
+    private val voice by voiceHolder
+    private val lines by lazy { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
+
+    /**
+     * The coach says a line for [moment] after [delayMs], so it lands after the gym sound of the
+     * same moment. Quiet when the phone is on silent or vibrate, like the sounds.
+     */
+    private fun coachSays(moment: com.squeeze.app.ui.scan.CoachLines.Moment, delayMs: Long = 0L) {
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        if (audio != null && audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+        val text = lines.pick(moment)
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(delayMs)
+            voice.say(text, force = true)
+        }
+    }
+
+    /** The rest ran out on screen: the coach calls the next set. */
+    fun restOver() = coachSays(com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE, delayMs = 900)
+
+    override fun onCleared() {
+        if (voiceHolder.isInitialized()) voice.shutdown()
+        super.onCleared()
+    }
 
     /**
      * Adds several exercises in one coroutine, in the order given. Names already on the log or
@@ -309,9 +337,18 @@ class WorkoutLogViewModel @Inject constructor(
         // once per exercise, so the cheer still means something on the third good set.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
         val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps }
-        if (best != null && weightKg * 100 + reps > best && cheered.add(exercise.name)) {
-            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
-        }
+        val record = best != null && weightKg * 100 + reps > best && cheered.add(exercise.name)
+        if (record) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
+        // Then a word from the coach: a new best, the last planned set, or a word on the set.
+        val done = _state.value.todaysSets.count { it.exerciseName == exercise.name } + 1 == exercise.prescription.sets
+        coachSays(
+            when {
+                record -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR
+                done -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_EX_DONE
+                else -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET
+            },
+            delayMs = if (record) 1_600 else 700,
+        )
         viewModelScope.launch {
             coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, rir))
             refresh()

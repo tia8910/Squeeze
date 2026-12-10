@@ -13,7 +13,10 @@ import android.content.Context
  */
 internal object CoachLines {
 
-    enum class Moment { START, RESUME, EARLY, CHEER, LATE, PUSH, LAP, BEST, WORK, REST, HALF, ALMOST, LAST, DONE }
+    enum class Moment {
+        START, RESUME, EARLY, CHEER, LATE, PUSH, LAP, BEST, WORK, REST, HALF, ALMOST, LAST, DONE,
+        LOG_START, LOG_SET, LOG_PR, LOG_EX_DONE, LOG_REST_DONE,
+    }
 
     private val pools: Map<Moment, List<Pair<String, String>>> = mapOf(
         Moment.START to listOf(
@@ -141,6 +144,54 @@ internal object CoachLines {
             "iv_done_3" to "Finished! Be proud of that one.",
             "iv_done_4" to "That's a wrap, champ. Great work!",
             "iv_done_5" to "Session done. You showed up today!",
+        ),
+        // The workout log: the coach beside you between sets.
+        Moment.LOG_START to listOf(
+            "log_start_01" to "Let's get to work. First exercise is up.",
+            "log_start_02" to "Session's on. Warm up that first set.",
+            "log_start_03" to "Plan's loaded. Let's go, champ.",
+            "log_start_04" to "Time to train. Make every set count.",
+            "log_start_05" to "Here we go. Focus on good reps today.",
+        ),
+        Moment.LOG_SET to listOf(
+            "log_set_01" to "Good set.",
+            "log_set_02" to "Nice work, rest up.",
+            "log_set_03" to "Solid set, champ.",
+            "log_set_04" to "That's how you do it.",
+            "log_set_05" to "Clean reps. Well done.",
+            "log_set_06" to "Strong set.",
+            "log_set_07" to "Good. Breathe and recover.",
+            "log_set_08" to "Nice, keep that quality.",
+            "log_set_09" to "That's one more in the bank.",
+            "log_set_10" to "Great control on that one.",
+            "log_set_11" to "Good effort. Next one's yours.",
+            "log_set_12" to "Well done. Stay focused.",
+        ),
+        Moment.LOG_PR to listOf(
+            "log_pr_01" to "New best! That beats last time!",
+            "log_pr_02" to "That's a record, champ!",
+            "log_pr_03" to "Stronger than last session. Huge!",
+            "log_pr_04" to "New personal best! Brilliant!",
+            "log_pr_05" to "You just beat your last best!",
+            "log_pr_06" to "Progress! That's a new best set!",
+        ),
+        Moment.LOG_EX_DONE to listOf(
+            "log_ex_done_01" to "That exercise is done. Great work.",
+            "log_ex_done_02" to "All sets done. Move to the next one.",
+            "log_ex_done_03" to "Finished that one. Nice job.",
+            "log_ex_done_04" to "Done with this one. Onto the next.",
+            "log_ex_done_05" to "Every set done. Well played.",
+            "log_ex_done_06" to "That's the last set. Great work.",
+        ),
+        Moment.LOG_REST_DONE to listOf(
+            "log_rest_01" to "Rest's over. Next set!",
+            "log_rest_02" to "Time's up. Let's go again.",
+            "log_rest_03" to "Back to the bar, champ.",
+            "log_rest_04" to "Rest done. Get set.",
+            "log_rest_05" to "Okay, next set. Let's move.",
+            "log_rest_06" to "Break's over. Make it count.",
+            "log_rest_07" to "Up you get. Next set.",
+            "log_rest_08" to "Ready? Next set now.",
         ),
     )
 

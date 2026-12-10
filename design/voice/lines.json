@@ -1684,6 +1684,191 @@
   {
    "id": "form_rep_7",
    "en": "Strong!"
+  },
+  {
+   "id": "log_start_01",
+   "en": "Let's get to work. First exercise is up.",
+   "screen": "Let's get to work. First exercise is up."
+  },
+  {
+   "id": "log_start_02",
+   "en": "Session's on. Warm up that first set.",
+   "screen": "Session's on. Warm up that first set."
+  },
+  {
+   "id": "log_start_03",
+   "en": "Plan's loaded. Let's go, champ.",
+   "screen": "Plan's loaded. Let's go, champ."
+  },
+  {
+   "id": "log_start_04",
+   "en": "Time to train. Make every set count.",
+   "screen": "Time to train. Make every set count."
+  },
+  {
+   "id": "log_start_05",
+   "en": "Here we go. Focus on good reps today.",
+   "screen": "Here we go. Focus on good reps today."
+  },
+  {
+   "id": "log_set_01",
+   "en": "Good set.",
+   "screen": "Good set."
+  },
+  {
+   "id": "log_set_02",
+   "en": "Nice work, rest up.",
+   "screen": "Nice work, rest up."
+  },
+  {
+   "id": "log_set_03",
+   "en": "Solid set, champ.",
+   "screen": "Solid set, champ."
+  },
+  {
+   "id": "log_set_04",
+   "en": "That's how you do it.",
+   "screen": "That's how you do it."
+  },
+  {
+   "id": "log_set_05",
+   "en": "Clean reps. Well done.",
+   "screen": "Clean reps. Well done."
+  },
+  {
+   "id": "log_set_06",
+   "en": "Strong set.",
+   "screen": "Strong set."
+  },
+  {
+   "id": "log_set_07",
+   "en": "Good. Breathe and recover.",
+   "screen": "Good. Breathe and recover."
+  },
+  {
+   "id": "log_set_08",
+   "en": "Nice, keep that quality.",
+   "screen": "Nice, keep that quality."
+  },
+  {
+   "id": "log_set_09",
+   "en": "That's one more in the bank.",
+   "screen": "That's one more in the bank."
+  },
+  {
+   "id": "log_set_10",
+   "en": "Great control on that one.",
+   "screen": "Great control on that one."
+  },
+  {
+   "id": "log_set_11",
+   "en": "Good effort. Next one's yours.",
+   "screen": "Good effort. Next one's yours."
+  },
+  {
+   "id": "log_set_12",
+   "en": "Well done. Stay focused.",
+   "screen": "Well done. Stay focused."
+  },
+  {
+   "id": "log_pr_01",
+   "en": "New best! That beats last time!",
+   "screen": "New best! That beats last time!"
+  },
+  {
+   "id": "log_pr_02",
+   "en": "That's a record, champ!",
+   "screen": "That's a record, champ!"
+  },
+  {
+   "id": "log_pr_03",
+   "en": "Stronger than last session. Huge!",
+   "screen": "Stronger than last session. Huge!"
+  },
+  {
+   "id": "log_pr_04",
+   "en": "New personal best! Brilliant!",
+   "screen": "New personal best! Brilliant!"
+  },
+  {
+   "id": "log_pr_05",
+   "en": "You just beat your last best!",
+   "screen": "You just beat your last best!"
+  },
+  {
+   "id": "log_pr_06",
+   "en": "Progress! That's a new best set!",
+   "screen": "Progress! That's a new best set!"
+  },
+  {
+   "id": "log_ex_done_01",
+   "en": "That exercise is done. Great work.",
+   "screen": "That exercise is done. Great work."
+  },
+  {
+   "id": "log_ex_done_02",
+   "en": "All sets done. Move to the next one.",
+   "screen": "All sets done. Move to the next one."
+  },
+  {
+   "id": "log_ex_done_03",
+   "en": "Finished that one. Nice job.",
+   "screen": "Finished that one. Nice job."
+  },
+  {
+   "id": "log_ex_done_04",
+   "en": "Done with this one. Onto the next.",
+   "screen": "Done with this one. Onto the next."
+  },
+  {
+   "id": "log_ex_done_05",
+   "en": "Every set done. Well played.",
+   "screen": "Every set done. Well played."
+  },
+  {
+   "id": "log_ex_done_06",
+   "en": "That's the last set. Great work.",
+   "screen": "That's the last set. Great work."
+  },
+  {
+   "id": "log_rest_01",
+   "en": "Rest's over. Next set!",
+   "screen": "Rest's over. Next set!"
+  },
+  {
+   "id": "log_rest_02",
+   "en": "Time's up. Let's go again.",
+   "screen": "Time's up. Let's go again."
+  },
+  {
+   "id": "log_rest_03",
+   "en": "Back to the bar, champ.",
+   "screen": "Back to the bar, champ."
+  },
+  {
+   "id": "log_rest_04",
+   "en": "Rest done. Get set.",
+   "screen": "Rest done. Get set."
+  },
+  {
+   "id": "log_rest_05",
+   "en": "Okay, next set. Let's move.",
+   "screen": "Okay, next set. Let's move."
+  },
+  {
+   "id": "log_rest_06",
+   "en": "Break's over. Make it count.",
+   "screen": "Break's over. Make it count."
+  },
+  {
+   "id": "log_rest_07",
+   "en": "Up you get. Next set.",
+   "screen": "Up you get. Next set."
+  },
+  {
+   "id": "log_rest_08",
+   "en": "Ready? Next set now.",
+   "screen": "Ready? Next set now."
   }
  ],
  "model": {

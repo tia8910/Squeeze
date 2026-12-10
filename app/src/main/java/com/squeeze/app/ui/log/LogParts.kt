@@ -159,7 +159,7 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
  * milliseconds) so a rotation or a trip away keeps the time left. Gone once it reaches 0.
  */
 @Composable
-internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit) {
+internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit, onDone: () -> Unit = {}) {
     fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
     var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -170,7 +170,10 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
             secondsLeft = left()
         }
         // Rest ran out while it was on screen: one ring of the bell. Skipping it is quiet.
-        if (counted) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
+        if (counted) {
+            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
+            onDone()
+        }
     }
     if (secondsLeft > 0) RestRing(total, secondsLeft, next, onSkip)
 }
