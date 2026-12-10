@@ -250,6 +250,7 @@ private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.Ima
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
 @Composable
 internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val training = meal.name == "Around training"
     val (icon, colours) = mealLook(meal.name)
     val shape = RoundedCornerShape(22.dp)
@@ -263,7 +264,15 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
                 else Brush.linearGradient(listOf(fuelCard(), fuelCard())),
             )
             .border(1.dp, if (training) Color(0x5960A5FA) else fuelLine(), shape)
-            .then(if (done != null) Modifier.clickable(onClick = onToggle) else Modifier)
+            .then(
+                if (done != null) {
+                    Modifier.clickable {
+                        // Ticking a meal eaten: a shake in the shaker bottle. Unticking is quiet.
+                        if (done == false) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHAKER)
+                        onToggle()
+                    }
+                } else Modifier,
+            )
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

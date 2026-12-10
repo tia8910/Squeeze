@@ -211,26 +211,18 @@ fun BoxScope.OrbitOverlay(
                         scaleX = s
                         scaleY = s
                     }
-                    .size(64.dp)
-                    .shadow(if (item.selected || item.scan) 12.dp else 0.dp, shape, ambientColor = BrandBlue, spotColor = BrandBlue)
+                    .size(width = 66.dp, height = 74.dp)
                     .clip(shape)
-                    .background(
-                        when {
-                            item.selected -> Brush.linearGradient(listOf(IconBlueLight, IconBlueDeep))
-                            item.scan -> Brush.linearGradient(listOf(BrandBlue, Navy))
-                            else -> Brush.linearGradient(listOf(Color(0xEB101A2C), Color(0xEB101A2C)))
-                        },
-                    )
-                    .border(
-                        if (item.selected || item.scan) 1.5.dp else 1.dp,
-                        if (item.selected || item.scan) Accent.copy(alpha = 0.85f) else Color(0x478DB3FF),
-                        shape,
-                    )
                     .clickable(enabled = open, role = Role.Tab, onClick = item.onClick),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(item.icon, contentDescription = null, tint = if (item.selected || item.scan) Color.White else Soft, modifier = Modifier.size(24.dp))
+                // Each tab is a steel tile; the open one wears a blue ring.
+                PremiumIcon(
+                    item.icon,
+                    modifier = if (item.selected || item.scan) Modifier.border(2.dp, Accent, androidx.compose.foundation.shape.RoundedCornerShape(15.dp)) else Modifier,
+                    size = 46.dp,
+                )
                 Text(
                     item.label,
                     color = if (item.selected || item.scan) Color.White else Soft,

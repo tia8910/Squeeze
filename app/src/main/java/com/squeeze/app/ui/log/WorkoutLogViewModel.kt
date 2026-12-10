@@ -242,7 +242,14 @@ class WorkoutLogViewModel @Inject constructor(
     fun setDistance(km: Double?) { _state.update { it.copy(distanceKm = km) } }
 
     /** Adds an exercise with its prescription and today's suggestion from the last session. */
-    fun addExercise(name: String, knownGroup: MuscleGroup? = null) = addAll(listOf(name to knownGroup))
+    fun addExercise(name: String, knownGroup: MuscleGroup? = null) {
+        // Picked by hand: a dumbbell goes back on the rack.
+        if (_state.value.exercises.none { it.name == name }) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.DUMBBELL)
+        addAll(listOf(name to knownGroup))
+    }
+
+    /** Exercises that have already cheered a new best this session, so each cheers once. */
+    private val cheered = mutableSetOf<String>()
 
     /**
      * Adds several exercises in one coroutine, in the order given. Names already on the log or
@@ -298,6 +305,13 @@ class WorkoutLogViewModel @Inject constructor(
 
     fun logSet(exercise: ExerciseEntry, weightKg: Double, reps: Int, rir: Int?) {
         if (reps <= 0) return
+        // Every set: plates onto the bar. A set past last session's best: the gym cheers too,
+        // once per exercise, so the cheer still means something on the third good set.
+        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
+        val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps }
+        if (best != null && weightKg * 100 + reps > best && cheered.add(exercise.name)) {
+            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
+        }
         viewModelScope.launch {
             coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, rir))
             refresh()
@@ -317,6 +331,8 @@ class WorkoutLogViewModel @Inject constructor(
     fun finishStrength() {
         if (_state.value.finishing || _state.value.message != null) return
         _state.update { it.copy(finishing = true) }
+        // The workout is done: the kettlebell goes down.
+        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.KETTLEBELL)
         viewModelScope.launch {
             // Minutes from the session clock once it has run a while; the plan's minutes when
             // the workout is logged afterwards.

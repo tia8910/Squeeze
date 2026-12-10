@@ -1405,6 +1405,11 @@ private fun ResultStep(
 ) {
     com.squeeze.app.ui.components.SecureScreen()
     val result = state.result ?: return
+    // The reading is in: one strong heartbeat, once per result.
+    val beatContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(result) {
+        com.squeeze.app.audio.GymSounds.play(beatContext, com.squeeze.app.audio.GymSound.HEARTBEAT)
+    }
     // A body under clothing gives no number at all. Every method here reads the outline or
     // the skin, and through a hoodie both are the hoodie's: a reading would be a guess dressed
     // as a measurement, so the screen asks for the retake instead of offering to save one.

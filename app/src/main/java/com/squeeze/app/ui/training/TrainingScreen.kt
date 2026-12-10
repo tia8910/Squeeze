@@ -183,7 +183,14 @@ fun TrainingScreen(
     // ── The week: ring, day cards, the chosen day in full, then the tools. ───────────────
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     var selected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(todayIndex) }
-    val startSession: (PlannedSession) -> Unit = { session -> viewModel.startLog(session); onLog() }
+    val soundContext = androidx.compose.ui.platform.LocalContext.current
+    val startSession: (PlannedSession) -> Unit = { session ->
+        // A workout starts: chalked hands clap, then the coach's whistle.
+        com.squeeze.app.audio.GymSounds.play(soundContext, com.squeeze.app.audio.GymSound.CHALK)
+        com.squeeze.app.audio.GymSounds.play(soundContext, com.squeeze.app.audio.GymSound.WHISTLE, delayMs = 650)
+        viewModel.startLog(session)
+        onLog()
+    }
     var guide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     guide?.let { ExerciseGuide(it) { guide = null } }
 

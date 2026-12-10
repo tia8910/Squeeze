@@ -90,7 +90,7 @@ fun CelebrationScreen(
     LaunchedEffect(Unit) {
         // Fired alongside the mark's entrance rather than on a delay, so the arpeggio and
         // the squeeze land together and read as one event.
-        sound?.play(Cue.CELEBRATION)
+        // Quiet on purpose: the saved screen speaks with its mark, not a chime.
     }
 
     LaunchedEffect(Unit) {

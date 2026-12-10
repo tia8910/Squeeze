@@ -162,11 +162,15 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
 internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () -> Unit) {
     fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
     var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(startedAt, total) {
+        val counted = secondsLeft > 0
         while (secondsLeft > 0) {
             delay(1000)
             secondsLeft = left()
         }
+        // Rest ran out while it was on screen: one ring of the bell. Skipping it is quiet.
+        if (counted) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
     }
     if (secondsLeft > 0) RestRing(total, secondsLeft, next, onSkip)
 }

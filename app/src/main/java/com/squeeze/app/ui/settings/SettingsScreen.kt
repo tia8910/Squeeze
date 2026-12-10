@@ -210,20 +210,10 @@ fun SettingsScreen(
                     Modifier.weight(1f),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTile(
-                    com.squeeze.app.ui.components.LineIcons.Music,
-                    "Sound",
-                    when {
-                        soundEnabled && ambientEnabled -> "Effects and music on"
-                        soundEnabled -> "Effects on"
-                        ambientEnabled -> "Music on"
-                        else -> "Off"
-                    },
-                    { sheet = "sound" },
-                    Modifier.weight(1f),
-                )
-                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
+            // No sound tile: sounds belong to moments (a set logged, rest over, a new best) and
+            // follow the phone's silent mode, so there is nothing to switch here.
+            if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
                 }
             }

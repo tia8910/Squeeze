@@ -257,7 +257,7 @@ fun StopwatchScreen() {
         running = true
         buzz(true)
         if (mode == Mode.STOPWATCH) {
-            sound { it.start() }
+            if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.WHISTLE)
             if (banked == 0L) coach(LINE_GO) else line = ""
         } else if (banked == 0L) {
             coach(LINE_COUNT)
@@ -332,7 +332,7 @@ fun StopwatchScreen() {
                 lastSecond = -1L
                 when (p.kind) {
                     Kind.WORK -> {
-                        sound { it.change() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
                         buzz(true)
                         val halfway = plan.rounds >= 4 && p.round == plan.rounds / 2 + 1
                         coach(
@@ -345,14 +345,14 @@ fun StopwatchScreen() {
                         )
                     }
                     Kind.REST -> {
-                        sound { it.change() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
                         buzz(true)
                         coach(LINE_REST)
                     }
                     Kind.DONE -> {
                         banked = plan.totalMs
                         running = false
-                        sound { it.finish() }
+                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL_THREE)
                         buzz(true)
                         coach(LINE_DONE)
                     }
