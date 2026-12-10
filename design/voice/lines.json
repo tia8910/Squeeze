@@ -1290,6 +1290,400 @@
    "id": "sw_min_10",
    "en": "Ten minutes! That's huge!",
    "screen": "Ten minutes! That's huge!"
+  },
+  {
+   "id": "form_ready_2",
+   "en": "Get set. First rep whenever you're ready.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_ready_3",
+   "en": "In position? Let's see that first rep.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_ready_4",
+   "en": "Alright champ, start when you're ready.",
+   "screen": "Ready. Start your first rep when you are in position."
+  },
+  {
+   "id": "form_deeper_2",
+   "en": "Bit lower this time.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_deeper_3",
+   "en": "Sink a little deeper.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_deeper_4",
+   "en": "More depth, you've got it.",
+   "screen": "Go a little deeper."
+  },
+  {
+   "id": "form_chest_up_2",
+   "en": "Lift that chest.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_chest_up_3",
+   "en": "Proud chest, champ.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_chest_up_4",
+   "en": "Keep your chest tall.",
+   "screen": "Chest up."
+  },
+  {
+   "id": "form_lower_chest_2",
+   "en": "Chest closer to the floor.",
+   "screen": "Lower your chest a little more."
+  },
+  {
+   "id": "form_lower_chest_3",
+   "en": "All the way down, nice and low.",
+   "screen": "Lower your chest a little more."
+  },
+  {
+   "id": "form_hips_line_2",
+   "en": "Hips in line. Straight body.",
+   "screen": "Keep your hips in line with your body."
+  },
+  {
+   "id": "form_hips_line_3",
+   "en": "Don't let the hips sag. Brace.",
+   "screen": "Keep your hips in line with your body."
+  },
+  {
+   "id": "form_curl_up_2",
+   "en": "Full curl, squeeze at the top.",
+   "screen": "Curl all the way up."
+  },
+  {
+   "id": "form_curl_up_3",
+   "en": "Bring it all the way up.",
+   "screen": "Curl all the way up."
+  },
+  {
+   "id": "form_no_swing_2",
+   "en": "No swinging. Let the arms work.",
+   "screen": "Keep your body still, no swinging."
+  },
+  {
+   "id": "form_no_swing_3",
+   "en": "Stay still, control the weight.",
+   "screen": "Keep your body still, no swinging."
+  },
+  {
+   "id": "form_elbows_2",
+   "en": "Elbows pinned to your sides.",
+   "screen": "Keep your elbows by your sides."
+  },
+  {
+   "id": "form_elbows_3",
+   "en": "Tuck those elbows in.",
+   "screen": "Keep your elbows by your sides."
+  },
+  {
+   "id": "form_step_back_2",
+   "en": "Back up a bit, I need all of you.",
+   "screen": "Step back so I can see your whole body."
+  },
+  {
+   "id": "form_step_back_3",
+   "en": "Step back, head to feet in view.",
+   "screen": "Step back so I can see your whole body."
+  },
+  {
+   "id": "pc_step_in_2",
+   "en": "Come into view, champ.",
+   "screen": "Step into the picture so I can see you."
+  },
+  {
+   "id": "pc_step_in_3",
+   "en": "I can't see you yet. Step in.",
+   "screen": "Step into the picture so I can see you."
+  },
+  {
+   "id": "pc_feet_2",
+   "en": "Back a step, I need your feet.",
+   "screen": "Step back a little so I can see your feet."
+  },
+  {
+   "id": "pc_feet_3",
+   "en": "Feet are cut off. Step back a little.",
+   "screen": "Step back a little so I can see your feet."
+  },
+  {
+   "id": "pc_head_2",
+   "en": "Back a step, your head is cut off.",
+   "screen": "Step back a little so your head is in the picture."
+  },
+  {
+   "id": "pc_head_3",
+   "en": "Step back so I can see your head.",
+   "screen": "Step back a little so your head is in the picture."
+  },
+  {
+   "id": "pc_closer_2",
+   "en": "Take a step toward me.",
+   "screen": "Come a little closer to the camera."
+  },
+  {
+   "id": "pc_closer_3",
+   "en": "A little closer, please.",
+   "screen": "Come a little closer to the camera."
+  },
+  {
+   "id": "pc_middle_2",
+   "en": "Center yourself in the frame.",
+   "screen": "Move to the middle of the picture."
+  },
+  {
+   "id": "pc_middle_3",
+   "en": "Shift to the middle.",
+   "screen": "Move to the middle of the picture."
+  },
+  {
+   "id": "pc_face_2",
+   "en": "Face me straight on.",
+   "screen": "Turn to face the camera."
+  },
+  {
+   "id": "pc_face_3",
+   "en": "Square up to the camera.",
+   "screen": "Turn to face the camera."
+  },
+  {
+   "id": "pc_back_square_2",
+   "en": "Back to me, nice and square.",
+   "screen": "Turn your back square to the camera."
+  },
+  {
+   "id": "pc_turn_more_quarter_2",
+   "en": "Keep turning, halfway to the side.",
+   "screen": "Turn a little more, about halfway to side on."
+  },
+  {
+   "id": "pc_turn_back_2",
+   "en": "Ease back toward the camera.",
+   "screen": "Turn back a little toward the camera."
+  },
+  {
+   "id": "pc_turn_more_side_2",
+   "en": "Bit more, full side on.",
+   "screen": "Turn a little more, side on to the camera."
+  },
+  {
+   "id": "pc_arms_2",
+   "en": "Arms slightly out from your body.",
+   "screen": "Arms a little away from your sides."
+  },
+  {
+   "id": "pc_arms_3",
+   "en": "Give your arms a little space.",
+   "screen": "Arms a little away from your sides."
+  },
+  {
+   "id": "pc_hold_2",
+   "en": "That's it. Freeze right there.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_hold_3",
+   "en": "Perfect spot. Stay still.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_hold_4",
+   "en": "Nice. Don't move.",
+   "screen": "Perfect. Hold still."
+  },
+  {
+   "id": "pc_got_it_2",
+   "en": "Nailed it.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_got_it_3",
+   "en": "Got that one.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_got_it_4",
+   "en": "Perfect, captured.",
+   "screen": "Got it."
+  },
+  {
+   "id": "pc_all_four_2",
+   "en": "Got it. All four poses done.",
+   "screen": "Got it. That is all four."
+  },
+  {
+   "id": "pc_done_2",
+   "en": "That's everything. Nice job.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pc_done_3",
+   "en": "All done, champ. Well done.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pc_done_4",
+   "en": "Finished. Great work today.",
+   "screen": "All done. Great work."
+  },
+  {
+   "id": "pos_upright_2",
+   "en": "Stand up straight, facing me.",
+   "screen": "Stand upright, facing the camera."
+  },
+  {
+   "id": "pos_back_full_2",
+   "en": "Step back, I need you head to feet.",
+   "screen": "Step back. I need to see you from head to feet."
+  },
+  {
+   "id": "pos_back_feet_2",
+   "en": "Back a little, I can't see your feet.",
+   "screen": "Step back a little, so your feet are in the picture."
+  },
+  {
+   "id": "pos_edge_2",
+   "en": "You're at the edge. Step back a bit.",
+   "screen": "Step back a little. You are right at the edge."
+  },
+  {
+   "id": "pos_closer_2",
+   "en": "One step toward me.",
+   "screen": "Come one step closer."
+  },
+  {
+   "id": "pos_left_2",
+   "en": "Small step left.",
+   "screen": "Take a small step to your left."
+  },
+  {
+   "id": "pos_right_2",
+   "en": "Small step right.",
+   "screen": "Take a small step to your right."
+  },
+  {
+   "id": "pos_relax_arms_2",
+   "en": "Drop your arms and relax. No flexing.",
+   "screen": "Relax your arms and lower them. No flexing."
+  },
+  {
+   "id": "pos_arms_front_2",
+   "en": "Arms away from your front, please.",
+   "screen": "Move your arms away from the front of your body."
+  },
+  {
+   "id": "pos_arms_out_2",
+   "en": "Lift your arms a hand's width out.",
+   "screen": "Lift your arms a hand's width away from your sides."
+  },
+  {
+   "id": "pos_level_2",
+   "en": "Level shoulders, stand tall.",
+   "screen": "Stand straight, with your shoulders level."
+  },
+  {
+   "id": "turn_keep_2",
+   "en": "Slow and steady, keep turning",
+   "screen": "Keep going, nice and slow"
+  },
+  {
+   "id": "turn_keep_3",
+   "en": "Nice pace, keep going",
+   "screen": "Keep going, nice and slow"
+  },
+  {
+   "id": "turn_half_2",
+   "en": "Halfway round, keep it slow",
+   "screen": "Halfway, keep turning"
+  },
+  {
+   "id": "turn_almost_2",
+   "en": "Nearly round, keep going",
+   "screen": "Almost there"
+  },
+  {
+   "id": "turn_done_2",
+   "en": "That's the full turn. Hold still",
+   "screen": "Done, hold still"
+  },
+  {
+   "id": "mr_cat_cow_half_2",
+   "en": "Nice and slow, four more.",
+   "screen": "Keep it slow. Four more."
+  },
+  {
+   "id": "mr_vac_half_2",
+   "en": "Ten seconds, hold it in.",
+   "screen": "Ten seconds. Keep it in."
+  },
+  {
+   "id": "mr_squat_half_2",
+   "en": "Halfway there. Keep breathing.",
+   "screen": "Halfway. Breathe."
+  },
+  {
+   "id": "mr_squat_half_3",
+   "en": "Half done. Stay relaxed.",
+   "screen": "Halfway. Breathe."
+  },
+  {
+   "id": "mr_plank_half_2",
+   "en": "Twenty seconds to go. Stay tight.",
+   "screen": "Twenty seconds left."
+  },
+  {
+   "id": "mr_plank_half_3",
+   "en": "Twenty left, squeeze those glutes.",
+   "screen": "Twenty seconds left."
+  },
+  {
+   "id": "mr_done_2",
+   "en": "That's your morning done. Nice work.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "mr_done_3",
+   "en": "Finished! You're ready for the day.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "mr_done_4",
+   "en": "Done, champ. Great way to start.",
+   "screen": "Done. Great start to the day."
+  },
+  {
+   "id": "form_rep_2",
+   "en": "Nice one!"
+  },
+  {
+   "id": "form_rep_3",
+   "en": "Solid!"
+  },
+  {
+   "id": "form_rep_4",
+   "en": "That's it!"
+  },
+  {
+   "id": "form_rep_5",
+   "en": "Beautiful!"
+  },
+  {
+   "id": "form_rep_6",
+   "en": "Clean rep!"
+  },
+  {
+   "id": "form_rep_7",
+   "en": "Strong!"
   }
  ],
  "model": {

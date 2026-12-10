@@ -133,7 +133,7 @@ internal object VoiceClips {
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
             // Past twenty the count itself is left to the phone voice.
-            return if (n in 1..20) listOf("form_good_rep", "num_$n") else null
+            return if (n in 1..20) listOf(CoachLines.praiseId(), "num_$n") else null
         }
         poseIntro.matchEntire(text)?.let { m ->
             return poseIds.getOrNull(m.groupValues[1].toInt() - 1)?.let(::listOf)

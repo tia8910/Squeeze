@@ -5,7 +5,8 @@ import android.content.Context
 /**
  * What the stopwatch coach says, sorted by the moment it fits, so he talks like a coach on the
  * floor: settling you in early, cheering in the middle, digging for grit late, calling the
- * minutes, and picking a fresh line each time.
+ * minutes, and picking a fresh line each time. The camera screens' guidance lines (form
+ * coach, scans, turn scan, morning routine) also have other phrasings, see [vary].
  *
  * Each line is (clip id, text); the clips are `res/raw/vo_<id>.mp3`, listed in
  * design/voice/lines.json. Lines that were recorded earlier keep their old ids.
@@ -157,7 +158,252 @@ internal object CoachLines {
         "sw_min_10" to "Ten minutes! That's huge!",
     )
 
-    private val byText: Map<String, String> = (pools.values.flatten() + minutes).associate { (id, text) -> text to id }
+    /**
+     * Other ways the coach says the guidance lines on the camera screens. The screen keeps
+     * showing the main line; the voice picks one of these, so a repeated instruction is said
+     * differently each time, as a coach would.
+     */
+    private val variants: Map<String, List<Pair<String, String>>> = mapOf(
+        "Ready. Start your first rep when you are in position." to listOf(
+            "form_ready" to "Ready. Start your first rep when you are in position.",
+            "form_ready_2" to "Get set. First rep whenever you're ready.",
+            "form_ready_3" to "In position? Let's see that first rep.",
+            "form_ready_4" to "Alright champ, start when you're ready.",
+        ),
+        "Go a little deeper." to listOf(
+            "form_deeper" to "Go a little deeper.",
+            "form_deeper_2" to "Bit lower this time.",
+            "form_deeper_3" to "Sink a little deeper.",
+            "form_deeper_4" to "More depth, you've got it.",
+        ),
+        "Chest up." to listOf(
+            "form_chest_up" to "Chest up.",
+            "form_chest_up_2" to "Lift that chest.",
+            "form_chest_up_3" to "Proud chest, champ.",
+            "form_chest_up_4" to "Keep your chest tall.",
+        ),
+        "Lower your chest a little more." to listOf(
+            "form_lower_chest" to "Lower your chest a little more.",
+            "form_lower_chest_2" to "Chest closer to the floor.",
+            "form_lower_chest_3" to "All the way down, nice and low.",
+        ),
+        "Keep your hips in line with your body." to listOf(
+            "form_hips_line" to "Keep your hips in line with your body.",
+            "form_hips_line_2" to "Hips in line. Straight body.",
+            "form_hips_line_3" to "Don't let the hips sag. Brace.",
+        ),
+        "Curl all the way up." to listOf(
+            "form_curl_up" to "Curl all the way up.",
+            "form_curl_up_2" to "Full curl, squeeze at the top.",
+            "form_curl_up_3" to "Bring it all the way up.",
+        ),
+        "Keep your body still, no swinging." to listOf(
+            "form_no_swing" to "Keep your body still, no swinging.",
+            "form_no_swing_2" to "No swinging. Let the arms work.",
+            "form_no_swing_3" to "Stay still, control the weight.",
+        ),
+        "Keep your elbows by your sides." to listOf(
+            "form_elbows" to "Keep your elbows by your sides.",
+            "form_elbows_2" to "Elbows pinned to your sides.",
+            "form_elbows_3" to "Tuck those elbows in.",
+        ),
+        "Step back so I can see your whole body." to listOf(
+            "form_step_back" to "Step back so I can see your whole body.",
+            "form_step_back_2" to "Back up a bit, I need all of you.",
+            "form_step_back_3" to "Step back, head to feet in view.",
+        ),
+        "Step into the picture so I can see you." to listOf(
+            "pc_step_in" to "Step into the picture so I can see you.",
+            "pc_step_in_2" to "Come into view, champ.",
+            "pc_step_in_3" to "I can't see you yet. Step in.",
+        ),
+        "Step back a little so I can see your feet." to listOf(
+            "pc_feet" to "Step back a little so I can see your feet.",
+            "pc_feet_2" to "Back a step, I need your feet.",
+            "pc_feet_3" to "Feet are cut off. Step back a little.",
+        ),
+        "Step back a little so your head is in the picture." to listOf(
+            "pc_head" to "Step back a little so your head is in the picture.",
+            "pc_head_2" to "Back a step, your head is cut off.",
+            "pc_head_3" to "Step back so I can see your head.",
+        ),
+        "Come a little closer to the camera." to listOf(
+            "pc_closer" to "Come a little closer to the camera.",
+            "pc_closer_2" to "Take a step toward me.",
+            "pc_closer_3" to "A little closer, please.",
+        ),
+        "Move to the middle of the picture." to listOf(
+            "pc_middle" to "Move to the middle of the picture.",
+            "pc_middle_2" to "Center yourself in the frame.",
+            "pc_middle_3" to "Shift to the middle.",
+        ),
+        "Turn to face the camera." to listOf(
+            "pc_face" to "Turn to face the camera.",
+            "pc_face_2" to "Face me straight on.",
+            "pc_face_3" to "Square up to the camera.",
+        ),
+        "Turn your back square to the camera." to listOf(
+            "pc_back_square" to "Turn your back square to the camera.",
+            "pc_back_square_2" to "Back to me, nice and square.",
+        ),
+        "Turn a little more, about halfway to side on." to listOf(
+            "pc_turn_more_quarter" to "Turn a little more, about halfway to side on.",
+            "pc_turn_more_quarter_2" to "Keep turning, halfway to the side.",
+        ),
+        "Turn back a little toward the camera." to listOf(
+            "pc_turn_back" to "Turn back a little toward the camera.",
+            "pc_turn_back_2" to "Ease back toward the camera.",
+        ),
+        "Turn a little more, side on to the camera." to listOf(
+            "pc_turn_more_side" to "Turn a little more, side on to the camera.",
+            "pc_turn_more_side_2" to "Bit more, full side on.",
+        ),
+        "Arms a little away from your sides." to listOf(
+            "pc_arms" to "Arms a little away from your sides.",
+            "pc_arms_2" to "Arms slightly out from your body.",
+            "pc_arms_3" to "Give your arms a little space.",
+        ),
+        "Perfect. Hold still." to listOf(
+            "pc_hold" to "Perfect. Hold still.",
+            "pc_hold_2" to "That's it. Freeze right there.",
+            "pc_hold_3" to "Perfect spot. Stay still.",
+            "pc_hold_4" to "Nice. Don't move.",
+        ),
+        "Got it." to listOf(
+            "pc_got_it" to "Got it.",
+            "pc_got_it_2" to "Nailed it.",
+            "pc_got_it_3" to "Got that one.",
+            "pc_got_it_4" to "Perfect, captured.",
+        ),
+        "Got it. That is all four." to listOf(
+            "pc_all_four" to "Got it. That is all four.",
+            "pc_all_four_2" to "Got it. All four poses done.",
+        ),
+        "All done. Great work." to listOf(
+            "pc_done" to "All done. Great work.",
+            "pc_done_2" to "That's everything. Nice job.",
+            "pc_done_3" to "All done, champ. Well done.",
+            "pc_done_4" to "Finished. Great work today.",
+        ),
+        "Stand upright, facing the camera." to listOf(
+            "pos_upright" to "Stand upright, facing the camera.",
+            "pos_upright_2" to "Stand up straight, facing me.",
+        ),
+        "Step back. I need to see you from head to feet." to listOf(
+            "pos_back_full" to "Step back. I need to see you from head to feet.",
+            "pos_back_full_2" to "Step back, I need you head to feet.",
+        ),
+        "Step back a little, so your feet are in the picture." to listOf(
+            "pos_back_feet" to "Step back a little, so your feet are in the picture.",
+            "pos_back_feet_2" to "Back a little, I can't see your feet.",
+        ),
+        "Step back a little. You are right at the edge." to listOf(
+            "pos_edge" to "Step back a little. You are right at the edge.",
+            "pos_edge_2" to "You're at the edge. Step back a bit.",
+        ),
+        "Come one step closer." to listOf(
+            "pos_closer" to "Come one step closer.",
+            "pos_closer_2" to "One step toward me.",
+        ),
+        "Take a small step to your left." to listOf(
+            "pos_left" to "Take a small step to your left.",
+            "pos_left_2" to "Small step left.",
+        ),
+        "Take a small step to your right." to listOf(
+            "pos_right" to "Take a small step to your right.",
+            "pos_right_2" to "Small step right.",
+        ),
+        "Relax your arms and lower them. No flexing." to listOf(
+            "pos_relax_arms" to "Relax your arms and lower them. No flexing.",
+            "pos_relax_arms_2" to "Drop your arms and relax. No flexing.",
+        ),
+        "Move your arms away from the front of your body." to listOf(
+            "pos_arms_front" to "Move your arms away from the front of your body.",
+            "pos_arms_front_2" to "Arms away from your front, please.",
+        ),
+        "Lift your arms a hand's width away from your sides." to listOf(
+            "pos_arms_out" to "Lift your arms a hand's width away from your sides.",
+            "pos_arms_out_2" to "Lift your arms a hand's width out.",
+        ),
+        "Stand straight, with your shoulders level." to listOf(
+            "pos_level" to "Stand straight, with your shoulders level.",
+            "pos_level_2" to "Level shoulders, stand tall.",
+        ),
+        "Keep going, nice and slow" to listOf(
+            "turn_keep" to "Keep going, nice and slow",
+            "turn_keep_2" to "Slow and steady, keep turning",
+            "turn_keep_3" to "Nice pace, keep going",
+        ),
+        "Halfway, keep turning" to listOf(
+            "turn_half" to "Halfway, keep turning",
+            "turn_half_2" to "Halfway round, keep it slow",
+        ),
+        "Almost there" to listOf(
+            "turn_almost" to "Almost there",
+            "turn_almost_2" to "Nearly round, keep going",
+        ),
+        "Done, hold still" to listOf(
+            "turn_done" to "Done, hold still",
+            "turn_done_2" to "That's the full turn. Hold still",
+        ),
+        "Keep it slow. Four more." to listOf(
+            "mr_cat_cow_half" to "Keep it slow. Four more.",
+            "mr_cat_cow_half_2" to "Nice and slow, four more.",
+        ),
+        "Ten seconds. Keep it in." to listOf(
+            "mr_vac_half" to "Ten seconds. Keep it in.",
+            "mr_vac_half_2" to "Ten seconds, hold it in.",
+        ),
+        "Halfway. Breathe." to listOf(
+            "mr_squat_half" to "Halfway. Breathe.",
+            "mr_squat_half_2" to "Halfway there. Keep breathing.",
+            "mr_squat_half_3" to "Half done. Stay relaxed.",
+        ),
+        "Twenty seconds left." to listOf(
+            "mr_plank_half" to "Twenty seconds left.",
+            "mr_plank_half_2" to "Twenty seconds to go. Stay tight.",
+            "mr_plank_half_3" to "Twenty left, squeeze those glutes.",
+        ),
+        "Done. Great start to the day." to listOf(
+            "mr_done" to "Done. Great start to the day.",
+            "mr_done_2" to "That's your morning done. Nice work.",
+            "mr_done_3" to "Finished! You're ready for the day.",
+            "mr_done_4" to "Done, champ. Great way to start.",
+        ),
+    )
+
+    /** The praise said before the rep number, picked fresh each rep. The first is the old "Good rep". */
+    private val repPraise = listOf(
+        "form_good_rep" to "Good rep",
+        "form_rep_2" to "Nice one",
+        "form_rep_3" to "Solid",
+        "form_rep_4" to "That's it",
+        "form_rep_5" to "Beautiful",
+        "form_rep_6" to "Clean rep",
+        "form_rep_7" to "Strong",
+    )
+
+    private val lastVariant = mutableMapOf<String, String>()
+    private var lastPraise: String? = null
+
+    /** The words to say for [text]: one of its other phrasings, never the one said last time. */
+    @Synchronized
+    fun vary(text: String): String {
+        val pool = variants[text] ?: return text
+        val pick = pool.filter { it.second != lastVariant[text] }.random().second
+        lastVariant[text] = pick
+        return pick
+    }
+
+    /** A clip id for the rep praise, a different one from last rep. */
+    @Synchronized
+    fun praiseId(): String {
+        val pick = repPraise.filter { it.first != lastPraise }.random().first
+        lastPraise = pick
+        return pick
+    }
+
+    private val byText: Map<String, String> = (pools.values.flatten() + minutes + variants.values.flatten()).associate { (id, text) -> text to id }
 
     /** The clip id for a coach line, or null when it is not one of these. */
     fun idFor(text: String): String? = byText[text]
