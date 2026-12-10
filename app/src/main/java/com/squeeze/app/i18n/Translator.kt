@@ -55,8 +55,15 @@ object Translator {
         apply(context)
     }
 
+    /**
+     * Whether Arabic can be chosen at all. Off for now: the app ships in English only, on every
+     * phone, whatever its language or a choice saved before. The catalog, the Arabic voice and the
+     * right to left layout all stay in place, so turning this back on is the only step needed.
+     */
+    const val ARABIC_AVAILABLE = false
+
     /** True when [language] means Arabic on this phone. */
-    fun isArabic(context: Context, language: AppLanguage = language(context)): Boolean = when (language) {
+    fun isArabic(context: Context, language: AppLanguage = language(context)): Boolean = ARABIC_AVAILABLE && when (language) {
         AppLanguage.ARABIC -> true
         AppLanguage.ENGLISH -> false
         AppLanguage.SYSTEM -> systemLocale.language == "ar"

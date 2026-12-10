@@ -695,6 +695,126 @@
    "ar": "الله عليك! برافو يا بطل، شغل عالي! خد نفسك وافتخر باللي عملته النهارده. افتكر دايماً إنك مش بتنافس حد، إنت بتنافس نفسك وبتحاول تبقى أحسن من امبارح. استمر، والنتيجة هتتكلم عنك!",
    "screen": "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
+  },
+  {
+   "id": "sw_cheer_01",
+   "en": "Keep pushing!",
+   "screen": "Keep pushing!"
+  },
+  {
+   "id": "sw_cheer_02",
+   "en": "You've got this!",
+   "screen": "You've got this!"
+  },
+  {
+   "id": "sw_cheer_03",
+   "en": "Stay strong!",
+   "screen": "Stay strong!"
+  },
+  {
+   "id": "sw_cheer_04",
+   "en": "Don't stop now!",
+   "screen": "Don't stop now!"
+  },
+  {
+   "id": "sw_cheer_05",
+   "en": "Breathe and drive!",
+   "screen": "Breathe and drive!"
+  },
+  {
+   "id": "sw_cheer_06",
+   "en": "Looking sharp!",
+   "screen": "Looking sharp!"
+  },
+  {
+   "id": "sw_cheer_07",
+   "en": "That's the way!",
+   "screen": "That's the way!"
+  },
+  {
+   "id": "sw_cheer_08",
+   "en": "Keep that pace!",
+   "screen": "Keep that pace!"
+  },
+  {
+   "id": "sw_cheer_09",
+   "en": "Stronger every second!",
+   "screen": "Stronger every second!"
+  },
+  {
+   "id": "sw_cheer_10",
+   "en": "Dig in!",
+   "screen": "Dig in!"
+  },
+  {
+   "id": "sw_cheer_11",
+   "en": "Lock in, champ!",
+   "screen": "Lock in, champ!"
+  },
+  {
+   "id": "sw_cheer_12",
+   "en": "Nice and steady!",
+   "screen": "Nice and steady!"
+  },
+  {
+   "id": "sw_cheer_13",
+   "en": "You're crushing it!",
+   "screen": "You're crushing it!"
+  },
+  {
+   "id": "sw_cheer_14",
+   "en": "Push through it!",
+   "screen": "Push through it!"
+  },
+  {
+   "id": "sw_cheer_15",
+   "en": "Every second counts!",
+   "screen": "Every second counts!"
+  },
+  {
+   "id": "sw_cheer_16",
+   "en": "Stay focused!",
+   "screen": "Stay focused!"
+  },
+  {
+   "id": "sw_cheer_17",
+   "en": "Hold that form!",
+   "screen": "Hold that form!"
+  },
+  {
+   "id": "sw_cheer_18",
+   "en": "Feel the burn!",
+   "screen": "Feel the burn!"
+  },
+  {
+   "id": "sw_cheer_19",
+   "en": "One more push!",
+   "screen": "One more push!"
+  },
+  {
+   "id": "sw_cheer_20",
+   "en": "Beast mode!",
+   "screen": "Beast mode!"
+  },
+  {
+   "id": "sw_cheer_21",
+   "en": "Own this moment!",
+   "screen": "Own this moment!"
+  },
+  {
+   "id": "sw_cheer_22",
+   "en": "No quitting today!",
+   "screen": "No quitting today!"
+  },
+  {
+   "id": "sw_cheer_23",
+   "en": "Power through!",
+   "screen": "Power through!"
+  },
+  {
+   "id": "sw_cheer_24",
+   "en": "Keep moving!",
+   "screen": "Keep moving!"
   }
  ],
  "model": {

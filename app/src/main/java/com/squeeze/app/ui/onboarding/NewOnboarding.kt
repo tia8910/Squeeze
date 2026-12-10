@@ -206,7 +206,7 @@ private fun Welcome(onBegin: () -> Unit) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             com.squeeze.app.ui.brand.SqueezeWordmark(markSize = 28.dp, fontSize = 17.sp)
             Spacer(Modifier.weight(1f))
-            LanguageSwitch()
+            if (Translator.ARABIC_AVAILABLE) LanguageSwitch()
         }
         Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

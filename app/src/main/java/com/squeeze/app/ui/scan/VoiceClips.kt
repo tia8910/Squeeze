@@ -103,6 +103,18 @@ internal object VoiceClips {
         "All six done. Analysing your video now." to listOf("pc_done"),
     )
 
+    /**
+     * The coach's short cheers for the stopwatch, one every ten seconds; each has a recording,
+     * `sw_cheer_01` and on, in this order.
+     */
+    val CHEERS = listOf(
+        "Keep pushing!", "You've got this!", "Stay strong!", "Don't stop now!", "Breathe and drive!",
+        "Looking sharp!", "That's the way!", "Keep that pace!", "Stronger every second!", "Dig in!",
+        "Lock in, champ!", "Nice and steady!", "You're crushing it!", "Push through it!", "Every second counts!",
+        "Stay focused!", "Hold that form!", "Feel the burn!", "One more push!", "Beast mode!",
+        "Own this moment!", "No quitting today!", "Power through!", "Keep moving!",
+    )
+
     private val numbers = listOf(
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
@@ -115,6 +127,7 @@ internal object VoiceClips {
     /** The clip ids that say [text], in order, or null when it has no recording. */
     fun idsFor(text: String): List<String>? {
         fixed[text]?.let { return listOf(it) }
+        CHEERS.indexOf(text).takeIf { it >= 0 }?.let { return listOf("sw_cheer_" + (it + 1).toString().padStart(2, '0')) }
         reused[text]?.let { return it }
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
