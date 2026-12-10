@@ -127,6 +127,7 @@ internal object VoiceClips {
     /** The clip ids that say [text], in order, or null when it has no recording. */
     fun idsFor(text: String): List<String>? {
         fixed[text]?.let { return listOf(it) }
+        CoachLines.idFor(text)?.let { return listOf(it) }
         CHEERS.indexOf(text).takeIf { it >= 0 }?.let { return listOf("sw_cheer_" + (it + 1).toString().padStart(2, '0')) }
         reused[text]?.let { return it }
         goodRep.matchEntire(text)?.let { m ->

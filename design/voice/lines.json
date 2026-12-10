@@ -815,6 +815,481 @@
    "id": "sw_cheer_24",
    "en": "Keep moving!",
    "screen": "Keep moving!"
+  },
+  {
+   "id": "sw_start_1",
+   "en": "Clock's running. Let's work!",
+   "screen": "Clock's running. Let's work!"
+  },
+  {
+   "id": "sw_start_2",
+   "en": "Here we go. Strong start!",
+   "screen": "Here we go. Strong start!"
+  },
+  {
+   "id": "sw_start_3",
+   "en": "Time to earn it. Go!",
+   "screen": "Time to earn it. Go!"
+  },
+  {
+   "id": "sw_start_4",
+   "en": "Let's make this one count!",
+   "screen": "Let's make this one count!"
+  },
+  {
+   "id": "sw_start_5",
+   "en": "Ready, set, let's move!",
+   "screen": "Ready, set, let's move!"
+  },
+  {
+   "id": "sw_resume_1",
+   "en": "Back to it!",
+   "screen": "Back to it!"
+  },
+  {
+   "id": "sw_resume_2",
+   "en": "And we're back. Let's go!",
+   "screen": "And we're back. Let's go!"
+  },
+  {
+   "id": "sw_resume_3",
+   "en": "Break's over. Work!",
+   "screen": "Break's over. Work!"
+  },
+  {
+   "id": "sw_resume_4",
+   "en": "Here we go again!",
+   "screen": "Here we go again!"
+  },
+  {
+   "id": "sw_early_01",
+   "en": "Settle in. Find your rhythm.",
+   "screen": "Settle in. Find your rhythm."
+  },
+  {
+   "id": "sw_early_02",
+   "en": "Easy breathing. Build into it.",
+   "screen": "Easy breathing. Build into it."
+  },
+  {
+   "id": "sw_early_03",
+   "en": "Nice start. Stay smooth.",
+   "screen": "Nice start. Stay smooth."
+  },
+  {
+   "id": "sw_early_04",
+   "en": "Good. Find your pace.",
+   "screen": "Good. Find your pace."
+  },
+  {
+   "id": "sw_early_05",
+   "en": "Loosen the shoulders. Breathe.",
+   "screen": "Loosen the shoulders. Breathe."
+  },
+  {
+   "id": "sw_early_06",
+   "en": "Strong start, keep it controlled.",
+   "screen": "Strong start, keep it controlled."
+  },
+  {
+   "id": "sw_early_07",
+   "en": "Warm up into it. No rush.",
+   "screen": "Warm up into it. No rush."
+  },
+  {
+   "id": "sw_early_08",
+   "en": "That's the rhythm. Hold it.",
+   "screen": "That's the rhythm. Hold it."
+  },
+  {
+   "id": "sw_early_09",
+   "en": "Breathe in, breathe out. Steady.",
+   "screen": "Breathe in, breathe out. Steady."
+  },
+  {
+   "id": "sw_early_10",
+   "en": "Good start, champ.",
+   "screen": "Good start, champ."
+  },
+  {
+   "id": "sw_cheer_25",
+   "en": "Steady hands, strong mind.",
+   "screen": "Steady hands, strong mind."
+  },
+  {
+   "id": "sw_cheer_26",
+   "en": "That's how it's done!",
+   "screen": "That's how it's done!"
+  },
+  {
+   "id": "sw_cheer_27",
+   "en": "Stay with me!",
+   "screen": "Stay with me!"
+  },
+  {
+   "id": "sw_cheer_28",
+   "en": "Keep the engine running!",
+   "screen": "Keep the engine running!"
+  },
+  {
+   "id": "sw_cheer_29",
+   "en": "Smooth and strong!",
+   "screen": "Smooth and strong!"
+  },
+  {
+   "id": "sw_cheer_30",
+   "en": "You're in the zone now!",
+   "screen": "You're in the zone now!"
+  },
+  {
+   "id": "sw_cheer_31",
+   "en": "Head up, keep going!",
+   "screen": "Head up, keep going!"
+  },
+  {
+   "id": "sw_cheer_32",
+   "en": "Great work, keep it rolling!",
+   "screen": "Great work, keep it rolling!"
+  },
+  {
+   "id": "sw_cheer_33",
+   "en": "Control the breath!",
+   "screen": "Control the breath!"
+  },
+  {
+   "id": "sw_cheer_34",
+   "en": "This is where it counts!",
+   "screen": "This is where it counts!"
+  },
+  {
+   "id": "sw_cheer_35",
+   "en": "Look at you go!",
+   "screen": "Look at you go!"
+  },
+  {
+   "id": "sw_cheer_36",
+   "en": "Right on pace!",
+   "screen": "Right on pace!"
+  },
+  {
+   "id": "sw_cheer_37",
+   "en": "Strong body, strong mind!",
+   "screen": "Strong body, strong mind!"
+  },
+  {
+   "id": "sw_cheer_38",
+   "en": "Make it look easy!",
+   "screen": "Make it look easy!"
+  },
+  {
+   "id": "sw_late_01",
+   "en": "This is where champions are made.",
+   "screen": "This is where champions are made."
+  },
+  {
+   "id": "sw_late_02",
+   "en": "Tired is normal. Keep going.",
+   "screen": "Tired is normal. Keep going."
+  },
+  {
+   "id": "sw_late_03",
+   "en": "Your body can. Convince your mind.",
+   "screen": "Your body can. Convince your mind."
+  },
+  {
+   "id": "sw_late_04",
+   "en": "Don't drop the pace now!",
+   "screen": "Don't drop the pace now!"
+  },
+  {
+   "id": "sw_late_05",
+   "en": "Fight for every second!",
+   "screen": "Fight for every second!"
+  },
+  {
+   "id": "sw_late_06",
+   "en": "It burns for a reason. Keep moving.",
+   "screen": "It burns for a reason. Keep moving."
+  },
+  {
+   "id": "sw_late_07",
+   "en": "You've come too far to quit.",
+   "screen": "You've come too far to quit."
+  },
+  {
+   "id": "sw_late_08",
+   "en": "Dig deeper, there's more in you!",
+   "screen": "Dig deeper, there's more in you!"
+  },
+  {
+   "id": "sw_late_09",
+   "en": "Hold your form, even now.",
+   "screen": "Hold your form, even now."
+  },
+  {
+   "id": "sw_late_10",
+   "en": "Ugly is fine. Just keep going!",
+   "screen": "Ugly is fine. Just keep going!"
+  },
+  {
+   "id": "sw_late_11",
+   "en": "Grit time. Show me!",
+   "screen": "Grit time. Show me!"
+  },
+  {
+   "id": "sw_late_12",
+   "en": "Breathe through it. You're okay.",
+   "screen": "Breathe through it. You're okay."
+  },
+  {
+   "id": "sw_late_13",
+   "en": "Stay tough, champ!",
+   "screen": "Stay tough, champ!"
+  },
+  {
+   "id": "sw_late_14",
+   "en": "Nobody's watching. Do it anyway!",
+   "screen": "Nobody's watching. Do it anyway!"
+  },
+  {
+   "id": "sw_push_5",
+   "en": "Keep going. You're building something today.",
+   "screen": "Keep going. You're building something today."
+  },
+  {
+   "id": "sw_push_6",
+   "en": "Long efforts build strong people. Stay with it.",
+   "screen": "Long efforts build strong people. Stay with it."
+  },
+  {
+   "id": "sw_push_7",
+   "en": "Every minute you hold is a win.",
+   "screen": "Every minute you hold is a win."
+  },
+  {
+   "id": "sw_push_8",
+   "en": "Stay patient. Strength is built right here.",
+   "screen": "Stay patient. Strength is built right here."
+  },
+  {
+   "id": "sw_lap_2",
+   "en": "Lap in the bag. Go again!",
+   "screen": "Lap in the bag. Go again!"
+  },
+  {
+   "id": "sw_lap_3",
+   "en": "Lap done. Same energy!",
+   "screen": "Lap done. Same energy!"
+  },
+  {
+   "id": "sw_lap_4",
+   "en": "Good lap. Keep that rhythm!",
+   "screen": "Good lap. Keep that rhythm!"
+  },
+  {
+   "id": "sw_lap_5",
+   "en": "Banked it. Next one!",
+   "screen": "Banked it. Next one!"
+  },
+  {
+   "id": "sw_lap_6",
+   "en": "Nice split. Stay on it!",
+   "screen": "Nice split. Stay on it!"
+  },
+  {
+   "id": "sw_best_2",
+   "en": "New best lap! Huge!",
+   "screen": "New best lap! Huge!"
+  },
+  {
+   "id": "sw_best_3",
+   "en": "Fastest lap yet, champ!",
+   "screen": "Fastest lap yet, champ!"
+  },
+  {
+   "id": "sw_best_4",
+   "en": "That's your best. Brilliant!",
+   "screen": "That's your best. Brilliant!"
+  },
+  {
+   "id": "sw_best_5",
+   "en": "Record lap! Keep it coming!",
+   "screen": "Record lap! Keep it coming!"
+  },
+  {
+   "id": "iv_work_1",
+   "en": "Work! Go hard!",
+   "screen": "Work! Go hard!"
+  },
+  {
+   "id": "iv_work_2",
+   "en": "Go time! Full effort!",
+   "screen": "Go time! Full effort!"
+  },
+  {
+   "id": "iv_work_3",
+   "en": "Here we go. Attack it!",
+   "screen": "Here we go. Attack it!"
+  },
+  {
+   "id": "iv_work_4",
+   "en": "Work round. Make it count!",
+   "screen": "Work round. Make it count!"
+  },
+  {
+   "id": "iv_work_5",
+   "en": "Bell's gone. Move!",
+   "screen": "Bell's gone. Move!"
+  },
+  {
+   "id": "iv_work_6",
+   "en": "Let's go! Strong and fast!",
+   "screen": "Let's go! Strong and fast!"
+  },
+  {
+   "id": "iv_rest_2",
+   "en": "Rest. Shake out the arms.",
+   "screen": "Rest. Shake out the arms."
+  },
+  {
+   "id": "iv_rest_3",
+   "en": "Breathe deep. Slow it down.",
+   "screen": "Breathe deep. Slow it down."
+  },
+  {
+   "id": "iv_rest_4",
+   "en": "Good round. Recover now.",
+   "screen": "Good round. Recover now."
+  },
+  {
+   "id": "iv_rest_5",
+   "en": "Rest up. Next round's coming.",
+   "screen": "Rest up. Next round's coming."
+  },
+  {
+   "id": "iv_rest_6",
+   "en": "Walk it off. Breathe.",
+   "screen": "Walk it off. Breathe."
+  },
+  {
+   "id": "iv_rest_7",
+   "en": "Nice work. Get your breath back.",
+   "screen": "Nice work. Get your breath back."
+  },
+  {
+   "id": "iv_half_2",
+   "en": "Halfway there. Keep the pace!",
+   "screen": "Halfway there. Keep the pace!"
+  },
+  {
+   "id": "iv_half_3",
+   "en": "Half done. The second half is yours!",
+   "screen": "Half done. The second half is yours!"
+  },
+  {
+   "id": "iv_half_4",
+   "en": "Halfway! Don't fade now!",
+   "screen": "Halfway! Don't fade now!"
+  },
+  {
+   "id": "iv_almost_2",
+   "en": "Two rounds left. Push!",
+   "screen": "Two rounds left. Push!"
+  },
+  {
+   "id": "iv_almost_3",
+   "en": "Nearly there. Stay sharp!",
+   "screen": "Nearly there. Stay sharp!"
+  },
+  {
+   "id": "iv_almost_4",
+   "en": "So close now. Dig in!",
+   "screen": "So close now. Dig in!"
+  },
+  {
+   "id": "iv_last_2",
+   "en": "Last round! Empty the tank!",
+   "screen": "Last round! Empty the tank!"
+  },
+  {
+   "id": "iv_last_3",
+   "en": "Final round. Everything you've got!",
+   "screen": "Final round. Everything you've got!"
+  },
+  {
+   "id": "iv_last_4",
+   "en": "This is the last one. Finish it!",
+   "screen": "This is the last one. Finish it!"
+  },
+  {
+   "id": "iv_done_2",
+   "en": "Done! That was a serious session.",
+   "screen": "Done! That was a serious session."
+  },
+  {
+   "id": "iv_done_3",
+   "en": "Finished! Be proud of that one.",
+   "screen": "Finished! Be proud of that one."
+  },
+  {
+   "id": "iv_done_4",
+   "en": "That's a wrap, champ. Great work!",
+   "screen": "That's a wrap, champ. Great work!"
+  },
+  {
+   "id": "iv_done_5",
+   "en": "Session done. You showed up today!",
+   "screen": "Session done. You showed up today!"
+  },
+  {
+   "id": "sw_min_01",
+   "en": "One minute in. Nice work!",
+   "screen": "One minute in. Nice work!"
+  },
+  {
+   "id": "sw_min_02",
+   "en": "Two minutes down. Keep going!",
+   "screen": "Two minutes down. Keep going!"
+  },
+  {
+   "id": "sw_min_03",
+   "en": "Three minutes! You're rolling!",
+   "screen": "Three minutes! You're rolling!"
+  },
+  {
+   "id": "sw_min_04",
+   "en": "Four minutes. Stay strong!",
+   "screen": "Four minutes. Stay strong!"
+  },
+  {
+   "id": "sw_min_05",
+   "en": "Five minutes! Halfway to ten!",
+   "screen": "Five minutes! Halfway to ten!"
+  },
+  {
+   "id": "sw_min_06",
+   "en": "Six minutes. Don't let up!",
+   "screen": "Six minutes. Don't let up!"
+  },
+  {
+   "id": "sw_min_07",
+   "en": "Seven minutes. Pure grit!",
+   "screen": "Seven minutes. Pure grit!"
+  },
+  {
+   "id": "sw_min_08",
+   "en": "Eight minutes! Keep fighting!",
+   "screen": "Eight minutes! Keep fighting!"
+  },
+  {
+   "id": "sw_min_09",
+   "en": "Nine minutes. Almost at ten!",
+   "screen": "Nine minutes. Almost at ten!"
+  },
+  {
+   "id": "sw_min_10",
+   "en": "Ten minutes! That's huge!",
+   "screen": "Ten minutes! That's huge!"
   }
  ],
  "model": {
