@@ -109,6 +109,9 @@ class VideoCheckViewModel @Inject constructor(
     private val allFrames = mutableListOf<TurnScan.Frame>()
     private val frontExtras = mutableListOf<Bitmap>()
     private var posesHit = 0
+
+    /** Whether the best frame of each pose showed the whole body, head to feet. */
+    private val stepFull = mutableMapOf<VideoCheck.Step, Boolean>()
     private var recordStart = 0L
     private var timeline: Job? = null
     private var skip = false
@@ -146,6 +149,7 @@ class VideoCheckViewModel @Inject constructor(
         allFrames.clear()
         frontExtras.clear()
         posesHit = 0
+        stepFull.clear()
         skip = false
         finalized = CompletableDeferred()
         videoFile = store.videoFile(id)
@@ -235,6 +239,7 @@ class VideoCheckViewModel @Inject constructor(
                 var best: Bitmap? = null
                 var bestScore = Double.NEGATIVE_INFINITY
                 var bestOk = false
+                var bestFull = false
                 for (t in VideoCheck.sampleTimes(from, to)) {
                     done++
                     if (done % 4 == 0) _state.value = _state.value.copy(framesRead = done, framesTotal = total)
@@ -256,12 +261,14 @@ class VideoCheckViewModel @Inject constructor(
                         best = frame
                         bestScore = score
                         bestOk = ok
+                        bestFull = read.fullBody
                         stepJoints[step] = read.joints
                     } else {
                         frame.recycle()
                     }
                 }
                 best?.let { photos[step] = it }
+                stepFull[step] = bestFull
                 if (bestOk) posesHit++
             }
             _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total)
@@ -308,6 +315,16 @@ class VideoCheckViewModel @Inject constructor(
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             if (p == null || photos[VideoCheck.Step.FRONT] == null) {
                 _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "Your front pose was not clear in the video. Try again, head to feet in view and in good light.")
+                return@launch
+            }
+            // A video filmed close up, or held in the hand, shows a face and a ceiling: there is
+            // nothing to judge, and a card full of zeros would only mislead. Ask for a real one.
+            if (stepFull[VideoCheck.Step.FRONT] != true || posesHit < MIN_POSES) {
+                _state.value = _state.value.copy(
+                    stage = CheckStage.FAILED,
+                    failure = "I could not see your whole body. Prop your phone up at waist height with the back " +
+                        "camera, step back until your head and feet are in view, then try again.",
+                )
                 return@launch
             }
             mark(1)
@@ -459,6 +476,9 @@ class VideoCheckViewModel @Inject constructor(
 
         /** Front frames kept for body fat, and how many of them read the muscles. */
         const val FRONT_FRAMES = 5
+
+        /** Poses that must be clearly hit before the video is judged at all. */
+        const val MIN_POSES = 3
         const val MUSCLE_FRAMES = 3
     }
 }

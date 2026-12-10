@@ -47,6 +47,9 @@ data class ExerciseEntry(
     val lowerBody: Boolean = false,
 )
 
+/** One strength session of this week's plan, to log from: the day it is on and whether that is today. */
+data class PlanPick(val day: String, val today: Boolean, val session: com.squeeze.core.workout.PlannedSession)
+
 data class WorkoutLogUiState(
     val strength: Boolean = true,
     val title: String = "Workout",
@@ -69,6 +72,8 @@ data class WorkoutLogUiState(
     val restSetId: Long? = null,
     /** When that rest began, in [SystemClock.elapsedRealtime] milliseconds. */
     val restStartedAt: Long = 0L,
+    /** This week's strength sessions, today's first, to pick one to log. */
+    val plan: List<PlanPick> = emptyList(),
 ) {
     val estimatedKcal: Int
         get() = ActivityCalories.netKcal(if (strength) Sport.STRENGTH else sport, intensity, minutes, weightKg)
@@ -158,6 +163,7 @@ class WorkoutLogViewModel @Inject constructor(
             }
             rememberPlan(pending?.exercises.orEmpty())
             addAll(pending?.exercises.orEmpty().map { it.name to it.group })
+            loadPlan(autoStart = pending == null)
             refresh()
         }
     }
@@ -187,6 +193,42 @@ class WorkoutLogViewModel @Inject constructor(
         rememberPlan(pending.exercises)
         addAll(pending.exercises.map { it.name to it.group })
         viewModelScope.launch { refresh() }
+    }
+
+    /**
+     * Reads this week's strength sessions for the picker. Opened with nothing handed over and
+     * nothing logged yet today, the log starts today's planned session by itself, so it never
+     * opens on an empty "Workout" on a training day.
+     */
+    private suspend fun loadPlan(autoStart: Boolean) {
+        val week = runCatching { coach.week() }.getOrNull() ?: return
+        val today = java.time.LocalDate.now().dayOfWeek.value - 1
+        val picks = week.days.flatMap { d ->
+            d.sessions
+                .filter { it.discipline.kind == com.squeeze.core.workout.DisciplineKind.STRENGTH && it.items.any { i -> i.prescription != null } }
+                .map { PlanPick(d.name, d.index == today, it) }
+        }.sortedByDescending { it.today }
+        _state.update { it.copy(plan = picks) }
+        val todays = picks.firstOrNull { it.today } ?: return
+        if (autoStart && coach.todaysSets().isEmpty() && _state.value.exercises.isEmpty()) startPlanned(todays.session)
+    }
+
+    /**
+     * Logs one of the week's planned sessions. Before the first set it replaces what is on the
+     * log; once sets are logged its exercises join the session instead, so nothing logged is lost.
+     */
+    fun startPlanned(session: com.squeeze.core.workout.PlannedSession) {
+        val items = session.items.filter { it.prescription != null }
+        rememberPlan(items)
+        val fresh = _state.value.todaysSets.isEmpty()
+        _state.update {
+            if (fresh) {
+                it.copy(strength = true, title = session.title, minutes = session.minutes, exercises = it.exercises.filter { e -> e.name in items.map { i -> i.name } })
+            } else {
+                it.copy(strength = true)
+            }
+        }
+        addAll(items.map { it.name to it.group })
     }
 
     private fun rememberPlan(items: List<com.squeeze.core.workout.PlannedItem>) {

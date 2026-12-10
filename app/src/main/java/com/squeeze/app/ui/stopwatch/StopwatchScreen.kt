@@ -94,6 +94,9 @@ private val PUSH = listOf(
 /** Work starts with the first push line: the same call to dig in. */
 private val LINE_WORK = PUSH[0]
 
+/** The shortest time between the start of one coach line and a ten second cheer. */
+private const val CHEER_GAP_MS = 4_500L
+
 /** The get ready before the first round: long enough for the coach to count down from five. */
 private const val LEAD_IN_MS = 4_500L
 
@@ -132,15 +135,41 @@ private data class Plan(val workS: Int, val restS: Int, val rounds: Int) {
 private val PRESETS = listOf("Tabata" to Plan(20, 10, 8), "HIIT" to Plan(40, 20, 8), "Strength" to Plan(60, 30, 6))
 
 /** Short tones that cut through gym noise, on the media volume. */
-private class Beeper {
+private class Beeper(context: Context) {
     private val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
+
+    // The watch's tick and tock: short, quiet clicks from a sound pool, so one plays every second
+    // without a delay and the coach's voice stays clear over them.
+    private val pool = runCatching {
+        android.media.SoundPool.Builder()
+            .setMaxStreams(2)
+            .setAudioAttributes(
+                android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build(),
+            )
+            .build()
+    }.getOrNull()
+    private val tickId = pool?.load(context, com.squeeze.app.R.raw.sw_tick, 1) ?: 0
+    private val tockId = pool?.load(context, com.squeeze.app.R.raw.sw_tock, 1) ?: 0
+
+    /** Tick on even seconds, tock on odd ones, like a real watch. */
+    fun tick(second: Long) {
+        val id = if (second % 2L == 0L) tickId else tockId
+        if (id != 0) runCatching { pool?.play(id, 0.45f, 0.45f, 0, 0, 1f) }
+    }
+
     fun start() = play(ToneGenerator.TONE_PROP_BEEP2, 220)
     fun pip() = play(ToneGenerator.TONE_PROP_BEEP, 120)
     fun lap() = play(ToneGenerator.TONE_PROP_ACK, 160)
     fun change() = play(ToneGenerator.TONE_DTMF_D, 420)
     fun finish() = play(ToneGenerator.TONE_CDMA_CONFIRM, 700)
     private fun play(type: Int, ms: Int) { runCatching { tone?.startTone(type, ms) } }
-    fun release() { runCatching { tone?.release() } }
+    fun release() {
+        runCatching { tone?.release() }
+        runCatching { pool?.release() }
+    }
 }
 
 private fun prefs(context: Context) = context.getSharedPreferences("squeeze_stopwatch", Context.MODE_PRIVATE)
@@ -169,7 +198,7 @@ fun StopwatchScreen() {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val voice = remember { VoiceGuide(context) }
-    val beep = remember { Beeper() }
+    val beep = remember { Beeper(context) }
     DisposableEffect(Unit) {
         onDispose {
             voice.shutdown()
@@ -193,12 +222,27 @@ fun StopwatchScreen() {
     val laps = remember { mutableStateListOf<Long>() }
     var line by remember { mutableStateOf("") }
     var pushes by remember { mutableIntStateOf(0) }
+    // When the coach last spoke, so a cheer never talks over a line that just started.
+    var spokeAt by remember { mutableLongStateOf(0L) }
+    // The cheers in a shuffled order, each used once before any comes back.
+    val cheers = remember { mutableListOf<String>() }
 
     fun elapsed() = banked + if (running) now - since else 0L
 
     fun coach(text: String) {
         line = text
+        spokeAt = SystemClock.elapsedRealtime()
         if (voiceOn) voice.say(text, force = true)
+    }
+
+    /** A short word from the coach, every ten seconds, never the same one twice in a row. */
+    fun cheer() {
+        if (SystemClock.elapsedRealtime() - spokeAt < CHEER_GAP_MS) return
+        if (cheers.isEmpty()) cheers += com.squeeze.app.ui.scan.VoiceClips.CHEERS.shuffled().let { fresh ->
+            // A new round must not start with the line the last one ended on.
+            if (fresh.first() == line && fresh.size > 1) fresh.drop(1) + fresh.first() else fresh
+        }
+        coach(cheers.removeAt(0))
     }
 
     fun buzz(strong: Boolean = false) {
@@ -256,15 +300,29 @@ fun StopwatchScreen() {
         var lastMinute = elapsed() / 60_000
         var lastPhase = if (mode == Mode.INTERVALS) plan.phaseAt(elapsed()).index else -1
         var lastSecond = -1L
+        var lastTick = elapsed() / 1000
+        var lastTen = elapsed() / 10_000
         while (running) {
             withFrameMillis { now = SystemClock.elapsedRealtime() }
             val t = elapsed()
+            // The watch ticks every second it runs.
+            val whole = t / 1000
+            if (whole != lastTick) {
+                lastTick = whole
+                sound { it.tick(whole) }
+            }
+            val ten = t / 10_000
+            val tenDue = ten != lastTen
+            if (tenDue) lastTen = ten
             if (mode == Mode.STOPWATCH) {
                 val minute = t / 60_000
                 if (minute > lastMinute) {
+                    // On the minute: a longer push in place of the ten second word.
                     lastMinute = minute
                     sound { it.pip() }
                     coach(PUSH[pushes++ % PUSH.size])
+                } else if (tenDue) {
+                    cheer()
                 }
                 continue
             }
@@ -301,6 +359,8 @@ fun StopwatchScreen() {
                     Kind.READY -> Unit
                 }
             }
+            // Every ten seconds of work, a word from the coach, unless the round is about to end.
+            if (tenDue && p.kind == Kind.WORK && p.index == lastPhase && p.leftMs > 4_000) cheer()
             // The last three seconds of every phase: a pip each. On the get ready the coach is
             // already counting down out loud, so the pips only stand in when his voice is off.
             val second = (p.leftMs + 999) / 1000

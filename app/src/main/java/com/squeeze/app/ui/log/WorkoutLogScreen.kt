@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.squeeze.core.program.ExerciseLibrary
+import com.squeeze.core.program.MuscleGroup
 import com.squeeze.core.workout.Intensity
 import com.squeeze.core.workout.Sport
 
@@ -172,6 +173,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     fun planned(e: ExerciseEntry) = e.prescription.sets
     val setsPlanned = state.exercises.sumOf { planned(it) }
     SessionHero(state.title, viewModel.sessionStartedAt, state.weightKg, state.todaysSets.size, setsPlanned)
+    if (state.plan.isNotEmpty()) PlanPicker(state, viewModel)
     if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
     // The rest ring after a set logged in this session, timed by its exercise.
@@ -212,32 +214,107 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
 
 }
 
+/**
+ * This week's strength sessions as a row to pick from, today's first: a session missed on its
+ * day can be done on another, and the log fills with its exercises and sets.
+ */
 @Composable
-private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit) {
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // Suggestions fit the session: bodyweight moves on a calisthenics day, gym lifts otherwise.
-        val names = if (state.title.startsWith("Calisthenics")) {
-            com.squeeze.core.workout.Calisthenics.tracks.values.flatten().map { it.name }.distinct()
-        } else {
-            ExerciseLibrary.ALL.map { it.name }
-        }
-        names.filter { n -> state.exercises.none { it.name == n } }.forEach { name ->
-            com.squeeze.app.ui.components.FilterChip(selected = false, onClick = { viewModel.addExercise(name) }, label = { Text(name) })
+private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.squeeze.app.ui.components.Eyebrow("From your plan")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            state.plan.forEach { pick ->
+                val on = pick.session.title == state.title
+                val ink = if (on) androidx.compose.ui.graphics.Color.White else com.squeeze.app.ui.components.Ink.text
+                Column(
+                    Modifier
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                        .background(if (on) com.squeeze.app.ui.theme.Brand.Blue else com.squeeze.app.ui.components.Ink.chip)
+                        .clickable(enabled = !on) { viewModel.startPlanned(pick.session) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        if (pick.today) "Today" else pick.day,
+                        color = ink.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Text(
+                        pick.session.title.substringAfter(", "),
+                        color = ink,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        "${pick.session.items.size} exercises · ${pick.session.minutes} min",
+                        color = ink.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
-    var custom by remember { mutableStateOf("") }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = custom,
-            onValueChange = { custom = it },
-            label = { Text("Other exercise") },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = { if (custom.isNotBlank()) viewModel.addExercise(custom.trim()); custom = "" }) { Text("Add") }
+}
+
+/**
+ * Adding an exercise: one box to search the library or type a new name, and a muscle filter,
+ * instead of a long sideways list.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, onScanMachine: () -> Unit) {
+    val groups = listOf(
+        "Chest" to setOf(MuscleGroup.CHEST),
+        "Back" to setOf(MuscleGroup.BACK),
+        "Legs" to setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES),
+        "Shoulders" to setOf(MuscleGroup.SHOULDERS),
+        "Arms" to setOf(MuscleGroup.BICEPS, MuscleGroup.TRICEPS),
+        "Core" to setOf(MuscleGroup.ABS),
+    )
+    // Suggestions fit the session: bodyweight moves on a calisthenics day, gym lifts otherwise.
+    val calisthenics = state.title.startsWith("Calisthenics")
+    val pool: List<Pair<String, MuscleGroup?>> = if (calisthenics) {
+        com.squeeze.core.workout.Calisthenics.tracks.values.flatten().map { it.name to null }.distinctBy { it.first }
+    } else {
+        ExerciseLibrary.ALL.map { it.name to it.primary }
+    }
+    var query by remember { mutableStateOf("") }
+    var muscle by remember { mutableStateOf<String?>(null) }
+    val wanted = groups.firstOrNull { it.first == muscle }?.second
+    val shown = pool
+        .filter { (name, _) -> state.exercises.none { it.name == name } }
+        .filter { (_, g) -> wanted == null || g in wanted }
+        .filter { (name, _) -> query.isBlank() || name.contains(query.trim(), ignoreCase = true) }
+
+    OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        label = { Text("Search or type an exercise") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (!calisthenics) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = muscle == null, onClick = { muscle = null }, label = { Text("All") })
+            groups.forEach { (label, _) ->
+                FilterChip(selected = muscle == label, onClick = { muscle = if (muscle == label) null else label }, label = { Text(label) })
+            }
+        }
+    }
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        shown.forEach { (name, group) ->
+            FilterChip(selected = false, onClick = { viewModel.addExercise(name, group); query = "" }, label = { Text(name) })
+        }
+    }
+    val typed = query.trim()
+    if (typed.isNotEmpty() && pool.none { it.first.equals(typed, ignoreCase = true) }) {
+        Button(onClick = { viewModel.addExercise(typed); query = "" }, modifier = Modifier.fillMaxWidth()) {
+            Text(com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\""))
+        }
     }
     com.squeeze.app.ui.components.SecondaryButton("Not sure what a machine is? Scan it", onScanMachine)
 }

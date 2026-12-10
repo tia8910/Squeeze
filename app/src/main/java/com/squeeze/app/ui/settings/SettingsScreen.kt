@@ -223,7 +223,9 @@ fun SettingsScreen(
                     { sheet = "sound" },
                     Modifier.weight(1f),
                 )
-                YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
+                    YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YouTile(
