@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -249,28 +251,20 @@ fun BoxScope.OrbitOverlay(
             )
         }
 
-        // The orb: a ring of the brand blues with a thread of gold around a deep navy core,
-        // turning slowly, with a soft breathing glow.
-        val spin by glow.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
+        // The orb: a knurled steel plate that drifts round, spins up while the fan is out,
+        // with a soft breathing blue glow.
         val interaction = remember { MutableInteractionSource() }
+        val orbLabel = com.squeeze.app.i18n.tr(if (open) "Close" else "Scan")
         Box(
             Modifier
                 .size(72.dp)
                 .shadow((14 + 8 * pulse).dp, CircleShape, ambientColor = BrandBlue, spotColor = BrandBlue)
                 .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle),
+                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle)
+                .semantics { contentDescription = orbLabel },
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.fillMaxSize().graphicsLayer { rotationZ = spin }.clip(CircleShape)
-                    .background(Brush.sweepGradient(listOf(IconBlueDeep, IconBlueLight, Accent, BrandBlue, IconBlueDeep))),
-            )
-            Box(
-                Modifier.size(62.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF1E3E86), Navy))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(LineIcons.Scan, contentDescription = com.squeeze.app.i18n.tr("Scan"), tint = Color.White, modifier = Modifier.size(26.dp))
-            }
+            PlateOrb(open = open, glyph = LineIcons.Scan, size = 72.dp)
         }
     }
 }
