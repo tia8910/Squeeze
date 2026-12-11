@@ -219,33 +219,31 @@ object SqueezeDatabaseFactory {
         System.loadLibrary("sqlcipher")
 
         val passphrase = keyManager.getOrCreatePassphrase()
-        return try {
-            Room.databaseBuilder(context, SqueezeDatabase::class.java, DATABASE_NAME)
-                .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(
-                    MIGRATION_1_2,
-                    MIGRATION_2_3,
-                    MIGRATION_3_4,
-                    MIGRATION_4_5,
-                    MIGRATION_5_6,
-                    MIGRATION_6_7,
-                    MIGRATION_7_8,
-                    MIGRATION_8_9,
-                    MIGRATION_9_10,
-                    MIGRATION_10_11,
-                    MIGRATION_11_12,
-                    MIGRATION_12_13,
-                    MIGRATION_13_14,
-                )
-                // No fallbackToDestructiveMigration: silently wiping a user's measurement
-                // history on a schema change would destroy the one thing this app exists to
-                // accumulate, and with no cloud backup it would be unrecoverable. Every
-                // schema change must ship a real migration.
-                .build()
-        } finally {
-            // SQLCipher copies the passphrase into native memory during open, so the JVM
-            // copy can be cleared. This shortens the window in which it sits in a heap dump.
-            passphrase.fill(0)
-        }
+        // The array is handed to SQLCipher by reference and read again every time the pool
+        // opens a connection (Room opens several in WAL mode), so it must stay intact for
+        // the life of the database. Zeroing it here is what used to key every install with
+        // 32 zero bytes.
+        val key = DatabaseRekey.keyToOpen(context, context.getDatabasePath(DATABASE_NAME), passphrase)
+        return Room.databaseBuilder(context, SqueezeDatabase::class.java, DATABASE_NAME)
+            .openHelperFactory(SupportOpenHelperFactory(key))
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+                MIGRATION_7_8,
+                MIGRATION_8_9,
+                MIGRATION_9_10,
+                MIGRATION_10_11,
+                MIGRATION_11_12,
+                MIGRATION_12_13,
+                MIGRATION_13_14,
+            )
+            // No fallbackToDestructiveMigration: silently wiping a user's measurement
+            // history on a schema change would destroy the one thing this app exists to
+            // accumulate. Every schema change must ship a real migration.
+            .build()
     }
 }

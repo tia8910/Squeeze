@@ -470,7 +470,16 @@ private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> U
             return@SectionCard
         }
         Box {
-            Column(Modifier.then(if (pro) Modifier else Modifier.blur(6.dp).alpha(0.6f))) {
+            // Blur does nothing below Android 12, so there the preview is faded out instead.
+            Column(
+                Modifier.then(
+                    when {
+                        pro -> Modifier
+                        android.os.Build.VERSION.SDK_INT >= 31 -> Modifier.blur(6.dp).alpha(0.6f)
+                        else -> Modifier.alpha(0.06f)
+                    },
+                ),
+            ) {
                 rows.sortedBy { it.score }.forEach { r ->
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(r.group.label, color = Ink, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.width(92.dp))

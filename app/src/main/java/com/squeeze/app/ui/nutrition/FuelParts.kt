@@ -1,6 +1,5 @@
 package com.squeeze.app.ui.nutrition
 
-import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -39,7 +38,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,13 +66,24 @@ private fun fuelLine() = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand
 @Composable
 internal fun FuelPills(goal: String, pace: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "🎯 ${tr(goal)}",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = Brand.Success,
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(Brand.Success.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 6.dp),
-        )
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(Brand.Success.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                com.squeeze.app.ui.components.LineIcons.Target,
+                contentDescription = null,
+                tint = Brand.Success,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                goal,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = Brand.Success,
+                modifier = Modifier.padding(start = 5.dp),
+            )
+        }
         Text(
             pace,
             style = MaterialTheme.typography.labelMedium,
@@ -84,18 +95,26 @@ internal fun FuelPills(goal: String, pace: String) {
 }
 
 /**
- * The day at a glance, in green: calories left as a ring, eaten against the target, and
- * water a glass at a time (shared with the Today screen's water row).
+ * The day at a glance: calories left as a ring, eaten against the target, and water a glass at
+ * a time. The water figure is the same store as the glasses card below it.
  */
 @Composable
-internal fun FuelHero(target: Int, eaten: Int, training: Boolean, isToday: Boolean, waterLitres: Double) {
+internal fun FuelHero(
+    target: Int,
+    eaten: Int,
+    training: Boolean,
+    isToday: Boolean,
+    waterLitres: Double,
+    waterMl: Int = 0,
+    onAddWater: () -> Unit = {},
+) {
     val left = (target - eaten).coerceAtLeast(0)
     val sweep by animateFloatAsState((eaten.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "kcal")
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(com.squeeze.app.ui.theme.Golden.Card)
+            .background(Brush.linearGradient(listOf(Color(0xFF0E4BD8), Brand.Navy)))
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -123,43 +142,48 @@ internal fun FuelHero(target: Int, eaten: Int, training: Boolean, isToday: Boole
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
                     androidx.compose.material3.Text("$eaten", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                    androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFDCFCE7), fontSize = 13.sp)
+                    androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFB9D3FF), fontSize = 13.sp)
                 }
             }
-            if (isToday) WaterRow(waterLitres)
+            if (isToday) WaterRow(waterLitres, waterMl, onAddWater)
         }
     }
 }
 
 @Composable
-private fun WaterRow(waterLitres: Double) {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("squeeze_water", Context.MODE_PRIVATE) }
-    val key = "ml_${java.time.LocalDate.now().toEpochDay()}"
-    var ml by remember(key) { mutableIntStateOf(prefs.getInt(key, 0)) }
+private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
     val goal = (waterLitres * 1000).toInt().coerceAtLeast(1000)
     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            androidx.compose.material3.Text(
-                "💧 ${"%.1f".format(ml / 1000.0)} / ${"%.1f".format(goal / 1000.0)} L",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x4D050B18)).padding(horizontal = 9.dp, vertical = 7.dp),
+        Row(
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x4D050B18)).padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                com.squeeze.app.ui.components.LineIcons.Drop,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(13.dp),
             )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                androidx.compose.material3.Text(
+                    "${"%.1f".format(ml / 1000.0)} / ${"%.1f".format(goal / 1000.0)} L",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
         }
         androidx.compose.material3.Text(
             "+",
-            color = Color(0xFF064E3B),
+            color = Brand.Navy,
             fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color.White)
-                .clickable {
-                    ml = (ml + 250).coerceAtMost(goal * 2)
-                    prefs.edit().putInt(key, ml).apply()
-                }
+                .semantics { contentDescription = "Add a glass of water" }
+                .clickable(onClick = onAdd)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
@@ -180,7 +204,7 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
         listOf(
             Triple("Protein", target.proteinG to (eaten?.first), Color(0xFF1768FF)),
             Triple("Carbs", target.carbsG to (eaten?.second), Brand.IconBlueLight),
-            Triple("Fat", target.fatG to (eaten?.third), Color(0xFFE9B23E)),
+            Triple("Fat", target.fatG to (eaten?.third), Color(0xFF7C8DB5)),
         ).forEach { (label, values, colour) ->
             val (goal, got) = values
             val fill by animateFloatAsState(((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "macro")
@@ -241,7 +265,7 @@ internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: In
 }
 
 private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, List<Color>> = when (name) {
-    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFFF5C55E), Color(0xFF9A6B0E))
+    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFF36A0FF), Color(0xFF1768FF))
     "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel to listOf(Color(0xFF36A0FF), Color(0xFF0757EA))
     "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt to listOf(Color(0xFF1768FF), Color(0xFF081C45))
     else -> com.squeeze.app.ui.components.LineIcons.Moon to listOf(Color(0xFF5B7CB8), Color(0xFF081C45))
@@ -250,7 +274,6 @@ private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.Ima
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
 @Composable
 internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     val training = meal.name == "Around training"
     val (icon, colours) = mealLook(meal.name)
     val shape = RoundedCornerShape(22.dp)
@@ -266,11 +289,8 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
             .border(1.dp, if (training) Color(0x5960A5FA) else fuelLine(), shape)
             .then(
                 if (done != null) {
-                    Modifier.clickable {
-                        // Ticking a meal eaten: a shake in the shaker bottle. Unticking is quiet.
-                        if (done == false) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHAKER)
-                        onToggle()
-                    }
+                    // A tap on a meal stays silent: sounds are for moments, not buttons.
+                    Modifier.clickable(onClick = onToggle)
                 } else Modifier,
             )
             .padding(14.dp),
@@ -357,16 +377,11 @@ internal fun FoodPicker(
     onToggle: (String) -> Unit,
     onToggleAll: () -> Unit,
 ) {
-    val emoji = mapOf(
-        FoodGroup.MEAT_POULTRY to "🍗", FoodGroup.FISH_SEAFOOD to "🐟", FoodGroup.DAIRY_EGGS to "🥚",
-        FoodGroup.PLANT_PROTEIN to "🫘", FoodGroup.GRAINS to "🍞", FoodGroup.STARCHY_VEG to "🥔",
-        FoodGroup.FRUIT to "🍌", FoodGroup.NUTS_SEEDS to "🥜", FoodGroup.FATS to "🥑",
-    )
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FoodGroup.entries.forEach { g ->
             val on = g == group
             Text(
-                "${emoji[g]} ${tr(g.label)}",
+                g.label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,

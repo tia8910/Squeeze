@@ -98,8 +98,10 @@ fun NutritionScreen(
             else -> {
                 val plan = context.plan
                 FuelPills(
-                    goal = goalLabel(context.goal),
+                    goal = if (context.teen) "Fuel to grow" else goalLabel(context.goal),
                     pace = when {
+                        // Teens see no weight pace: the plan is for growth and training.
+                        context.teen -> "Eat for training"
                         plan.intendedKgPerWeek < -0.01 -> "−${(-plan.intendedKgPerWeek).fixed(2)} kg/week"
                         plan.intendedKgPerWeek > 0.01 -> "+${plan.intendedKgPerWeek.fixed(2)} kg/week"
                         else -> "Same weight, leaner"
@@ -158,7 +160,9 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val selected = state.selectedDay ?: todayIndex
     val dayPlan = plan.week.getOrNull(selected) ?: return
     val isToday = selected == todayIndex
-    val training = "training" in dayPlan.name
+    // Training days follow the planned week, so Fuel and the week agree on which days train.
+    val trainingDays = context.trainingDays?.takeIf { it.size == plan.week.size } ?: plan.week.map { "training" in it.name }
+    val training = trainingDays.getOrElse(selected) { "training" in dayPlan.name }
     val eaten = if (isToday) state.eaten else emptyList()
     val target = dayPlan.macros
 
@@ -169,6 +173,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             training = training,
             isToday = isToday,
             waterLitres = plan.waterLitres,
+            waterMl = state.waterMl,
+            onAddWater = viewModel::addGlass,
         )
     }
     Box(Modifier.entrance(1)) {
@@ -178,7 +184,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         )
     }
     FuelDays(
-        trainingDays = plan.week.map { "training" in it.name },
+        trainingDays = trainingDays,
         selected = selected,
         todayIndex = todayIndex,
         onSelect = viewModel::selectDay,
@@ -202,13 +208,21 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         val slot = times.getOrNull(i)
         Column {
             if (slot != null && slot.slot != com.squeeze.core.nutrition.TrainingSlot.NORMAL) {
-                Text(
-                    if (slot.slot == com.squeeze.core.nutrition.TrainingSlot.BEFORE_TRAINING) "⚡ Before training" else "💪 After training",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                    color = androidx.compose.ui.graphics.Color(0xFFF5C55E),
-                    modifier = Modifier.padding(start = 54.dp, bottom = 4.dp),
-                )
+                Row(Modifier.padding(start = 54.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(
+                        com.squeeze.app.ui.components.LineIcons.Bolt,
+                        contentDescription = null,
+                        tint = timeColor,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        if (slot.slot == com.squeeze.core.nutrition.TrainingSlot.BEFORE_TRAINING) "Before training" else "After training",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                        color = timeColor,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
             Row(verticalAlignment = Alignment.Top) {
                 androidx.compose.runtime.CompositionLocalProvider(
@@ -228,12 +242,9 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             }
         }
     }
-    val fuelSound = androidx.compose.ui.platform.LocalContext.current
     if (isToday) {
-        WaterCard(plan.waterLitres, state.water) { glasses ->
-            if (glasses > state.water) com.squeeze.app.audio.GymSounds.play(fuelSound, com.squeeze.app.audio.GymSound.POUR)
-            viewModel.setWater(glasses)
-        }
+        // No sound: a tap on a button stays silent.
+        WaterCard(plan.waterLitres, state.waterMl / 250) { glasses -> viewModel.setWater(glasses) }
     }
     if (isToday) {
         Text(
@@ -245,7 +256,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         )
     }
 
-    if (plan.adjustmentKcal != 0) {
+    if (plan.adjustmentKcal != 0 && !context.teen) {
         NoticePill(
             "Adjusted ${if (plan.adjustmentKcal > 0) "+" else ""}${plan.adjustmentKcal} kcal from your weight trend",
         )
@@ -430,11 +441,15 @@ private fun DetailsTab(
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f))
-        PlanTile(
-            (if (plan.intendedKgPerWeek > 0) "+" else "") + plan.intendedKgPerWeek.fixed(2),
-            "kg per week",
-            Modifier.weight(1f),
-        )
+        if (context.teen) {
+            PlanTile("${plan.trainingDay.proteinG} g", "Protein a day", Modifier.weight(1f))
+        } else {
+            PlanTile(
+                (if (plan.intendedKgPerWeek > 0) "+" else "") + plan.intendedKgPerWeek.fixed(2),
+                "kg per week",
+                Modifier.weight(1f),
+            )
+        }
     }
     Text(
         "HOW IT IS WORKED OUT",
@@ -457,10 +472,14 @@ private fun DetailsTab(
     SectionHeader(title = "Change the plan", caption = "Update these and your plan follows")
     SecondaryButton(text = if (context.hasPhysique) "Scan check-in (weight + photo)" else "Body scan (weight + photo)", onClick = onScan)
     SecondaryButton(text = "Training · ${context.trainingDaysPerWeek} days a week", onClick = onOpenTraining)
-    SecondaryButton(text = "Goal & deadline", onClick = onEditGoal)
+    if (!context.teen) SecondaryButton(text = "Goal & deadline", onClick = onEditGoal)
 
     Text(
-        "General guidance for healthy adults. If you have a medical condition or are pregnant, consult your doctor first.",
+        if (context.teen) {
+            "General guidance for healthy teens who train. Eat enough to grow, and talk to a parent or your doctor before changing how you eat."
+        } else {
+            "General guidance for healthy adults. If you have a medical condition or are pregnant, consult your doctor first."
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

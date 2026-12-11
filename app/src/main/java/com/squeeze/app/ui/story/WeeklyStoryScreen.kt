@@ -40,7 +40,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-private val Gold = Color(0xFFF5C55E)
+// Blue, not gold: gold is kept for Pro and records.
+private val Accent = Color(0xFF8DB3FF)
 private val Soft = Color(0xFFC9D6F0)
 
 /**
@@ -84,6 +85,21 @@ class WeekStoryViewModel @javax.inject.Inject constructor(
     private val _sessions = MutableStateFlow<Int?>(null)
     val sessions: StateFlow<Int?> = _sessions.asStateFlow()
 
+    /** The app's one streak, the same number You, the widget and the share card show. */
+    private val _streak = MutableStateFlow(0)
+    val streak: StateFlow<Int> = _streak.asStateFlow()
+
+    /** The teen program: the story keeps to training and habits, not body size. */
+    private val _teen = MutableStateFlow(false)
+    val teen: StateFlow<Boolean> = _teen.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _streak.value = coach.streakWeeks()
+            _teen.value = coach.isTeen()
+        }
+    }
+
     fun load(week: LongRange) {
         viewModelScope.launch {
             val today = java.time.LocalDate.now().toEpochDay()
@@ -109,16 +125,10 @@ fun WeeklyStoryScreen(
     LaunchedEffect(story.week) { if (story.sessionsDone == null) weekSessions.load(story.week) }
     val counted by weekSessions.sessions.collectAsStateWithLifecycle()
     val sessionsDone = story.sessionsDone ?: counted ?: 0
-    val log by insights.log.collectAsStateWithLifecycle()
-    val streak = log?.let {
-        com.squeeze.core.insights.Insights.streakWeeks(
-            com.squeeze.core.insights.InsightInput(
-                today = java.time.LocalDate.now().toEpochDay(), trainedDays = it.trainedDays, plannedPerWeek = it.plannedPerWeek,
-                proteinByDay = emptyMap(), proteinTarget = null, bodyFat = emptyList(), bodyFatPerWeek = null,
-                lean = emptyList(), targetBodyFat = null, lifts = emptyMap(),
-            ),
-        )
-    } ?: 0
+    val streak by weekSessions.streak.collectAsStateWithLifecycle()
+    val teen by weekSessions.teen.collectAsStateWithLifecycle()
+    // Moves smaller than this are measurement noise, not a week's change.
+    val noise = 0.3
     val pager = rememberPagerState { 5 }
     val scope = rememberCoroutineScope()
     val fmt = { d: Double -> "⁦%.1f⁩".format(kotlin.math.abs(d)) }
@@ -140,16 +150,23 @@ fun WeeklyStoryScreen(
                     1 -> {
                         PremiumIcon(LineIcons.Scan, size = 64.dp)
                         Kicker("YOUR BODY")
-                        val c = story.bodyFatChange
+                        val c = story.bodyFatChange?.takeIf { !teen }
                         Big(
                             when {
+                                teen -> if (story.checkIns == 1) com.squeeze.app.i18n.tr("1 check-in") else com.squeeze.app.i18n.tr("{0} check-ins").replace("{0}", "⁦${story.checkIns}⁩")
                                 c == null -> com.squeeze.app.i18n.tr("No body analysis this week")
-                                c < -0.05 -> "▼ " + fmt(c) + "%"
-                                c > 0.05 -> "▲ " + fmt(c) + "%"
+                                c < -noise -> "▼ " + fmt(c) + "%"
+                                c > noise -> "▲ " + fmt(c) + "%"
                                 else -> com.squeeze.app.i18n.tr("Holding steady")
                             },
                         )
-                        Line(if (c == null) "One minute next week shows the change." else "body fat this week")
+                        Line(
+                            when {
+                                teen -> "Same time, same light, every week."
+                                c == null -> "One minute next week shows the change."
+                                else -> "body fat this week"
+                            },
+                        )
                         story.leanChange?.takeIf { kotlin.math.abs(it) >= 0.1 }?.let {
                             Line((if (it > 0) "+" else "−") + fmt(it) + " kg " + com.squeeze.app.i18n.tr("lean mass"))
                         }
@@ -159,20 +176,24 @@ fun WeeklyStoryScreen(
                         Kicker("YOUR TRAINING")
                         Big("⁦${sessionsDone}${story.sessionsPlanned?.let { " / $it" } ?: ""}⁩")
                         Line("sessions this week")
-                        if (streak > 0) Line(com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streak⁩"))
+                        if (streak == 1) Line(com.squeeze.app.i18n.tr("1 week in a row"))
+                        if (streak > 1) Line(com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streak⁩"))
                     }
                     3 -> {
                         PremiumIcon(LineIcons.Flame, size = 64.dp, gold = true)
                         Kicker("BEST MOMENT")
                         Big(
                             when {
-                                (story.bodyFatChange ?: 0.0) < -0.05 -> com.squeeze.app.i18n.tr("Leaner than last week")
+                                !teen && (story.bodyFatChange ?: 0.0) < -noise -> com.squeeze.app.i18n.tr("Leaner than last week")
                                 story.sessionsPlanned != null && sessionsDone >= story.sessionsPlanned -> com.squeeze.app.i18n.tr("Every session done")
                                 streak >= 2 -> com.squeeze.app.i18n.tr("The streak lives on")
                                 else -> com.squeeze.app.i18n.tr("You showed up")
                             },
                         )
-                        Line(com.squeeze.app.i18n.tr("{0} check-ins so far").replace("{0}", "⁦${story.checkIns}⁩"))
+                        Line(
+                            if (story.checkIns == 1) com.squeeze.app.i18n.tr("1 check-in so far")
+                            else com.squeeze.app.i18n.tr("{0} check-ins so far").replace("{0}", "⁦${story.checkIns}⁩"),
+                        )
                     }
                     else -> {
                         PremiumIcon(LineIcons.Target, size = 64.dp, gold = true)
@@ -180,7 +201,7 @@ fun WeeklyStoryScreen(
                         val t = story.targetBodyFat
                         val now = story.currentBodyFat
                         Big(
-                            if (t != null && now != null && now > t) {
+                            if (!teen && t != null && now != null && now > t) {
                                 com.squeeze.app.i18n.tr("{0}% to go").replace("{0}", fmt(now - t))
                             } else {
                                 com.squeeze.app.i18n.tr("Keep the week going")
@@ -190,11 +211,11 @@ fun WeeklyStoryScreen(
                         Spacer(Modifier.height(18.dp))
                         Text(
                             "Share my week",
-                            color = Color(0xFF1A1408),
+                            color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                .background(Brush.linearGradient(listOf(Gold, Color(0xFFE0A93A))))
+                                .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF))))
                                 .clickable(onClick = onShare).padding(vertical = 15.dp),
                         )
                     }
@@ -207,7 +228,7 @@ fun WeeklyStoryScreen(
                 repeat(5) { i ->
                     Box(
                         Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50))
-                            .background(if (i <= pager.currentPage) Gold else Color.White.copy(alpha = 0.22f)),
+                            .background(if (i <= pager.currentPage) Accent else Color.White.copy(alpha = 0.22f)),
                     )
                 }
             }
@@ -237,7 +258,7 @@ fun WeeklyStoryScreen(
 
 @Composable
 private fun Kicker(text: String) {
-    Text(text, color = Gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp))
+    Text(text, color = Accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp))
 }
 
 @Composable

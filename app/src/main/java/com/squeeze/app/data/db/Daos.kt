@@ -188,6 +188,9 @@ interface PhysiqueDao {
 
     @Query("DELETE FROM physique_reads")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM physique_reads WHERE epochDay = :epochDay")
+    suspend fun deleteOn(epochDay: Long)
 }
 
 @Dao
@@ -223,6 +226,9 @@ interface MealLogDao {
 
     @Query("DELETE FROM meal_logs WHERE epochDay = :epochDay AND mealName = :mealName")
     suspend fun remove(epochDay: Long, mealName: String)
+
+    @Query("DELETE FROM meal_logs")
+    suspend fun deleteAll()
 }
 
 @Dao
