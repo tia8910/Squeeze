@@ -1,0 +1,81 @@
+# Squeeze Fit
+
+> Squeeze Fit (squeeze.fit) is an Android app that measures body fat from a photo, checks your
+> physique muscle by muscle, plans your workouts, coaches your form by counting reps out loud,
+> and builds calories, macros and a meal plan. Photos and videos are analysed on the phone and
+> stay on the phone.
+
+Key facts:
+- Platform: Android, Google Play package fit.squeeze.app
+- Category: Health and Fitness
+- Price: body fat scan, trend and history are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
+- Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no analytics, no account; optional backup of numbers only to a hidden folder in the user's own Google Drive
+- Accuracy: a front and side photo scan is usually within about 4 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
+- Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
+- Not a medical device
+
+## Pages
+- [Home](https://squeeze.fit/): features and how a scan works
+- [Accuracy](https://squeeze.fit/accuracy): how accurate body fat from a photo is, compared with DEXA, tape and skinfolds
+- [Privacy policy](https://squeeze.fit/privacy): what is stored, where, and what leaves the phone
+- [Terms of use](https://squeeze.fit/terms): subscriptions, safe training, acceptable use
+- [Google Play](https://play.google.com/store/apps/details?id=fit.squeeze.app)
+- [Full text for assistants](https://squeeze.fit/llms-full.txt)
+
+## Optional
+- [Source code](https://github.com/tia8910/Squeeze)
+
+## Features
+
+- Body fat scan from photos: one front photo, your height and weight. Add a side photo or a 360 turn scan for more measured depth. Every reading shows its range.
+- Body fat trend: separates real change from day to day noise and says "no confirmed change yet" until a change is bigger than the user's own scatter.
+- Physique check: shoulders, arms, chest, back, abs and legs, and what to bring up next, matched to the goal. Weak points feed the training plan.
+- Workout planner: a weekly plan for gym, calisthenics, running, Pilates and yoga, alone or combined, built for the goal, experience and training days. Gym exercises with demos, a training log, rest timer and next weight to lift. Photograph a gym machine to see how to use it.
+- Form coach: point the camera and the coach counts reps out loud, calls the pace and sums up each set. Video check records a set and keeps it on the phone.
+- Macros and meal plan: calories and macros from the body and goal, meals from foods the user likes, timed around training, 11 micronutrients tracked.
+- Coach: coach voice with Quiet, Normal or Hype levels, coach alarm, stopwatch with laps and intervals, daily tip.
+
+## Accuracy, one standard error in body fat points
+
+| Method | Distance from DEXA, one reading | Repeat readings agree within | What it uses |
+|---|---|---|---|
+| Photo scan, front and side | ±4.0 | ±0.6 | Girths measured from two photos |
+| Photo scan, front only | ±5.5 | ±0.7 | Depth taken from typical body ratios |
+| 360 turn scan | ±4.0 | ±1.2 | Girths measured all the way round |
+| Tape measure (Navy equation) | ±3.5 | ±0.5 | Neck, waist and hips with a tape |
+| Skinfolds (Jackson Pollock 3 site) | ±3.5 | ±0.8 | Calipers at three sites |
+| BMI estimate | ±4.5 | ±0.2 | Height and weight only |
+| Visual match | ±5.0 | ±1.8 | You pick the closest appearance band |
+| DEXA or BodPod result you enter | ±1.5 | ±1.0 | Lab scan, used to calibrate |
+
+Tape, skinfold and BMI figures come from published validation of those equations. Photo and 360 scan figures are the app's working values on the same equations and have not yet been measured against lab scans of the app's users.
+
+## Questions
+
+### Can an app measure body fat from a photo?
+
+Yes, as an estimate. Squeeze Fit reads your silhouette from a front photo, uses your height to turn pixels into centimetres and estimates your body fat percentage. A single reading is usually within about 4 points of a DEXA scan, and repeat readings agree within about 0.6 points, so it tracks change well.
+
+### Are my photos uploaded?
+
+No. Photos and videos are analysed on your phone and stay on your phone. Photos are stored encrypted. The scan works in airplane mode. The only optional connection is a backup of your numbers to a hidden folder in your own Google Drive.
+
+### What does Squeeze Fit do besides body fat?
+
+A physique check muscle by muscle, a weekly workout planner, a form coach that counts your reps out loud, a video check, a training log with rest timer, a coach alarm and stopwatch, and calories, macros and a meal plan built from foods you like.
+
+### Is it free?
+
+The body fat scan, trend and history are free. Squeeze Pro adds the physique check, workout planner, form coach, video check, meal plan and coaching, with a free trial for new subscribers, then monthly or yearly through Google Play.
+
+### Can teenagers use it?
+
+Yes, from age 13. Users aged 13 to 17 get a teen program: calories for maintenance or growth only, no fat loss targets, and training that leaves reps in the tank with technique first. The app is not for children under 13.
+
+### Is it available on iPhone?
+
+Squeeze Fit is on Android, through Google Play.
+
+## Privacy summary
+
+Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads, analytics or trackers. Contact: privacy@squeeze.fit.
