@@ -96,7 +96,7 @@ fun PlateOrb(
                 .graphicsLayer { rotationZ = angle.value % 360f }
                 .drawWithCache {
                     val r = this.size.minDimension / 2f
-                    val c = center
+                    val c = Offset(this.size.width / 2f, this.size.height / 2f)
                     val body = Brush.linearGradient(listOf(SteelHi, SteelMid, SteelLo, SteelDeep), start = Offset.Zero, end = Offset(this.size.width, this.size.height))
                     val sheen = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), center = Offset(r * 0.6f, r * 0.5f), radius = r)
                     val inner = Brush.linearGradient(listOf(SteelDeep, Color(0xFF8C96A7), SteelHi), start = Offset.Zero, end = Offset(this.size.width, this.size.height))
