@@ -124,7 +124,7 @@ class CoachRepository @Inject constructor(
         val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
         val sessionsDone = activityDao.since(monday).size
         val setsDone = workoutDao.since(monday).size
-        val goal = profileDao.get()?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() } ?: Goal.HYPERTROPHY
+        val goal = planGoal()
         val report = latestReport(goal)
         val nutrition = nutritionPlan()
         val trainingToday = todaysSessions(week).isNotEmpty()
@@ -253,17 +253,57 @@ class CoachRepository @Inject constructor(
         val stored = profileDao.get() ?: return null
         val chosen = disciplines().takeIf { it.isNotEmpty() } ?: return null
         val profile = stored.toDomain()
+        val teen = isTeen(stored)
+        val goal = safeGoal(profile.goal, teen)
         val cali = caliState(profile.trainingAge)
         return HybridPlanner.plan(
             disciplines = chosen,
             daysPerWeek = stored.trainingDaysPerWeek ?: DEFAULT_TRAINING_DAYS,
-            goal = profile.goal,
+            goal = goal,
             trainingAge = profile.trainingAge,
-            weakGroups = aiWeakTrainingGroups(profile.goal),
+            weakGroups = aiWeakTrainingGroups(goal),
+            equipment = savedEquipment(),
             caliLevels = cali.levels,
             skill = cali.skill.takeIf { com.squeeze.core.workout.Discipline.CALISTHENICS in chosen },
             skillLevel = cali.skillLevel,
+            teen = teen,
         )
+    }
+
+    // ── Teen program and equipment ───────────────────────────────────────────────────────
+
+    /**
+     * True for users aged 13 to 17 (from the profile's birth year). They get the teen program:
+     * maintenance or growth calories, no body fat or weight targets, no sets to failure.
+     */
+    suspend fun isTeen(): Boolean = profileDao.get()?.let { isTeen(it) } ?: false
+
+    private fun isTeen(profile: ProfileEntity): Boolean =
+        (LocalDate.now().year - profile.birthYear) in TEEN_MIN_AGE until TEEN_ADULT_AGE
+
+    /** The goal the plans use: a teen's fat loss or weight cut falls back to a maintenance goal. */
+    private fun safeGoal(goal: Goal, teen: Boolean): Goal =
+        if (teen && (goal == Goal.CUT || goal == Goal.MAKE_WEIGHT)) Goal.RECOMP else goal
+
+    /** The goal every plan is built for, after the teen rules. */
+    suspend fun planGoal(): Goal {
+        val stored = profileDao.get() ?: return Goal.HYPERTROPHY
+        val goal = runCatching { Goal.valueOf(stored.goal) }.getOrDefault(Goal.HYPERTROPHY)
+        return safeGoal(goal, isTeen(stored))
+    }
+
+    private val trainingPrefs get() = context.getSharedPreferences(TRAINING_PREFS, android.content.Context.MODE_PRIVATE)
+
+    /** The equipment the user trains with, chosen on Train. Everything until they choose. */
+    fun savedEquipment(): Set<com.squeeze.core.program.Equipment> =
+        trainingPrefs.getStringSet(KEY_EQUIPMENT, null)
+            ?.mapNotNull { name -> runCatching { com.squeeze.core.program.Equipment.valueOf(name) }.getOrNull() }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+            ?: com.squeeze.core.program.Equipment.entries.toSet()
+
+    fun saveEquipment(equipment: Set<com.squeeze.core.program.Equipment>) {
+        trainingPrefs.edit().putStringSet(KEY_EQUIPMENT, equipment.map { it.name }.toSet()).apply()
     }
 
     /**
@@ -326,12 +366,27 @@ class CoachRepository @Inject constructor(
 
     private val fuelPrefs get() = context.getSharedPreferences("squeeze_fuel", android.content.Context.MODE_PRIVATE)
 
-    /** Glasses of water ticked today. */
-    fun waterToday(): Int = fuelPrefs.getInt("water_${LocalDate.now().toEpochDay()}", 0)
-
-    fun setWaterToday(glasses: Int) {
-        fuelPrefs.edit().putInt("water_${LocalDate.now().toEpochDay()}", glasses.coerceAtLeast(0)).apply()
+    /**
+     * Water drunk today in ml: the one store behind both water controls on Fuel. Older versions
+     * kept glasses here and millilitres in a second file; the larger of the two is carried over.
+     */
+    fun waterMlToday(): Int {
+        val day = LocalDate.now().toEpochDay()
+        val ml = fuelPrefs.getInt("water_ml_$day", -1)
+        if (ml >= 0) return ml
+        val glasses = fuelPrefs.getInt("water_$day", 0) * GLASS_ML
+        val legacy = context.getSharedPreferences("squeeze_water", android.content.Context.MODE_PRIVATE).getInt("ml_$day", 0)
+        return maxOf(glasses, legacy)
     }
+
+    fun setWaterMlToday(ml: Int) {
+        fuelPrefs.edit().putInt("water_ml_${LocalDate.now().toEpochDay()}", ml.coerceIn(0, 10_000)).apply()
+    }
+
+    /** Glasses of water (250 ml) drunk today. */
+    fun waterToday(): Int = waterMlToday() / GLASS_ML
+
+    fun setWaterToday(glasses: Int) = setWaterMlToday(glasses.coerceAtLeast(0) * GLASS_ML)
 
     private fun weekKey() = "bought_${LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()}"
 
@@ -385,7 +440,7 @@ class CoachRepository @Inject constructor(
             .map { LoggedSet(it.weightKg, it.reps, it.rir) }
 
     suspend fun logSession(sport: Sport, title: String, minutes: Int, intensity: Intensity, distanceKm: Double?): Int {
-        val weight = measurementDao.latestWeightKg() ?: DEFAULT_WEIGHT_KG
+        val weight = trendWeightKg() ?: DEFAULT_WEIGHT_KG
         val kcal = ActivityCalories.netKcal(sport, intensity, minutes, weight)
         activityDao.insert(
             ActivitySessionEntity(
@@ -400,6 +455,16 @@ class CoachRepository @Inject constructor(
         )
         com.squeeze.app.notify.Reminders.noteSession(context)
         return kcal
+    }
+
+    /**
+     * The weight the plans use: the smoothed trend, so one heavy morning on the scale does not
+     * move calories. The latest logged weight until a trend exists.
+     */
+    suspend fun trendWeightKg(): Double? {
+        val profile = profileDao.get()?.toDomain()
+        val trend = profile?.let { runCatching { composition.snapshot(it).weightTrend.lastOrNull()?.level }.getOrNull() }
+        return trend ?: measurementDao.latestWeightKg()
     }
 
     /** Names of today's plan meals the user has ticked as eaten. */
@@ -451,12 +516,12 @@ class CoachRepository @Inject constructor(
             }
             .distinct()
 
-        val target = profileDao.get()?.targetBodyFatPercent
+        val target = profileDao.get()?.takeIf { !isTeen(it) }?.targetBodyFatPercent
+        // Reached when two readings in a row are at or under the target, so one low reading
+        // (light, angle, a dehydrated morning) does not hand out the badge.
         val goalReachedOn = target?.let { goal ->
-            measurements.firstOrNull { m ->
-                val bf = m.referenceBodyFatPercent ?: m.visualBodyFatPercent ?: m.shapeBodyFatPercent
-                bf != null && bf <= goal
-            }?.epochDay
+            val reads = measurements.sortedBy { it.epochDay }.mapNotNull { m -> m.bodyFatPercent()?.let { m.epochDay to it } }
+            reads.zipWithNext().firstOrNull { (a, b) -> a.second <= goal && b.second <= goal }?.second?.first
         }
 
         return com.squeeze.core.coach.AchievementInputs(
@@ -465,7 +530,8 @@ class CoachRepository @Inject constructor(
             workoutDays = sessions.map { it.epochDay },
             recordDays = recordDays,
             mealDays = mealLogDao.daysLoggedSince(Long.MIN_VALUE),
-            waistByDay = measurements.mapNotNull { m -> m.waistCm?.let { m.epochDay to it } },
+            // Tape only: a waist estimated from a photo is not shown in cm, so it earns no cm award.
+            waistByDay = measurements.filter { !it.fromPhoto() }.mapNotNull { m -> m.waistCm?.let { m.epochDay to it } },
             goalReachedOn = goalReachedOn,
         )
     }
@@ -482,12 +548,37 @@ class CoachRepository @Inject constructor(
             com.squeeze.app.notify.WidgetData.save(
                 context,
                 com.squeeze.app.notify.WidgetData.Snapshot(
-                    streakWeeks = com.squeeze.core.coach.Achievements.weekStreakDays(inputs.workoutDays).second,
+                    streakWeeks = streakWeeks(),
                     nextWorkout = dashboard().todaysTraining,
                     nextScanDays = lastScan?.let { (7 - (today - it)).toInt().coerceAtLeast(0) },
                 ),
             )
         }
+    }
+
+    /**
+     * Weeks in a row the user trained as planned, counted back from last week. The one streak
+     * the app shows: You, the weekly story, the widget, the share card and the Monday recap.
+     */
+    suspend fun streakWeeks(): Int {
+        val today = LocalDate.now().toEpochDay()
+        val since = today - 7 * 105
+        val trained = (workoutDao.since(since).map { it.epochDay } + activityDao.since(since).map { it.epochDay }).toSet()
+        val planned = runCatching { week()?.trainingDays }.getOrNull() ?: profileDao.get()?.trainingDaysPerWeek ?: 3
+        return com.squeeze.core.insights.Insights.streakWeeks(
+            com.squeeze.core.insights.InsightInput(
+                today = today,
+                trainedDays = trained,
+                plannedPerWeek = planned,
+                proteinByDay = emptyMap(),
+                proteinTarget = null,
+                bodyFat = emptyList(),
+                bodyFatPerWeek = null,
+                lean = emptyList(),
+                targetBodyFat = null,
+                lifts = emptyMap(),
+            ),
+        )
     }
 
     /** Days with at least one meal ticked, for achievements. */
@@ -514,13 +605,21 @@ class CoachRepository @Inject constructor(
             .groupingBy { it }.eachCount()
         val week = week()
         val planned = week?.weeklySets().orEmpty()
-        val goal = profileDao.get()?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() } ?: Goal.HYPERTROPHY
+        val goal = planGoal()
         val weak = aiWeakTrainingGroups(goal).toSet()
         return (planned.keys + done.keys).distinct().map { g ->
             VolumeRow(g, done[g] ?: 0, planned[g] ?: 0, g in weak)
         }.sortedWith(compareByDescending<VolumeRow> { it.weakPoint }.thenByDescending { it.planned })
     }
 
+
+    /**
+     * Removes the physique read of [epochDay] once no measurement remains on that day, so a
+     * deleted scan stops steering the week's priorities.
+     */
+    suspend fun deletePhysique(epochDay: Long) {
+        if (measurementDao.since(epochDay).none { it.epochDay == epochDay }) physiqueDao.deleteOn(epochDay)
+    }
 
     /** Stores the AI's per-group scores from a saved scan. */
     suspend fun savePhysique(
@@ -670,7 +769,11 @@ class CoachRepository @Inject constructor(
     suspend fun nutritionPlan(): NutritionContext? {
         customFoods()
         val stored = profileDao.get() ?: return null
-        val profile = stored.toDomain()
+        val teen = isTeen(stored)
+        val profile = stored.toDomain().let { p ->
+            // Teens get no deficit, no target and no deadline: the plan is for growth and habits.
+            if (teen) p.copy(goal = safeGoal(p.goal, true), targetBodyFatPercent = null, targetWeightKg = null, targetEpochDay = null) else p
+        }
         val today = LocalDate.now().toEpochDay()
 
         val measurements = measurementDao.since(Long.MIN_VALUE).sortedByDescending { it.epochDay }
@@ -718,12 +821,14 @@ class CoachRepository @Inject constructor(
             },
         )
         return NutritionContext(
-            plan = NutritionPlanner.plan(input),
+            plan = NutritionPlanner.plan(input, teen = teen),
             goal = profile.goal,
             trainingDaysPerWeek = input.trainingDaysPerWeek,
             favourites = input.favouriteFoods,
             trainingDaysFromProgramme = input.trainingDaysFromProgramme,
             hasPhysique = physiqueDao.latest() != null,
+            teen = teen,
+            trainingDays = week?.days?.map { it.sessions.isNotEmpty() },
         )
     }
 
@@ -752,6 +857,11 @@ class CoachRepository @Inject constructor(
 
     private companion object {
         const val CALI_PREFS = "squeeze_cali"
+        const val TRAINING_PREFS = "squeeze_training"
+        const val GLASS_ML = 250
+        const val KEY_EQUIPMENT = "equipment"
+        const val TEEN_MIN_AGE = 13
+        const val TEEN_ADULT_AGE = 18
         const val KEY_SKILL = "skill"
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
@@ -778,6 +888,10 @@ data class NutritionContext(
     val trainingDaysFromProgramme: Boolean,
     val hasPhysique: Boolean,
     val favourites: Set<String> = emptySet(),
+    /** The teen program: maintenance or growth only, no deficit wording. */
+    val teen: Boolean = false,
+    /** Monday to Sunday, true where the planned week has a session; null without a week. */
+    val trainingDays: List<Boolean>? = null,
 )
 
 /**

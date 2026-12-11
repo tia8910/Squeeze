@@ -33,5 +33,11 @@ object Nickname {
         state.value = clean
     }
 
+    /** Reads the nickname again, after a restore replaced the preferences underneath it. */
+    fun reload(context: Context) {
+        state.value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.takeIf { it.isNotBlank() }
+        loaded = true
+    }
+
     const val MAX_LENGTH = 20
 }

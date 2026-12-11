@@ -49,6 +49,8 @@ data class BackupUi(
     val consent: PendingIntent? = null,
     /** A backup found in Drive, waiting for the user to restore it or not. */
     val found: RemoteBackup? = null,
+    /** Entries on this phone, shown beside the backup so replacing it is a clear choice. */
+    val localEntries: Int? = null,
     val busy: Boolean = false,
     val error: String? = null,
 )
@@ -60,6 +62,7 @@ private enum class Then { CHECK, BACKUP }
 class BackupViewModel @Inject constructor(private val backup: BackupManager) : ViewModel() {
 
     val status: StateFlow<BackupStatus> = backup.status
+    val entitlement: StateFlow<com.squeeze.app.billing.EntitlementState> = backup.entitlement
 
     private val _ui = MutableStateFlow(BackupUi())
     val ui: StateFlow<BackupUi> = _ui.asStateFlow()
@@ -105,12 +108,13 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
     private suspend fun proceed(granted: String) {
         token = granted
         try {
-            when (then) {
-                Then.CHECK -> {
-                    val found = backup.findBackup(granted)
-                    if (found != null) _ui.value = _ui.value.copy(found = found) else backup.backupNow(granted)
-                }
-                Then.BACKUP -> backup.backupNow(granted)
+            // Both paths ask first when a backup in Drive has not been restored or turned
+            // down yet: nothing is uploaded over it before the user has chosen.
+            val found = backup.needsDecision(granted)
+            if (found != null) {
+                _ui.value = _ui.value.copy(found = found, localEntries = backup.localEntries())
+            } else {
+                backup.backupNow(granted)
             }
             _ui.value = _ui.value.copy(busy = false)
         } catch (e: Exception) {
@@ -129,11 +133,19 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
         }
     }
 
-    /** Keeps this phone's data; it becomes the backup (a no-op before there is any). */
+    /**
+     * Keeps this phone's data: it becomes the backup, and the one in Drive is kept as the
+     * second file. Only from the explicit button, never from dismissing the question.
+     */
     fun keepLocal() {
         val t = token
         _ui.value = _ui.value.copy(found = null)
-        if (t != null) viewModelScope.launch { backup.backupNow(t) }
+        if (t != null) viewModelScope.launch { backup.keepThisPhone(t) }
+    }
+
+    /** Closes the question without choosing. Nothing is uploaded; it is asked again next time. */
+    fun later() {
+        _ui.value = _ui.value.copy(found = null)
     }
 
     fun signOut() {
@@ -148,6 +160,7 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
 fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel: BackupViewModel = hiltViewModel()) {
     val status by viewModel.status.collectAsStateWithLifecycle()
     val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val pro = viewModel.entitlement.collectAsStateWithLifecycle().value.pro
     val activity = LocalContext.current.findActivity()
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -176,8 +189,12 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             }
             Text(
                 if (status.configured) {
-                    if (compact) "Sign in to restore, or to back up automatically to your own Drive."
-                    else "Automatic backup to your own Google Drive."
+                    when {
+                        compact && pro -> "Sign in to restore, or to back up automatically to your own Drive."
+                        compact -> "Sign in to restore, or to back up to your own Drive."
+                        pro -> "Automatic backup to your own Google Drive."
+                        else -> "Back up to your own Google Drive. Automatic every day with Pro."
+                    }
                 } else {
                     "Google sign-in isn't available in this build."
                 },
@@ -189,9 +206,10 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             Text(
                 when {
                     status.needsReconnect -> "Tap Reconnect to restore your backup."
-                    status.lastBackupMs != null -> "Backs up automatically · last backup " +
+                    status.lastBackupMs != null -> (if (pro) "Backs up automatically · last backup " else "Last backup ") +
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(status.lastBackupMs!!))
-                    else -> "Backs up automatically once you have data."
+                    pro -> "Backs up automatically once you have data."
+                    else -> "Tap Back up now to save a copy. Automatic every day with Pro."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -225,14 +243,16 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
 
     ui.found?.let { found ->
         AlertDialog(
-            onDismissRequest = viewModel::keepLocal,
+            // Dismissing only closes the question; it never replaces the backup.
+            onDismissRequest = viewModel::later,
             title = { Text("Restore your backup?") },
             text = {
                 Text(
                     "A Squeeze backup is in your Google Drive" +
                         (found.modifiedMs?.let { " from " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "") +
                         ". Restoring brings back your profile, measurements, workouts and plans" +
-                        (if (compact) ". Starting fresh replaces that backup with your new data." else ", replacing what's on this phone."),
+                        (if (compact) ". Starting fresh makes your new data the backup, and the old one is kept as a second copy." else ", replacing what's on this phone.") +
+                        (ui.localEntries?.let { n -> " This phone has $n " + (if (n == 1) "entry." else "entries.") } ?: ""),
                 )
             },
             confirmButton = { TextButton(onClick = viewModel::restore) { Text("Restore") } },

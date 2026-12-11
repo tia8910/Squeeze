@@ -30,8 +30,13 @@ class DriveUnauthorized(message: String = "Google sign-in expired. Tap Reconnect
 @Singleton
 class DriveClient @Inject constructor() {
 
-    suspend fun find(token: String): RemoteBackup? = withContext(Dispatchers.IO) {
-        val q = URLEncoder.encode("name = '$FILE_NAME'", "UTF-8")
+    suspend fun find(token: String): RemoteBackup? = find(token, FILE_NAME)
+
+    /** The copy of the backup that was in Drive before this phone first replaced it. */
+    suspend fun findPrevious(token: String): RemoteBackup? = find(token, PREVIOUS_NAME)
+
+    private suspend fun find(token: String, name: String): RemoteBackup? = withContext(Dispatchers.IO) {
+        val q = URLEncoder.encode("name = '$name'", "UTF-8")
         val body = request(
             "GET",
             "$API/files?spaces=appDataFolder&q=$q&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc",
@@ -51,11 +56,28 @@ class DriveClient @Inject constructor() {
         request("GET", "$API/files/$id?alt=media", token)
     }
 
-    /** Overwrites the existing backup, or creates the first one. */
-    suspend fun upload(token: String, json: String, existingId: String?) = withContext(Dispatchers.IO) {
-        if (existingId != null) {
+    /**
+     * Keeps [current] as the second file, replacing any older second copy, so the backup that
+     * was there before can still be restored after this phone writes over it.
+     */
+    suspend fun keepAsPrevious(token: String, current: RemoteBackup) = withContext(Dispatchers.IO) {
+        val old = find(token, PREVIOUS_NAME)
+        val body = JSONObject().put("name", PREVIOUS_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
+        request("POST", "$API/files/${current.id}/copy?fields=id", token, body.toString().toByteArray(), "application/json")
+        // Only once the copy exists is the older one removed.
+        if (old != null && old.id != current.id) runCatching { request("DELETE", "$API/files/${old.id}", token) }
+        Unit
+    }
+
+    /**
+     * Overwrites the existing backup, or creates the first one.
+     *
+     * @return when Drive says the file was written, to recognise this phone's own copy later
+     */
+    suspend fun upload(token: String, json: String, existingId: String?): Long? = withContext(Dispatchers.IO) {
+        val response = if (existingId != null) {
             // HttpURLConnection has no PATCH; Google's APIs accept the override header.
-            request("POST", "$UPLOAD/files/$existingId?uploadType=media", token, json.toByteArray(), "application/json", patch = true)
+            request("POST", "$UPLOAD/files/$existingId?uploadType=media&fields=id,modifiedTime", token, json.toByteArray(), "application/json", patch = true)
         } else {
             val boundary = "squeeze${System.nanoTime()}"
             val metadata = JSONObject().put("name", FILE_NAME).put("parents", org.json.JSONArray().put("appDataFolder"))
@@ -66,9 +88,11 @@ class DriveClient @Inject constructor() {
                 append(json).append("\r\n")
                 append("--$boundary--")
             }
-            request("POST", "$UPLOAD/files?uploadType=multipart", token, multipart.toByteArray(), "multipart/related; boundary=$boundary")
+            request("POST", "$UPLOAD/files?uploadType=multipart&fields=id,modifiedTime", token, multipart.toByteArray(), "multipart/related; boundary=$boundary")
         }
-        Unit
+        runCatching { JSONObject(response).optString("modifiedTime") }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
     }
 
     private fun request(
@@ -114,6 +138,7 @@ class DriveClient @Inject constructor() {
         const val API = "https://www.googleapis.com/drive/v3"
         const val UPLOAD = "https://www.googleapis.com/upload/drive/v3"
         const val FILE_NAME = "squeeze-backup.json"
+        const val PREVIOUS_NAME = "squeeze-backup.previous.json"
         const val TIMEOUT_MS = 30_000
     }
 }
