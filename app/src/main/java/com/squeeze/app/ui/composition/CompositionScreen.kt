@@ -125,36 +125,43 @@ fun CompositionScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val latest = trend.lastOrNull()
+        // Teens (13 to 17) see no body fat or weight targets, goal ETAs or lowest body fat
+        // records: their program is about skill, strength and habits.
+        val teen = isTeenAge(profile?.birthYear)
+        val daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it }
 
         Greeting(pro)
 
-        // The one thing worth doing now, then the morning check, the week's story and, for a
-        // lapsed member, the way back.
-        SmartNowCard(
-            daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it },
-            actions = actions,
-        )
-        RecoveryCheck()
-        WeeklyStoryCard(actions.onStory)
-        if (!pro && lapsedPro) {
-            WinBackCard(trend.takeIf { it.size >= 2 }?.let { it.last().level - it.first().level }, actions.onPro)
-        }
-
-        // Where the body is, first — then the one next step and a line from every feature.
-        // The dashboard is the way into everything, and each finished step knocks over the next.
+        // The number first: where the body is, then the one thing worth doing now.
         if (latest != null) {
             EditorialHero(
                 latest = latest,
                 calibration = calibration,
                 leanMassKg = leanMassTrend.lastOrNull()?.level,
                 weightKg = weightTrend.lastOrNull()?.level ?: latestWeight(measurements),
-                waistCm = measurements.filter { it.waistCm != null }.maxByOrNull { it.epochDay }?.waistCm,
+                // Tape only: a waist estimated from a photo is never shown in centimetres.
+                waistCm = measurements.filter { it.waistCm != null && !it.source.startsWith("PHOTO") }.maxByOrNull { it.epochDay }?.waistCm,
                 profile = profile,
-                daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it },
+                daysSinceScan = daysSinceScan,
                 onScan = onStartScan,
             )
+        }
+
+        // The one thing worth doing now, then the morning check, the week's story and, for a
+        // lapsed member, the way back.
+        SmartNowCard(
+            daysSinceScan = daysSinceScan,
+            actions = actions,
+        )
+        RecoveryCheck()
+        WeeklyStoryCard(actions.onStory)
+        if (!pro && lapsedPro) {
+            WinBackCard(trend.takeIf { it.size >= 2 && !teen }?.let { it.last().level - it.first().level }, actions.onPro)
+        }
+
+        if (latest != null) {
             ToolsList(actions)
-            RecordsStrip(trend, leanMassTrend, measurements)
+            RecordsStrip(trend, leanMassTrend, measurements, teen = teen)
         }
 
         // A free user with a scan has the one thing Pro builds on, so this is where it pays.
@@ -169,9 +176,9 @@ fun CompositionScreen(
         if (trialDaysLeft != null && trialDaysLeft <= 1) {
             InfoCard(
                 if (trialDaysLeft == 0) {
-                    "Your free week ends today."
+                    "Your free trial ends today."
                 } else {
-                    "Your free week ends tomorrow."
+                    "Your free trial ends tomorrow."
                 },
             )
         }
@@ -204,31 +211,11 @@ fun CompositionScreen(
         // Directly under the hero, above everything else. It is the only card here that
         // answers "so what": the number says where you are, this says whether that is
         // enough and what to change if it is not.
-        goalProgress?.let { GoalCard(it, onEditGoal) }
+        // Not for teens: no body fat or weight targets, and no dates to reach them by.
+        if (!teen) goalProgress?.let { GoalCard(it, onEditGoal) }
 
-        // Body fat alone answers half the question. A percentage can fall because fat went
-        // or because muscle did, and those want opposite responses — so the two masses sit
-        // beside it rather than behind a scroll.
-        StatRow {
-            StatTile(
-                value = weightTrend.lastOrNull()?.let { "%.1f".format(it.level) }
-                    ?: latestWeight(measurements)?.let { "%.1f".format(it) }
-                    ?: "--",
-                label = "Weight (kg)",
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                value = leanMassTrend.lastOrNull()?.let { "%.1f".format(it.level) } ?: "--",
-                label = "Muscle kg",
-                modifier = Modifier.weight(1f),
-            )
-            // The hero already carries body fat; the third tile is how often you check in.
-            StatTile(
-                value = measurements.size.toString(),
-                label = "Check-ins",
-                modifier = Modifier.weight(1f),
-            )
-        }
+        // Weight, muscle and check-ins are already in the hero's figures and the records, so
+        // they are not repeated here as tiles.
 
         // On the dashboard, not below the history. The hero says where you are; this says
         // how you got there, and that is the second question almost everyone asks.
@@ -358,7 +345,8 @@ private fun EditorialHero(
             if (latest.isChangeSignificant) {
                 com.squeeze.app.ui.components.Eyebrow(
                     "%s ⁦%.1f⁩ %s".format(if (down) "▼" else "▲", abs(latest.weeklyChange), com.squeeze.app.i18n.tr("this week")),
-                    color = if (down) ink.good else ink.gold,
+                    // Up is shown quietly, not in gold: gold is for records only.
+                    color = if (down) ink.good else ink.mute,
             )
             } else {
                 com.squeeze.app.ui.components.Eyebrow("Holding steady", color = ink.mute)
@@ -372,13 +360,14 @@ private fun EditorialHero(
         )
         com.squeeze.app.ui.components.Hairline(Modifier.padding(top = 20.dp))
         Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-            Figure("Lean", leanMassKg?.let { "%.1f".format(it) } ?: "--", "kg")
-            Figure("Fat", weightKg?.let { "%.1f".format(it * latest.level / 100.0) } ?: "--", "kg")
+            Figure("Lean", leanMassKg?.let { "%.1f".format(it) } ?: "·", "kg")
+            Figure("Fat", weightKg?.let { "%.1f".format(it * latest.level / 100.0) } ?: "·", "kg")
             Figure(
                 "FFMI",
-                leanMassKg?.let { lean -> profile?.heightCm?.takeIf { it > 0 }?.let { h -> "%.1f".format(lean / ((h / 100.0) * (h / 100.0))) } } ?: "--",
+                leanMassKg?.let { lean -> profile?.heightCm?.takeIf { it > 0 }?.let { h -> "%.1f".format(lean / ((h / 100.0) * (h / 100.0))) } } ?: "·",
             )
-            Figure("Waist", waistCm?.let { "%.0f".format(it) } ?: "--", "cm")
+            // Only a tape waist; with none, the figure is left out rather than shown empty.
+            waistCm?.let { Figure("Waist", "%.0f".format(it), "cm") }
         }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             val when_ = when (daysSinceScan) {
@@ -429,9 +418,9 @@ private data class BodyRecord(val label: String, val value: String, val isNew: B
  * check-ins and how many days. A record set by the latest check-in glows gold.
  */
 @Composable
-private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurements: List<MeasurementEntity>) {
+private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurements: List<MeasurementEntity>, teen: Boolean = false) {
     val records = buildList {
-        fat.minByOrNull { it.level }?.let { add(BodyRecord("Lowest body fat", "⁦%.1f%%⁩".format(it.level), fat.size >= 2 && it.epochDay == fat.last().epochDay)) }
+        if (!teen) fat.minByOrNull { it.level }?.let { add(BodyRecord("Lowest body fat", "⁦%.1f%%⁩".format(it.level), fat.size >= 2 && it.epochDay == fat.last().epochDay)) }
         lean.maxByOrNull { it.level }?.let { add(BodyRecord("Most muscle", "⁦%.1f kg⁩".format(it.level), lean.size >= 2 && it.epochDay == lean.last().epochDay)) }
         add(BodyRecord("Check-ins", measurements.size.toString(), false))
         if (measurements.isNotEmpty()) {
@@ -440,7 +429,7 @@ private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurem
         }
     }
     Column(Modifier.entrance(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("YOUR RECORDS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+        com.squeeze.app.ui.components.Eyebrow("Your records")
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -655,11 +644,14 @@ private fun lastEntryLabel(measurements: List<MeasurementEntity>): String =
     }
 
 /** How this row was measured. Shown as a chip, because it qualifies everything beside it. */
-private fun sourceLabel(entry: MeasurementEntity): String = when (entry.source) {
+internal fun sourceLabel(entry: MeasurementEntity): String = when (entry.source) {
     "PHOTO" -> "Scan"
     "PHOTO_FRONT_ONLY" -> "Front only"
+    "PHOTO_TRUNK_SCALED" -> "Scan, trunk"
+    // The 360° scan and the video check both save as PHOTO_TURN; the note tells them apart.
+    "PHOTO_TURN" -> if (entry.note == "Video check") "Video check" else "360° scan"
     "REFERENCE_SCAN" -> "Reference"
-    else -> "Tape"
+    else -> if (entry.source.startsWith("PHOTO")) "Scan" else "Tape"
 }
 
 /** The figures in this row, or null when it holds none worth a second line. */
@@ -731,7 +723,7 @@ private fun EmptyState(
                 horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left,
             ) {
                 Text(
-                    text = "--",
+                    text = "·",
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
