@@ -39,7 +39,7 @@ class LightingQualityTest {
 
         assertNotNull(verdict)
         assertNotNull(verdict.advice)
-        assertTrue(verdict.advice.contains("one side"), verdict.advice)
+        assertTrue(verdict.advice.contains("Side light"), verdict.advice)
     }
 
     @Test
@@ -48,7 +48,7 @@ class LightingQualityTest {
 
         assertNotNull(verdict)
         assertNotNull(verdict.advice)
-        assertTrue(verdict.advice.contains("above"), verdict.advice)
+        assertTrue(verdict.advice.contains("Overhead light"), verdict.advice)
     }
 
     @Test
@@ -59,7 +59,7 @@ class LightingQualityTest {
 
         assertNotNull(verdict)
         assertNotNull(verdict.advice)
-        assertTrue(verdict.advice.contains("flash will not reach"), verdict.advice)
+        assertTrue(verdict.advice.contains("Too dark"), verdict.advice)
         assertTrue(!verdict.usableForDefinition)
     }
 
@@ -73,7 +73,7 @@ class LightingQualityTest {
 
         assertNotNull(verdict)
         assertNotNull(verdict.advice)
-        assertTrue(verdict.advice.contains("pure white"), verdict.advice)
+        assertTrue(verdict.advice.contains("Too much contrast"), verdict.advice)
     }
 
     @Test
