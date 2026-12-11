@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -59,7 +63,11 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.Sex
 
+/** Gold: only the Pro tile here. */
 private val Gold = Color(0xFFF5C55E)
+/** Selection and progress. */
+private val Blue = Color(0xFF36A0FF)
+private val Ice = Color(0xFFB9D3FF)
 private val Soft = Color(0xFFC9D6F0)
 private val Green = Color(0xFF34D399)
 
@@ -82,34 +90,23 @@ internal fun Passport(
     onSex: () -> Unit,
     saved: Boolean,
 ) {
-    val shape = RoundedCornerShape(28.dp)
-    val shine = rememberInfiniteTransition(label = "passport")
-    val angle by shine.animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "shine")
-    val bob by shine.animateFloat(0f, -4f, infiniteRepeatable(tween(2000), RepeatMode.Reverse), label = "bob")
+    val shape = com.squeeze.app.ui.components.SqueezeShape.Card
+    // Still: the card is read, not watched.
     Box(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Brush.radialGradient(listOf(Color(0xFF2F7BFF), Color(0xFF0B2A6B), Color(0xFF081C45)), radius = 900f))
-            .drawBehind {
-                // A slow gold sweep turning behind the card.
-                rotate(angle) {
-                    drawCircle(
-                        Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, Gold.copy(alpha = 0.2f), Color.Transparent)),
-                        radius = size.maxDimension,
-                    )
-                }
-            }
-            .border(1.dp, Gold.copy(alpha = 0.6f), shape)
+            .background(Brush.radialGradient(listOf(Color(0xFF1F5FD6), Color(0xFF0B2A6B), Color(0xFF081C45)), radius = 900f))
+            .border(1.dp, Blue.copy(alpha = 0.5f), shape)
             .padding(18.dp),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(78.dp).offset(y = bob.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(78.dp), contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.Canvas(Modifier.size(74.dp)) {
                         val w = 6.dp.toPx()
                         drawArc(Color.White.copy(alpha = 0.16f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                        drawArc(Gold, -90f, 360f * fraction, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                        drawArc(Blue, -90f, 360f * fraction, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                     }
                     Box(
                         Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF081C45)))),
@@ -117,23 +114,27 @@ internal fun Passport(
                     ) { androidx.compose.material3.Text("$level", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold) }
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(com.squeeze.app.i18n.tr("Level {0}").replace("{0}", "⁦$level⁩") + " · " + com.squeeze.app.i18n.tr(levelName), color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                    Text(com.squeeze.app.i18n.tr("Level {0}").replace("{0}", "⁦$level⁩") + " · " + com.squeeze.app.i18n.tr(levelName), color = Ice, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                     Text(
-                        if (streakWeeks > 0) com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streakWeeks⁩") else com.squeeze.app.i18n.tr(levelName),
+                        when {
+                            streakWeeks == 1 -> com.squeeze.app.i18n.tr("1 week in a row")
+                            streakWeeks > 1 -> com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streakWeeks⁩")
+                            else -> com.squeeze.app.i18n.tr(levelName)
+                        },
                         color = Color.White,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
                     Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))) {
-                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Gold))))
+                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF7CC8FF), Blue))))
                     }
                     Text(levelLine, color = Soft, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PassportStat("HEIGHT", heightCm?.let { "⁦${it.toInt()} cm⁩" } ?: "--", onHeight, Modifier.weight(1f))
-                PassportStat("AGE", birthYear?.let { "${java.time.LocalDate.now().year - it}" } ?: "--", onBirthYear, Modifier.weight(1f))
-                PassportStat("SEX", when (sex) { Sex.MALE -> "♂"; Sex.FEMALE -> "♀"; null -> "--" }, onSex, Modifier.weight(1f))
+                PassportStat("HEIGHT", heightCm?.let { "⁦${it.toInt()} cm⁩" } ?: "·", onHeight, Modifier.weight(1f))
+                PassportStat("AGE", birthYear?.let { "${java.time.LocalDate.now().year - it}" } ?: "·", onBirthYear, Modifier.weight(1f))
+                PassportStat("SEX", when (sex) { Sex.MALE -> com.squeeze.app.i18n.tr("Man"); Sex.FEMALE -> com.squeeze.app.i18n.tr("Woman"); null -> "·" }, onSex, Modifier.weight(1f))
             }
             Text(
                 if (saved) "✓ Saved" else "Tap any number to change it",
@@ -159,7 +160,7 @@ private fun PassportStat(label: String, value: String, onClick: () -> Unit, modi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(label, color = Soft, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-        androidx.compose.material3.Text(value, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        androidx.compose.material3.Text(value, color = Color.White, fontSize = 20.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, maxLines = 1)
     }
 }
 
@@ -168,9 +169,11 @@ private fun PassportStat(label: String, value: String, onClick: () -> Unit, modi
 @Composable
 internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: String, onDone: (Int) -> Unit, onDismiss: () -> Unit) {
     var value by remember(start) { mutableIntStateOf(start.coerceIn(range)) }
-    ModalBottomSheet(onDismissRequest = { onDone(value) }, containerColor = Color(0xFF0E1728)) {
+    val ink = com.squeeze.app.ui.components.Ink.text
+    val mute = com.squeeze.app.ui.components.Ink.mute
+    ModalBottomSheet(onDismissRequest = { onDone(value) }, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text(title, color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SheetRound("−") { value = (value - 1).coerceIn(range) }
@@ -180,9 +183,10 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
                             val shown = v in range
                             androidx.compose.material3.Text(
                                 if (shown) (if (d == 0) "$v$suffix" else "$v") else " ",
-                                color = when (kotlin.math.abs(d)) { 0 -> Color.White; 1 -> Color(0xFF5B6B88); else -> Color(0xFF3A4A68) },
+                                color = when (kotlin.math.abs(d)) { 0 -> ink; 1 -> mute; else -> mute.copy(alpha = 0.75f) },
                                 fontSize = when (kotlin.math.abs(d)) { 0 -> 40.sp; 1 -> 22.sp; else -> 16.sp },
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = com.squeeze.app.ui.theme.Outfit,
+                                fontWeight = if (d == 0) FontWeight.Light else FontWeight.Normal,
                                 modifier = Modifier.clickable(enabled = shown && d != 0) { value = v }.padding(vertical = 2.dp),
                             )
                         }
@@ -197,7 +201,6 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))))
-                    .border(1.5.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
                     .clickable { onDone(value) }.padding(vertical = 14.dp),
             )
         }
@@ -211,25 +214,27 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SexSheet(current: Sex?, onPick: (Sex) -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(0xFF0E1728)) {
+    val ink = com.squeeze.app.ui.components.Ink.text
+    val sunk = if (LocalIsDarkTheme.current) Brand.DarkSunken else Brand.Sunken
+    val line = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Sex", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Text("Sex", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             listOf(Sex.MALE to "Man", Sex.FEMALE to "Woman").forEach { (s, label) ->
                 val on = current == s
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                        .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(Color(0xFF16223A), Color(0xFF16223A))))
-                        .border(1.5.dp, if (on) Gold.copy(alpha = 0.85f) else Color(0xFF22304A), RoundedCornerShape(16.dp))
-                        .clickable { onPick(s) }
+                        .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(sunk, sunk)))
+                        .border(1.5.dp, if (on) Blue else line, RoundedCornerShape(16.dp))
+                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(s) }
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.Text(if (s == Sex.MALE) "♂" else "♀", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 14.dp))
-                    if (on) androidx.compose.material3.Text("✓", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(label, color = if (on) Color.White else ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    if (on) Icon(LineIcons.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -238,8 +243,10 @@ internal fun SexSheet(current: Sex?, onPick: (Sex) -> Unit, onDismiss: () -> Uni
 
 @Composable
 private fun SheetRound(symbol: String, onClick: () -> Unit) {
-    Box(Modifier.size(46.dp).clip(CircleShape).background(Color(0xFF16223A)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Text(symbol, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+    val sunk = if (LocalIsDarkTheme.current) Brand.DarkSunken else Brand.Sunken
+    val line = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
+    Box(Modifier.size(48.dp).clip(CircleShape).background(sunk).border(1.dp, line, CircleShape).clickable(onClickLabel = if (symbol == "+") "More" else "Less", onClick = onClick), contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Text(symbol, color = com.squeeze.app.ui.components.Ink.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
@@ -256,21 +263,24 @@ internal fun GoalTrack(
     onGoal: (Goal) -> Unit,
     onTarget: (Double) -> Unit,
     onMore: () -> Unit,
+    teen: Boolean = false,
 ) {
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
     var t by remember(target) { mutableStateOf((target ?: 15.0).toFloat()) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).border(1.dp, line, RoundedCornerShape(22.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Panel).background(card).border(1.dp, line, com.squeeze.app.ui.components.SqueezeShape.Panel).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("YOUR GOAL", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
             Text("More", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clickable(onClick = onMore).padding(4.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(Goal.CUT to "Cut", Goal.RECOMP to "Recomp", Goal.HYPERTROPHY to "Build").forEach { (g, label) ->
-                val on = goal == g
+            // The teen program: grow or hold, no cut.
+            val shownGoal = if (teen) TeenUi.safe(goal) else goal
+            (if (teen) listOf(Goal.RECOMP to "Maintain", Goal.HYPERTROPHY to "Build") else listOf(Goal.CUT to "Cut", Goal.RECOMP to "Recomp", Goal.HYPERTROPHY to "Build")).forEach { (g, label) ->
+                val on = shownGoal == g
                 Text(
                     label,
                     color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -278,9 +288,18 @@ internal fun GoalTrack(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
                         .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
-                        .clickable { onGoal(g) }.padding(vertical = 9.dp),
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onGoal(g) }.padding(vertical = 12.dp),
                 )
             }
+        }
+        if (teen) {
+            Text(
+                "Teen program: skill, strength and good habits. No body fat target.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            return@Column
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Column(Modifier.padding(top = 12.dp)) {
@@ -289,7 +308,7 @@ internal fun GoalTrack(
                         val f = ((now - 6) / 24).toFloat().coerceIn(0f, 1f)
                         Row(Modifier.fillMaxWidth()) {
                             if (f > 0f) Spacer(Modifier.weight(f))
-                            Text(com.squeeze.app.i18n.tr("Now") + " ⁦%.0f%%⁩".format(now), color = Color(0xFF36A0FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(com.squeeze.app.i18n.tr("Now") + " ⁦%.0f%%⁩".format(now), color = com.squeeze.app.ui.components.Ink.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                             if (f < 1f) Spacer(Modifier.weight(1f - f))
                         }
                     }
@@ -300,7 +319,7 @@ internal fun GoalTrack(
                     onValueChangeFinished = { onTarget(t.toDouble()) },
                     valueRange = 6f..30f,
                     steps = 23,
-                    colors = SliderDefaults.colors(thumbColor = Gold, activeTrackColor = Gold, inactiveTrackColor = line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+                    colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 )
             }
         }
@@ -334,10 +353,10 @@ internal fun YouTile(
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
-    val shape = RoundedCornerShape(22.dp)
+    val shape = com.squeeze.app.ui.components.SqueezeShape.Panel
     Column(
         modifier
-            .height(132.dp)
+            .heightIn(min = 132.dp)
             .clip(shape)
             .background(if (gold) Brush.linearGradient(listOf(Color(0xFF2A1F06), card)) else Brush.linearGradient(listOf(card, card)))
             .border(1.dp, if (gold) Gold.copy(alpha = 0.55f) else line, shape)
@@ -357,14 +376,15 @@ internal fun SunMoonSwitch(dark: Boolean, onToggle: () -> Unit) {
     val x by androidx.compose.animation.core.animateDpAsState(if (dark) 4.dp else 42.dp, label = "knob")
     Box(
         Modifier.width(76.dp).height(38.dp).clip(RoundedCornerShape(50))
-            .background(if (dark) Brush.horizontalGradient(listOf(Color(0xFF0B2A6B), Color(0xFF1768FF))) else Brush.horizontalGradient(listOf(Color(0xFFFFE7A8), Gold)))
-            .clickable(onClick = onToggle),
+            .background(if (dark) Brush.horizontalGradient(listOf(Color(0xFF0B2A6B), Color(0xFF1768FF))) else Brush.horizontalGradient(listOf(Color(0xFFDCEBFF), Color(0xFF8DB3FF))))
+            .toggleable(value = dark, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { onToggle() })
+            .semantics { contentDescription = com.squeeze.app.i18n.tr("Dark look") },
     ) {
         Box(
             Modifier.padding(start = x, top = 4.dp).size(30.dp).clip(CircleShape).background(if (dark) Color(0xFF081C45) else Color.White),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(if (dark) LineIcons.Moon else LineIcons.Sun, contentDescription = null, tint = if (dark) Color.White else Color(0xFF9C6B12), modifier = Modifier.size(17.dp))
+            Icon(if (dark) LineIcons.Moon else LineIcons.Sun, contentDescription = null, tint = if (dark) Color.White else Color(0xFF0757EA), modifier = Modifier.size(17.dp))
         }
     }
 }

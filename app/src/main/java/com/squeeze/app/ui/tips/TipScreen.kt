@@ -43,7 +43,8 @@ import com.squeeze.app.ui.i18n.Text
 import com.squeeze.core.coach.DailyTips
 import java.time.LocalDate
 
-private val Gold = Color(0xFFF5C55E)
+/** Accent for the tip card edges: blue, not gold (gold is for Pro and records). */
+private val Edge = Color(0xFF36A0FF)
 private val Soft = Color(0xFFC9D6F0)
 private val Muted = Color(0xFF93A0BA)
 private val Card = Color(0xFF101A2C)
@@ -76,13 +77,13 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             // The question from the notification, then the tip itself.
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF2F7BFF), Color(0xFF1452E0), Color(0xFF0B2A6B))))
-                    .border(1.dp, Gold.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF1452E0), Color(0xFF0E3FB8), Color(0xFF0B2A6B))))
+                    .border(1.dp, Edge.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
                     .padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PremiumIcon(LineIcons.Bulb, size = 38.dp, gold = true)
-                    Text("TIP OF THE DAY", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
+                    PremiumIcon(LineIcons.Bulb, size = 38.dp)
+                    Text("TIP OF THE DAY", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
                 }
                 Text(tip.hook, color = Soft, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 14.dp))
                 Text(tip.title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
@@ -110,7 +111,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card)
-                    .border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(16.dp),
+                    .border(1.dp, Edge.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(16.dp),
             )
         }
 
@@ -132,7 +133,6 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))))
-                        .border(1.5.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
                         .clickable { onOpen(target) }
                         .padding(vertical = 16.dp),
                 )

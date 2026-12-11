@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.components
 
+import androidx.compose.material.icons.rounded.Close
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -76,13 +78,17 @@ fun PhotoViewer(photo: Bitmap, onDismiss: () -> Unit) {
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
                     .padding(16.dp)
-                    .size(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.16f))
                     .clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.material3.Text("✕", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Close,
+                    contentDescription = com.squeeze.app.i18n.tr("Close"),
+                    tint = Color.White,
+                )
             }
         }
     }

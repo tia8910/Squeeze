@@ -71,7 +71,7 @@ fun PlateOrb(
     }
     val swap by animateFloatAsState(
         if (open && closeGlyph) 1f else 0f,
-        if (reduce) snap() else tween(320),
+        if (reduce) snap<Float>() else tween<Float>(320),
         label = "plate glyph",
     )
 

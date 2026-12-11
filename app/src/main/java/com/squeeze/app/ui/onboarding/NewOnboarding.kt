@@ -530,7 +530,7 @@ private fun BodyStep(
         PhotoChoice(R.drawable.pose_m_front, "Man", null, sex == Sex.MALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.MALE) }
         PhotoChoice(R.drawable.pose_f_front, "Woman", null, sex == Sex.FEMALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.FEMALE) }
     }
-    NumberPicker("Height", height, "cm", 140f..210f, onHeight, Modifier.padding(top = 20.dp))
+    NumberPicker("Height", height, "cm", 120f..230f, onHeight, Modifier.padding(top = 20.dp))
     NumberPicker(
         "Born",
         year,
@@ -762,7 +762,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
     com.squeeze.app.ui.components.Eyebrow("Safety", Modifier.padding(top = 22.dp, bottom = 10.dp), color = Muted)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(14.dp)) {
         Text("Back up to your Google Drive", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text("Restore anytime. Daily backup of your numbers and logs comes with Pro. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+        Text("Automatic every day with Pro. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
     }
     LockChoice()

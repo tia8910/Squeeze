@@ -185,10 +185,10 @@ fun BoxScope.OrbitOverlay(
     val reduce = rememberReduceMotion()
     val progress by animateFloatAsState(
         if (open) 1f else 0f,
-        if (reduce) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        if (reduce) androidx.compose.animation.core.snap<Float>() else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
         label = "orbit",
     )
-    val scrim by animateFloatAsState(if (open) 1f else 0f, if (reduce) androidx.compose.animation.core.snap() else tween(260), label = "scrim")
+    val scrim by animateFloatAsState(if (open) 1f else 0f, if (reduce) androidx.compose.animation.core.snap<Float>() else tween(260), label = "scrim")
     // Labels follow the system font size, up to one and a half times, so they still fit a tile.
     val labelSize = with(LocalDensity.current) { (11f * fontScale.coerceAtMost(1.5f) / fontScale).sp }
 
