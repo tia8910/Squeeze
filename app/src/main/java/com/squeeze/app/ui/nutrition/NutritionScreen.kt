@@ -195,7 +195,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         val proteinLeft = (target.proteinG - eaten.sumOf { it.proteinG }).toInt()
         com.squeeze.app.ui.training.CoachLine(
             when {
-                next == null -> "Every meal is in today. Drink your water and sleep well."
+                next == null -> "Every meal logged. Finish your water and sleep well."
                 proteinLeft > 0 -> "%d g of protein left today. %s covers a good part of it.".format(proteinLeft, next.name)
                 else -> "Protein is done for today. Keep %s light and easy.".format(next.name)
             },
@@ -248,7 +248,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     }
     if (isToday) {
         Text(
-            "Tap a meal once eaten.",
+            "Tap a meal when you've eaten it.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth(),
@@ -283,7 +283,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             )
             Text(
                 "${gap.nutrient.label} is short this week" +
-                    (if (gaps.size > 1) " (and ${gaps.size - 1} more)" else "") + ", see Your plan for the foods that fix it.",
+                    (if (gaps.size > 1) " (and ${gaps.size - 1} more)" else "") + ". Your plan shows the foods that fix it.",
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 12.dp),
             )
@@ -400,7 +400,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                 }
             }
             SecondaryButton(
-                text = "Send the list",
+                text = "Share list",
                 onClick = {
                     val body = list.entries.joinToString("\n\n") { (group, foods) ->
                         com.squeeze.app.i18n.tr(group?.label ?: "Other") + "\n" +
@@ -478,7 +478,7 @@ private fun DetailsTab(
         if (context.teen) {
             "General guidance for healthy teens who train. Eat enough to grow, and talk to a parent or your doctor before changing how you eat."
         } else {
-            "General guidance for healthy adults. If you have a medical condition or are pregnant, consult your doctor first."
+            "General guidance, not medical advice. If you have a medical condition or are pregnant, check with your doctor first."
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -683,7 +683,7 @@ private fun LabelForm(
                 )
             }
         }
-        if (invalid) Text("Check the numbers: per 100 g they add up to 100 at most.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (invalid) Text("Check the numbers. Per 100 g, they can't add up to more than 100.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         PrimaryButton(text = "Add to my meals", onClick = { invalid = !onAdd(name, group, num(protein), num(carbs), num(fat)) })
     }
 }

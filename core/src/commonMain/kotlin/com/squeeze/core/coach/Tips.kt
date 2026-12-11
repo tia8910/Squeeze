@@ -54,9 +54,9 @@ object CoachTips {
                 add("Rest day: same protein, slightly fewer carbs, and a walk.")
             }
             c.weakPoints.firstOrNull()?.let {
-                if (c.trainingToday) add("Train your ${it.lowercase()} first today, while you're fresh, it's your focus area.")
+                if (c.trainingToday) add("Train your ${it.lowercase()} first today, while you're fresh. It's your focus.")
             }
-            c.microGaps.firstOrNull()?.let { add("Your meals run short on ${it.lowercase()} this week, see Fuel → Details for the foods that fix it.") }
+            c.microGaps.firstOrNull()?.let { add("Your meals run short on ${it.lowercase()} this week. See Your plan in Fuel for the fix.") }
         }
         val pool = goalTips(c)
         val rotating = pool[(c.epochDay % pool.size).toInt().let { if (it < 0) it + pool.size else it }]
@@ -77,7 +77,7 @@ object CoachTips {
                 "Beat last time by one rep or the smallest plate.",
                 "Sleep 7 to 9 hours. The best supplement there is.",
                 "A small surplus builds muscle. Trust the plan's numbers.",
-                "Get $protein across 4 meals, each meal is a chance to start building.",
+                "Get $protein across 4 meals. Every meal builds.",
                 "Finish most sets 1 to 2 reps from failure.",
             )
             Goal.STRENGTH -> listOf(
@@ -89,7 +89,7 @@ object CoachTips {
             Goal.RECOMP -> listOf(
                 "The scale may hold still. Trust your photos and the tape.",
                 "Hit $protein every day; it's what lets you build muscle at maintenance calories.",
-                "Train hard and progress every week.",
+                "Add a rep or a little weight every week.",
                 "Steady calories every day. Consistency wins the recomp.",
             )
             Goal.MAKE_WEIGHT -> listOf(

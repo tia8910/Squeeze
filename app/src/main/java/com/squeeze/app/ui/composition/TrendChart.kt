@@ -67,7 +67,7 @@ fun TrendChart(
 
         if (points.size < 2) {
             Text(
-                text = "Two measurements are needed before a trend can be drawn.",
+                text = "Two measurements draw your trend.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

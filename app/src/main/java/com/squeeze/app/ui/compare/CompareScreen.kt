@@ -147,7 +147,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             ) {
                 Text("Two scans needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    if (state.photoScans == 0) "Take your first photo. Next week, one more, and compare here."
+                    if (state.photoScans == 0) "Take your first photo. Add one next week and compare here."
                     else "One photo so far. Next week, same spot, same light.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = muted,

@@ -180,8 +180,7 @@ object Coaching {
             return Suggestion(
                 weightKg = null,
                 reps = prescription.reps,
-                reason = "First time: pick a weight you could lift ${prescription.reps.last + prescription.rir} " +
-                    "times, do ${prescription.reps.last}, and log it, the app takes it from there.",
+                reason = "First time: pick a weight you could lift ${prescription.reps.last + prescription.rir} times, do ${prescription.reps.last} and log it. Your coach takes it from there.",
             )
         }
         val top = working.maxOf { it.weightKg }

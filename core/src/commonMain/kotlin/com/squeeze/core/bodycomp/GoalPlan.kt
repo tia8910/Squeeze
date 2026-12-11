@@ -176,8 +176,7 @@ object GoalPlanner {
                 projectedValue = current,
                 daysRemaining = daysRemaining,
                 headline = if (daysRemaining < 0) {
-                    "Your deadline has passed. You are at ${current.fixed(1)}% against " +
-                        "a target of ${goalValue.fixed(1)}%."
+                    "Your date has passed. You're at ${current.fixed(1)}%, aiming for ${goalValue.fixed(1)}%."
                 } else {
                     "$daysRemaining days left. You are at ${current.fixed(1)}% against " +
                         "a target of ${goalValue.fixed(1)}%."
@@ -230,8 +229,7 @@ object GoalPlanner {
                 actualRatePerWeek = actualRatePerWeek,
                 projectedValue = projected,
                 daysRemaining = daysRemaining,
-                headline = "You are moving away from your target, not toward it, " +
-                    "${abs(actualRatePerWeek).fixed(2)} points a week in the wrong direction.",
+                headline = "You're moving away from your target, ${abs(actualRatePerWeek).fixed(2)} points a week.",
                 actions = advice(gap, current, currentWeightKg, requiredRate, actualRatePerWeek),
             )
         }

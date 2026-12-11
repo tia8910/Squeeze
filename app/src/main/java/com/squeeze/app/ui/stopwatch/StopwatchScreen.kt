@@ -498,7 +498,7 @@ fun StopwatchScreen() {
 
         // What the coach just said, so it reads with the sound off too.
         Text(
-            line.ifEmpty { if (mode == Mode.STOPWATCH) "Tap start. I will keep you moving." else "Set your rounds, then tap start." },
+            line.ifEmpty { if (mode == Mode.STOPWATCH) "Tap start. I'll keep you moving." else "Set your rounds, then tap start." },
             color = if (line.isEmpty()) Ink.mute else Ink.text,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,

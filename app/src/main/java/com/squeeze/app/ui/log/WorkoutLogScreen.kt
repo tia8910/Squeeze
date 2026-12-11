@@ -79,7 +79,7 @@ fun WorkoutLogScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets & reps") })
+            FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets and reps") })
             FilterChip(selected = !state.strength, onClick = { viewModel.setStrength(false) }, label = { Text("Any other sport") })
         }
 
@@ -328,7 +328,7 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
             Text(com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\""))
         }
     }
-    com.squeeze.app.ui.components.SecondaryButton("Not sure what a machine is? Scan it", onScanMachine)
+    com.squeeze.app.ui.components.SecondaryButton("Not sure about a machine? Scan it", onScanMachine)
 }
 
 @Composable

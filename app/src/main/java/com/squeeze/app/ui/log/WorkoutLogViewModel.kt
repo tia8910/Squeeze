@@ -643,8 +643,7 @@ class WorkoutLogViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     minutes = minutes,
-                    message = "Saved: $sets sets, about $kcal kcal. Your nutrition plan and " +
-                        "this week's volume now include it.",
+                    message = "Saved. $sets sets, about $kcal kcal. Your meals and weekly volume are updated.",
                     summary = summary,
                     finishing = false,
                 )

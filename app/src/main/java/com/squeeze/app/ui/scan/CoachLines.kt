@@ -86,7 +86,7 @@ internal object CoachLines {
             "sw_late_14" to "Nobody's watching. Do it anyway!",
         ),
         Moment.PUSH to listOf(
-            "sw_push_1" to "Dig deep and focus with me. No giving up today!",
+            "sw_push_1" to "Dig deep. Stay with me.",
             "sw_push_2" to "Stay steady. Every second brings you closer to your goal.",
             "sw_push_3" to "Give it everything you've got, and keep your form.",
             "sw_push_4" to "Don't watch the clock. Focus on your form.",
@@ -96,7 +96,7 @@ internal object CoachLines {
             "sw_push_8" to "Stay patient. Strength is built right here.",
         ),
         Moment.LAP to listOf(
-            "sw_lap" to "That's it, beast! Keep the same power.",
+            "sw_lap" to "That's it! Hold that power.",
             "sw_lap_2" to "Lap in the bag. Go again!",
             "sw_lap_3" to "Lap done. Same energy!",
             "sw_lap_4" to "Good lap. Keep that rhythm!",
@@ -104,14 +104,14 @@ internal object CoachLines {
             "sw_lap_6" to "Nice split. Stay on it!",
         ),
         Moment.BEST to listOf(
-            "sw_best" to "Amazing! Bravo, champ, great work!",
+            "sw_best" to "Best lap yet. Brilliant!",
             "sw_best_2" to "New best lap! Huge!",
             "sw_best_3" to "Fastest lap yet, champ!",
             "sw_best_4" to "That's your best. Brilliant!",
             "sw_best_5" to "Record lap! Keep it coming!",
         ),
         Moment.WORK to listOf(
-            "sw_push_1" to "Dig deep and focus with me. No giving up today!",
+            "sw_push_1" to "Dig deep. Stay with me.",
             "iv_work_1" to "Work! Go hard!",
             "iv_work_2" to "Go time! Full effort!",
             "iv_work_3" to "Here we go. Attack it!",
@@ -120,7 +120,7 @@ internal object CoachLines {
             "iv_work_6" to "Let's go! Strong and fast!",
         ),
         Moment.REST to listOf(
-            "iv_rest" to "Don't think about the tiredness. Think about the moment you reach what you want.",
+            "iv_rest" to "Rest. Breathe. Picture the finish.",
             "iv_rest_2" to "Rest. Shake out the arms.",
             "iv_rest_3" to "Breathe deep. Slow it down.",
             "iv_rest_4" to "Good round. Recover now.",
@@ -129,7 +129,7 @@ internal object CoachLines {
             "iv_rest_7" to "Nice work. Get your breath back.",
         ),
         Moment.HALF to listOf(
-            "iv_half" to "Still time left. Don't slack off, you've got this!",
+            "iv_half" to "Still time on the clock. Stay on it!",
             "iv_half_2" to "Halfway there. Keep the pace!",
             "iv_half_3" to "Half done. The second half is yours!",
             "iv_half_4" to "Halfway! Don't fade now!",
@@ -141,7 +141,7 @@ internal object CoachLines {
             "iv_almost_4" to "So close now. Dig in!",
         ),
         Moment.LAST to listOf(
-            "iv_last" to "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
+            "iv_last" to "Last push. You're stronger than you feel. Finish it!",
             "iv_last_2" to "Last round! Empty the tank!",
             "iv_last_3" to "Final round. Everything you've got!",
             "iv_last_4" to "This is the last one. Finish it!",
@@ -210,7 +210,7 @@ internal object CoachLines {
         Moment.LOG_LIGHT to listOf(
             "log_light_1" to "Lighter today. Quality reps, no ego.",
             "log_light_2" to "Easy day on the body. Clean reps only.",
-            "log_light_3" to "Taking it lighter today. Smart training.",
+            "log_light_3" to "Lighter today. That's smart training.",
         ),
         Moment.LOG_BACK to listOf(
             "log_back_1" to "Welcome back. We ease in today.",
@@ -218,7 +218,7 @@ internal object CoachLines {
             "log_back_3" to "You're back. Steady start, no rush.",
         ),
         Moment.LOG_BEAT to listOf(
-            "log_beat_1" to "Today's a day to beat last week.",
+            "log_beat_1" to "Today, we beat last week.",
             "log_beat_2" to "You're ready for more today. Let's beat last time.",
             "log_beat_3" to "New numbers on the table today. Let's go.",
         ),

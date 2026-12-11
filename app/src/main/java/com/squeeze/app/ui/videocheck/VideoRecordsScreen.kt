@@ -154,7 +154,7 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Blue.copy(alpha = 0.1f)).padding(14.dp),
                 ) {
                     Text("On your phone only", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Videos and photos are kept on this phone. Photos and reports stay; only the newest videos are kept.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    Text("Everything stays on this phone. Photos and reports are kept; older videos are cleared.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     Text("Keep videos", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
                     Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         VideoCheck.keepChoices.forEach { choice ->

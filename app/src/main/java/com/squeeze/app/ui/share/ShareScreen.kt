@@ -285,7 +285,7 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
         logo.setBounds(pad.toInt(), 84, pad.toInt() + 72, 156)
         logo.draw(c)
     }
-    c.drawText("Squeeze Fit", pad + 96, 136f, text(44f, true))
+    c.drawText("Squeeze.fit", pad + 96, 136f, text(44f, true))
     val weeks = com.squeeze.app.i18n.tr(if (s.weeks == 1) "1 week" else "${s.weeks} weeks")
     val wp = text(36f, false, 215)
     // The opposite corner from the logo, which stays on the left in both languages.

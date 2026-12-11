@@ -245,7 +245,7 @@ class TurnScanViewModel @Inject constructor(
         }
         if (!applied) return
         if (complete) finish()
-        else if (elapsed > GIVE_UP_MS) fail("Not enough of the turn was seen. Turn slower, all the way round.")
+        else if (elapsed > GIVE_UP_MS) fail("Missed part of the turn. Go slower, all the way round.")
     }
 
     private fun fail(why: String) {
@@ -259,7 +259,7 @@ class TurnScanViewModel @Inject constructor(
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             val result = TurnScan.read(taken)
             if (p == null || result == null) {
-                fail("Not enough of the turn was seen. Turn slower, all the way round.")
+                fail("Missed part of the turn. Go slower, all the way round.")
                 return@launch
             }
             fun cm(level: TurnScan.Level, site: ScanSite) = result.girths[level]?.centimetres
@@ -296,7 +296,7 @@ class TurnScanViewModel @Inject constructor(
             val estimate = runCatching { composition.preview(p, entity) }.getOrNull()
                 ?: BodyFatCalculator.navy(p, c)
             if (estimate == null) {
-                fail("Your waist and neck were not clear all the way round. Arms crossed high on your chest, and turn slower.")
+                fail("Waist and neck weren't clear all the way round. Arms high on your chest, and turn slower.")
                 return@launch
             }
             val history = runCatching { composition.scanContext(p) }.getOrNull()

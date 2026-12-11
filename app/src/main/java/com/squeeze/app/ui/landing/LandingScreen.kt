@@ -207,7 +207,7 @@ private fun LandingContent(
         ) {
             SqueezeMark(size = 36.dp, onDark = true)
             Text(
-                "Squeeze Fit",
+                "Squeeze.fit",
                 color = Color.White,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -222,7 +222,7 @@ private fun LandingContent(
 
         Column(Modifier.alpha(reveal.value)) {
             Text(
-                "YOUR REAL COACH IN YOUR POCKET",
+                "YOUR COACH, IN YOUR POCKET",
                 color = Sky,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,

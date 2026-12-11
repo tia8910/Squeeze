@@ -275,9 +275,9 @@ internal fun SexMismatchCard(looksLike: com.squeeze.core.model.Sex) {
         Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = Color(0xFFF97316), modifier = Modifier.size(24.dp))
         Text(
             if (looksLike == com.squeeze.core.model.Sex.MALE) {
-                "This photo looks like a man, and you set up the app as a woman."
+                "This photo doesn't match the sex in your profile. Check it in You."
             } else {
-                "This photo looks like a woman, and you set up the app as a man."
+                "This photo doesn't match the sex in your profile. Check it in You."
             },
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,

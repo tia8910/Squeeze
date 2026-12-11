@@ -93,7 +93,7 @@ class MachineScanViewModel @Inject constructor(
         viewModelScope.launch {
             val bitmap = withContext(Dispatchers.IO) { PhotoLoader.load(context, uri) }
             if (bitmap == null) {
-                _state.value = MachineScanUiState(error = "That photo could not be opened.")
+                _state.value = MachineScanUiState(error = "That photo won't open. Try another.")
             } else {
                 onPhoto(bitmap)
             }

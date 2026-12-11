@@ -102,7 +102,7 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
             }
 
             state.subject == null -> NoticePill(
-                "No scan photographs left to judge. Take a scan and come back.",
+                "No photos left to label. Take a scan and come back.",
             )
 
             else -> {
