@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -57,12 +59,14 @@ import com.squeeze.app.ui.i18n.Text
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The app's brand blues, with gold kept to a thin accent ring. */
+/** The app's brand blues. Selection is blue; gold stays for Pro and records. */
 private val IconBlueLight = Color(0xFF36A0FF)
 private val BrandBlue = Color(0xFF1768FF)
 private val IconBlueDeep = Color(0xFF0757EA)
 private val Navy = Color(0xFF081C45)
-private val Accent = Color(0xFFF5C55E)
+private val Accent = Color(0xFF36A0FF)
+/** Light blue for the hint over the navy scrim. */
+private val Hint = Color(0xFFB9D3FF)
 private val Soft = Color(0xFFB4C0D6)
 
 /**
@@ -160,7 +164,13 @@ fun OrbitDock(currentLabel: String, currentIcon: ImageVector, scanLabel: String,
  * The orb, and the sections that fan out of it in an arc. Drawn over the whole app so the
  * fan has room and the scrim can cover the screen; only the orb takes touches while closed.
  *
+ * Closed, a tap opens the fan and the tab you are on is named under the orb. Open, the orb is
+ * the scan: it shows the scan glyph and says so; the scrim and Back close the fan.
+ *
+ * Nothing here animates at rest: the fan and the glow move only while opening or closing.
+ *
  * @param items in fan order, start to end; Scan in the middle sits highest
+ * @param currentLabel the name of the tab on screen, shown under the closed orb
  */
 @Composable
 fun BoxScope.OrbitOverlay(
@@ -169,102 +179,122 @@ fun BoxScope.OrbitOverlay(
     currentIcon: ImageVector,
     onToggle: () -> Unit,
     onDismiss: () -> Unit,
+    currentLabel: String? = null,
 ) {
     BackHandler(enabled = open, onBack = onDismiss)
+    val reduce = rememberReduceMotion()
     val progress by animateFloatAsState(
         if (open) 1f else 0f,
-        spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        if (reduce) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
         label = "orbit",
     )
-    val scrim by animateFloatAsState(if (open) 1f else 0f, tween(260), label = "scrim")
-    // Labels keep their size at any system font scale, so Arabic words fit inside each tile.
-    val labelSize = with(LocalDensity.current) { (10f / fontScale.coerceAtLeast(1f)).sp }
+    val scrim by animateFloatAsState(if (open) 1f else 0f, if (reduce) androidx.compose.animation.core.snap() else tween(260), label = "scrim")
+    // Labels follow the system font size, up to one and a half times, so they still fit a tile.
+    val labelSize = with(LocalDensity.current) { (11f * fontScale.coerceAtMost(1.5f) / fontScale).sp }
 
     if (scrim > 0.01f) {
         Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = scrim }
-                .background(Brush.verticalGradient(listOf(Color(0x8C07101F), Color(0xEB081C45))))
+                .background(Brush.verticalGradient(listOf(Color(0x8C050B18), Color(0xEB081C45))))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
 
-    val glow = rememberInfiniteTransition(label = "orb glow")
-    val pulse by glow.animateFloat(0f, 1f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "pulse")
-
-    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
-        // The fan: each section flies out on its own angle, Scan highest in the middle.
-        val n = items.size
-        items.forEachIndexed { i, item ->
-            // Offset already mirrors in Arabic, so the first tab sits on the reading side.
-            val deg = 172.0 - i * (164.0 / (n - 1).coerceAtLeast(1))
-            val rad = Math.toRadians(deg)
-            val r = 146f
-            val x = (cos(rad) * r).toFloat()
-            val y = (-sin(rad) * r).toFloat()
-            val shape = RoundedCornerShape(22.dp)
-            Column(
-                Modifier
-                    .offset(x = (x * progress).dp, y = (y * progress).dp)
-                    .graphicsLayer {
-                        alpha = progress.coerceIn(0f, 1f)
-                        val s = 0.3f + 0.7f * progress
-                        scaleX = s
-                        scaleY = s
+    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.padding(bottom = 22.dp), contentAlignment = Alignment.Center) {
+            // The fan: each section flies out on its own angle. Not composed at all while shut.
+            if (open || progress > 0.001f) {
+                val n = items.size
+                items.forEachIndexed { i, item ->
+                    // Offset already mirrors in Arabic, so the first tab sits on the reading side.
+                    val deg = 172.0 - i * (164.0 / (n - 1).coerceAtLeast(1))
+                    val rad = Math.toRadians(deg)
+                    val r = 146f
+                    val x = (cos(rad) * r).toFloat()
+                    val y = (-sin(rad) * r).toFloat()
+                    val shape = RoundedCornerShape(22.dp)
+                    val on = item.selected || item.scan
+                    Column(
+                        Modifier
+                            .offset(x = (x * progress).dp, y = (y * progress).dp)
+                            .graphicsLayer {
+                                alpha = progress.coerceIn(0f, 1f)
+                                val s = 0.3f + 0.7f * progress
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .width(72.dp)
+                            .heightIn(min = 78.dp)
+                            .clip(shape)
+                            .clickable(enabled = open, role = Role.Tab, onClick = item.onClick)
+                            .semantics { selected = item.selected },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        // Each tab is a steel tile; the one you are on wears a blue ring.
+                        PremiumIcon(item.icon, size = 44.dp, ring = if (on) Accent else null)
+                        Text(
+                            item.label,
+                            color = if (on) Color.White else Soft,
+                            fontSize = labelSize,
+                            lineHeight = labelSize * 1.1f,
+                            fontWeight = FontWeight.ExtraBold,
+                            // Two short lines when a label needs them.
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 3.dp, start = 2.dp, end = 2.dp),
+                        )
                     }
-                    .size(width = 66.dp, height = 74.dp)
-                    .clip(shape)
-                    .clickable(enabled = open, role = Role.Tab, onClick = item.onClick),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                // Each tab is a steel tile; the open one wears a blue ring.
-                PremiumIcon(
-                    item.icon,
-                    modifier = if (item.selected || item.scan) Modifier.border(2.dp, Accent, androidx.compose.foundation.shape.RoundedCornerShape(15.dp)) else Modifier,
-                    size = 46.dp,
-                )
+                }
+
                 Text(
-                    item.label,
-                    color = if (item.selected || item.scan) Color.White else Soft,
+                    com.squeeze.app.i18n.tr("Tap the orb to scan"),
+                    color = Hint,
                     fontSize = labelSize,
-                    lineHeight = labelSize,
-                    fontWeight = FontWeight.ExtraBold,
-                    // Two short lines when a label needs them, like تحليل الجسم.
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp),
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                    modifier = Modifier.offset(y = (-92).dp).graphicsLayer { alpha = progress.coerceIn(0f, 1f) },
                 )
+            }
+
+            // The orb: a knurled steel plate that turns as the fan opens and closes, with a blue
+            // glow that swells while it is open.
+            val interaction = remember { MutableInteractionSource() }
+            val orbLabel = com.squeeze.app.i18n.tr(if (open) "Scan" else "Open menu")
+            Box(
+                Modifier
+                    .size(72.dp)
+                    .graphicsLayer {
+                        shadowElevation = (14 + 8 * progress).dp.toPx()
+                        shape = CircleShape
+                        clip = false
+                        ambientShadowColor = BrandBlue
+                        spotShadowColor = BrandBlue
+                    }
+                    .pressScale(interaction)
+                    .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle)
+                    .semantics { contentDescription = orbLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                // Open, the hub keeps the scan glyph: a tap there scans.
+                PlateOrb(open = open, glyph = LineIcons.Scan, size = 72.dp, closeGlyph = false)
             }
         }
 
-        if (progress > 0.05f) {
+        // Where you are, under the closed orb.
+        if (currentLabel != null) {
             Text(
-                com.squeeze.app.i18n.tr("Tap the orb to scan"),
-                color = Accent,
-                fontSize = labelSize * 1.1f,
+                currentLabel.uppercase(),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = labelSize,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
-                modifier = Modifier.offset(y = (-92).dp).graphicsLayer { alpha = progress.coerceIn(0f, 1f) },
+                letterSpacing = 1.4.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = 3.dp).graphicsLayer { alpha = 1f - progress.coerceIn(0f, 1f) },
             )
-        }
-
-        // The orb: a knurled steel plate that drifts round, spins up while the fan is out,
-        // with a soft breathing blue glow.
-        val interaction = remember { MutableInteractionSource() }
-        val orbLabel = com.squeeze.app.i18n.tr(if (open) "Close" else "Scan")
-        Box(
-            Modifier
-                .size(72.dp)
-                .shadow((14 + 8 * pulse).dp, CircleShape, ambientColor = BrandBlue, spotColor = BrandBlue)
-                .pressScale(interaction)
-                .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onToggle)
-                .semantics { contentDescription = orbLabel },
-            contentAlignment = Alignment.Center,
-        ) {
-            PlateOrb(open = open, glyph = LineIcons.Scan, size = 72.dp)
         }
     }
 }

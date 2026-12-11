@@ -29,7 +29,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -75,7 +77,12 @@ private val Card = Color(0xFF101A2C)
 private val Line = Color(0xFF233457)
 private val Soft = Color(0xFFD3DDF2)
 private val Muted = Color(0xFFA9BAD9)
+/** Gold is for Pro alone here; the PRO tag. */
 private val Gold = Color(0xFFF5C55E)
+/** Selection and accents. */
+private val Blue = Color(0xFF36A0FF)
+/** The coach's spoken line, light blue on night. */
+private val Spoken = Color(0xFFB9D3FF)
 private val Action = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
 
 private const val STEPS = 5
@@ -101,8 +108,14 @@ fun NewOnboardingScreen(
     var birthYear by remember { mutableStateOf(1995f) }
     var time by remember { mutableStateOf<TrainingTime?>(TrainingTime.EVENING) }
     val days = remember { mutableStateOf(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) }
-    LightStatusIcons()
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     androidx.activity.compose.BackHandler(enabled = step > 0) { step-- }
+    val context = LocalContext.current
+    val teen = com.squeeze.app.ui.settings.TeenUi.isTeen(birthYear.toInt())
+    val tooYoung = com.squeeze.app.ui.settings.TeenUi.tooYoung(birthYear.toInt())
+    // The teen program has no fat loss or making weight: a goal picked before the age was known
+    // falls back to a teen one.
+    LaunchedEffect(teen) { if (teen) option = com.squeeze.app.ui.settings.TeenUi.safe(option) }
 
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
       androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (sex == Sex.FEMALE)) {
@@ -121,8 +134,8 @@ fun NewOnboardingScreen(
                 ) { s ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
                         when (s) {
-                            1 -> GoalStep(option) { option = it }
-                            2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it })
+                            1 -> GoalStep(option, teen) { option = it }
+                            2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung)
                             3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
                             4 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value)
@@ -130,7 +143,7 @@ fun NewOnboardingScreen(
                     }
                 }
                 val ready = when (step) {
-                    2 -> sex != null
+                    2 -> sex != null && !tooYoung
                     3 -> days.value.isNotEmpty()
                     else -> true
                 }
@@ -142,24 +155,17 @@ fun NewOnboardingScreen(
                     },
                     enabled = ready,
                 ) {
-                    if (step < STEPS) step++ else onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time)
+                    if (step < STEPS) {
+                        step++
+                    } else {
+                        // The days themselves, not only how many, so the week trains on them.
+                        com.squeeze.app.ui.settings.TrainingDays.save(context, days.value)
+                        onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time)
+                    }
                 }
             }
         }
       }
-    }
-}
-
-/** White status bar icons while onboarding is on screen; the app's own choice comes back after. */
-@Composable
-private fun LightStatusIcons() {
-    val view = LocalView.current
-    DisposableEffect(Unit) {
-        val window = (view.context as? android.app.Activity)?.window
-        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { if (before != null) controller.isAppearanceLightStatusBars = before }
     }
 }
 
@@ -217,7 +223,7 @@ private fun Welcome(onBegin: () -> Unit) {
                 }
             }
             val (title, body) = when (pager.currentPage) {
-                0 -> "Your body, read in 30 seconds." to "One photo becomes body fat, muscle and every measurement. It stays on your phone."
+                0 -> "Your body, read in 30 seconds." to "One photo becomes body fat, lean mass and a read of every muscle. It stays on your phone."
                 1 -> "A coach who counts every rep." to "Point your camera. He counts, checks depth and tells you out loud what to fix."
                 else -> "Everything in one app." to "Scan, train, eat and check your shape, with the coach beside you."
             }
@@ -264,9 +270,9 @@ private fun ScanSlide() {
         Column(Modifier.statusBarsPadding().padding(start = 18.dp, top = 64.dp)) {
             LiveBadge()
         }
-        ReadChip("Shoulders", "121 cm", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 230.dp))
-        ReadChip("Waist", "81 cm", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 330.dp))
-        ReadChip("Body fat", "14.8%", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 430.dp), gold = true)
+        ReadChip("Shoulders", "Strong", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 230.dp))
+        ReadChip("Lean mass", "64.2 kg", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 330.dp))
+        ReadChip("Body fat", "14.8%", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 430.dp), strong = true)
     }
 }
 
@@ -283,13 +289,13 @@ private fun LiveBadge() {
 
 /** A reading on a solid chip, so it stays legible over any part of the video. */
 @Composable
-private fun ReadChip(label: String, value: String, modifier: Modifier = Modifier, gold: Boolean = false) {
+private fun ReadChip(label: String, value: String, modifier: Modifier = Modifier, strong: Boolean = false) {
     Row(
-        modifier.clip(CircleShape).background(Night.copy(alpha = 0.88f)).border(1.dp, if (gold) Gold else Color(0x8036A0FF), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
+        modifier.clip(CircleShape).background(Night.copy(alpha = 0.88f)).border(if (strong) 1.5.dp else 1.dp, if (strong) Blue else Color(0x8036A0FF), CircleShape).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Text("⁦$value⁩", color = if (gold) Gold else Color(0xFF7CC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
+        Text("⁦$value⁩", color = Color(0xFF7CC8FF), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -310,7 +316,7 @@ private fun CoachSlide() {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.6f to Color.Transparent, 1f to Night.copy(alpha = 0.8f))))
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadChip("Depth", "92°")
-                ReadChip("Tempo", "3-1-1")
+                ReadChip("Tempo", "3 1 1")
             }
             val reps by androidx.compose.animation.core.rememberInfiniteTransition(label = "reps").animateFloat(
                 0.5f, 0.8f,
@@ -343,8 +349,10 @@ private fun CoachSlide() {
 @Composable
 private fun FeaturesSlide() {
     val features = listOf(
-        Triple(LineIcons.Scan, "Body scan", "Fat, muscle, girths") to true,
+        Triple(LineIcons.Scan, "Body scan", "Fat and muscle") to true,
         Triple(LineIcons.Insights, "Trend", "Every scan on a line") to true,
+        Triple(LineIcons.Steps, "360 turn scan", "One slow turn") to true,
+        Triple(LineIcons.Bell, "Coach alarm", "Wakes you to train") to true,
         Triple(LineIcons.Mic, "Form coach", "Counts reps by voice") to false,
         Triple(LineIcons.Person, "Physique check", "Muscles read live") to false,
         Triple(LineIcons.Film, "Video check", "Ten stage poses") to false,
@@ -352,7 +360,6 @@ private fun FeaturesSlide() {
         Triple(LineIcons.Fuel, "Meals", "Foods you like") to false,
         Triple(LineIcons.Camera, "Machine scan", "Learn any machine") to false,
         Triple(LineIcons.Sun, "Morning", "Five coached minutes") to false,
-        Triple(LineIcons.Bell, "Coach alarm", "Wakes you to train") to false,
     )
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 64.dp)) {
         features.chunked(2).forEach { row ->
@@ -365,7 +372,7 @@ private fun FeaturesSlide() {
                             Text(
                                 if (free) "FREE" else "PRO",
                                 color = if (free) Color(0xFF3DDC97) else Gold,
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp,
                             )
@@ -397,7 +404,7 @@ private fun Header(step: Int, onBack: () -> Unit) {
                     Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(
                         when (state) {
                             0 -> Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF36A0FF)))
-                            1 -> Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Gold))
+                            1 -> Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Color(0xFF7CC8FF)))
                             else -> Brush.linearGradient(listOf(Line, Line))
                         },
                     ),
@@ -405,7 +412,7 @@ private fun Header(step: Int, onBack: () -> Unit) {
                 Text(
                     name,
                     color = if (state == 2) Muted else Color.White,
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp,
                     maxLines = 1,
@@ -420,19 +427,19 @@ private fun Header(step: Int, onBack: () -> Unit) {
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
             alignment = Alignment.TopCenter,
-            modifier = Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, Gold, CircleShape),
+            modifier = Modifier.size(32.dp).clip(CircleShape).border(1.5.dp, Blue, CircleShape),
         )
         Text(
             "“" + Translator.tr(
                 when (step) {
-                    1 -> "Tell me where you want to get, I will handle the rest."
-                    2 -> "Your height sets the scale for every scan."
+                    1 -> "Tell me your goal. I'll handle the rest."
+                    2 -> "A few details, then we get to work."
                     3 -> "Pick the days you can really keep."
                     4 -> "Pick your look, and keep your progress safe."
                     else -> "Done. This is built on your body."
                 },
             ) + "”",
-            color = Color(0xFFF5D58A),
+            color = Spoken,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(start = 10.dp),
@@ -481,16 +488,16 @@ private fun GoalOption.photo() = when (this) {
 }
 
 private fun GoalOption.week() = when (this) {
-    GoalOption.LOSE_FAT -> "Your week keeps your lifts heavy and eats a little under what you burn."
-    GoalOption.BUILD_MUSCLE -> "Your week leans on heavier sets and a small calorie surplus."
-    GoalOption.RECOMP -> "Your week trains hard and eats right at what you burn."
-    else -> "Your week walks you to the number by the date you pick."
+    GoalOption.LOSE_FAT -> "You keep your lifts heavy and eat a little under what you burn."
+    GoalOption.BUILD_MUSCLE -> "You lift heavier sets and eat a small calorie surplus."
+    GoalOption.RECOMP -> "You train hard and eat right at what you burn."
+    else -> "You reach the number by the date you pick."
 }
 
 @Composable
-private fun GoalStep(selected: GoalOption, onSelect: (GoalOption) -> Unit) {
+private fun GoalStep(selected: GoalOption, teen: Boolean, onSelect: (GoalOption) -> Unit) {
     StepTitle("What do you want to change?")
-    GoalOption.entries.chunked(2).forEach { row ->
+    (if (teen) com.squeeze.app.ui.settings.TeenUi.options else GoalOption.entries).chunked(2).forEach { row ->
         Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             row.forEach { option ->
                 PhotoChoice(option.photo(), option.label, option.blurb, option == selected, 190.dp, Modifier.weight(1f)) { onSelect(option) }
@@ -514,6 +521,8 @@ private fun BodyStep(
     onHeight: (Float) -> Unit,
     year: Float,
     onYear: (Float) -> Unit,
+    teen: Boolean = false,
+    tooYoung: Boolean = false,
 ) {
     StepTitle("Tell me about your body")
     NicknameField()
@@ -526,14 +535,37 @@ private fun BodyStep(
         "Born",
         year,
         "",
-        1940f..(LocalDate.now().year - 13).toFloat(),
+        1940f..(LocalDate.now().year - 8).toFloat(),
         onYear,
         Modifier.padding(top = 14.dp),
         note = "${LocalDate.now().year - year.toInt()} " + Translator.tr("years"),
     )
+    if (tooYoung) {
+        AgeNote(
+            "Squeeze is for ages 13 and up.",
+            "Come back on your 13th birthday. Until then, play outside and move every day.",
+        )
+    } else if (teen) {
+        AgeNote(
+            "Your teen program",
+            "Built for a growing body: skill, strength and good habits first, with food for growth.",
+        )
+    }
     Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(LineIcons.Lock, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
+        androidx.compose.material3.Icon(LineIcons.Lock, contentDescription = null, tint = Blue, modifier = Modifier.size(14.dp))
         Text("Your details stay on this phone", color = Soft, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** A short note under the year of birth: the teen program, or the minimum age. */
+@Composable
+private fun AgeNote(title: String, body: String) {
+    Column(
+        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x241768FF))
+            .border(1.dp, Color(0x4D36A0FF), RoundedCornerShape(16.dp)).padding(12.dp),
+    ) {
+        Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Text(body, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -660,9 +692,9 @@ private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, tim
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    Modifier.size(if (on) 46.dp else 38.dp).clip(CircleShape).background(if (on) Gold else Card).border(1.dp, if (on) Gold else Line, CircleShape),
+                    Modifier.size(if (on) 46.dp else 38.dp).clip(CircleShape).background(if (on) Color(0xFF1768FF) else Card).border(1.dp, if (on) Blue else Line, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (on) Color(0xFF1A1205) else Soft, modifier = Modifier.size(18.dp)) }
+                ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (on) Color.White else Soft, modifier = Modifier.size(18.dp)) }
                 Text(label, color = if (on) Color.White else Soft, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -677,12 +709,12 @@ private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, tim
             .clickable { voice.say("Go a little deeper.", force = true) }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(Gold.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Text("▶", fontSize = 13.sp, color = Gold)
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Blue.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(Icons.Rounded.PlayArrow, contentDescription = Translator.tr("Play"), tint = Blue, modifier = Modifier.size(18.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text("Hear your coach", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text("One cue, four seconds", color = Soft, style = MaterialTheme.typography.bodySmall)
+            Text("Tap to hear a cue", color = Soft, style = MaterialTheme.typography.bodySmall)
         }
         androidx.compose.material3.Icon(LineIcons.Mic, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(20.dp))
     }
@@ -713,7 +745,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
                     Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(12.dp))
                         .background(if (lightLook) Color(0xFFF4F7FF) else Night).padding(10.dp),
                 ) {
-                    androidx.compose.material3.Text("BODY FAT", color = if (lightLook) Color(0xFF4E5A72) else Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    androidx.compose.material3.Text("BODY FAT", color = if (lightLook) Color(0xFF4E5A72) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     androidx.compose.material3.Text("14.8", color = if (lightLook) Color(0xFF081C45) else Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraLight, fontFamily = com.squeeze.app.ui.theme.Outfit)
                     Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(2.dp).background(if (lightLook) Color(0xFFE2E8F4) else Line)) {
                         Box(Modifier.fillMaxWidth(0.44f).height(2.dp).background(if (lightLook) Color(0xFF1768FF) else Color(0xFF36A0FF)))
@@ -730,7 +762,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
     com.squeeze.app.ui.components.Eyebrow("Safety", Modifier.padding(top = 22.dp, bottom = 10.dp), color = Muted)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(14.dp)) {
         Text("Back up to your Google Drive", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        Text("Numbers and logs, every day. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+        Text("Restore anytime. Daily backup of your numbers and logs comes with Pro. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
     }
     LockChoice()
@@ -756,7 +788,7 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
     StepTitle(if (shown < 4) "Building your plan…" else "Your plan is ready.")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         PlanRing(shown > 0, days.size / 7f, Color(0xFF36A0FF), "${days.size}", if (days.size == 1) "day" else "days", "Training")
-        PlanRing(shown > 1, 1f, Gold, "✓", "", option.label)
+        PlanRing(shown > 1, 1f, Color(0xFF7CC8FF), "✓", "", option.label)
         PlanRing(shown > 2, 1f, Color(0xFF7CC8FF), if (Translator.arabic) "مصري" else "EN", "", "Coach voice")
         PlanRing(shown > 3, 0.5f, Color(0xFF3DDC97), "30", "sec", "First scan")
     }
@@ -767,18 +799,18 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
                 Box(Modifier.height(40.dp), contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.width(10.dp).height(if (on) 40.dp else 8.dp).clip(CircleShape).background(if (on) Color(0xFF36A0FF) else Line))
                 }
-                androidx.compose.material3.Text(com.squeeze.app.ui.training.dayShort(day.value - 1), color = if (on) Color.White else Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                androidx.compose.material3.Text(com.squeeze.app.ui.training.dayShort(day.value - 1), color = if (on) Color.White else Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
     Row(
         Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(Gold.copy(alpha = 0.16f), Card))).border(1.dp, Gold.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp),
+            .background(Brush.horizontalGradient(listOf(Blue.copy(alpha = 0.16f), Card))).border(1.dp, Blue.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(LineIcons.Scan, contentDescription = null, tint = Gold, modifier = Modifier.size(22.dp))
+        androidx.compose.material3.Icon(LineIcons.Scan, contentDescription = null, tint = Blue, modifier = Modifier.size(22.dp))
         Column(Modifier.padding(start = 12.dp)) {
-            com.squeeze.app.ui.components.Eyebrow("First up", color = Gold)
+            com.squeeze.app.ui.components.Eyebrow("First up", color = Spoken)
             Text("A 30 second scan sets your starting line", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -795,7 +827,7 @@ private fun PlanRing(ready: Boolean, share: Float, colour: Color, big: String, s
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(big, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Normal, maxLines = 1)
-                if (small.isNotEmpty()) Text(small, color = Soft, fontSize = 9.5.sp)
+                if (small.isNotEmpty()) Text(small, color = Soft, fontSize = 11.sp)
             }
         }
         Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
@@ -873,7 +905,7 @@ private fun LockChoice() {
     var on by remember { mutableStateOf(com.squeeze.app.data.settings.SecuritySettings.lockEnabled(context)) }
     Row(
         Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
-            .border(1.dp, if (on) Gold else Line, RoundedCornerShape(20.dp))
+            .border(if (on) 2.dp else 1.dp, if (on) Blue else Line, RoundedCornerShape(20.dp))
             .clickable {
                 on = !on
                 com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, on)

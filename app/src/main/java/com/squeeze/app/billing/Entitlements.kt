@@ -70,11 +70,24 @@ class Entitlements @Inject constructor(
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
     /** Called by [BillingManager] after reconciling with the Play Store. */
-    fun update(pro: Boolean, plan: String?) {
+    fun update(pro: Boolean, plan: String?, autoRenewing: Boolean = true) {
         val edit = prefs.edit().putBoolean(KEY_PRO, pro).putString(KEY_PLAN, plan)
+            .putBoolean(KEY_AUTO_RENEWING, autoRenewing)
         // A lapsed subscription takes its trial with it, so a later one starts clean.
-        if (!pro) edit.remove(KEY_TRIAL_ENDS).remove(KEY_TRIAL_DAYS).remove(KEY_TRIAL_PRICE).remove(KEY_TRIAL_PERIOD)
+        if (!pro) {
+            edit.remove(KEY_TRIAL_ENDS).remove(KEY_TRIAL_DAYS).remove(KEY_TRIAL_PRICE).remove(KEY_TRIAL_PERIOD)
+                .remove(KEY_BASE_PLAN)
+        }
         edit.apply()
+        _state.value = load()
+    }
+
+    /**
+     * Remembers which base plan ([Products.MONTHLY] or [Products.YEARLY]) was bought in this app,
+     * so the member card can name it. Play's purchase does not say, so a restore shows plain Pro.
+     */
+    fun basePlanBought(basePlanId: String) {
+        prefs.edit().putString(KEY_BASE_PLAN, basePlanId).apply()
         _state.value = load()
     }
 
@@ -116,6 +129,8 @@ class Entitlements @Inject constructor(
             debugUnlocked = BuildConfig.DEBUG && !paid && !review,
             onSale = BuildConfig.PRO_ON_SALE,
             trialDaysLeft = if (paid) trialDaysLeft() else null,
+            basePlan = if (paid) prefs.getString(KEY_BASE_PLAN, null) else null,
+            autoRenewing = !paid || prefs.getBoolean(KEY_AUTO_RENEWING, true),
         )
     }
 
@@ -136,6 +151,9 @@ class Entitlements @Inject constructor(
         const val KEY_TRIAL_DAYS = "trial_days"
         const val KEY_TRIAL_PRICE = "trial_price"
         const val KEY_TRIAL_PERIOD = "trial_period_months"
+        const val KEY_BASE_PLAN = "base_plan"
+        // Also read by notify.Reminders: false once a subscription was cancelled and is running out.
+        const val KEY_AUTO_RENEWING = "auto_renewing"
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }
@@ -148,6 +166,8 @@ class Entitlements @Inject constructor(
  *   about Pro is shown
  * @param trialDaysLeft days left in a free trial started in this app, 0 on the last day;
  *   null when no trial is running
+ * @param basePlan [Products.MONTHLY] or [Products.YEARLY] when bought in this app; null otherwise
+ * @param autoRenewing false when a paid subscription was cancelled and runs out at the period end
  */
 data class EntitlementState(
     val pro: Boolean = false,
@@ -155,4 +175,6 @@ data class EntitlementState(
     val debugUnlocked: Boolean = false,
     val onSale: Boolean = true,
     val trialDaysLeft: Int? = null,
+    val basePlan: String? = null,
+    val autoRenewing: Boolean = true,
 )

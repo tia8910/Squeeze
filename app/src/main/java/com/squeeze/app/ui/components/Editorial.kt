@@ -44,12 +44,12 @@ object Ink {
     val mute: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     /** Hairlines. */
     val line: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
-    /** Links, figures and the one highlight on a row. */
-    val accent: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.BlueLight else Brand.Blue
-    /** Gold that reads on either ground. */
-    val gold: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.Gold else Brand.GoldInk
+    /** Links, figures, selection and the one highlight on a row. 5:1 or better on light grounds. */
+    val accent: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.BlueLight else Color(0xFF0F5BE0)
+    /** Gold for Pro and records only, readable on either ground. */
+    val gold: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.Gold else Color(0xFF86590A)
     /** Good news: a number going the right way. */
-    val good: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF3DDC97) else Color(0xFF12965E)
+    val good: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF3DDC97) else Color(0xFF0E7A4C)
     /** A quiet fill for chips. */
     val chip: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.DarkIce else Brand.Ice
 }
@@ -62,9 +62,9 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = Ink.mute
         if (arabic) text else text.uppercase(),
         modifier = modifier,
         color = color,
-        fontSize = 10.5.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.6.sp,
+        letterSpacing = 1.5.sp,
         maxLines = 1,
     )
 }
@@ -128,7 +128,7 @@ fun BodyFatRuler(percent: Double, female: Boolean, modifier: Modifier = Modifier
             drawCircle(dot, radius = 5.5.dp.toPx(), center = Offset(x, base))
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            bands.forEach { (label, _) -> Text(label, color = Ink.mute, fontSize = 10.sp, fontWeight = FontWeight.Medium) }
+            bands.forEach { (label, _) -> Text(label, color = Ink.mute, fontSize = 11.sp, fontWeight = FontWeight.Medium) }
         }
     }
 }
@@ -175,7 +175,7 @@ fun ToolRow(icon: ImageVector, title: String, detail: String, onClick: () -> Uni
             PremiumIcon(icon, size = 36.dp)
             Text(title, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 14.dp))
             Text(detail, color = Ink.mute, fontSize = 12.sp, modifier = Modifier.padding(end = 6.dp))
-            Text("›", color = Ink.mute, fontSize = 18.sp)
+            Chevron(Ink.mute, 18.dp)
         }
     }
 }
