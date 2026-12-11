@@ -40,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import com.squeeze.app.ui.i18n.Text
@@ -443,11 +444,10 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
 private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePose, Bitmap) -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var allowed by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
+    // After a permanent "Don't allow", the button opens the settings page instead.
+    val camera = com.squeeze.app.ui.scan.rememberCameraAccess()
+    val allowed = camera.granted
+    LaunchedEffect(Unit) { if (!camera.granted) camera.request() }
 
     var index by remember { mutableIntStateOf(0) }
     val pose = PhysiquePose.entries[index.coerceAtMost(PhysiquePose.entries.lastIndex)]
@@ -470,7 +470,22 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
     val voice = remember { VoiceGuide(context) }
     val detector = remember { LivePose(context) }
     val executor = remember { Executors.newSingleThreadExecutor() }
-    val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
+    // Capped near 3 MP: the photo is for comparing week to week on a phone screen.
+    val capture = remember {
+        ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+            .setResolutionSelector(
+                androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        androidx.camera.core.resolutionselector.ResolutionStrategy(
+                            android.util.Size(2048, 1536),
+                            androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                        ),
+                    )
+                    .build(),
+            )
+            .build()
+    }
     DisposableEffect(Unit) {
         onDispose {
             voice.shutdown()
@@ -506,8 +521,15 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     val bitmap = runCatching { image.toBitmap() }.getOrNull()
                     val rotation = image.imageInfo.rotationDegrees
                     image.close()
-                    val upright = bitmap?.uprightAndMirrored(rotation, mirror) ?: return
-                    ContextCompat.getMainExecutor(context).execute { onCaptured(current, upright) }
+                    // Shrunk on this thread before it is turned, so only one small copy lives on.
+                    val small = bitmap?.let { com.squeeze.app.scan.PhotoLoader.shrink(it, 1600) } ?: return
+                    val upright = small.uprightAndMirrored(rotation, mirror)
+                    if (upright !== small) small.recycle()
+                    ContextCompat.getMainExecutor(context).execute {
+                        // One shutter, for a photo that was actually taken.
+                        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
+                        onCaptured(current, upright)
+                    }
                 }
 
                 override fun onError(exception: ImageCaptureException) = Unit
@@ -542,7 +564,6 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (now - start >= HOLD_SECONDS * 1000L) {
             captured = true
             takePhoto()
-            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
             if (pose == PhysiquePose.FRONT && !flexed) viewModel.keepFrontRead()
             voice.say(if (index < PhysiquePose.entries.lastIndex) "Got it." else "Got it. That is all four.", force = true)
         }
@@ -638,8 +659,12 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             )
         } else {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("The physique check needs the camera.", color = Color.White, textAlign = TextAlign.Center)
-                TextButton(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
+                Text(
+                    if (camera.blocked) "Allow the camera in Settings for the physique check." else "The physique check needs the camera.",
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = camera::request) { Text(if (camera.blocked) "Open settings" else "Allow camera") }
             }
         }
 
@@ -728,7 +753,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                 com.squeeze.core.physique.LiveRead.metrics(joints, match?.ok == true)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                listOf(false to "Relaxed", true to "💪 Flexed").forEach { (isFlex, label) ->
+                listOf(false to "Relaxed", true to "Flexed").forEach { (isFlex, label) ->
                     val on = flexed == isFlex
                     Text(
                         label,
@@ -756,7 +781,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     Text(
                         when {
                             captured -> "✓"
-                            start == null -> "–"
+                            start == null -> "·"
                             else -> "${count.takeIf { it > 0 } ?: HOLD_SECONDS}"
                         },
                         color = Color.White,
@@ -806,13 +831,13 @@ private fun LiveReadCard(
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             LiveTile("${metrics.match}%", "pose match", if (metrics.match >= 90) Color(0xFF4ADE80) else Color(0xFFFDBA74), Modifier.weight(1f))
-            LiveTile(metrics.symmetry?.let { "$it%" } ?: "--", "symmetry", Color.White, Modifier.weight(1f))
-            LiveTile(metrics.shoulderToHip?.let { "%.2f".format(it) } ?: "--", "shoulder/hip", Color.White, Modifier.weight(1f))
+            LiveTile(metrics.symmetry?.let { "$it%" } ?: "·", "symmetry", Color.White, Modifier.weight(1f))
+            LiveTile(metrics.shoulderToHip?.let { "%.2f".format(it) } ?: "·", "shoulder/hip", Color.White, Modifier.weight(1f))
             LiveTile(
                 when (metrics.level) {
                     true -> com.squeeze.app.i18n.tr("Level")
                     false -> com.squeeze.app.i18n.tr(if ((metrics.shoulderTiltDegrees ?: 0.0) > 0) "Left high" else "Right high")
-                    null -> "--"
+                    null -> "·"
                 },
                 "posture",
                 if (metrics.level == false) Color(0xFFFDBA74) else Color.White,
@@ -965,7 +990,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("🔒")
+            Icon(com.squeeze.app.ui.components.LineIcons.Lock, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(18.dp))
             Text("Encrypted on this phone. Only you can see them.", style = MaterialTheme.typography.bodySmall)
         }
 

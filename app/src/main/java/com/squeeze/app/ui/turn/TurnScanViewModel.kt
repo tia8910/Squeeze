@@ -106,6 +106,14 @@ class TurnScanViewModel @Inject constructor(
     private var pending: Pending? = null
     var weightKg: Double? = null
 
+    /**
+     * Held while the camera thread reads a frame, and while the reader is closed. Without it
+     * `onCleared` could close the pose reader, or recycle the kept frame, in the middle of a
+     * native read on the camera thread.
+     */
+    private val frameLock = Any()
+    private var closed = false
+
     private class Pending(val entity: MeasurementEntity, val photo: Bitmap?)
 
     init {
@@ -139,10 +147,12 @@ class TurnScanViewModel @Inject constructor(
             ?: CameraCharacteristics.LENS_FACING_FRONT
 
     fun start() {
-        frames.clear()
-        bestFront?.recycle()
-        bestFront = null
-        bestSpan = 0.0
+        synchronized(frameLock) {
+            frames.clear()
+            bestFront?.recycle()
+            bestFront = null
+            bestSpan = 0.0
+        }
         distanceCm = null
         focalPx = null
         val depth = _state.value.depthCamera?.takeIf { _state.value.useDepth }
@@ -174,6 +184,12 @@ class TurnScanViewModel @Inject constructor(
 
     /** One upright camera frame. Called on the camera's thread, one at a time. */
     fun onFrame(frame: Bitmap, timestampMs: Long) {
+        synchronized(frameLock) {
+            if (!closed) readFrame(frame, timestampMs)
+        }
+    }
+
+    private fun readFrame(frame: Bitmap, timestampMs: Long) {
         val s = _state.value
         if (s.step != TurnStep.TURNING || s.done) return
         val r = reader ?: return
@@ -237,7 +253,7 @@ class TurnScanViewModel @Inject constructor(
     }
 
     private fun finish() {
-        val taken = frames.toList()
+        val taken = synchronized(frameLock) { frames.toList() }
         _state.update { it.copy(step = TurnStep.READING) }
         viewModelScope.launch {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
@@ -256,7 +272,7 @@ class TurnScanViewModel @Inject constructor(
 
             // How the body looks, read on the frame that faced the camera, for men only: the
             // reference bodies the model compares against are men's.
-            val photo = bestFront
+            val photo = synchronized(frameLock) { bestFront }
             val visual = if (p.sex == Sex.MALE && photo != null) {
                 val region = LiveRead.geometry(bestFrontJoints)?.let(AppearanceEstimator::region)
                 withContext(Dispatchers.Default) { clip.read(photo, region) }?.percent
@@ -328,8 +344,15 @@ class TurnScanViewModel @Inject constructor(
     }
 
     override fun onCleared() {
-        reader?.close()
-        bestFront?.recycle()
+        // Waits for a frame in flight on the camera thread, then closes; later frames see
+        // `closed` and are dropped.
+        synchronized(frameLock) {
+            closed = true
+            reader?.close()
+            reader = null
+            bestFront?.recycle()
+            bestFront = null
+        }
     }
 
     private companion object {
