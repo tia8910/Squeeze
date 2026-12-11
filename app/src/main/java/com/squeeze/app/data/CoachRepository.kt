@@ -467,6 +467,12 @@ class CoachRepository @Inject constructor(
         return trend ?: measurementDao.latestWeightKg()
     }
 
+    /** The smoothed body fat trend, oldest first; empty without a profile. */
+    suspend fun bodyFatTrend(): List<com.squeeze.core.trend.TrendPoint> {
+        val profile = profileDao.get()?.toDomain() ?: return emptyList()
+        return runCatching { composition.snapshot(profile).bodyFatTrend }.getOrDefault(emptyList())
+    }
+
     /** Names of today's plan meals the user has ticked as eaten. */
     suspend fun mealsEatenToday(): List<com.squeeze.app.data.db.MealLogEntity> =
         mealLogDao.forDay(LocalDate.now().toEpochDay())
@@ -543,16 +549,22 @@ class CoachRepository @Inject constructor(
     suspend fun refreshWidgets() {
         runCatching {
             val inputs = achievementInputs()
-            val today = LocalDate.now().toEpochDay()
+            val week = runCatching { week() }.getOrNull()
             val lastScan = inputs.scanDays.maxOrNull()
+            val trained = (inputs.workoutDays + workoutDao.since(LocalDate.now().toEpochDay() - 14).map { it.epochDay }).maxOrNull()
             com.squeeze.app.notify.WidgetData.save(
                 context,
-                com.squeeze.app.notify.WidgetData.Snapshot(
-                    streakWeeks = streakWeeks(),
-                    nextWorkout = dashboard().todaysTraining,
-                    nextScanDays = lastScan?.let { (7 - (today - it)).toInt().coerceAtLeast(0) },
-                ),
+                streakWeeks = streakWeeks(),
+                lastTrainedDay = trained,
+                lastScanDay = lastScan,
+                workoutsByWeekday = week?.days?.map { d -> d.sessions.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.title } },
             )
+            // The reminders read these instead of the database.
+            com.squeeze.app.notify.Reminders.noteTrainingDays(
+                context,
+                week?.days?.filter { it.sessions.isNotEmpty() }?.map { it.index + 1 }?.toSet(),
+            )
+            lastScan?.let { com.squeeze.app.notify.Reminders.noteScan(context, it) }
         }
     }
 
@@ -628,6 +640,8 @@ class CoachRepository @Inject constructor(
         scores: Map<MuscleGroup, Double>,
         hidden: Set<MuscleGroup> = emptySet(),
     ) {
+        // Every scan path saves its read here, so the reminders hear about every scan.
+        com.squeeze.app.notify.Reminders.noteScan(context, epochDay)
         if (scores.isEmpty()) return
         physiqueDao.upsert(
             PhysiqueReadEntity(

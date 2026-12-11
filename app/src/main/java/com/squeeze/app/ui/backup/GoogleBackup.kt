@@ -252,7 +252,10 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
                         (found.modifiedMs?.let { " from " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "") +
                         ". Restoring brings back your profile, measurements, workouts and plans" +
                         (if (compact) ". Starting fresh makes your new data the backup, and the old one is kept as a second copy." else ", replacing what's on this phone.") +
-                        (ui.localEntries?.let { n -> " This phone has $n " + (if (n == 1) "entry." else "entries.") } ?: ""),
+                        (ui.localEntries?.let { n ->
+                            " " + if (n == 1) com.squeeze.app.i18n.tr("This phone has 1 entry.")
+                            else com.squeeze.app.i18n.tr("This phone has {0} entries.").replace("{0}", "$n")
+                        } ?: ""),
                 )
             },
             confirmButton = { TextButton(onClick = viewModel::restore) { Text("Restore") } },

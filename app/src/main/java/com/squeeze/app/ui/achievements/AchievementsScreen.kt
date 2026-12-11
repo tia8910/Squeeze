@@ -67,15 +67,43 @@ class AchievementsViewModel @Inject constructor(
     val list: StateFlow<List<Achievement>?> = _list.asStateFlow()
 
     fun refresh() {
-        viewModelScope.launch { _list.value = Achievements.all(coach.achievementInputs()) }
+        viewModelScope.launch {
+            val all = Achievements.all(coach.achievementInputs())
+            // The teen program keeps to effort and habits: no waist or body fat awards.
+            _list.value = if (coach.isTeen()) all.filter { it.id !in BODY_SIZE_AWARDS } else all
+        }
     }
 }
 
+private val BODY_SIZE_AWARDS = setOf("waist_2", "waist_5", "goal")
+
 private val Gold = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEA580C)))
 
-/** Private badges for consistency and measured results, newest first, with the next one in reach. */
+/** Where the next award is earned: "scan", "train" or "fuel". */
+private fun whereToEarn(a: Achievement): String = when {
+    a.id.startsWith("meals") -> "fuel"
+    a.id.startsWith("workouts") || a.id.startsWith("first_workout") || a.id.startsWith("streak") || a.id.startsWith("first_record") -> "train"
+    else -> "scan"
+}
+
+private fun actionLabel(target: String): String = when (target) {
+    "train" -> "Train now"
+    "fuel" -> "Open Fuel"
+    else -> "Take a scan"
+}
+
+/**
+ * Private badges for consistency and measured results, newest first, with the next one in reach.
+ *
+ * @param onOpen opens where the next award is earned: "scan", "train" or "fuel"
+ * @param onShare opens the share card
+ */
 @Composable
-fun AchievementsScreen(viewModel: AchievementsViewModel = hiltViewModel()) {
+fun AchievementsScreen(
+    onOpen: ((String) -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
+    viewModel: AchievementsViewModel = hiltViewModel(),
+) {
     LaunchedEffect(Unit) { viewModel.refresh() }
     val list by viewModel.list.collectAsStateWithLifecycle()
     val all = list ?: return
@@ -156,6 +184,17 @@ fun AchievementsScreen(viewModel: AchievementsViewModel = hiltViewModel()) {
                     )
                 }
             }
+        }
+
+        // A next step, so the screen is not a dead end.
+        next?.let { a ->
+            onOpen?.let { open ->
+                val target = whereToEarn(a)
+                com.squeeze.app.ui.components.PrimaryButton(text = actionLabel(target), onClick = { open(target) })
+            }
+        }
+        if (earned > 0) {
+            onShare?.let { com.squeeze.app.ui.components.SecondaryButton(text = "Share my progress", onClick = it) }
         }
 
         Text(
