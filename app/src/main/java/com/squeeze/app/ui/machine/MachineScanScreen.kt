@@ -73,11 +73,16 @@ fun MachineScanScreen(
     val shotUri = remember {
         androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", shot)
     }
+    // The photo is only needed while the screen is open: it is deleted on the way out.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { runCatching { shot.delete() } } }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
         if (taken) viewModel.onPicked(shotUri)
     }
+    // Asked on the shutter, not on opening: a gallery photo needs no camera.
+    val access = com.squeeze.app.ui.form.rememberCameraAccess(askOnStart = false)
+    var denied by remember { androidx.compose.runtime.mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) camera.launch(shotUri)
+        if (granted) camera.launch(shotUri) else denied = true
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(viewModel::onPicked)
@@ -86,7 +91,7 @@ fun MachineScanScreen(
     val shoot = {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
-        if (granted) camera.launch(shotUri) else permission.launch(Manifest.permission.CAMERA)
+        if (granted) camera.launch(shotUri) else if (denied && access.blocked) access.openSettings() else permission.launch(Manifest.permission.CAMERA)
     }
     val pick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
 
@@ -117,20 +122,25 @@ fun MachineScanScreen(
             horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundIcon("🖼️", onClick = pick)
+            RoundIcon(com.squeeze.app.ui.training.SportIcons.Gallery, com.squeeze.app.i18n.tr("Pick a photo"), onClick = pick)
             Box(
                 Modifier
                     .size(78.dp)
                     .border(4.dp, Color.White, CircleShape)
                     .padding(8.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFFDBA74), Color(0xFFF97316))))
-                    .clickable(onClick = shoot),
+                    .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.BlueLight, com.squeeze.app.ui.theme.Brand.Blue)))
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Take a photo"), onClick = shoot),
             )
-            RoundIcon("↺", onClick = shoot)
+            RoundIcon(com.squeeze.app.ui.components.LineIcons.Camera, com.squeeze.app.i18n.tr("Retake"), onClick = shoot)
         }
 
-        state.error?.let { Text(it, color = Color(0xFFFCA5A5), style = MaterialTheme.typography.bodySmall) }
+        if (denied && !access.allowed) {
+            // Without the camera a gallery photo still works; settings brings the camera back.
+            com.squeeze.app.ui.form.CameraDenied(access, "The camera is off for Squeeze. You can still pick a photo.", Modifier.fillMaxWidth())
+        }
+
+        state.error?.let { Text(it, color = Color(0xFFFFB4B4), style = MaterialTheme.typography.bodySmall) }
 
         state.match?.let { match ->
             // A guess is asked, never announced: the model picks the nearest gym machine even
@@ -163,11 +173,11 @@ fun MachineScanScreen(
                             "Yes, that's it",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF2A1205),
+                            color = Color.White,
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Brush.horizontalGradient(listOf(Color(0xFFFDBA74), Color(0xFFF97316))))
+                                .background(Brush.horizontalGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep)))
                                 .clickable { viewModel.confirm(guess.first) }
                                 .padding(vertical = 13.dp),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -209,10 +219,10 @@ fun MachineScanScreen(
                             guide.name,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
-                            color = if (on) Color(0xFF2A1205) else Color.White,
+                            color = Color.White,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (on) Color(0xFFFDBA74) else Color.White.copy(alpha = 0.08f))
+                                .background(if (on) com.squeeze.app.ui.theme.Brand.Blue else Color.White.copy(alpha = 0.08f))
                                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                                 .clickable { viewModel.confirm(guide) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -249,7 +259,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
             .fillMaxWidth()
             .height(380.dp)
             .clip(RoundedCornerShape(30.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3B2A20), Color(0xFF15100C))))
+            .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Navy, com.squeeze.app.ui.theme.Brand.DarkGround)))
             .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
             .clickable { if (photo != null) viewer.open = photo else onClick() },
     ) {
@@ -262,7 +272,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            androidx.compose.material3.Text("🏋️", fontSize = 120.sp, modifier = Modifier.align(Alignment.Center).alpha(0.35f))
+            androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Train, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(120.dp).alpha(0.35f))
         }
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(22.dp)) {
             val l = 44.dp.toPx()
@@ -277,7 +287,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
             if (searching || photo == null) {
                 val yy = size.height * y
                 drawLine(
-                    Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFF97316), Color.Transparent)),
+                    Brush.horizontalGradient(listOf(Color.Transparent, com.squeeze.app.ui.theme.Brand.BlueLight, Color.Transparent)),
                     Offset(size.width * 0.05f, yy),
                     Offset(size.width * 0.95f, yy),
                     2.dp.toPx(),
@@ -300,7 +310,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
 }
 
 @Composable
-private fun RoundIcon(icon: String, onClick: () -> Unit) {
+private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Box(
         Modifier
             .size(48.dp)
@@ -308,7 +318,7 @@ private fun RoundIcon(icon: String, onClick: () -> Unit) {
             .background(Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { androidx.compose.material3.Text(icon, fontSize = 20.sp, color = Color.White) }
+    ) { androidx.compose.material3.Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
 
 @Composable
@@ -324,13 +334,10 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFF97316), Color(0xFF7C2D12)))),
-                contentAlignment = Alignment.Center,
-            ) { androidx.compose.material3.Text(if (guide.cardio) "🚴" else "🏋️", fontSize = 26.sp) }
+            com.squeeze.app.ui.components.PremiumIcon(
+                if (guide.cardio) com.squeeze.app.ui.training.SportIcons.Bike else com.squeeze.app.ui.components.LineIcons.Train,
+                size = 52.dp,
+            )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(guide.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(guide.muscles, style = MaterialTheme.typography.bodySmall, color = Color(0xFFC9D6F0))
@@ -340,22 +347,22 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
                     "${(it * 100).toInt()}% match",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF4ADE80),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x2922C55E)).padding(horizontal = 9.dp, vertical = 5.dp),
+                    color = Color(0xFFB9D3FF),
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x291768FF)).padding(horizontal = 9.dp, vertical = 5.dp),
                 )
             }
         }
         if (state.weakPoint) {
             Text(
-                "★ A priority for you. One extra set included.",
+                "A priority for you. One extra set included.",
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFFFDBA74),
+                color = Color(0xFF8DB3FF),
             )
         }
         state.prescription?.let { p ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MachineStat("${p.sets} × ${p.reps.first}–${p.reps.last}", "for your goal", Modifier.weight(1f))
+                MachineStat("${p.sets} × ${p.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${p.reps.last}", "for your goal", Modifier.weight(1f))
                 MachineStat("${p.restSeconds}s", "rest", Modifier.weight(1f))
             }
         }
@@ -363,9 +370,9 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
         guide.steps.forEachIndexed { i, step ->
             Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x33F97316)),
+                    Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x3336A0FF)),
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFDBA74)) }
+                ) { androidx.compose.material3.Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF8DB3FF)) }
                 Text(step, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(start = 10.dp))
             }
         }
@@ -377,7 +384,7 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
                 color = Color(0xFF8DB3FF),
                 modifier = Modifier.clip(RoundedCornerShape(50)).clickable { mistakes = !mistakes }.padding(vertical = 4.dp),
             )
-            if (mistakes) guide.mistakes.forEach { Text("✗ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFCA5A5)) }
+            if (mistakes) guide.mistakes.forEach { Text("✗ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB4B4)) }
         }
     }
 }
@@ -391,7 +398,7 @@ private fun MachineStat(value: String, label: String, modifier: Modifier) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
-            androidx.compose.material3.Text(value, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+            androidx.compose.material3.Text(value, fontSize = 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, color = Color.White)
         }
         Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
     }

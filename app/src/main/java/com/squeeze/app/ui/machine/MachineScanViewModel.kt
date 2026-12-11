@@ -77,7 +77,7 @@ class MachineScanViewModel @Inject constructor(
         viewModelScope.launch {
             val match = withContext(Dispatchers.Default) { recognizer.recognise(photo) }
             if (match == null) {
-                _state.value = _state.value.copy(analysing = false, error = "The on-device model could not run on this phone.")
+                _state.value = _state.value.copy(analysing = false, error = "Machine scan isn't available on this phone.")
                 return@launch
             }
             _state.value = _state.value.copy(analysing = false, match = match)
