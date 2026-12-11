@@ -1,6 +1,7 @@
 package com.squeeze.core.workout
 
 import com.squeeze.core.model.Goal
+import com.squeeze.core.model.Teen
 import com.squeeze.core.model.TrainingAge
 import kotlin.math.roundToInt
 
@@ -21,7 +22,9 @@ enum class Sport(
     private val hard: Double,
     val hasDistance: Boolean = false,
 ) {
-    STRENGTH("Strength training", 3.5, 5.0, 6.0),
+    // Compendium 02054 (multiple exercises, 8 to 15 reps) is 3.5 over a whole session with
+    // its rests; 6.0 is a hard, short-rest session.
+    STRENGTH("Strength training", 3.0, 3.5, 6.0),
     RUNNING("Running", 7.0, 9.8, 11.5, hasDistance = true),
     CYCLING("Cycling", 5.8, 8.0, 10.0, hasDistance = true),
     SWIMMING("Swimming", 6.0, 8.3, 10.0, hasDistance = true),
@@ -68,15 +71,32 @@ data class LoggedSet(val weightKg: Double, val reps: Int, val rir: Int? = null)
  *
  * @param restSeconds between sets; longer for heavy compounds, where it is strength that
  *   recovers slowly, not breath
+ * @param hold the move is a hold: [reps] are seconds, and the screens say "s", not "reps"
  */
 data class Prescription(
     val sets: Int,
     val reps: IntRange,
     val rir: Int,
     val restSeconds: Int,
+    val hold: Boolean = false,
 ) {
+    /** The range as people read it: "8 to 12 reps", or "20 to 40 s" for a hold. */
+    val rangeText: String
+        get() = "${reps.first} to ${reps.last}" + if (hold) " s" else " reps"
+
+    /** Sets and range for a card: "3 × 8 to 12", or "3 × 20 to 40 s" for a hold. */
+    val shortText: String
+        get() = "$sets × ${reps.first} to ${reps.last}" + if (hold) " s" else ""
+
+    /** The word for one unit of [reps]: "reps", or "s" for a hold. */
+    val unit: String get() = if (hold) "s" else "reps"
+
     val summary: String
-        get() = "$sets × ${reps.first}–${reps.last} reps · leave $rir in the tank · rest ${formatRest(restSeconds)}"
+        get() = if (hold) {
+            "$sets × ${reps.first} to ${reps.last} s holds · rest ${formatRest(restSeconds)}"
+        } else {
+            "$sets × ${reps.first} to ${reps.last} reps · leave $rir in the tank · rest ${formatRest(restSeconds)}"
+        }
 
     private fun formatRest(seconds: Int) = if (seconds % 60 == 0) "${seconds / 60} min" else "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')} min"
 }
@@ -102,13 +122,18 @@ data class Suggestion(val weightKg: Double?, val reps: IntRange, val reason: Str
  */
 object Coaching {
 
+    /**
+     * @param teen the teen program: no sets to failure (at least [Teen.MIN_RIR] in the tank),
+     *   one set fewer to start at the low end of the volume, and no heavy low-rep work.
+     */
     fun prescribe(
         goal: Goal,
         trainingAge: TrainingAge,
         compound: Boolean,
         weakPoint: Boolean,
+        teen: Boolean = false,
     ): Prescription {
-        val base = when (goal) {
+        val base = when (if (teen) Teen.safeGoal(goal) else goal) {
             Goal.STRENGTH -> if (compound) Prescription(4, 3..6, 2, 180) else Prescription(3, 8..10, 2, 90)
             Goal.HYPERTROPHY, Goal.RECOMP ->
                 if (compound) Prescription(3, 6..10, 2, 120) else Prescription(3, 10..15, 1, 75)
@@ -124,7 +149,17 @@ object Coaching {
         // A weak point the AI scan found gets one more set: the cheapest way to add volume
         // exactly where it is needed.
         val sets = (base.sets + experience + if (weakPoint) 1 else 0).coerceIn(2, 6)
-        return base.copy(sets = sets, rir = (base.rir + if (trainingAge == TrainingAge.NOVICE) 1 else 0))
+        val adult = base.copy(sets = sets, rir = (base.rir + if (trainingAge == TrainingAge.NOVICE) 1 else 0))
+        if (!teen) return adult
+        // Teens: technique and strength without grinding. Reps start at 6, every set ends
+        // with two or three in the tank, and volume starts a set lower.
+        val reps = if (adult.reps.first < 6) 6..maxOf(adult.reps.last, 10) else adult.reps
+        return adult.copy(
+            sets = (adult.sets - 1).coerceIn(2, 5),
+            reps = reps,
+            rir = adult.rir.coerceIn(Teen.MIN_RIR, Teen.MIN_RIR + 1),
+            restSeconds = adult.restSeconds.coerceAtMost(150),
+        )
     }
 
     /** Load step for the next jump: bigger for lower-body compounds, the smallest plate otherwise. */
@@ -154,26 +189,37 @@ object Coaching {
         // ladder, never by suggesting a first plate.
         if (top <= 0.0) {
             val reps = working.map { it.reps }
-            val allTop = reps.size >= prescription.sets.coerceAtMost(reps.size) && reps.all { it >= prescription.reps.last }
+            val allTop = reps.size >= prescription.sets && reps.all { it >= prescription.reps.last }
             return if (allTop) {
                 Suggestion(
                     null,
                     prescription.reps,
-                    "Every set hit ${prescription.reps.last}. Do it once more, then move to the next step, " +
-                        "or add a slow three-second lowering.",
+                    if (prescription.hold) {
+                        "Every hold reached ${prescription.reps.last} s. Do it once more, then move to the next step."
+                    } else {
+                        "Every set hit ${prescription.reps.last}. Do it once more, then move to the next step, " +
+                            "or add a slow three-second lowering."
+                    },
                 )
             } else {
                 val best = reps.max()
                 Suggestion(
                     null,
                     (best + 1).coerceAtMost(prescription.reps.last)..prescription.reps.last,
-                    "Bodyweight: beat last time (${reps.joinToString(", ")}), one more rep on any set counts.",
+                    if (prescription.hold) {
+                        "Beat last time (${reps.joinToString(", ")} s). A few more seconds on any hold counts."
+                    } else {
+                        "Bodyweight: beat last time (${reps.joinToString(", ")}). One more rep on any set counts."
+                    },
                 )
             }
         }
         val atTop = working.filter { it.weightKg == top }
-        val allAtTop = atTop.size >= prescription.sets.coerceAtMost(working.size) &&
-            atTop.all { it.reps >= prescription.reps.last }
+        // Every planned set at the top of the range, with no more effort than planned: one
+        // good set, or a range reached by grinding to failure, is not yet a reason to add load.
+        val allAtTop = atTop.size >= prescription.sets &&
+            atTop.all { it.reps >= prescription.reps.last } &&
+            atTop.all { it.rir == null || it.rir >= prescription.rir - 1 }
         val anyBelow = atTop.any { it.reps < prescription.reps.first }
 
         return when {
@@ -182,8 +228,8 @@ object Coaching {
                 Suggestion(
                     next,
                     prescription.reps.first..prescription.reps.last,
-                    "Every set hit ${prescription.reps.last} at ${fmt(top)} kg, go up to ${fmt(next)} kg " +
-                        "and aim for ${prescription.reps.first}+ reps.",
+                    "Every set hit ${prescription.reps.last} at ${fmt(top)} kg. Go up to ${fmt(next)} kg " +
+                        "and aim for ${prescription.reps.first} or more reps.",
                 )
             }
             anyBelow && top > 0 -> {
@@ -201,7 +247,7 @@ object Coaching {
                     top,
                     (best + 1).coerceAtMost(prescription.reps.last)..prescription.reps.last,
                     "Stay at ${fmt(top)} kg and beat last time: ${atTop.joinToString(", ") { it.reps.toString() }} " +
-                        "reps → aim for ${(best + 1).coerceAtMost(prescription.reps.last)}+ on each set.",
+                        "reps. Aim for ${(best + 1).coerceAtMost(prescription.reps.last)} or more on each set.",
                 )
             }
         }
@@ -225,8 +271,16 @@ object Coaching {
         lowerBody: Boolean,
     ): SetAdvice {
         val last = done.lastOrNull { it.reps > 0 }
-            ?: return SetAdvice(null, prescription.reps.first, "Set 1: warm up with a light set first, then aim for " +
-                "${prescription.reps.first}–${prescription.reps.last} reps, leaving ${prescription.rir} in the tank.", finished = false)
+            ?: return SetAdvice(
+                null, prescription.reps.first,
+                if (prescription.hold) {
+                    "Set 1: hold for ${prescription.reps.first} to ${prescription.reps.last} seconds."
+                } else {
+                    "Set 1: warm up with a light set first, then aim for " +
+                        "${prescription.reps.first} to ${prescription.reps.last} reps, leaving ${prescription.rir} in the tank."
+                },
+                finished = false,
+            )
         val setNumber = done.size + 1
         val range = prescription.reps
         val seconds = prescription.restSeconds
@@ -249,6 +303,18 @@ object Coaching {
         val spare = last.rir
         // Bodyweight moves (logged at 0 kg) progress by reps and by the variation, never by a
         // first plate: no weight is suggested for them.
+        if (last.weightKg <= 0.0 && prescription.hold) {
+            return when {
+                last.reps > range.last ->
+                    SetAdvice(null, range.last, "Too easy, ${last.reps} s. Set $setNumber: hold longer or take a harder variation. $rest.", finished = false)
+                last.reps < range.first ->
+                    SetAdvice(null, range.first, "Too hard, ${last.reps} s. Set $setNumber: take an easier variation and aim for ${range.first} s. $rest.", finished = false)
+                else -> {
+                    val target = (last.reps + 5).coerceAtMost(range.last)
+                    SetAdvice(null, target, "Good hold. Set $setNumber: aim for $target s. $rest.", finished = false)
+                }
+            }
+        }
         if (last.weightKg <= 0.0) {
             return when {
                 last.reps > range.last || (last.reps >= range.last && spare != null && spare > prescription.rir + 1) ->
@@ -265,7 +331,7 @@ object Coaching {
             last.reps > range.last || (last.reps >= range.last && spare != null && spare > prescription.rir + 1) -> {
                 val up = last.weightKg + step
                 SetAdvice(up, range.first, "Too light, ${last.reps} reps${spare?.let { " with $it to spare" }.orEmpty()}. " +
-                    "Set $setNumber: go up to ${fmt(up)} kg for ${range.first}–${range.last}. $rest.", finished = false)
+                    "Set $setNumber: go up to ${fmt(up)} kg for ${range.first} to ${range.last}. $rest.", finished = false)
             }
             last.reps < range.first || (spare == 0 && done.size < prescription.sets - 1) -> {
                 val down = backOff(last.weightKg, step)
@@ -285,13 +351,22 @@ object Coaching {
      * 10 kg on a 1 kg step, or 20 kg on a 5 kg step, must not land back on the same weight.
      */
     fun backOff(kg: Double, step: Double): Double {
+        if (kg <= 0.0) return 0.0
         val down = ((kg * 0.9) / step).roundToInt() * step
-        return (if (down >= kg) kg - step else down).coerceAtLeast(0.0)
+        val dropped = if (down >= kg) kg - step else down
+        // Never to nothing: a loaded move stays loaded, at least one step or half the load.
+        return dropped.coerceAtLeast(minOf(step, kg / 2))
     }
 
-    /** Epley: an estimate of the one-rep max, for tracking strength across rep ranges. */
+    /**
+     * Epley: an estimate of the one-rep max, for tracking strength across rep ranges. Past
+     * about twelve reps the formula overshoots, so reps count up to [EPLEY_MAX_REPS].
+     */
     fun estimatedOneRepMax(set: LoggedSet): Double =
-        if (set.reps <= 1) set.weightKg else set.weightKg * (1 + set.reps / 30.0)
+        if (set.reps <= 1) set.weightKg else set.weightKg * (1 + set.reps.coerceAtMost(EPLEY_MAX_REPS) / 30.0)
+
+    /** The most reps the one-rep max estimate reads. */
+    const val EPLEY_MAX_REPS = 12
 
     private fun fmt(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else ((kg * 10).roundToInt() / 10.0).toString()
 }

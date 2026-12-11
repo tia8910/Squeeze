@@ -107,11 +107,29 @@ object GoalPlanner {
     /** Below this many days there is not enough runway for any rate to mean much. */
     private const val MIN_MEANINGFUL_DAYS = 7
 
+    /** The most a remaining gap is turned into, kcal a day, either way. */
+    const val MAX_DAILY_DEFICIT_KCAL = 500
+    const val MAX_DAILY_SURPLUS_KCAL = 300
+
+    /**
+     * The body fat targets the app plans toward, by sex. Under the floor is below a healthy
+     * level to hold; a target there is planned at the floor.
+     */
+    fun safeTargetRange(sex: Sex): ClosedFloatingPointRange<Double> =
+        if (sex == Sex.FEMALE) 18.0..45.0 else 10.0..40.0
+
+    /** [target] moved inside [safeTargetRange]. */
+    fun safeTarget(target: Double, sex: Sex): Double = target.coerceIn(safeTargetRange(sex))
+
+    /** True when a body fat target is inside [safeTargetRange], for the goal screen. */
+    fun isSafeTarget(target: Double, sex: Sex): Boolean = target in safeTargetRange(sex)
+
     /**
      * @param currentBodyFatPercent the trend's current level, not a single reading
      * @param actualRatePerWeek change per week from the trend, negative when falling. Null
      *   when there are too few measurements for a slope.
      * @param currentWeightKg needed to turn a percentage-point rate into a safe-rate check
+     * @param teen the teen program has no body fat targets or dates: always null
      */
     fun evaluate(
         target: GoalTarget,
@@ -120,9 +138,28 @@ object GoalPlanner {
         actualRatePerWeek: Double?,
         todayEpochDay: Long,
         sex: Sex,
+        teen: Boolean = false,
     ): GoalProgress? {
-        val goalValue = target.targetBodyFatPercent ?: return null
+        if (teen) return null
+        val asked = target.targetBodyFatPercent ?: return null
         val current = currentBodyFatPercent ?: return tooEarly(target, todayEpochDay)
+
+        // A target outside the healthy range is not planned toward.
+        if (!isSafeTarget(asked, sex)) {
+            val range = safeTargetRange(sex)
+            return GoalProgress(
+                verdict = GoalVerdict.UNREALISTIC,
+                requiredRatePerWeek = 0.0,
+                actualRatePerWeek = actualRatePerWeek,
+                projectedValue = actualRatePerWeek?.let { current + it * (target.targetEpochDay - todayEpochDay) / 7.0 },
+                daysRemaining = target.targetEpochDay - todayEpochDay,
+                headline = "${asked.fixed(1)}% is outside a healthy range for you.",
+                actions = listOf(
+                    "Set a target from ${range.start.fixed(0)}% to ${range.endInclusive.fixed(0)}%.",
+                ),
+            )
+        }
+        val goalValue = asked
 
         val daysRemaining = target.targetEpochDay - todayEpochDay
         val weeksRemaining = daysRemaining / 7.0
@@ -158,7 +195,7 @@ object GoalPlanner {
 
         val projected = actualRatePerWeek?.let { current + it * weeksRemaining }
 
-        val safeRate = safeWeeklyRate(current, currentWeightKg, losing = gap < 0)
+        val safeRate = safeWeeklyRate(current, currentWeightKg, losing = gap < 0, sex = sex)
         if (safeRate != null && abs(requiredRate) > safeRate) {
             val weeksNeeded = (abs(gap) / safeRate).roundToInt()
             return GoalProgress(
@@ -171,7 +208,7 @@ object GoalPlanner {
                     "which is faster than is safe. About $weeksNeeded weeks is realistic " +
                     "for this change.",
                 actions = listOf(
-                    "Move the date out by about ${weeksNeeded - weeksRemaining.roundToInt()} " +
+                    "Move the date out by about ${(weeksNeeded - weeksRemaining.roundToInt()).coerceAtLeast(1)} " +
                         "weeks, or set a less ambitious target.",
                     if (gap < 0) {
                         "Faster than this costs muscle."
@@ -195,7 +232,7 @@ object GoalPlanner {
                 daysRemaining = daysRemaining,
                 headline = "You are moving away from your target, not toward it, " +
                     "${abs(actualRatePerWeek).fixed(2)} points a week in the wrong direction.",
-                actions = advice(gap, currentWeightKg, requiredRate, actualRatePerWeek, sex),
+                actions = advice(gap, current, currentWeightKg, requiredRate, actualRatePerWeek),
             )
         }
 
@@ -218,7 +255,7 @@ object GoalPlanner {
                     "${(projected ?: current).fixed(1)}% on the day."
             },
             actions = if (onTrack) emptyList() else {
-                advice(gap, currentWeightKg, requiredRate, actualRatePerWeek, sex)
+                advice(gap, current, currentWeightKg, requiredRate, actualRatePerWeek)
             },
         )
     }
@@ -255,6 +292,7 @@ object GoalPlanner {
         currentBodyFat: Double,
         weightKg: Double?,
         losing: Boolean,
+        sex: Sex,
     ): Double? {
         if (!losing) {
             // Gains are limited by how fast muscle can be built, not by bodyweight.
@@ -262,9 +300,28 @@ object GoalPlanner {
         }
         if (weightKg == null) return null
 
-        val fatMassLostFraction = MAX_SAFE_LOSS_FRACTION_PER_WEEK
-        return fatMassLostFraction * (100.0 - currentBodyFat)
+        return safeLossFraction(currentBodyFat, sex) * (100.0 - currentBodyFat)
     }
+
+    /**
+     * The fastest safe loss as a fraction of bodyweight a week: the full 1% only with plenty
+     * of fat to lose, 0.7% in the middle, 0.5% when already lean.
+     */
+    fun safeLossFraction(bodyFat: Double, sex: Sex): Double {
+        val offset = if (sex == Sex.FEMALE) 8.0 else 0.0
+        return when {
+            bodyFat > 20 + offset -> MAX_SAFE_LOSS_FRACTION_PER_WEEK
+            bodyFat > 12 + offset -> COMFORTABLE_LOSS_FRACTION_PER_WEEK
+            else -> 0.005
+        }
+    }
+
+    /**
+     * Kilograms of fat that move body fat by one percentage point at [bodyFat] percent:
+     * losing x kg of pure fat moves it by about x × (100 − bf) / weight points.
+     */
+    private fun kgPerPoint(weightKg: Double, bodyFat: Double): Double =
+        weightKg / (100.0 - bodyFat).coerceAtLeast(1.0)
 
     /**
      * Concrete levers, ordered by how much they move the number.
@@ -275,37 +332,34 @@ object GoalPlanner {
      */
     private fun advice(
         gap: Double,
+        currentBodyFat: Double,
         weightKg: Double?,
         requiredRate: Double,
         actualRate: Double,
-        sex: Sex,
     ): List<String> = buildList {
-        val shortfall = abs(requiredRate) - abs(actualRate)
+        // How far the current rate is from the needed one, in the direction of the target:
+        // a rate going the wrong way adds to the gap rather than shrinking it.
+        val shortfall = if (gap < 0) actualRate - requiredRate else requiredRate - actualRate
 
         if (gap < 0) {
-            // Roughly 7,700 kcal per kilogram of fat. Turning a percentage-point shortfall
-            // into a daily calorie figure is the single most actionable thing here, because
-            // it is the number the user can act on tonight.
+            // Roughly 7,700 kcal per kilogram of fat, and a point of body fat is worth more
+            // kilograms the higher the body fat is. Capped: a bigger gap is a date problem.
             weightKg?.let { weight ->
-                val kgPerWeek = shortfall / 100.0 * weight
-                val dailyDeficit = (kgPerWeek * 7700.0 / 7.0).roundToInt()
+                val kgPerWeek = shortfall * kgPerPoint(weight, currentBodyFat)
+                val raw = (kgPerWeek * 7700.0 / 7.0).roundToInt()
+                val dailyDeficit = raw.coerceAtMost(MAX_DAILY_DEFICIT_KCAL)
                 if (dailyDeficit > 0) {
-                    add(
-                        "Take about $dailyDeficit kcal a day out of your intake, that is " +
-                            "the size of the gap between the rate you need and the rate you " +
-                            "have.",
-                    )
+                    add("Take about $dailyDeficit kcal a day out of your intake.")
+                }
+                if (raw > MAX_DAILY_DEFICIT_KCAL) {
+                    add("Closing the rest of the gap needs a later date.")
                 }
             }
-            add(
-                "Keep lifting heavy and keep protein around " +
-                    "${proteinTarget(weightKg, sex)}, in a deficit that is what decides " +
-                    "whether the weight you lose is fat or muscle.",
-            )
+            add("Keep lifting heavy and keep protein around ${proteinTarget(weightKg, currentBodyFat)}.")
         } else {
             weightKg?.let { weight ->
-                val kgPerWeek = shortfall / 100.0 * weight
-                val dailySurplus = (kgPerWeek * 7700.0 / 7.0).roundToInt()
+                val kgPerWeek = shortfall * kgPerPoint(weight, currentBodyFat)
+                val dailySurplus = (kgPerWeek * 7700.0 / 7.0).roundToInt().coerceAtMost(MAX_DAILY_SURPLUS_KCAL)
                 if (dailySurplus > 0) {
                     add("Add about $dailySurplus kcal a day.")
                 }
@@ -318,10 +372,14 @@ object GoalPlanner {
         )
     }
 
-    private fun proteinTarget(weightKg: Double?, sex: Sex): String {
-        if (weightKg == null) return "1.6 to 2.2 g per kg of bodyweight"
-        val low = (weightKg * 1.6).roundToInt()
-        val high = (weightKg * 2.2).roundToInt()
-        return "$low to ${high}g a day"
+    /**
+     * The same protein the nutrition plan sets in a deficit: 2.7 g per kg of lean mass, so the
+     * goal screen and Fuel give one number.
+     */
+    private fun proteinTarget(weightKg: Double?, bodyFat: Double): String {
+        if (weightKg == null) return "2.7 g per kg of lean mass"
+        val lean = weightKg * (1 - bodyFat / 100.0)
+        val grams = (com.squeeze.core.nutrition.NutritionPlanner.proteinPerLeanKg(Goal.CUT) * lean).roundToInt()
+        return "$grams g a day"
     }
 }

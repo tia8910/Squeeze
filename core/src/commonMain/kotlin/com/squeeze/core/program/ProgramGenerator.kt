@@ -2,7 +2,9 @@ package com.squeeze.core.program
 
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.Profile
+import com.squeeze.core.model.Teen
 import com.squeeze.core.model.TrainingAge
+import com.squeeze.core.workout.Coaching
 import kotlin.math.roundToInt
 
 /**
@@ -37,6 +39,11 @@ data class TrainingConstraints(
  */
 class ProgramGenerator {
 
+    private var teen = false
+
+    /** The most sets one session of the block holds: the same caps as the logged week. */
+    private fun maxSessionSets(days: Int) = if (days <= 3) 30 else 24
+
     /**
      * @param adjustment optional volume and effort modifiers derived from the user's
      *   body-composition trend, see [CompositionFeedback]
@@ -45,7 +52,10 @@ class ProgramGenerator {
         profile: Profile,
         constraints: TrainingConstraints,
         adjustment: VolumeAdjustment = VolumeAdjustment.NONE,
+        /** The teen program: low end volume, never under [Teen.MIN_RIR] in the tank. */
+        teen: Boolean = false,
     ): Mesocycle {
+        this.teen = teen
         val landmarks = VolumeLandmarks.forTrainingAge(profile.trainingAge)
         val accumulationWeeks = accumulationWeeksFor(profile.trainingAge)
 
@@ -112,8 +122,13 @@ class ProgramGenerator {
             progress < 0.85 -> 1
             else -> 0
         }
-        // Novices lack the technical consistency to train to true failure safely.
-        return if (trainingAge == TrainingAge.NOVICE) base.coerceAtLeast(2) else base
+        // Novices lack the technical consistency to train to true failure safely, and nobody
+        // takes a barbell compound to failure: the block never goes under 1 in the tank.
+        return when {
+            teen -> base.coerceAtLeast(Teen.MIN_RIR)
+            trainingAge == TrainingAge.NOVICE -> base.coerceAtLeast(2)
+            else -> base.coerceAtLeast(1)
+        }
     }
 
     private fun startingWeeklySets(
@@ -141,8 +156,8 @@ class ProgramGenerator {
             // Never push a dieting lifter to their recoverable ceiling: recovery capacity is
             // reduced by the deficit, so the real ceiling is lower than the landmark says.
             Goal.CUT, Goal.MAKE_WEIGHT -> l.minimumEffective
-            Goal.STRENGTH -> l.maximumAdaptive
-            Goal.HYPERTROPHY, Goal.RECOMP -> l.maximumRecoverable
+            // The peak stops where returns flatten, not at the recoverable ceiling.
+            Goal.STRENGTH, Goal.HYPERTROPHY, Goal.RECOMP -> if (teen) l.minimumEffective else l.maximumAdaptive
         }
         applyModifiers(base, group, l, constraints, adjustment)
     }
@@ -171,16 +186,20 @@ class ProgramGenerator {
         constraints: TrainingConstraints,
         isDeload: Boolean,
     ): TrainingWeek {
+        val cap = maxSessionSets(split.size)
         val sessions = split.mapIndexed { dayIndex, day ->
-            val prescriptions = day.groups.flatMap { group ->
+            // Split each group's weekly sets across the days that train it, at most ten for a
+            // muscle in one session, then scale the day down to the session cap.
+            val perGroup = day.groups.associateWith { group ->
                 val totalSets = weeklyVolume[group] ?: 0
-                if (totalSets == 0) return@flatMap emptyList()
-
-                // Split this group's weekly sets across the days that train it.
                 val daysTrainingGroup = split.count { group in it.groups }.coerceAtLeast(1)
-                val setsToday = distributeSets(totalSets, daysTrainingGroup, dayIndex, split, group)
+                distributeSets(totalSets, daysTrainingGroup, dayIndex, split, group).coerceAtMost(10)
+            }
+            val total = perGroup.values.sum()
+            val scale = if (total > cap) cap.toDouble() / total else 1.0
+            val prescriptions = day.groups.flatMap { group ->
+                val setsToday = (perGroup.getValue(group) * scale).toInt()
                 if (setsToday == 0) return@flatMap emptyList()
-
                 buildPrescriptions(group, setsToday, targetRir, goal, constraints, isDeload)
             }
             Session(dayIndex = dayIndex, name = day.name, prescriptions = prescriptions)
@@ -222,8 +241,6 @@ class ProgramGenerator {
         val useTwo = sets >= 4 && exercises.size >= 2
         val chosen = if (useTwo) exercises.take(2) else exercises.take(1)
 
-        val effectiveRir = if (isDeload) targetRir else targetRir
-
         return chosen.mapIndexed { index, exercise ->
             val exerciseSets = if (useTwo) {
                 if (index == 0) (sets + 1) / 2 else sets / 2
@@ -241,17 +258,15 @@ class ProgramGenerator {
                 sets = exerciseSets.coerceAtLeast(1),
                 repRangeLow = low,
                 repRangeHigh = high,
-                targetRir = effectiveRir,
+                targetRir = targetRir,
             )
         }.filter { it.sets > 0 }
     }
 
-    private fun repRange(goal: Goal, compound: Boolean): Pair<Int, Int> = when (goal) {
-        Goal.STRENGTH -> if (compound) 3 to 6 else 8 to 12
-        // Cutting favours slightly higher reps at lighter loads: the stimulus to hold muscle
-        // is preserved while joint stress from heavy loading is reduced in a fatigued state.
-        Goal.CUT, Goal.MAKE_WEIGHT -> if (compound) 6 to 10 else 12 to 20
-        Goal.HYPERTROPHY, Goal.RECOMP -> if (compound) 5 to 8 else 10 to 15
+    /** The same rep ranges the logged week prescribes ([Coaching.prescribe]), so the two agree. */
+    private fun repRange(goal: Goal, compound: Boolean): Pair<Int, Int> {
+        val reps = Coaching.prescribe(goal, TrainingAge.INTERMEDIATE, compound, weakPoint = false, teen = teen).reps
+        return reps.first to reps.last
     }
 
     private fun blockName(goal: Goal, weeks: Int): String {

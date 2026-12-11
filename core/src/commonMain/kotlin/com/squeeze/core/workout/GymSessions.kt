@@ -20,22 +20,28 @@ import kotlin.math.roundToInt
  *
  * **Shared across the week.** Those sets are split over the days that train the muscle, the
  * extra ones on the earlier days. One session holds at most ten sets for a muscle (more is
- * junk volume) and 24 in total (about an hour); when a day is crowded, calves, abs and arms give
- * first, because they also work in the big lifts. A light day still gets twelve sets.
+ * junk volume) and 24 in total (about an hour), 30 on the full body days of a two or three day
+ * week; when a day is crowded, calves, abs and arms give first, because they also work in the
+ * big lifts. A light day still gets twelve sets. On two or three days a week, and for teens,
+ * every muscle is planned at its minimum effective dose: that is what the days can hold.
  *
  * **Movements.** About four sets make one movement. A big muscle takes up to three, the arms and
  * abs two, glutes and calves one unless the volume asks for a second. A session has four to
  * eight. Each muscle leads with a compound, and its second day in the week starts further down
- * the list, so Push B is not a copy of Push A. Weak points go first, then compounds, then
- * isolation work.
+ * the list, so Push B is not a copy of Push A. Compounds go first, weak points first among
+ * them, then the weak points' isolation work, then the rest. Moves that need more experience
+ * than the lifter has are left out (no pull-ups, dips or Nordic curls for a novice), and arms,
+ * calves and abs lead with their first listed move, not a hard compound.
  */
 internal object GymSessions {
 
     const val MAX_SESSION_SETS = 24
+    const val MAX_FULL_BODY_SESSION_SETS = 30
     const val MIN_SESSION_SETS = 12
     const val MAX_GROUP_SETS = 10
     const val MIN_MOVES = 4
     const val MAX_MOVES = 8
+    const val MAX_FULL_BODY_MOVES = 10
     const val MIN_SETS_PER_MOVE = 2
     const val MAX_SETS_PER_MOVE = 5
 
@@ -48,12 +54,32 @@ internal object GymSessions {
         MuscleGroup.CALVES, MuscleGroup.ABS, MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.GLUTES,
     )
 
-    /** Hard sets a week for each muscle. */
-    fun weeklyTargets(goal: Goal, age: TrainingAge, weak: Collection<MuscleGroup>): Map<MuscleGroup, Int> =
+    /** The most sets one session holds in a week of [days] gym days. */
+    fun maxSessionSets(days: Int): Int = if (days <= 3) MAX_FULL_BODY_SESSION_SETS else MAX_SESSION_SETS
+
+    /** The most movements one session holds in a week of [days] gym days. */
+    fun maxMoves(days: Int): Int = if (days <= 2) MAX_FULL_BODY_MOVES else MAX_MOVES
+
+    /**
+     * Hard sets a week for each muscle.
+     *
+     * @param days gym days in the week; two or three days plan at the minimum effective dose
+     * @param teen the teen program starts at the low end: the minimum effective dose
+     */
+    fun weeklyTargets(
+        goal: Goal,
+        age: TrainingAge,
+        weak: Collection<MuscleGroup>,
+        days: Int = 6,
+        teen: Boolean = false,
+    ): Map<MuscleGroup, Int> =
         VolumeLandmarks.forTrainingAge(age).mapValues { (group, l) ->
-            val base = when (goal) {
-                Goal.CUT, Goal.MAKE_WEIGHT, Goal.STRENGTH -> l.minimumEffective
-                Goal.HYPERTROPHY, Goal.RECOMP -> (l.minimumEffective + l.maximumAdaptive) / 2
+            val base = when {
+                teen || days <= 3 -> l.minimumEffective
+                else -> when (goal) {
+                    Goal.CUT, Goal.MAKE_WEIGHT, Goal.STRENGTH -> l.minimumEffective
+                    Goal.HYPERTROPHY, Goal.RECOMP -> (l.minimumEffective + l.maximumAdaptive) / 2
+                }
             }
             val boosted = if (group in weak) (base * 1.25).roundToInt() else base
             boosted.coerceAtMost(l.maximumRecoverable)
@@ -86,9 +112,14 @@ internal object GymSessions {
         age: TrainingAge,
         weak: Collection<MuscleGroup>,
         equipment: Set<Equipment>,
+        teen: Boolean = false,
     ): List<PlannedItem> {
         val day = week[dayIndex]
-        val options = day.groups.associateWith { ExerciseLibrary.forGroup(it, equipment) }
+        val maxSets = maxSessionSets(week.size)
+        val maxMoves = maxMoves(week.size)
+        // Technique first for teens: nothing past an intermediate's moves.
+        val level = if (teen && age == TrainingAge.ADVANCED) TrainingAge.INTERMEDIATE else age
+        val options = day.groups.associateWith { ExerciseLibrary.forGroup(it, equipment, level) }
         val groups = day.groups.filter { options.getValue(it).isNotEmpty() }.sortedByDescending { it in weak }
         if (groups.isEmpty()) return emptyList()
 
@@ -105,19 +136,21 @@ internal object GymSessions {
 
         for (g in GIVES_FIRST) {
             if (g !in sets || g in weak) continue
-            while (total() > MAX_SESSION_SETS && sets.getValue(g) > 3) sets[g] = sets.getValue(g) - 1
+            while (total() > maxSets && sets.getValue(g) > 3) sets[g] = sets.getValue(g) - 1
         }
-        if (total() > MAX_SESSION_SETS) {
-            val scale = MAX_SESSION_SETS.toDouble() / total()
+        if (total() > maxSets) {
+            val scale = maxSets.toDouble() / total()
             groups.forEach { sets[it] = (sets.getValue(it) * scale).roundToInt().coerceAtLeast(MIN_SETS_PER_MOVE) }
         }
-        while (total() > MAX_SESSION_SETS) {
+        while (total() > maxSets && groups.any { sets.getValue(it) > MIN_SETS_PER_MOVE }) {
             val g = groups.filter { it !in weak }.ifEmpty { groups }.asReversed().maxBy { sets.getValue(it) }
             sets[g] = sets.getValue(g) - 1
         }
+        // A light day is topped up on its main movers first, not on calves and abs.
+        val nudgeOrder = groups.sortedBy { if (it in BIG) 0 else 1 }
         var nudge = 0
         while (total() < MIN_SESSION_SETS && nudge < groups.size * MAX_GROUP_SETS) {
-            val g = groups[nudge % groups.size]
+            val g = nudgeOrder[nudge % nudgeOrder.size]
             if (sets.getValue(g) < MAX_GROUP_SETS) sets[g] = sets.getValue(g) + 1
             nudge++
         }
@@ -128,9 +161,15 @@ internal object GymSessions {
             val s = sets.getValue(g)
             if (s <= 0) 0 else minOf(cap(g), maxOf(1, (s + 3) / 4))
         }.toMutableMap()
-        while (moves.values.sum() > MAX_MOVES) {
-            val pool = groups.asReversed().filter { it !in weak && moves.getValue(it) > 1 }
-                .ifEmpty { groups.asReversed().filter { moves.getValue(it) > 1 } }
+        while (moves.values.sum() > maxMoves) {
+            // Take a movement first from a muscle whose sets still fit in one fewer, so no set
+            // is lost to the five-per-movement limit.
+            fun fits(g: MuscleGroup) = sets.getValue(g) <= (moves.getValue(g) - 1) * MAX_SETS_PER_MOVE
+            val multi = groups.asReversed().filter { moves.getValue(it) > 1 }
+            val pool = multi.filter { it !in weak && fits(it) }
+                .ifEmpty { multi.filter { fits(it) } }
+                .ifEmpty { multi.filter { it !in weak } }
+                .ifEmpty { multi }
             if (pool.isEmpty()) break
             val g = pool.maxBy { moves.getValue(it) }
             moves[g] = moves.getValue(g) - 1
@@ -150,7 +189,9 @@ internal object GymSessions {
             val list = options.getValue(g)
             val shift = ordinal.getValue(g).mod(list.size)
             val rotated = list.drop(shift) + list.take(shift)
-            val lead = rotated.firstOrNull { it.compound } ?: rotated.first()
+            // Big muscles and glutes lead with a compound; arms, calves and abs with their
+            // first listed move, so a dip does not lead every triceps day.
+            val lead = if (g in BIG || g == MuscleGroup.GLUTES) rotated.firstOrNull { it.compound } ?: rotated.first() else rotated.first()
             val chosen = (listOf(lead) + rotated.filter { it != lead }).take(count)
             val s = sets.getValue(g)
             chosen.mapIndexed { i, ex ->
@@ -158,7 +199,7 @@ internal object GymSessions {
                     .coerceIn(MIN_SETS_PER_MOVE, MAX_SETS_PER_MOVE)
                 Pick(ex, g, share)
             }
-        }.sortedWith(compareByDescending<Pick> { it.group in weak }.thenByDescending { it.exercise.compound })
+        }.sortedWith(compareByDescending<Pick> { it.exercise.compound }.thenByDescending { it.group in weak })
 
         // Keeping each movement between two and five sets can move the day's total; bring it
         // back inside the session's range, adding to the first movements and taking from the last.
@@ -170,7 +211,7 @@ internal object GymSessions {
             step++
         }
         step = 0
-        while (picks.sumOf { it.sets } > MAX_SESSION_SETS && step < limit) {
+        while (picks.sumOf { it.sets } > maxSets && step < limit) {
             val p = picks[picks.lastIndex - step % picks.size]
             if (p.sets > MIN_SETS_PER_MOVE) p.sets--
             step++
@@ -178,7 +219,8 @@ internal object GymSessions {
 
         return picks.map { pick ->
             val isWeak = pick.group in weak
-            val p = Coaching.prescribe(goal, age, pick.exercise.compound, isWeak).copy(sets = pick.sets)
+            val base = Coaching.prescribe(goal, age, pick.exercise.compound, isWeak, teen)
+            val p = base.copy(sets = pick.sets, reps = pick.exercise.reps ?: base.reps)
             PlannedItem(pick.exercise.name, p.summary, pick.group, pick.exercise.compound, p, isWeak)
         }
     }

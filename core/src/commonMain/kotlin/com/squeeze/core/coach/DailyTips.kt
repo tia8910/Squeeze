@@ -234,7 +234,7 @@ object DailyTips {
         DailyTip(
             hook = "Warming up before training?",
             teaser = "Five minutes saves weeks of injury.",
-            title = "Never skip the warm up",
+            title = "Always warm up",
             points = listOf("Warmer muscles lift more", "Joints move freely", "Lower injury risk"),
             how = "Five minutes of easy cardio, then two light sets of your first lift.",
             open = null,
@@ -288,7 +288,7 @@ object DailyTips {
         DailyTip(
             hook = "Skipping leg day?",
             teaser = "Your legs burn the most.",
-            title = "Never skip legs",
+            title = "Don't skip legs",
             points = listOf("The biggest muscles burn the most calories", "A balanced, stronger body", "Better athletic power"),
             how = "Squats, lunges and hip hinges at least twice a week.",
             open = "train",

@@ -25,4 +25,23 @@ object Teen {
 
     /** Reps to leave in the tank on every set for teens: no sets to failure. */
     const val MIN_RIR = 2
+
+    /** The goals a teen can pick: growth, strength and recomposition at maintenance. */
+    val GOALS: List<Goal> = listOf(Goal.HYPERTROPHY, Goal.STRENGTH, Goal.RECOMP)
+
+    /**
+     * The goal a teen trains and eats for. Lose fat and Making weight are not offered, and a
+     * saved one falls back to [Goal.RECOMP], which the teen program runs at maintenance
+     * calories.
+     */
+    fun safeGoal(goal: Goal): Goal = if (goal in GOALS) goal else Goal.RECOMP
+
+    /** Protein for a teen, grams per kg of bodyweight. */
+    const val PROTEIN_G_PER_KG = 1.2
+
+    /**
+     * Energy availability a growing body needs, kcal per kg of lean mass after exercise.
+     * Intake never goes below this for a teen.
+     */
+    const val ENERGY_AVAILABILITY = 45.0
 }

@@ -261,8 +261,11 @@ object MealBuilder {
         trainingDays: Int,
         favourites: Set<String>,
         trainingTime: TrainingTime? = null,
+        /** The planned week's training days, Monday first; when given, they replace [trainingDays]'s layout. */
+        dayFlags: List<Boolean>? = null,
     ): List<DayPlan> {
-        val onDays = trainingDayIndices(trainingDays)
+        val onDays = dayFlags?.takeIf { it.size == 7 }?.let { f -> f.indices.filter { f[it] }.toSet() }
+            ?: trainingDayIndices(trainingDays)
         return DAY_NAMES.mapIndexed { i, name ->
             val target = if (i in onDays) training else rest
             DayPlan(name + if (i in onDays) " · training" else " · rest", order(buildDay(target, favourites, i), trainingTime))

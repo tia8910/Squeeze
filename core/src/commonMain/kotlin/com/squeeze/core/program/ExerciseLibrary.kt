@@ -1,14 +1,22 @@
 package com.squeeze.core.program
 
+import com.squeeze.core.model.TrainingAge
+
 /**
  * @param compound compound lifts are placed first in a session, while the lifter is fresh,
  *   and are the ones whose load progression drives the strength picture
+ * @param level the training age a lifter needs before the move is planned for them; below it
+ *   an easier option of the same muscle is used, or the muscle waits for another day
+ * @param reps a rep range of the move's own, for hard bodyweight moves that cannot be done
+ *   for the usual range
  */
 data class Exercise(
     val name: String,
     val primary: MuscleGroup,
     val compound: Boolean,
     val equipment: Equipment,
+    val level: TrainingAge = TrainingAge.NOVICE,
+    val reps: IntRange? = null,
 )
 
 enum class Equipment { BARBELL, DUMBBELL, MACHINE, CABLE, BODYWEIGHT }
@@ -39,7 +47,7 @@ object ExerciseLibrary {
         Exercise("Barbell Row", MuscleGroup.BACK, true, Equipment.BARBELL),
         Exercise("Lat Pulldown", MuscleGroup.BACK, true, Equipment.MACHINE),
         Exercise("Seated Cable Row", MuscleGroup.BACK, true, Equipment.CABLE),
-        Exercise("Pull-Up", MuscleGroup.BACK, true, Equipment.BODYWEIGHT),
+        Exercise("Pull-Up", MuscleGroup.BACK, true, Equipment.BODYWEIGHT, TrainingAge.INTERMEDIATE, 4..8),
         Exercise("One-Arm Dumbbell Row", MuscleGroup.BACK, true, Equipment.DUMBBELL),
         Exercise("Close-Grip Pulldown", MuscleGroup.BACK, true, Equipment.CABLE),
         Exercise("Straight-Arm Pulldown", MuscleGroup.BACK, false, Equipment.CABLE),
@@ -55,7 +63,7 @@ object ExerciseLibrary {
         Exercise("Romanian Deadlift", MuscleGroup.HAMSTRINGS, true, Equipment.BARBELL),
         Exercise("Lying Leg Curl", MuscleGroup.HAMSTRINGS, false, Equipment.MACHINE),
         Exercise("Dumbbell Romanian Deadlift", MuscleGroup.HAMSTRINGS, true, Equipment.DUMBBELL),
-        Exercise("Nordic Curl", MuscleGroup.HAMSTRINGS, false, Equipment.BODYWEIGHT),
+        Exercise("Nordic Curl", MuscleGroup.HAMSTRINGS, false, Equipment.BODYWEIGHT, TrainingAge.ADVANCED, 3..6),
         // Glutes
         Exercise("Hip Thrust", MuscleGroup.GLUTES, true, Equipment.BARBELL),
         Exercise("Smith Machine Hip Thrust", MuscleGroup.GLUTES, true, Equipment.MACHINE),
@@ -79,7 +87,7 @@ object ExerciseLibrary {
         Exercise("Triceps Pushdown", MuscleGroup.TRICEPS, false, Equipment.CABLE),
         Exercise("Overhead Cable Extension", MuscleGroup.TRICEPS, false, Equipment.CABLE),
         Exercise("EZ Bar Skull Crusher", MuscleGroup.TRICEPS, false, Equipment.BARBELL),
-        Exercise("Parallel-Bar Dip", MuscleGroup.TRICEPS, true, Equipment.BODYWEIGHT),
+        Exercise("Parallel-Bar Dip", MuscleGroup.TRICEPS, true, Equipment.BODYWEIGHT, TrainingAge.INTERMEDIATE, 5..10),
         Exercise("Bench Dip", MuscleGroup.TRICEPS, false, Equipment.BODYWEIGHT),
         // Calves
         Exercise("Standing Calf Raise", MuscleGroup.CALVES, false, Equipment.MACHINE),
@@ -87,12 +95,20 @@ object ExerciseLibrary {
         Exercise("Single-Leg Calf Raise", MuscleGroup.CALVES, false, Equipment.BODYWEIGHT),
         // Core
         Exercise("Cable Crunch", MuscleGroup.ABS, false, Equipment.CABLE),
-        Exercise("Hanging Leg Raise", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
         Exercise("Hanging Knee Raise", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
         Exercise("Dead Bug", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Hanging Leg Raise", MuscleGroup.ABS, false, Equipment.BODYWEIGHT, TrainingAge.INTERMEDIATE),
     )
 
     /** Exercises for [group] that the user can actually perform with [available] equipment, best first. */
     fun forGroup(group: MuscleGroup, available: Set<Equipment>): List<Exercise> =
         ALL.filter { it.primary == group && it.equipment in available }
+
+    /**
+     * [forGroup] for a lifter of [trainingAge]: moves that need more experience are left
+     * out, so a novice gets the Australian row and the knee raise, not the pull-up, the dip or
+     * the Nordic curl. Can be empty.
+     */
+    fun forGroup(group: MuscleGroup, available: Set<Equipment>, trainingAge: TrainingAge): List<Exercise> =
+        forGroup(group, available).filter { it.level <= trainingAge }
 }

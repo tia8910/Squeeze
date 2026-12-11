@@ -70,7 +70,6 @@ object Calisthenics {
             r("Squat", 12..20, listOf("Feet shoulder width.", "Sit down below parallel, chest up.", "Stand up through the heels."), listOf("Heels lifting.", "Knees caving.")),
             r("Lunge", 10..12, listOf("Step forward.", "Lower the back knee toward the floor.", "Push back to standing."), listOf("Front knee caving.", "Leaning forward.")),
             r("Bulgarian split squat", 8..12, listOf("Back foot on a bench.", "Lower straight down.", "Drive up through the front heel."), listOf("Front heel lifting.", "Bouncing.")),
-            r("Nordic curl negative", 4..6, listOf("Kneel with the heels held.", "Lower the body forward as slowly as you can.", "Catch with the hands, push back up."), listOf("Bending at the hips.", "Dropping fast.")),
             r("Shrimp squat", 5..8, listOf("Hold one foot behind you.", "Lower the back knee to the floor.", "Stand up on one leg."), listOf("Losing balance forward.", "Bouncing off the knee.")),
             r("Pistol squat", 3..6, listOf("One leg straight out in front.", "Sit all the way down on the other.", "Stand up without the hands."), listOf("Heel lifting.", "Knee caving.")),
         ),
@@ -91,7 +90,7 @@ object Calisthenics {
     )
 
     val skills: List<CaliSkill> = listOf(
-        CaliSkill("handstand", "Handstand", "Plank 60 s, pike push-up 3×8", "8–12 weeks", listOf(
+        CaliSkill("handstand", "Handstand", "Plank 60 s, pike push-up 3×8", "8 to 12 weeks", listOf(
             h("Wall plank", 20..40, listOf("Feet on the wall, hands on the floor.", "Walk the feet up to a 45 degree line.", "Hold with straight arms."), listOf("Bent arms.", "Sagging hips.")),
             r("Wall walk", 3..5, listOf("Start in a push-up, feet at the wall.", "Walk the hands in and the feet up.", "Walk back down with control."), listOf("Rushing.", "Arching the back.")),
             h("Chest-to-wall handstand", 20..40, listOf("Walk up facing the wall.", "Stack wrists, shoulders, hips.", "Hold, pushing tall."), listOf("Banana back.", "Bent arms.")),
@@ -99,7 +98,7 @@ object Calisthenics {
             r("Kick-up to balance", 5..10, listOf("Kick up with control.", "Stop at the balance point.", "Step down and repeat."), listOf("Kicking too hard.", "Bent arms.")),
             h("Freestanding handstand", 10..30, listOf("Kick up.", "Balance with the fingers.", "Hold tall and straight."), listOf("Looking at the feet.", "Arched back.")),
         )),
-        CaliSkill("planche", "Planche", "Pseudo-planche push-up 3×8", "6–12 months", listOf(
+        CaliSkill("planche", "Planche", "Pseudo-planche push-up 3×8", "6 to 12 months", listOf(
             h("Planche lean", 15..30, listOf("Push-up position, fingers turned out.", "Lean the shoulders past the hands.", "Hold with straight arms."), listOf("Bent elbows.", "Shoulders shrugging.")),
             h("Frog stand", 15..30, listOf("Squat, hands down.", "Knees on the elbows, tip forward.", "Lift the feet and hold."), listOf("Looking down.", "Falling forward.")),
             h("Tuck planche", 8..15, listOf("Hands down, knees tucked.", "Lean and lift the feet.", "Hold with straight arms."), listOf("Bent arms.", "Rounded too little.")),
@@ -107,7 +106,7 @@ object Calisthenics {
             h("Straddle planche", 5..10, listOf("Legs wide and straight.", "Lean and lift.", "Hold level."), listOf("Hips sagging.", "Bent knees.")),
             h("Full planche", 3..8, listOf("Legs together.", "Body level, arms straight.", "Hold."), listOf("Piking.", "Bent arms.")),
         )),
-        CaliSkill("front_lever", "Front lever", "Pull-up 3×8, hollow 45 s", "4–8 months", listOf(
+        CaliSkill("front_lever", "Front lever", "Pull-up 3×8, hollow 45 s", "4 to 8 months", listOf(
             h("Active hang", 20..40, listOf("Hang from the bar.", "Pull the shoulders down.", "Hold."), listOf("Shrugging.", "Swinging.")),
             r("Scapula pulls", 8..12, listOf("Dead hang.", "Pull the shoulder blades down and back.", "Release slowly."), listOf("Bending the arms.", "Using the legs.")),
             h("Tuck front lever", 10..20, listOf("Hang, tuck the knees.", "Pull the body level.", "Hold with straight arms."), listOf("Bent arms.", "Hips low.")),
@@ -116,7 +115,7 @@ object Calisthenics {
             h("Straddle front lever", 5..10, listOf("Legs wide and straight.", "Body level.", "Hold."), listOf("Hips dropping.", "Bent knees.")),
             h("Full front lever", 3..8, listOf("Legs together.", "Body level under the bar.", "Hold."), listOf("Piking.", "Bent arms.")),
         )),
-        CaliSkill("muscle_up", "Muscle-up", "Pull-up 10, dips 10", "2–4 months", listOf(
+        CaliSkill("muscle_up", "Muscle-up", "Pull-up 10, dips 10", "2 to 4 months", listOf(
             r("Pull-up", 8..10, listOf("Strict pull-ups.", "Chin over the bar.", "Full hang at the bottom."), listOf("Kipping.", "Half reps.")),
             r("Explosive chest-to-bar", 4..6, listOf("Pull as fast as you can.", "Touch the bar with the lower chest.", "Lower under control."), listOf("Swinging.", "Slow pull.")),
             r("Straight bar dip", 6..10, listOf("Support on top of the bar.", "Lower the chest to the bar.", "Press up."), listOf("Elbows flared.", "Shallow reps.")),
@@ -124,7 +123,7 @@ object Calisthenics {
             r("Muscle-up negative", 3..5, listOf("Start on top of the bar.", "Lower slowly through the transition.", "Finish in a hang."), listOf("Dropping through.", "Loose shoulders.")),
             r("Strict muscle-up", 1..3, listOf("Pull explosively.", "Turn the wrists over the bar.", "Press out."), listOf("Kipping.", "One arm first.")),
         )),
-        CaliSkill("back_lever", "Back lever", "Pull-up 3×6, shoulder mobility", "3–6 months", listOf(
+        CaliSkill("back_lever", "Back lever", "Pull-up 3×6, shoulder mobility", "3 to 6 months", listOf(
             h("German hang", 10..20, listOf("From the rings or bar, rotate through.", "Hang with the arms behind.", "Breathe and hold."), listOf("Forcing the stretch.", "Bent arms.")),
             r("Skin the cat", 3..5, listOf("Hang, tuck the knees.", "Rotate back through the arms.", "Return slowly."), listOf("Rushing.", "Dropping into the hang.")),
             h("Tuck back lever", 10..20, listOf("From inverted, lower the body.", "Hold level, knees tucked.", "Arms straight."), listOf("Bent arms.", "Hips high.")),
@@ -132,21 +131,21 @@ object Calisthenics {
             h("Straddle back lever", 5..10, listOf("Legs wide.", "Body level.", "Hold."), listOf("Piking.", "Hips dropping.")),
             h("Full back lever", 3..8, listOf("Legs together.", "Body level.", "Hold."), listOf("Arching.", "Bent arms.")),
         )),
-        CaliSkill("human_flag", "Human flag", "Side plank 60 s, pull-up 3×8", "6–10 months", listOf(
+        CaliSkill("human_flag", "Human flag", "Side plank 60 s, pull-up 3×8", "6 to 10 months", listOf(
             h("Side plank", 45..60, listOf("Forearm down, feet stacked.", "Hips up.", "Hold."), listOf("Hips dropping.", "Rolling.")),
             h("Vertical flag", 10..20, listOf("Grip the pole, top hand pulling, bottom pushing.", "Lift the body vertical.", "Hold."), listOf("Bent bottom arm.", "Loose core.")),
             h("Tuck flag", 5..10, listOf("From vertical, tuck the knees.", "Lower toward level.", "Hold."), listOf("Bottom arm bending.", "Hips sagging.")),
             h("Straddle flag", 3..8, listOf("Legs wide.", "Body level.", "Hold."), listOf("Hips dropping.", "Bent arms.")),
             h("Full flag", 3..8, listOf("Legs together.", "Body level.", "Hold."), listOf("Sagging.", "Bent bottom arm.")),
         )),
-        CaliSkill("l_sit", "L-sit to V-sit", "Hollow 30 s", "2–6 months", listOf(
+        CaliSkill("l_sit", "L-sit to V-sit", "Hollow 30 s", "2 to 6 months", listOf(
             h("Foot-supported L-sit", 15..30, listOf("Hands down, heels on the floor.", "Press up through the arms.", "Hold."), listOf("Shrugging.", "Bent arms.")),
             h("Tuck L-sit", 10..20, listOf("Press up.", "Knees to the chest.", "Hold."), listOf("Shrugging.", "Bent arms.")),
             h("One-leg L-sit", 8..15, listOf("From the tuck, straighten one leg.", "Hold.", "Switch."), listOf("Leg dropping.", "Bent arms.")),
             h("L-sit", 15..20, listOf("Both legs straight.", "Level with the floor.", "Hold."), listOf("Legs dropping.", "Bent knees.")),
             h("V-sit", 3..8, listOf("From the L-sit, lift the legs higher.", "Lean the shoulders back.", "Hold."), listOf("Bent arms.", "Bent knees.")),
         )),
-        CaliSkill("one_arm_pushup", "One-arm push-up", "Push-up 3×20", "3–6 months", listOf(
+        CaliSkill("one_arm_pushup", "One-arm push-up", "Push-up 3×20", "3 to 6 months", listOf(
             r("Archer push-up", 6..8, listOf("Hands wide.", "Lower toward one hand.", "Press up."), listOf("Bent straight arm.", "Twisting.")),
             r("Uneven push-up", 6..8, listOf("One hand on a block.", "Lower and press.", "Switch sides."), listOf("Twisting.", "Hips sagging.")),
             r("One-arm push-up on a box", 4..6, listOf("One hand on a box, feet wide.", "Lower and press.", "Switch."), listOf("Twisting.", "Hips sagging.")),
@@ -168,7 +167,7 @@ object Calisthenics {
     fun placement(track: CaliTrack, age: TrainingAge): Int = when (age) {
         TrainingAge.NOVICE -> when (track) { CaliTrack.LEGS -> 1; else -> 0 }
         TrainingAge.INTERMEDIATE -> when (track) { CaliTrack.PULL -> 2; CaliTrack.PUSH -> 3; CaliTrack.LEGS -> 3; CaliTrack.CORE -> 2 }
-        TrainingAge.ADVANCED -> when (track) { CaliTrack.PULL -> 3; CaliTrack.PUSH -> 6; CaliTrack.LEGS -> 5; CaliTrack.CORE -> 5 }
+        TrainingAge.ADVANCED -> when (track) { CaliTrack.PULL -> 3; CaliTrack.PUSH -> 6; CaliTrack.LEGS -> 4; CaliTrack.CORE -> 5 }
     }
 
     /** Sessions in a row that must hit the top of the range before moving up. */
@@ -194,7 +193,10 @@ object Calisthenics {
     fun level(steps: List<CaliStep>, start: Int, sessions: Map<String, List<List<Int>>>): Int {
         var at = start.coerceIn(0, steps.lastIndex)
         // Jump to the hardest step the user has already done a full session of.
-        val done = steps.indices.filter { i -> sessions[steps[i].name].orEmpty().any { it.size >= SETS_TO_COUNT } }
+        // A full session means three sets inside the range: three singles do not place anyone.
+        val done = steps.indices.filter { i ->
+            sessions[steps[i].name].orEmpty().any { sets -> sets.count { it >= steps[i].reps.first } >= SETS_TO_COUNT }
+        }
         done.maxOrNull()?.let { at = maxOf(at, it) }
         while (at < steps.lastIndex) {
             val recent = sessions[steps[at].name].orEmpty().takeLast(SESSIONS_TO_CLIMB)
