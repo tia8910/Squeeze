@@ -274,7 +274,7 @@ private fun Delta(label: String, before: Double?, after: Double?, unit: String, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            change?.let { "%+.1f%s".format(it, unit).replace("-", "−") } ?: "--",
+            change?.let { "%+.1f%s".format(it, unit).replace("-", "−") } ?: "·",
             color = color,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,

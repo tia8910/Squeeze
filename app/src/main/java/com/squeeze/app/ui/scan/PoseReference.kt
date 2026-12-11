@@ -86,17 +86,8 @@ fun PoseReference(step: ScanStep, modifier: Modifier = Modifier) {
             color = if (dark) Brand.DarkBlue else Brand.Blue,
         )
 
-        val photo = posePhotoId(step)
-
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (photo != null) {
-                PosePanel(step = step, modifier = Modifier.wrapContentWidth())
-            } else {
-                PoseFigure(
-                    sideOn = step == ScanStep.SIDE,
-                    modifier = Modifier.weight(1f).aspectRatio(0.62f),
-                )
-            }
+            PosePanel(step = step, modifier = Modifier.wrapContentWidth())
 
             Column(
                 modifier = Modifier.weight(1.55f),
@@ -124,29 +115,12 @@ fun PoseReference(step: ScanStep, modifier: Modifier = Modifier) {
  *
  * Expected names: `pose_front`, `pose_side`, `pose_back`.
  */
-@Composable
-private fun posePhotoId(step: ScanStep): Int? {
-    val context = LocalContext.current
-    return remember(step) {
-        // The per-view image if it shipped, otherwise a single sheet showing all three.
-        //
-        // Both are supported because cropping one supplied image into three is a chore that
-        // stands between having the artwork and shipping it, and a step that can be skipped
-        // is one worth removing. A sheet showing front, side and back at once is also not
-        // worse for the reader: the pose is the same in all three, and seeing the set makes
-        // the relationship between them obvious.
-        val perView = when (step) {
-            ScanStep.SIDE -> "pose_side"
-            ScanStep.BACK -> "pose_back"
-            else -> "pose_front"
-        }
-
-        listOf(perView, "pose_reference").firstNotNullOfOrNull { name ->
-            context.resources
-                .getIdentifier(name, "drawable", context.packageName)
-                .takeIf { it != 0 }
-        }
-    }
+private fun posePhotoId(step: ScanStep): Int = when (step) {
+    // One pre-cropped panel per view, in drawable-nodpi so it is never scaled up by density
+    // at decode time: each is under a megabyte in memory.
+    ScanStep.SIDE -> com.squeeze.app.R.drawable.pose_reference_side
+    ScanStep.BACK -> com.squeeze.app.R.drawable.pose_reference_back
+    else -> com.squeeze.app.R.drawable.pose_reference_front
 }
 
 /**
@@ -169,33 +143,15 @@ private fun posePhotoId(step: ScanStep): Int? {
  */
 @Composable
 private fun PosePanel(step: ScanStep, modifier: Modifier = Modifier) {
-    val sheet = ImageBitmap.imageResource(posePhotoId(step) ?: return)
-
-    val panelWidth = sheet.width / COLUMNS
-    val panelHeight = sheet.height / ROWS
-    val column = when (step) {
-        ScanStep.SIDE -> 1
-        ScanStep.BACK -> 2
-        else -> 0
-    }
-
+    val panel = ImageBitmap.imageResource(posePhotoId(step))
     Canvas(
         modifier = modifier
             .height(PANEL_HEIGHT)
-            .aspectRatio(panelWidth.toFloat() / panelHeight.toFloat())
+            .aspectRatio(panel.width.toFloat() / panel.height.toFloat())
             .clip(RoundedCornerShape(12.dp)),
     ) {
-        // Drawn with an explicit source rectangle rather than positioned by layout modifiers.
-        //
-        // The previous attempt laid the sheet out at three times the panel width and offset it
-        // by the column, which is the kind of thing that reads as correct and renders as the
-        // middle panel: an oversized child inside a clipping box depends on how that box aligns
-        // what does not fit, and it landed on a view the reader was not being asked for. There
-        // is no alignment here. srcOffset names the pixels, and the pixels are the answer.
         drawImage(
-            image = sheet,
-            srcOffset = IntOffset(x = column * panelWidth, y = 0),
-            srcSize = IntSize(panelWidth, panelHeight),
+            image = panel,
             dstSize = IntSize(size.width.toInt(), size.height.toInt()),
         )
     }
@@ -211,9 +167,6 @@ private fun PosePanel(step: ScanStep, modifier: Modifier = Modifier) {
  */
 private val PANEL_HEIGHT = 190.dp
 
-/** The pose sheet's grid. Three views across, two framings down. */
-private const val COLUMNS = 3
-private const val ROWS = 2
 
 /**
  * The four rules, ranked by how much damage each one prevents rather than by order of

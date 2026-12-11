@@ -125,6 +125,8 @@ data class ScanUiState(
     val saved: Boolean = false,
     /** True while [ScanViewModel.save] writes the photo and the row; a second tap is ignored. */
     val saving: Boolean = false,
+    /** The last save did not go through; the scan is still here to save again. */
+    val saveFailed: Boolean = false,
     val profileMissing: Boolean = false,
     val hasSide: Boolean = false,
     val hasBack: Boolean = false,
@@ -569,8 +571,11 @@ class ScanViewModel @Inject constructor(
                         val shots = extraShots
                         extraShots = emptyList()
                         extraFronts = shots.mapNotNull { shot ->
-                            (withContext(Dispatchers.Default) { runCatching { detector.detect(shot) }.getOrNull() } as? DetectionResult.Success)
+                            val read = (withContext(Dispatchers.Default) { runCatching { detector.detect(shot) }.getOrNull() } as? DetectionResult.Success)
                                 ?.body?.takeIf { it.quarterTurnsApplied == turns }
+                            // Only the reading is kept; the extra frame itself is done with.
+                            if (shot !== bitmap && shot !== frontBitmap) shot.recycle()
+                            read
                         }
                     }
                 }
@@ -985,14 +990,17 @@ class ScanViewModel @Inject constructor(
             null
         }
 
-        _state.value = _state.value.copy(
+        // Read before the update, so nothing suspends inside it and overwrites a change made
+        // on the main thread meanwhile.
+        val previousPhysique = physique?.let { coach.physiqueBefore(LocalDate.now().toEpochDay()) }
+        _state.update { it.copy(
             step = ScanStep.RESULT,
             scanner = null,
             resultPhoto = frontBitmap,
             physique = physique,
             withheld = girthCheck.withheld,
             photoIssues = girthCheck.issues,
-            previousPhysique = physique?.let { coach.physiqueBefore(LocalDate.now().toEpochDay()) },
+            previousPhysique = previousPhysique,
             appearance = appearance,
             appearanceShown = appearanceShown,
             unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
@@ -1041,7 +1049,7 @@ class ScanViewModel @Inject constructor(
             posture = front.geometry
                 ?.let { PostureAnalysis.analyse(it, front.framing.hipsInShot) }
                 .orEmpty(),
-        )
+        ) }
     }
 
     /**
@@ -1071,9 +1079,10 @@ class ScanViewModel @Inject constructor(
         // One save per scan: a second tap while the photo is encrypted and the row written
         // would store the same scan twice.
         if (_state.value.saving || _state.value.saved) return
-        _state.update { it.copy(saving = true) }
+        _state.update { it.copy(saving = true, saveFailed = false) }
 
         viewModelScope.launch {
+          try {
             val c = edited
 
             // Written before the row, so a row never references a file that failed to save.
@@ -1140,12 +1149,19 @@ class ScanViewModel @Inject constructor(
                 )
             }
             _state.update { it.copy(saved = true, saving = false) }
+          } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            // A full disk or a keystore error: the scan stays on screen and Save works again.
+            _state.update { it.copy(saving = false, saveFailed = true) }
+          }
         }
     }
 
     fun restart() {
         frontBitmap = null
         frontBody = null
+        extraShots.forEach { runCatching { it.recycle() } }
         extraShots = emptyList()
         extraFronts = emptyList()
         sideBody = null

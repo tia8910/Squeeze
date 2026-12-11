@@ -842,7 +842,7 @@ fun PhysiqueCard(
             Text("BALANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
             report.symmetry.forEach { finding ->
                 Row(verticalAlignment = Alignment.Top) {
-                    androidx.compose.material3.Text("⚖️", fontSize = 16.sp)
+                    androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Scale, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(18.dp))
                     Text(finding.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                 }
             }
