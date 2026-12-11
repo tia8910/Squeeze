@@ -70,37 +70,43 @@ internal object VoiceClips {
         "Almost there" to "turn_almost",
         "Done, hold still" to "turn_done",
         "Step back until your head and feet are in view" to "turn_step_back",
-        "Six poses, about a minute. I will tell you when each one is locked in." to "vc_intro",
+        "Ten poses, about a minute. I will tell you when each one is locked in." to "vc_intro",
         "Flex your arms and chest, and hold" to "vc_front_flexed",
+        "On stage. Quarter turns, then the mandatory poses. Follow my calls." to "vc_stage",
+        "That is a wrap. Reading your video now." to "vc_wrap",
+        "Face the camera, stand tall, lats wide, abs tight" to "vc_step_front",
+        "Turn slowly to show your right side, stay tall" to "vc_step_right",
+        "Keep turning, back to the camera, stay tall" to "vc_step_back",
+        "Keep turning to show your left side" to "vc_step_left",
+        "Face the camera, arms up, flex both biceps" to "vc_step_front_double_biceps",
+        "Fists on your waist, spread your lats wide" to "vc_step_front_lat_spread",
+        "Turn side on, chest up, squeeze arm and chest" to "vc_step_side_chest",
+        "Back to the camera, arms up, flex hard" to "vc_step_back_double_biceps",
+        "Back to the camera, spread your lats wide" to "vc_step_back_lat_spread",
+        "Face the camera, hands behind your head, one leg out, crunch your abs" to "vc_step_abs_and_thigh",
         "Come on, champ, show us what you've got!" to "sw_go",
         "Dig deep and focus with me. No giving up today!" to "sw_push_1",
         "Stay steady. Every second brings you closer to your goal." to "sw_push_2",
-        "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired." to "sw_push_3",
-        "Do not watch the clock. Focus on your form. Every second counts." to "sw_push_4",
         "That's it, beast! Keep the same power." to "sw_lap",
         "Amazing! Bravo, champ, great work!" to "sw_best",
-        "Do not think about the tiredness. Think about the moment you reach what you want." to "iv_rest",
-        "Still time left. Do not slack off, you've got this!" to "iv_half",
         "Great, champ! Almost there. Dig deep!" to "iv_almost",
-        "Come on, beast, almost done! You are stronger than the tiredness and any excuse." to "iv_last",
         "Five, four, three, two, one!" to "iv_count",
-        "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you." to "iv_done",
     )
 
     /**
-     * Lines said with clips already recorded for another screen that say the same thing, so
-     * they speak in the coach's voice without a recording of their own.
+     * Lines said with clips recorded for them or for another screen that say the same thing,
+     * so they speak in the coach's voice.
      */
     private val reused = mapOf(
         "Step into view, head to feet" to listOf("pc_step_in"),
-        "Face the camera, arms a hand away" to listOf("pc_face", "pc_arms"),
-        "Turn a quarter to your right, and hold" to listOf("pc_turn_more_quarter"),
-        "Keep turning until you are side on" to listOf("pc_turn_more_side"),
-        "Back to the camera, spread your back and squeeze" to listOf("pc_back_square"),
-        "Arms crossed on your chest, turn slowly all the way round" to listOf("turn_right"),
-        "Hold it" to listOf("pc_hold"),
-        "That is it, hold" to listOf("pc_got_it"),
-        "All six done. Analysing your video now." to listOf("pc_done"),
+        "Face the camera, arms a hand away" to listOf("vc_front"),
+        "Turn a quarter to your right, and hold" to listOf("vc_quarter"),
+        "Keep turning until you are side on" to listOf("vc_side"),
+        "Back to the camera, spread your back and squeeze" to listOf("vc_back"),
+        "Arms crossed on your chest, turn slowly all the way round" to listOf("vc_turn"),
+        "Hold it" to listOf("vc_hold_it"),
+        "That is it, hold" to listOf("vc_locked"),
+        "All ten done. Analysing your video now." to listOf("vc_done"),
     )
 
     /**
