@@ -2,7 +2,7 @@
 
 Everything the Play Console asks for, in the order it asks. The app side is done: target SDK
 36, signed AAB from the Release workflow, R8 rules checked on every CI run, privacy policy
-live on the website.
+and terms live on the website.
 
 ## 1. One time setup
 
@@ -21,8 +21,12 @@ The first run creates the key, encrypts it with the passphrase and commits only 
 file (`signing/upload.jks.enc`). Every later run decrypts it, so all releases share one key.
 The run's "Upload key" step prints the key's SHA-1 for the Google Cloud Android client.
 
-Later, once the app exists in Play Console, add a second secret `PLAY_PUBLIC_KEY` (Play
-Console › Monetise › Monetisation setup › Licensing) so the app can check purchases itself.
+**Required before any release: `PLAY_PUBLIC_KEY`.** Pro is on sale (`PRO_ON_SALE` is
+`true`), and a build without the Play licensing key charges buyers while Pro stays locked.
+So the Release workflow stops at its first step, and Gradle refuses a signed release, until
+the secret is set. Create the app in Play Console first, then copy the key from Play Console ›
+Monetise with Play › Monetisation setup › Licensing into a repository secret named
+`PLAY_PUBLIC_KEY`.
 
 (A key made on a computer still works: set `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`,
 `KEY_ALIAS` and `KEY_PASSWORD` instead, and those take priority.)
@@ -36,6 +40,9 @@ in the `squeeze-release` artifact.
 
 Upload the first AAB with Play App Signing on (the default). Then:
 
+0. If the production Cloud project still has an Android client for `fit.squeeze.app.debug`
+   (the committed, public debug key), delete it. See README "Debug signing key".
+
 1. Play Console › Test and release › App integrity › copy the **App signing key** SHA-1
    (and the upload key SHA-1).
 2. Google Cloud, project **Squeeze** (71286678065) › Clients › Create client › Android:
@@ -48,7 +55,10 @@ Upload the first AAB with Play App Signing on (the default). Then:
 ## 2. Store listing
 
 Name, short and full description, and every graphic are in [`store/`](../store/listing.md),
-ready to paste and upload. Privacy policy: `https://squeeze.fit/privacy`.
+ready to paste and upload. Privacy policy: `https://squeeze.fit/privacy`. Terms:
+`https://squeeze.fit/terms`. Contact email: `privacy@squeeze.fit`; before submitting, turn on
+Cloudflare Email Routing for squeeze.fit and route that address to your inbox (Play shows the
+contact email publicly and reviewers may write to it).
 
 ## 3. App content declarations
 
@@ -56,29 +66,57 @@ ready to paste and upload. Privacy policy: `https://squeeze.fit/privacy`.
 
 **Ads:** No.
 
-**App access (first release, Pro not on sale):** choose *All functionality is available
-without special access*. Everything is free in that build.
-
-**App access (once Pro is on sale):** Choose *Yes, some parts are restricted*. Play reviewers cannot buy or start
+**App access:** Pro is on sale, so choose *Yes, some parts are restricted*. Play reviewers cannot buy or start
 free trials, so the app has a reviewer access code (only its hash is in this repository; the
 code itself is kept private). Add one instruction set, name "Squeeze Pro", username empty,
 password the access code, and this text:
 
 > No account or login is needed. The body scan is free. To unlock all Pro features
-> (Training, Nutrition, Log, Machine scan, Drive backup) without paying: open the You tab,
-> tap Squeeze Pro, tap "Have an access code?" at the bottom, enter the code in the password
-> field and tap Unlock. Google sign in is optional and only used for backup to the user's
-> own Drive.
+> (Training, Nutrition, Log, Form coach, Video check, Physique check, Machine scan, Drive
+> backup) without paying: open the You tab, tap Squeeze Pro, tap "Have a code?" at the
+> bottom, type the code from the password field and tap Apply. "Pro unlocked on this phone"
+> confirms it. Google sign in is optional and only used for backup to the user's own Drive.
 
 Tick "Sign in details in this declaration provide full access to all the features".
 
 **Content rating:** questionnaire category *Reference, News or Educational / Utility*; no
 violence, sexual content, gambling or user interaction. Expected rating: Everyone / PEGI 3.
 
-**Target audience:** 18 and over (body composition equations are not validated for children).
+**Target audience:** 13 to 15, 16 to 17, and 18 and over. Users aged 13 to 17 get the teen
+program (maintenance or growth calories only, no fat loss or body fat targets, no sets to
+failure); under 13 cannot use the app. Not designed for children, so the app is not in the
+Families program. Answer "No" to "Could your store listing unintentionally appeal to
+children?".
 
 **Health apps declaration:** Health & Fitness, *Fitness* and *Nutrition*; not a medical
 device; no Health Connect permissions are requested.
+
+**Full screen intent (Policy › App content › Full screen intent):** the app declares
+`USE_FULL_SCREEN_INTENT` for the **coach alarm**, an alarm clock the user sets in You › Coach
+alarm. Choose *Alarm* as the core use and paste:
+
+> Squeeze Fit has a coach alarm: the user picks a wake up time and the alarm rings at that
+> time with a full screen alarm screen over the lock screen (slide to wake, one snooze),
+> like a clock app. Full screen intent is used only for that alarm while it rings. If the
+> permission is not granted the alarm still rings as a high priority notification.
+
+Attach a short screen recording: set the alarm a minute ahead, lock the phone, show the
+alarm screen appearing and Stop.
+
+**Foreground service type (Policy › App content › Foreground service permissions):** the app
+declares `FOREGROUND_SERVICE_MEDIA_PLAYBACK` for `CoachAlarmService`. Choose *Media playback*
+and paste:
+
+> CoachAlarmService plays the coach alarm sound the user set, from the moment the alarm
+> rings until the user taps Stop or Snooze. It is started only by the user's own alarm,
+> shows an ongoing notification with Stop while it plays, and stops itself after ten
+> minutes. Without it the alarm sound would be cut off by the system.
+
+Attach a video like the one above, with the notification shade open while the alarm plays.
+
+**Exact alarms:** `SCHEDULE_EXACT_ALARM` is for the same user set alarm; it is requested in
+the app with an explanation. No declaration form is needed, but the alarm description above
+covers it if Play asks.
 
 **Financial features / Government / News:** No.
 
@@ -86,7 +124,7 @@ device; no Health Connect permissions are requested.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup) |
+| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup; it goes to the user's own Drive) |
 | Is all data encrypted in transit? | Yes |
 | Can users request deletion? | Yes (sign out, delete hidden app data in Drive, or uninstall) |
 | Shared with third parties? | No |
@@ -98,27 +136,23 @@ to the user's own Drive, not shared):
   (workouts, training plan)
 - App activity: **Other user generated content** (favourite foods, goals, settings)
 
-Not collected: name and email (Google sign in shows them on the phone; the backup never
-contains them), photos (analysed and stored only on the device), location, contacts,
-financial info (Play handles payment), device identifiers, analytics.
+Not collected: name and email (Google sign in shows them on the phone; the backup does not
+contain them), photos and videos (analysed and kept only on the device), audio (no
+microphone permission), location, contacts, financial info and purchase history (Play
+handles payment; the purchase status stays on the phone), device identifiers, analytics.
 
-**Camera permission:** used only to take scan photos and photograph gym machines.
+**Camera permission:** used for the body scan, 360 turn scan, physique check, video check
+recording (no sound), the live form coach and gym machine photos. Live frames are not kept.
 
 ## 4. Monetisation: Squeeze Pro subscription
 
-**Launch free first.** `PRO_ON_SALE` in `app/build.gradle.kts` is `false`: every feature is
-free and nothing about Pro is shown. Once the app is approved and live:
+**Status: Pro is on sale.** `proOnSale` in `app/build.gradle.kts` is `true`, so the
+subscription below must exist and be active, and `PLAY_PUBLIC_KEY` must be set (§1), before
+a release is uploaded. Setting it to `false` makes every feature free and hides Pro.
 
-1. Create the subscription below and activate it.
-2. Change `PRO_ON_SALE` to `true`, raise `versionCode`, run Release, upload.
-3. Update App access (above) and add the FREE AND PRO lines to the full description:
-   "The body scan, body fat trend and history are free. Squeeze Pro adds training,
-   nutrition, coaching and backup: 7 days free, then monthly or yearly."
-
-Existing users see the Pro screen once after that update.
-
-The app is listed as **Free**. The body scan, body fat trend and history are free forever;
-training, workout logging, nutrition, machine scan, coach tips and Drive backup are Pro.
+The app is listed as **Free**. The body scan, body fat trend and history are free; training,
+workout logging, nutrition, the form coach, video and physique checks, machine scan, coaching
+and Drive backup are Pro.
 
 Play Console › Monetise with Play › Products › **Subscriptions** › Create subscription:
 
