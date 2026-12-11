@@ -273,6 +273,7 @@ class SqueezeViewModel @Inject constructor(
             actualRatePerWeek = latest?.takeIf { it.isChangeSignificant }?.weeklyChange,
             todayEpochDay = LocalDate.now().toEpochDay(),
             sex = profile.sex,
+            teen = com.squeeze.core.model.Teen.isTeen(profile.birthYear, LocalDate.now().year),
         )
     }
 

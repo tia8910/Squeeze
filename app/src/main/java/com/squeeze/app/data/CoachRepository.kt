@@ -1,5 +1,7 @@
 package com.squeeze.app.data
 
+import com.squeeze.core.workout.PlannedDay
+
 import com.squeeze.app.data.db.ActivityDao
 import com.squeeze.app.data.db.ActivitySessionEntity
 import com.squeeze.app.data.db.LoggedSetEntity
@@ -256,7 +258,7 @@ class CoachRepository @Inject constructor(
         val teen = isTeen(stored)
         val goal = safeGoal(profile.goal, teen)
         val cali = caliState(profile.trainingAge)
-        return HybridPlanner.plan(
+        val planned = HybridPlanner.plan(
             disciplines = chosen,
             daysPerWeek = stored.trainingDaysPerWeek ?: DEFAULT_TRAINING_DAYS,
             goal = goal,
@@ -268,6 +270,20 @@ class CoachRepository @Inject constructor(
             skillLevel = cali.skillLevel,
             teen = teen,
         )
+        return onChosenWeekdays(planned)
+    }
+
+    /**
+     * Moves the week's training days onto the weekdays picked in onboarding, keeping their
+     * order, when the count matches. Otherwise the planner's own spacing stays.
+     */
+    private fun onChosenWeekdays(week: HybridWeek): HybridWeek {
+        val chosen = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 }.sorted()
+        val training = week.days.filter { !it.rest }
+        if (chosen.isEmpty() || week.days.size != 7 || chosen.size != training.size) return week
+        val names = week.days.map { it.name }
+        val byDay = chosen.zip(training).toMap()
+        return week.copy(days = (0 until 7).map { i -> PlannedDay(i, names[i], byDay[i]?.sessions.orEmpty()) })
     }
 
     // ── Teen program and equipment ───────────────────────────────────────────────────────
@@ -833,6 +849,8 @@ class CoachRepository @Inject constructor(
                 w.days.flatMap { it.sessions }.groupingBy { it.discipline.label }.eachCount()
                     .entries.joinToString { (d, n) -> "$d ×$n" }
             },
+            // Meals follow the planned week's training days, Monday first.
+            trainingDays = week?.days?.map { it.sessions.isNotEmpty() },
         )
         return NutritionContext(
             plan = NutritionPlanner.plan(input, teen = teen),

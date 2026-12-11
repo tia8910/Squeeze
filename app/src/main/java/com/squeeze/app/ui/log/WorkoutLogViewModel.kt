@@ -516,7 +516,7 @@ class WorkoutLogViewModel @Inject constructor(
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
         val lowerBody = group in LOWER
-        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak)
+        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen)
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
         val last = coach.lastSession(name)
