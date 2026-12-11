@@ -12,8 +12,8 @@
   },
   {
    "id": "form_deeper",
-   "en": "A bit deeper. That's it.",
-   "ar": "انزل كمان شوية. أيوه كده.",
+   "en": "A bit deeper.",
+   "ar": "انزل كمان شوية.",
    "screen": "Go a little deeper."
   },
   {
@@ -24,8 +24,8 @@
   },
   {
    "id": "form_lower_chest",
-   "en": "A bit lower with the chest. You've got it.",
-   "ar": "نزّل صدرك كمان شوية. تقدر.",
+   "en": "A bit lower with the chest.",
+   "ar": "نزّل صدرك كمان شوية.",
    "screen": "Lower your chest a little more."
   },
   {
@@ -48,8 +48,8 @@
   },
   {
    "id": "form_elbows",
-   "en": "Elbows in. That's better.",
-   "ar": "كوعك جنبك. كده أحسن.",
+   "en": "Elbows in, by your sides.",
+   "ar": "كوعك جنبك.",
    "screen": "Keep your elbows by your sides."
   },
   {
@@ -502,9 +502,9 @@
   },
   {
    "id": "vc_intro",
-   "en": "Six poses in about a minute. I'll tell you when each one's done. Let's go.",
-   "ar": "ست أوضاع في حوالي دقيقة. أنا هقولك امتى كل واحد يخلص. يلا بينا.",
-   "screen": "Six poses, about a minute. I will tell you when each one is locked in."
+   "en": "Ten poses in about a minute. I'll tell you when each one's done. Let's go.",
+   "ar": "عشر أوضاع في حوالي دقيقة. أنا هقولك امتى كل واحد يخلص. يلا بينا.",
+   "screen": "Ten poses, about a minute. I will tell you when each one is locked in."
   },
   {
    "id": "vc_front",
@@ -556,9 +556,9 @@
   },
   {
    "id": "vc_done",
-   "en": "Well done, all six done. One moment while I read your video.",
-   "ar": "برافو يا بطل، الست أوضاع خلصوا. ثانية وأقرا الفيديو.",
-   "screen": "All six done. Analysing your video now."
+   "en": "Well done, all ten done. One moment while I read your video.",
+   "ar": "برافو يا بطل، العشر أوضاع خلصوا. ثانية وأقرا الفيديو.",
+   "screen": "All ten done. Analysing your video now."
   },
   {
    "id": "alarm_hype_1",
@@ -628,16 +628,16 @@
   },
   {
    "id": "sw_push_3",
-   "en": "Give it everything you've got. Nothing comes easy. Real strength is finishing when you're tired.",
+   "en": "Give it everything you've got, and keep your form.",
    "ar": "عايزك تطلع كل اللي عندك، مفيش حاجة بتيجي بالساهل، والقوة مش إنك تبدأ بقوة، القوة إنك تعرف تكمل حتى لما تتعب.",
-   "screen": "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired.",
+   "screen": "Give it everything you've got, and keep your form.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
    "id": "sw_push_4",
-   "en": "Don't watch the clock. Focus on your form. Every second counts.",
+   "en": "Don't watch the clock. Focus on your form.",
    "ar": "متبصش على الوقت، ركز في أدائك، كل ثانية ليها تمن.",
-   "screen": "Do not watch the clock. Focus on your form. Every second counts.",
+   "screen": "Don't watch the clock. Focus on your form.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -658,14 +658,14 @@
    "id": "iv_rest",
    "en": "Don't think about the tiredness. Think about the moment you reach what you want.",
    "ar": "متفكرش في التعب، فكر في اللحظة اللي هتوصل فيها للي إنت عايزه.",
-   "screen": "Do not think about the tiredness. Think about the moment you reach what you want.",
+   "screen": "Don't think about the tiredness. Think about the moment you reach what you want.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
    "id": "iv_half",
    "en": "Still time left. Don't slack off, you've got this!",
    "ar": "لسه معانا وقت، متكسلش، إنت قدها!",
-   "screen": "Still time left. Do not slack off, you've got this!",
+   "screen": "Still time left. Don't slack off, you've got this!",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -679,7 +679,7 @@
    "id": "iv_last",
    "en": "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
    "ar": "يلا يا وحش، قربت تخلص! إنت أقوى من التعب، وأقوى من أي عذر.",
-   "screen": "Come on, beast, almost done! You are stronger than the tiredness and any excuse.",
+   "screen": "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -691,9 +691,9 @@
   },
   {
    "id": "iv_done",
-   "en": "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You're not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
+   "en": "Amazing work! Catch your breath and be proud of today.",
    "ar": "الله عليك! برافو يا بطل، شغل عالي! خد نفسك وافتخر باللي عملته النهارده. افتكر دايماً إنك مش بتنافس حد، إنت بتنافس نفسك وبتحاول تبقى أحسن من امبارح. استمر، والنتيجة هتتكلم عنك!",
-   "screen": "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
+   "screen": "Amazing work! Catch your breath and be proud of today.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -1028,8 +1028,8 @@
   },
   {
    "id": "sw_late_10",
-   "en": "Ugly is fine. Just keep going!",
-   "screen": "Ugly is fine. Just keep going!"
+   "en": "Steady reps. Keep going!",
+   "screen": "Steady reps. Keep going!"
   },
   {
    "id": "sw_late_11",
@@ -1318,7 +1318,7 @@
   },
   {
    "id": "form_deeper_4",
-   "en": "More depth, you've got it.",
+   "en": "More depth on this one.",
    "screen": "Go a little deeper."
   },
   {
@@ -1722,8 +1722,8 @@
   },
   {
    "id": "log_set_03",
-   "en": "Solid set, champ.",
-   "screen": "Solid set, champ."
+   "en": "Solid set.",
+   "screen": "Solid set."
   },
   {
    "id": "log_set_04",
@@ -1822,8 +1822,8 @@
   },
   {
    "id": "log_ex_done_05",
-   "en": "Every set done. Well played.",
-   "screen": "Every set done. Well played."
+   "en": "Every set done. Nice work.",
+   "screen": "Every set done. Nice work."
   },
   {
    "id": "log_ex_done_06",
@@ -1842,8 +1842,8 @@
   },
   {
    "id": "log_rest_03",
-   "en": "Back to the bar, champ.",
-   "screen": "Back to the bar, champ."
+   "en": "Back to it.",
+   "screen": "Back to it."
   },
   {
    "id": "log_rest_04",
@@ -1917,8 +1917,8 @@
   },
   {
    "id": "log_ten_1",
-   "en": "Ten seconds. Chalk up.",
-   "screen": "Ten seconds. Chalk up."
+   "en": "Ten seconds. Get in position.",
+   "screen": "Ten seconds. Get in position."
   },
   {
    "id": "log_ten_2",
@@ -1992,8 +1992,8 @@
   },
   {
    "id": "form_slow_2",
-   "en": "Control it. Slower down.",
-   "screen": "Control it. Slower down."
+   "en": "Control it. Slow it down.",
+   "screen": "Control it. Slow it down."
   },
   {
    "id": "form_slow_3",
@@ -2312,6 +2312,316 @@
   {
    "id": "w_to",
    "en": "to"
+  },
+  {
+   "id": "log_plan_done_1",
+   "en": "That's the whole plan done. Tap Finish when you're ready.",
+   "screen": "That's the whole plan done. Tap Finish when you're ready."
+  },
+  {
+   "id": "log_plan_done_2",
+   "en": "Last set of the day. Great session.",
+   "screen": "Last set of the day. Great session."
+  },
+  {
+   "id": "log_plan_done_3",
+   "en": "Plan complete. Strong work today.",
+   "screen": "Plan complete. Strong work today."
+  },
+  {
+   "id": "log_plan_done_4",
+   "en": "That's everything for today. Tap Finish to save it.",
+   "screen": "That's everything for today. Tap Finish to save it."
+  },
+  {
+   "id": "vc_stage",
+   "en": "On stage. Quarter turns, then the mandatory poses. Follow my calls.",
+   "screen": "On stage. Quarter turns, then the mandatory poses. Follow my calls."
+  },
+  {
+   "id": "vc_wrap",
+   "en": "That's a wrap. Reading your video now.",
+   "screen": "That is a wrap. Reading your video now."
+  },
+  {
+   "id": "vc_step_front",
+   "en": "Face the camera, stand tall, lats wide, abs tight.",
+   "screen": "Face the camera, stand tall, lats wide, abs tight"
+  },
+  {
+   "id": "vc_step_right",
+   "en": "Turn slowly to show your right side, stay tall.",
+   "screen": "Turn slowly to show your right side, stay tall"
+  },
+  {
+   "id": "vc_step_back",
+   "en": "Keep turning, back to the camera, stay tall.",
+   "screen": "Keep turning, back to the camera, stay tall"
+  },
+  {
+   "id": "vc_step_left",
+   "en": "Keep turning to show your left side.",
+   "screen": "Keep turning to show your left side"
+  },
+  {
+   "id": "vc_step_front_double_biceps",
+   "en": "Face the camera, arms up, flex both biceps.",
+   "screen": "Face the camera, arms up, flex both biceps"
+  },
+  {
+   "id": "vc_step_front_lat_spread",
+   "en": "Fists on your waist, spread your lats wide.",
+   "screen": "Fists on your waist, spread your lats wide"
+  },
+  {
+   "id": "vc_step_side_chest",
+   "en": "Turn side on, chest up, squeeze arm and chest.",
+   "screen": "Turn side on, chest up, squeeze arm and chest"
+  },
+  {
+   "id": "vc_step_back_double_biceps",
+   "en": "Back to the camera, arms up, flex hard.",
+   "screen": "Back to the camera, arms up, flex hard"
+  },
+  {
+   "id": "vc_step_back_lat_spread",
+   "en": "Back to the camera, spread your lats wide.",
+   "screen": "Back to the camera, spread your lats wide"
+  },
+  {
+   "id": "vc_step_abs_and_thigh",
+   "en": "Face the camera, hands behind your head, one leg out, crunch your abs.",
+   "screen": "Face the camera, hands behind your head, one leg out, crunch your abs"
+  },
+  {
+   "id": "n_1",
+   "en": "one",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_2",
+   "en": "two",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_3",
+   "en": "three",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_4",
+   "en": "four",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_5",
+   "en": "five",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_6",
+   "en": "six",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_7",
+   "en": "seven",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_8",
+   "en": "eight",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_9",
+   "en": "nine",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_10",
+   "en": "ten",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_11",
+   "en": "eleven",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_12",
+   "en": "twelve",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_13",
+   "en": "thirteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_14",
+   "en": "fourteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_15",
+   "en": "fifteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_16",
+   "en": "sixteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_17",
+   "en": "seventeen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_18",
+   "en": "eighteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_19",
+   "en": "nineteen",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "n_20",
+   "en": "twenty",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   },
+   "note": "Said flat, mid-sentence, for the next exercise call"
+  },
+  {
+   "id": "w_set_of",
+   "en": "set of",
+   "en_settings": {
+    "stability": 0.85,
+    "similarity_boost": 0.8,
+    "style": 0.0,
+    "use_speaker_boost": true
+   }
   }
  ],
  "model": {
