@@ -159,7 +159,7 @@ fun CelebrationScreen(
                 modifier = Modifier.weight(1f),
             )
             StatTile(
-                value = bodyFatPercent?.let { "%.1f%%".format(it) } ?: "--",
+                value = bodyFatPercent?.let { "%.1f%%".format(it) } ?: "·",
                 label = "Body fat",
                 modifier = Modifier.weight(1f),
             )
@@ -169,7 +169,7 @@ fun CelebrationScreen(
         var remind by remember {
             mutableStateOf(
                 com.squeeze.app.notify.Reminders.enabled(context) &&
-                    com.squeeze.app.notify.Reminders.enabled(context, com.squeeze.app.notify.ReminderKind.TRAINING),
+                    com.squeeze.app.notify.Reminders.enabled(context, com.squeeze.app.notify.ReminderKind.SCAN),
             )
         }
         BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
@@ -181,7 +181,7 @@ fun CelebrationScreen(
                     onCheckedChange = { on ->
                         remind = on
                         if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
-                        com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.TRAINING, on)
+                        com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
                     },
                 )
             }
@@ -303,17 +303,17 @@ private fun NextStepCard(title: String, onClick: () -> Unit) {
     }
 }
 
-/** A filled green circle with a soft glow and a check, landing as the screen arrives. */
+/** A filled blue circle with a soft glow and a check, landing as the screen arrives. */
 @Composable
 private fun SavedRing(progress: Float, modifier: Modifier = Modifier) {
-    val green = Color(0xFF16A34A)
+    val blue = Color(0xFF1768FF)
     Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(170.dp)) {
             drawCircle(
-                androidx.compose.ui.graphics.Brush.radialGradient(listOf(green.copy(alpha = 0.35f * progress), Color.Transparent)),
+                androidx.compose.ui.graphics.Brush.radialGradient(listOf(blue.copy(alpha = 0.35f * progress), Color.Transparent)),
             )
             drawCircle(
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF4ADE80), green)),
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))),
                 radius = 54.dp.toPx(),
             )
         }

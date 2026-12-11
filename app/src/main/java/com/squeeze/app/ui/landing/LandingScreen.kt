@@ -261,7 +261,7 @@ private fun LandingContent(
             )
             Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(Icons.Filled.CenterFocusStrong, "Body scan")
-                Pill(Icons.Filled.FitnessCenter, "Smart plan")
+                Pill(Icons.Filled.FitnessCenter, "Your plan")
                 Pill(Icons.Filled.Restaurant, "Fuel")
             }
             ShiningButton(Modifier.padding(top = 22.dp), onClick = onGetStarted)
@@ -332,30 +332,10 @@ private fun Pill(icon: ImageVector, label: String) {
     }
 }
 
-/** The main button with a slow light sweep across it, so the eye lands on it. */
+/** The main button. PrimaryButton carries its own short sweep of light, then rests. */
 @Composable
 private fun ShiningButton(modifier: Modifier, onClick: () -> Unit) {
-    val sweep by rememberInfiniteTransition(label = "shine").animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.6f,
-        animationSpec = infiniteRepeatable(tween(3_200, easing = LinearEasing), RepeatMode.Restart),
-        label = "sweep",
-    )
-    Box(modifier.fillMaxWidth()) {
-        PrimaryButton(text = "Get started", onClick = onClick, modifier = Modifier.fillMaxWidth())
-        Box(
-            Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(SqueezeShape.TileRadius))
-                .background(
-                    Brush.horizontalGradient(
-                        (sweep - 0.15f).coerceIn(0f, 1f) to Color.Transparent,
-                        sweep.coerceIn(0f, 1f) to Color.White.copy(alpha = 0.22f),
-                        (sweep + 0.15f).coerceIn(0f, 1f) to Color.Transparent,
-                    ),
-                ),
-        )
-    }
+    PrimaryButton(text = "Get started", onClick = onClick, modifier = modifier.fillMaxWidth())
 }
 
 /**

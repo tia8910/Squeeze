@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 and later draw a system splash before the first frame: night ground, the app
+         icon on its blue tile, so the start is dark from the very first frame. -->
+    <style name="Theme.Squeeze" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/squeeze_night</item>
+        <item name="android:colorBackground">@color/squeeze_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/squeeze_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/squeeze_blue</item>
+    </style>
+</resources>

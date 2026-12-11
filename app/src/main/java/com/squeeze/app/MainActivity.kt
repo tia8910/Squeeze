@@ -4,7 +4,11 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -143,7 +147,22 @@ class MainActivity : FragmentActivity() {
         // Android resets the default locale as the screen is created; set the app's again.
         com.squeeze.app.i18n.Translator.apply(this)
         com.squeeze.app.audio.GymSounds.warmUp(this)
-        enableEdgeToEdge()
+        // The bars follow the app's own theme, not the phone's: light icons on the night ground,
+        // dark icons on the light one. SystemBarIcons below keeps them in step as the theme or
+        // the screen changes.
+        val startDark = when (uiSettings.themeMode.value) {
+            com.squeeze.app.ui.theme.ThemeMode.DARK -> true
+            com.squeeze.app.ui.theme.ThemeMode.LIGHT -> false
+            com.squeeze.app.ui.theme.ThemeMode.SYSTEM ->
+                (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        val barStyle = if (startDark) {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
 
         applyScreenshotPolicy()
         applyAmbientPolicy()
@@ -177,6 +196,13 @@ class MainActivity : FragmentActivity() {
             // Read here rather than inside SqueezeApp so the lock screen — which renders
             // before the main UI exists — already wears the user's chosen theme.
             val themeMode by uiSettings.themeMode.collectAsState()
+            val systemDark = isSystemInDarkTheme()
+            val appDark = when (themeMode) {
+                com.squeeze.app.ui.theme.ThemeMode.DARK -> true
+                com.squeeze.app.ui.theme.ThemeMode.LIGHT -> false
+                com.squeeze.app.ui.theme.ThemeMode.SYSTEM -> systemDark
+            }
+            com.squeeze.app.ui.theme.SystemBarIcons(darkGround = appDark)
 
             SqueezeTheme(themeMode = themeMode) {
                 CompositionLocalProvider(LocalSoundEngine provides soundEngine) {
@@ -193,10 +219,18 @@ class MainActivity : FragmentActivity() {
                         // preserve yet, and building the dashboard behind the gate would
                         // read the database before the user has proven the phone is theirs.
                         if (everUnlocked) {
-                            SqueezeApp(
-                                openRequest = openRequest.takeIf { unlocked },
-                                onOpened = { openRequest = null },
-                            )
+                            // While the lock is up the app underneath is hidden from screen
+                            // readers as well as from sight.
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .then(if (unlocked) Modifier else Modifier.clearAndSetSemantics { }),
+                            ) {
+                                SqueezeApp(
+                                    openRequest = openRequest.takeIf { unlocked },
+                                    onOpened = { openRequest = null },
+                                )
+                            }
                         }
 
                         // Play's update and rating flows wait until the user is past the
@@ -235,9 +269,24 @@ class MainActivity : FragmentActivity() {
                             )
                         }
 
-                        // LockScreen draws an opaque Surface over the full size, so nothing
-                        // underneath is visible here or in the recents thumbnail.
-                        if (!unlocked) LockScreen(onAuthenticate = ::promptForBiometric, stage = lockStage)
+                        // LockScreen paints an opaque ground over the full size, so nothing
+                        // underneath is visible here or in the recents thumbnail. The layer under
+                        // it takes every touch, so no tap reaches the app behind the lock.
+                        if (!unlocked) {
+                            Box(
+                                Modifier
+                                    .fillMaxSize()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent().changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    },
+                            ) {
+                                LockScreen(onAuthenticate = ::promptForBiometric, stage = lockStage)
+                            }
+                        }
                     }
                 }
             }
@@ -376,6 +425,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Follows the lock setting as it is now, not as it was when the activity was created.
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!biometricsAvailable())
         // Picks up promo codes redeemed in the Play Store, pending purchases that settled, and
         // subscriptions that lapsed or were refunded while the app was away.
         billing.start()
