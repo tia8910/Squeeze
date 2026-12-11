@@ -329,3 +329,37 @@ fun SqueezeTheme(
         )
     }
 }
+
+/**
+ * Sets the status and navigation bar icons for what is drawn under them: light icons on a dark
+ * ground ([darkGround] true), dark icons on a light one. A screen that keeps its own fixed ground
+ * whatever the app theme (the paywall, onboarding) calls this too; when it leaves, the icons go
+ * back to what they were before it.
+ */
+@Composable
+fun SystemBarIcons(darkGround: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    androidx.compose.runtime.DisposableEffect(view, darkGround) {
+        val window = view.context.findWindow()
+        if (window == null) {
+            onDispose { }
+        } else {
+            val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+            val status = controller.isAppearanceLightStatusBars
+            val navigation = controller.isAppearanceLightNavigationBars
+            controller.isAppearanceLightStatusBars = !darkGround
+            controller.isAppearanceLightNavigationBars = !darkGround
+            onDispose {
+                controller.isAppearanceLightStatusBars = status
+                controller.isAppearanceLightNavigationBars = navigation
+            }
+        }
+    }
+}
+
+private tailrec fun android.content.Context.findWindow(): android.view.Window? = when (this) {
+    is android.app.Activity -> window
+    is android.content.ContextWrapper -> baseContext.findWindow()
+    else -> null
+}

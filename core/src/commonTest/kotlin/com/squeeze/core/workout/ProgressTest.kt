@@ -103,7 +103,8 @@ class ProgressTest {
         assertEquals(9.0, Coaching.backOff(10.0, 1.0))
         assertEquals(15.0, Coaching.backOff(20.0, 5.0))
         assertEquals(55.0, Coaching.backOff(60.0, 2.5))
-        assertEquals(0.0, Coaching.backOff(2.0, 5.0))
+        // Never to nothing: half the load when a step would empty the bar.
+        assertEquals(1.0, Coaching.backOff(2.0, 5.0))
         val curl = Prescription(3, 10..15, 1, 75)
         val missed = Coaching.next(List(3) { LoggedSet(10.0, 8) }, curl, compound = false, lowerBody = false)
         assertEquals(9.0, missed.weightKg)

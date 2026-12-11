@@ -29,13 +29,21 @@ function write(file: string, text: string) {
 
 rmSync(OUT, { recursive: true, force: true });
 
+// Pages are files, not folders, so Cloudflare serves /privacy itself (no redirect to
+// /privacy/) and the canonical URL, the sitemap and every link agree.
 write("index.html", await render("/"));
-write("privacy/index.html", await render("/privacy"));
-write("privacy-policy/index.html", await render("/privacy-policy"));
+write("privacy.html", await render("/privacy"));
+write("terms.html", await render("/terms"));
+write("accuracy.html", await render("/accuracy"));
 write("404.html", await render("/this-page-does-not-exist"));
 write("robots.txt", await render("/robots.txt"));
 write("sitemap.xml", await render("/sitemap.xml"));
+write("llms.txt", await render("/llms.txt"));
+write("llms-full.txt", await render("/llms-full.txt"));
 write("health", "ok");
+
+// The old policy address, as a permanent redirect (the Deno server does the same).
+write("_redirects", "/privacy-policy /privacy 301\n/privacy-policy/ /privacy 301\n");
 
 mkdirSync(OUT + "static", { recursive: true });
 for (const name of readdirSync(STATIC)) copyFileSync(STATIC + name, OUT + "static/" + name);
@@ -44,7 +52,10 @@ for (const name of readdirSync(STATIC)) copyFileSync(STATIC + name, OUT + "stati
 write(
   "_headers",
   "/*\n" + Object.entries(SECURITY_HEADERS).map(([k, v]) => `  ${k}: ${v}`).join("\n") +
-    "\n  cache-control: public, max-age=300\n",
+    "\n  cache-control: public, max-age=300\n" +
+    // Images change only with a deployment; "!" drops the page rule's cache-control first,
+    // so the two values are not joined into one header.
+    "/static/*\n  ! cache-control\n  cache-control: public, max-age=604800\n",
 );
 
 console.log("site/ written");

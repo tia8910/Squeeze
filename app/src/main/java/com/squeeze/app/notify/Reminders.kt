@@ -33,7 +33,8 @@ enum class ReminderKind(
     /** The main button on the notification. */
     val action: String,
 ) {
-    TRAINING("Training reminder", "Daily training, and a scan every Sunday.", "training_v2", "Training reminders", true, "Start session"),
+    TRAINING("Training reminder", "On your training days, until you have trained.", "training_v2", "Training reminders", true, "Start session"),
+    SCAN("Weekly check-in", "A scan reminder every Sunday.", "scan_v1", "Weekly check-in", false, "Scan"),
     MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals_v2", "Meal reminders", true, "Open Fuel"),
     PROGRESS("Progress", "Monday recap, countdown and new records.", "progress_v2", "Progress and records", false, "Open"),
     COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback_v2", "Comeback reminders", false, "Open"),
@@ -71,6 +72,10 @@ object Reminders {
     private const val KEY_EATEN = "eaten_meals"
     private const val KEY_ROUTINE_DAYS = "routine_days"
     private const val KEY_PHYSIQUE_DAY = "physique_day"
+    private const val KEY_SCAN_DAY = "scan_day"
+    private const val KEY_TRAIN_WEEKDAYS = "train_weekdays"
+    private const val KEY_CHANNELS = "channels_version"
+    private const val CHANNELS_VERSION = 3
 
     /** Where a tapped notification should open: "form", "physique" or "morning". */
     const val EXTRA_OPEN = "com.squeeze.app.OPEN"
@@ -234,6 +239,41 @@ object Reminders {
         prefs(context).edit().putLong(KEY_PHYSIQUE_DAY, LocalDate.now().toEpochDay()).apply()
     }
 
+    /** A scan of any kind was saved on [epochDay]. The date only. */
+    fun noteScan(context: Context, epochDay: Long = LocalDate.now().toEpochDay()) {
+        val p = prefs(context)
+        if (epochDay > p.getLong(KEY_SCAN_DAY, Long.MIN_VALUE)) p.edit().putLong(KEY_SCAN_DAY, epochDay).apply()
+    }
+
+    /**
+     * The weekdays the planned week trains on, Monday = 1. Null clears it, and the daily
+     * reminder then goes out every day as before a week exists.
+     */
+    fun noteTrainingDays(context: Context, weekdays: Set<Int>?) {
+        val value = weekdays?.sorted()?.joinToString(",")
+        val p = prefs(context)
+        if (p.getString(KEY_TRAIN_WEEKDAYS, null) == value) return
+        p.edit().apply { if (value == null) remove(KEY_TRAIN_WEEKDAYS) else putString(KEY_TRAIN_WEEKDAYS, value) }.apply()
+    }
+
+    private fun trainingWeekdays(context: Context): Set<Int>? =
+        prefs(context).getString(KEY_TRAIN_WEEKDAYS, null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.toSet()
+
+    private fun daysSinceScan(context: Context, today: Long): Long? =
+        prefs(context).getLong(KEY_SCAN_DAY, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let { today - it }
+
+    /**
+     * Pro from the entitlement cache, as the alarm's wake screen reads it. Free users are not
+     * sent to screens that would only show a lock.
+     */
+    private fun isPro(context: Context): Boolean {
+        if (com.squeeze.app.BuildConfig.DEBUG || !com.squeeze.app.BuildConfig.PRO_ON_SALE) return true
+        return runCatching {
+            val p = context.getSharedPreferences("squeeze_entitlements", Context.MODE_PRIVATE)
+            p.getBoolean("pro", false) || p.getBoolean("review_access", false)
+        }.getOrDefault(false)
+    }
+
     private fun routineDays(context: Context): Set<Long> =
         prefs(context).getStringSet(KEY_ROUTINE_DAYS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 
@@ -261,11 +301,15 @@ object Reminders {
 
         if (enabled(context, ReminderKind.TRAINING)) {
             book(context, ACTION_DAILY, DAILY_ID, next(time(context)))
+        } else {
+            unbook(context, ACTION_DAILY, DAILY_ID)
+        }
+        // The Sunday scan nudge has its own switch: it fits the free tier, the daily nag may not.
+        if (enabled(context, ReminderKind.SCAN)) {
             var sunday = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).atTime(10, 0)
             if (!sunday.isAfter(now)) sunday = sunday.plusWeeks(1)
             book(context, ACTION_WEEKLY, WEEKLY_ID, sunday)
         } else {
-            unbook(context, ACTION_DAILY, DAILY_ID)
             unbook(context, ACTION_WEEKLY, WEEKLY_ID)
         }
 
@@ -275,7 +319,8 @@ object Reminders {
             unbook(context, ACTION_MORNING, MORNING_ID)
         }
 
-        if (enabled(context, ReminderKind.COACH)) {
+        // Morning activation and the physique check are Pro screens.
+        if (enabled(context, ReminderKind.COACH) && isPro(context)) {
             book(context, ACTION_ROUTINE, ROUTINE_ID, next(ROUTINE))
             var saturday = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).atTime(PHYSIQUE)
             if (!saturday.isAfter(now)) saturday = saturday.plusWeeks(1)
@@ -400,8 +445,12 @@ object Reminders {
 
     private fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val p = prefs(context)
+        val made = ReminderKind.entries.all { manager.getNotificationChannel(it.channel) != null } &&
+            manager.getNotificationChannel(TRIAL_CHANNEL) != null
+        if (made && p.getInt(KEY_CHANNELS, 0) >= CHANNELS_VERSION) return
         // A channel's importance is fixed once made, so the pop-up channels are new ones; the
-        // old quiet ones go.
+        // old quiet ones go. Once per version, not on every post.
         listOf("reminders", "meals", "progress", "comeback", "coach").forEach { runCatching { manager.deleteNotificationChannel(it) } }
         ReminderKind.entries.forEach { kind ->
             manager.createNotificationChannel(
@@ -419,7 +468,16 @@ object Reminders {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply { description = com.squeeze.app.i18n.tr("When your free trial ends.") },
         )
+        p.edit().putInt(KEY_CHANNELS, CHANNELS_VERSION).apply()
     }
+
+    /** The large icon, decoded once rather than on every post. */
+    @Volatile
+    private var logoBitmap: android.graphics.Bitmap? = null
+
+    private fun logo(context: Context): android.graphics.Bitmap? = logoBitmap
+        ?: runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.logo_squeeze) }.getOrNull()
+            ?.also { logoBitmap = it }
 
     /** Dismisses a notification from its Later button. */
     internal fun dismiss(context: Context, id: Int) {
@@ -442,10 +500,20 @@ object Reminders {
         val today = LocalDate.now()
         when (action) {
             ACTION_DAILY -> if (enabled(context, ReminderKind.TRAINING)) {
-                val count = prefs(context).getInt(KEY_COUNT, 0)
-                prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
-                val (title, text, open) = daily[count % daily.size]
-                post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
+                val weekdays = trainingWeekdays(context)
+                val restDay = weekdays != null && today.dayOfWeek.value !in weekdays
+                val trainedToday = today.toEpochDay() in sessionDays(context)
+                if (!restDay && !trainedToday) {
+                    val count = prefs(context).getInt(KEY_COUNT, 0)
+                    prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
+                    val (title, text, open) = daily[count % daily.size]
+                    // Training and the form coach are Pro: a free user is sent to the scan.
+                    if (isPro(context)) {
+                        post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
+                    } else {
+                        post(context, ReminderKind.TRAINING, DAILY_ID, "Check in today", "A quick scan keeps your trend honest.", "scan")
+                    }
+                }
             }
 
             // The tip of the day: its question as the title, and a tap opens the whole tip.
@@ -458,8 +526,12 @@ object Reminders {
                 post(context, ReminderKind.PROGRESS, TRIAL_DAY_ID, title, text, open)
             }
 
-            ACTION_WEEKLY -> if (enabled(context, ReminderKind.TRAINING)) {
-                post(context, ReminderKind.TRAINING, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
+            ACTION_WEEKLY -> if (enabled(context, ReminderKind.SCAN)) {
+                // Skipped when a scan was saved in the last few days, Saturday's included.
+                val since = daysSinceScan(context, today.toEpochDay())
+                if (since == null || since >= 3) {
+                    post(context, ReminderKind.SCAN, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
+                }
             }
 
             ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Lunch")) {
@@ -470,7 +542,7 @@ object Reminders {
                 post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Dinner is ready in Fuel.", "fuel")
             }
 
-            ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH)) {
+            ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH) && isPro(context)) {
                 val days = routineDays(context)
                 val todayDay = today.toEpochDay()
                 if (todayDay !in days) {
@@ -486,9 +558,12 @@ object Reminders {
                 }
             }
 
-            ACTION_PHYSIQUE -> if (enabled(context, ReminderKind.COACH)) {
-                val last = prefs(context).getLong(KEY_PHYSIQUE_DAY, Long.MIN_VALUE)
-                // Skipped when a check was already taken in the last few days.
+            ACTION_PHYSIQUE -> if (enabled(context, ReminderKind.COACH) && isPro(context)) {
+                val last = maxOf(
+                    prefs(context).getLong(KEY_PHYSIQUE_DAY, Long.MIN_VALUE),
+                    prefs(context).getLong(KEY_SCAN_DAY, Long.MIN_VALUE),
+                )
+                // Skipped when a check or any scan was already taken in the last few days.
                 if (last == Long.MIN_VALUE || today.toEpochDay() - last >= 5) {
                     post(
                         context, ReminderKind.COACH, PHYSIQUE_ID,
@@ -502,7 +577,13 @@ object Reminders {
             // One morning message at most, in this order: the Monday recap, the goal countdown,
             // then the comeback nudge.
             ACTION_MORNING -> morningMessage(context, today)?.let { (kind, title, text) ->
-                post(context, kind, MORNING_ID, title, text)
+                // The recap opens the week's story; the countdown opens the scan.
+                val target = when {
+                    title == "Your week in review" -> "story"
+                    kind == ReminderKind.PROGRESS -> "scan"
+                    else -> null
+                }
+                post(context, kind, MORNING_ID, title, text, target)
             }
         }
     }
@@ -582,7 +663,7 @@ object Reminders {
             Intent(context, ReminderReceiver::class.java).setAction(ACTION_LATER).putExtra(EXTRA_ID, id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val logo = runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.logo_squeeze) }.getOrNull()
+        val logo = logo(context)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF1768FF.toInt())
@@ -610,5 +691,7 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         intent.action?.let { Reminders.onAlarm(context, it) }
         Reminders.schedule(context)
+        // The widgets work their figures out from dates; each alarm is a chance to redraw them.
+        WidgetData.refreshAll(context)
     }
 }

@@ -68,8 +68,6 @@ fun SettingsScreen(
     onBlockScreenshotsChange: (Boolean) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
-    soundEnabled: Boolean,
-    onSoundEnabledChange: (Boolean) -> Unit,
     ambientEnabled: Boolean,
     onAmbientEnabledChange: (Boolean) -> Unit,
     heightCm: Double?,
@@ -111,7 +109,10 @@ fun SettingsScreen(
     } ?: 0
     val level = levelFor(sessions)
     val fraction = level.next?.let { (sessions - level.from).toFloat() / (it - level.from) } ?: 1f
-    val levelLine = if (level.next != null) {
+    val teen = TeenUi.isTeen(birthYear)
+    val levelLine = if (level.next != null && level.next - sessions == 1) {
+        com.squeeze.app.i18n.tr("1 more session to reach {1}").replace("{1}", com.squeeze.app.i18n.tr(level.nextName ?: ""))
+    } else if (level.next != null) {
         com.squeeze.app.i18n.tr("{0} more sessions to reach {1}").replace("{0}", "⁦${level.next - sessions}⁩").replace("{1}", com.squeeze.app.i18n.tr(level.nextName ?: ""))
     } else {
         com.squeeze.app.i18n.tr("The top level. Keep the streak alive.")
@@ -164,6 +165,7 @@ fun SettingsScreen(
                 onGoal = { onGoalChange(it, targetBodyFatPercent, targetWeightKg, targetEpochDay) },
                 onTarget = { onGoalChange(goal, it, targetWeightKg, targetEpochDay) },
                 onMore = { sheet = "goal" },
+                teen = teen,
             )
         }
 
@@ -188,7 +190,7 @@ fun SettingsScreen(
                     onOpenPro,
                     Modifier.weight(1f),
                     gold = true,
-                    detailColor = com.squeeze.app.ui.theme.Golden.Gold,
+                    detailColor = com.squeeze.app.ui.components.Ink.gold,
                 )
                 YouTile(com.squeeze.app.ui.components.LineIcons.Clock, "Coach alarm", alarmLine, onOpenAlarm, Modifier.weight(1f))
             }
@@ -216,13 +218,6 @@ fun SettingsScreen(
             // Sound: the gym sounds and how much the coach talks. Buttons stay silent.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YouTile(com.squeeze.app.ui.components.LineIcons.Mic, "Sound", "Coach: ${soundTalk.label}", { sheet = "sound" }, Modifier.weight(1f))
-                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
-                    YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
-                } else {
-                    Box(Modifier.weight(1f))
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YouTile(
                     null,
                     "Look",
@@ -231,7 +226,12 @@ fun SettingsScreen(
                     Modifier.weight(1f),
                     top = { SunMoonSwitch(dark) { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) } },
                 )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YouTile(com.squeeze.app.ui.components.LineIcons.Bell, "Reminders", "Training, meals, water", { sheet = "remind" }, Modifier.weight(1f))
+                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
+                    YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+                }
             }
         }
 
@@ -266,6 +266,7 @@ fun SettingsScreen(
                 targetWeightKg = targetWeightKg,
                 targetEpochDay = targetEpochDay,
                 onGoalChange = onGoalChange,
+                teen = teen,
             )
         }
         "remind" -> TileSheet({ sheet = null }) { ReminderCard() }
@@ -303,6 +304,15 @@ fun SettingsScreen(
                     onCheckedChange = onBlockScreenshotsChange,
                 )
             }
+            GroupCard {
+                LinkRow(com.squeeze.app.ui.components.LineIcons.Shield, "Privacy policy") {
+                    com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.PRIVACY_URL)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                LinkRow(com.squeeze.app.ui.components.LineIcons.Notebook, "Terms of use") {
+                    com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.TERMS_URL)
+                }
+            }
         }
         "sound" -> TileSheet({ sheet = null }) {
             GroupCard {
@@ -329,9 +339,9 @@ fun SettingsScreen(
                     )
                     Text(
                         when (soundTalk) {
-                            com.squeeze.app.audio.CoachTalk.QUIET -> "Only a new best and the end of a rest."
-                            com.squeeze.app.audio.CoachTalk.NORMAL -> "New bests, rest over, the last set of an exercise and a word every second set."
-                            com.squeeze.app.audio.CoachTalk.HYPE -> "A word on every set, and a cheer every ten seconds on the stopwatch."
+                            com.squeeze.app.audio.CoachTalk.QUIET -> "A new best, the end of a rest and the end of the plan."
+                            com.squeeze.app.audio.CoachTalk.NORMAL -> "Also the last set of an exercise, every second set, the minutes and laps."
+                            com.squeeze.app.audio.CoachTalk.HYPE -> "A word on every set, the ten second call, and a cheer every ten seconds on the stopwatch."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -348,7 +358,7 @@ fun SettingsScreen(
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Mic,
                     title = "Background music",
-                    detail = "Never plays over your own music.",
+                    detail = "Stays quiet when your own music plays.",
                     checked = ambientEnabled,
                     onCheckedChange = onAmbientEnabledChange,
                 )
@@ -416,7 +426,7 @@ private fun ProfileHero(
                 androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
                     val w = 5.dp.toPx()
                     drawArc(Color.White.copy(alpha = 0.14f), -90f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                    drawArc(com.squeeze.app.ui.theme.Golden.Gold, -90f, 360f * ring.value, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    drawArc(Brand.BlueLight, -90f, 360f * ring.value, false, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
                 }
                 Box(
                     Modifier.size(62.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFF2A5DC8), Color(0xFF0B1B3F)))),
@@ -426,7 +436,7 @@ private fun ProfileHero(
                 }
             }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
-                Text("LEVEL ${level.number}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = com.squeeze.app.ui.theme.Golden.Gold)
+                Text("LEVEL ${level.number}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFB9D3FF))
                 Text(level.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
                 Text(
                     if (level.next != null) "${level.next - sessions} more sessions to reach ${level.nextName}" else "The top level. Keep the streak alive.",
@@ -683,6 +693,40 @@ private fun AboutCard() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
+        com.squeeze.app.ui.pro.LegalLinks(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Questions and support: the address shows as text too, in case no mail app opens.
+        val mailContext = androidx.compose.ui.platform.LocalContext.current
+        Text(
+            text = "Contact us: $CONTACT_EMAIL",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .clickable {
+                    runCatching {
+                        mailContext.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$CONTACT_EMAIL")),
+                        )
+                    }
+                }
+                .padding(vertical = 8.dp),
+        )
+    }
+}
+
+/** Where users write for help, shown in About. */
+private const val CONTACT_EMAIL = "contact@squeeze.fit"
+
+/** One row that opens a page: icon, title and the arrow. */
+@Composable
+private fun LinkRow(icon: ImageVector, title: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
+        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+        com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant, 20.dp)
     }
 }
 

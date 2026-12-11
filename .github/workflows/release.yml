@@ -37,16 +37,18 @@ jobs:
     name: Core tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       # Configuring :app requires the Android SDK even when only :core is being built,
       # because Gradle evaluates every project in the build before running any task.
@@ -60,7 +62,7 @@ jobs:
 
       - name: Upload test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: core-test-report
           path: core/build/reports/tests/jvmTest/
@@ -70,22 +72,49 @@ jobs:
     name: Signed AAB and APK
     needs: test
     runs-on: ubuntu-latest
-    # Write, so the first run can commit the encrypted upload key. Nothing else is pushed.
+    # Write only so the first run can push the encrypted upload key. The token reaches the
+    # "Upload key" step alone: checkout does not leave it in .git/config.
     permissions:
       contents: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # A release with Pro on sale and no Play licensing key charges buyers and keeps Pro
+      # locked (every purchase fails the signature check). Stop before anything is built.
+      # app/build.gradle.kts refuses such a signed build too; this fails faster and clearer.
+      - name: Play licensing key is set
+        env:
+          PLAY_PUBLIC_KEY: ${{ secrets.PLAY_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          if ! grep -qE '^val proOnSale = true' app/build.gradle.kts; then
+            echo "Pro is not on sale in this build; the Play key is optional."
+            exit 0
+          fi
+          KEY="$(printf '%s' "$PLAY_PUBLIC_KEY" | tr -d '[:space:]')"
+          if [ -z "$KEY" ]; then
+            echo "::error::PLAY_PUBLIC_KEY secret is empty. Add the Play Console licensing key before releasing (docs/PLAY_RELEASE.md, step 1)."
+            exit 1
+          fi
+          BYTES=$( (printf '%s' "$KEY" | base64 --decode 2>/dev/null || true) | wc -c )
+          if [ "$BYTES" -lt 160 ]; then
+            echo "::error::PLAY_PUBLIC_KEY is not a base64 RSA public key. Copy it again from Play Console, Monetize with Play, Monetization setup."
+            exit 1
+          fi
+          echo "Play licensing key present ($BYTES bytes)."
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
 
       - name: Install Android SDK components
         run: |
@@ -93,19 +122,47 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
+      # The manual input arrives through the environment, not pasted into the script, so a
+      # crafted value cannot run as shell.
       - name: Resolve version
         id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version_name }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
             # refs/tags/v1.2.3 -> 1.2.3
             VERSION="${GITHUB_REF_NAME#v}"
-          elif [ -n "${{ inputs.version_name }}" ]; then
-            VERSION="${{ inputs.version_name }}"
           else
-            VERSION=""
+            VERSION="${INPUT_VERSION:-}"
+          fi
+          if [ -n "$VERSION" ] && ! printf '%s' "$VERSION" | grep -qE '^[0-9A-Za-z._+-]{1,40}$'; then
+            echo "::error::Version '$VERSION' may only hold letters, digits and . _ + -"
+            exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Building version: ${VERSION:-<module default>}"
+
+      # The on-device vision-language model: fetched from a pinned URL, checksum-verified
+      # and compressed to 48.5 MB. See tools/vlm/prepare_clip.py. This runs before the upload
+      # key exists on the runner and with no secret in its environment, and every Python
+      # package is pinned by hash, so third-party install code never sees signing material.
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache the on-device CLIP model
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: app/src/main/assets/clip_vitb32_laion_q4.onnx
+          key: clip-vitb32-laion-q4-81148049
+
+      - name: Prepare the on-device CLIP model
+        run: |
+          pip install --quiet --require-hashes --only-binary=:all: -r .github/requirements/clip.txt
+          python tools/vlm/prepare_clip.py
 
       # The upload key, in one of two ways:
       #
@@ -116,12 +173,14 @@ jobs:
       #    rounds) as signing/upload.jks.enc. Without the passphrase the file is noise. Every
       #    later run decrypts it, so every release is signed by the same key.
       #
-      # The decrypted keystore only ever exists in RUNNER_TEMP, never in the workspace, so no
-      # later step can archive or upload it.
+      # The decrypted keystore only exists in RUNNER_TEMP, and the build step deletes it as
+      # soon as Gradle is done. Nothing is written to GITHUB_ENV: the passphrase lives in this
+      # step's and the build step's environment and nowhere else.
       - name: Upload key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           JKS="$RUNNER_TEMP/release.jks"
@@ -151,7 +210,7 @@ jobs:
             echo "Creating the upload key (first release)"
             keytool -genkeypair -keystore "$JKS" -storetype PKCS12 -alias upload \
               -keyalg RSA -keysize 2048 -validity 10950 \
-              -storepass "$SIGNING_PASSPHRASE" -keypass "$SIGNING_PASSPHRASE" \
+              -storepass:env SIGNING_PASSPHRASE -keypass:env SIGNING_PASSPHRASE \
               -dname "CN=Squeeze.fit, O=Squeeze.fit"
             mkdir -p signing
             openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt \
@@ -160,37 +219,12 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add signing/upload.jks.enc
             git commit -m "Add the encrypted upload key"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
           fi
-
-          # The PKCS12 store and its key share one password: the passphrase.
-          {
-            echo "SQ_KEYSTORE_PASSWORD=$SIGNING_PASSPHRASE"
-            echo "SQ_KEY_ALIAS=upload"
-            echo "SQ_KEY_PASSWORD=$SIGNING_PASSPHRASE"
-          } >> "$GITHUB_ENV"
 
           # Public fingerprints: the SHA-1 is what the Google Cloud Android client needs.
           echo "Upload key fingerprints:"
-          keytool -list -v -keystore "$JKS" -alias upload -storepass "$SIGNING_PASSPHRASE" | grep -E "SHA1|SHA256"
-
-      # The on-device vision-language model: fetched from a pinned URL, checksum-verified
-      # and compressed to 48.5 MB. See tools/vlm/prepare_clip.py.
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Cache the on-device CLIP model
-        uses: actions/cache@v4
-        with:
-          path: app/src/main/assets/clip_vitb32_laion_q4.onnx
-          key: clip-vitb32-laion-q4-81148049
-
-      - name: Prepare the on-device CLIP model
-        run: |
-          pip install --quiet onnx==1.17.0 onnxruntime==1.20.1
-          python tools/vlm/prepare_clip.py
+          keytool -list -v -keystore "$JKS" -alias upload -storepass:env SIGNING_PASSPHRASE | grep -E "SHA1|SHA256"
 
       - name: Build signed AAB and APK
         env:
@@ -198,24 +232,33 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_PASSPHRASE: ${{ secrets.SIGNING_PASSPHRASE }}
           PLAY_PUBLIC_KEY: ${{ secrets.PLAY_PUBLIC_KEY }}
           # github.run_number is monotonic per workflow, which is what Play requires of
           # versionCode. Re-running a tag therefore produces a higher code, not a clash.
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: ${{ steps.version.outputs.version }}
         run: |
-          # Secrets win when set; otherwise the passphrase-made key from the step above.
-          export KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-${SQ_KEYSTORE_PASSWORD:-}}"
-          export KEY_ALIAS="${KEY_ALIAS:-${SQ_KEY_ALIAS:-}}"
-          export KEY_PASSWORD="${KEY_PASSWORD:-${SQ_KEY_PASSWORD:-}}"
+          set -euo pipefail
+          # The keystore is deleted when this step ends, whatever the outcome, so no later
+          # step (or a tool it runs) can read it.
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          # Secrets win when set; otherwise the passphrase-made key from the step above
+          # (one PKCS12 password for the store and the key, alias "upload").
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            export KEYSTORE_PASSWORD="$SIGNING_PASSPHRASE"
+            export KEY_PASSWORD="$SIGNING_PASSPHRASE"
+            export KEY_ALIAS="upload"
+          fi
+          unset SIGNING_PASSPHRASE
           ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
 
-      # Signing is the whole point of this workflow, so verify it rather than assuming it.
-      # A missing signingConfig yields an unsigned artifact and no build error, which would
-      # otherwise only surface when Play rejects the upload.
       - name: Native libraries support 16 KB pages
         run: python3 tools/check_16kb.py "$(find app/build/outputs/bundle/release -name '*.aab' | head -1)"
 
+      # Signing is the whole point of this workflow, so verify it rather than assuming it.
+      # A missing signingConfig yields an unsigned artifact and no build error, which would
+      # otherwise only surface when Play rejects the upload. The public debug key is refused.
       - name: Verify signatures
         run: |
           set -euo pipefail
@@ -229,18 +272,28 @@ jobs:
           fi
 
           echo "Verifying APK signature"
-          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          CERTS=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK")
+          echo "$CERTS"
+          if echo "$CERTS" | grep -qiE "CN=Android Debug|2a1e756dcfd962a00606be6906bf99187c7217a5fe9675b4cd7f5e0eba6ee47d"; then
+            echo "::error::The release APK is signed with the debug key."
+            exit 1
+          fi
 
           # apksigner does not read AABs; jarsigner confirms the bundle carries a signature.
           echo "Verifying AAB signature"
           jarsigner -verify "$AAB" > /dev/null && echo "AAB signature OK"
+          if jarsigner -verify -verbose -certs "$AAB" | grep -q "CN=Android Debug"; then
+            echo "::error::The release bundle is signed with the debug key."
+            exit 1
+          fi
 
       # Files are renamed to carry the version; the artifact name itself stays constant so
       # the publish job can reference it without reconstructing a conditional expression.
       - name: Collect artifacts
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          VERSION="${{ steps.version.outputs.version }}"
           SUFFIX="${VERSION:+-$VERSION}"
           mkdir -p dist
 
@@ -255,7 +308,7 @@ jobs:
           ls -la dist
 
       - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: squeeze-release
           path: dist/
@@ -277,10 +330,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: squeeze-release
           path: dist
@@ -295,10 +350,11 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
           gh release create "$GITHUB_REF_NAME" \
-            --title "Squeeze ${{ needs.build.outputs.version }}" \
+            --title "Squeeze $VERSION" \
             --generate-notes \
             --draft \
             dist/*.apk dist/*.aab

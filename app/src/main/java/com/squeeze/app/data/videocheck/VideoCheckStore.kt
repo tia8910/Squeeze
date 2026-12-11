@@ -37,8 +37,10 @@ data class VideoCheckRecord(
 
 /**
  * Coached video checks on this phone: each in its own folder in the app's private storage, with
- * the video, and a small JSON file for the report. The photos go through [ScanPhotoStore] like
- * every other photo, so they are encrypted the same way.
+ * the video, and a small report. The report (body fat, scores, posture) is encrypted with the
+ * photo key, and the photos go through [ScanPhotoStore] like every other photo. The video stays
+ * in private storage, out of the gallery and out of every backup; a recording that never became
+ * a check (the app was closed mid-recording) is swept by [sweepOrphans].
  *
  * Videos are the heavy part. Only the newest few are kept (see [VideoCheck.videosToDrop]); an
  * older check keeps its photos and report.
@@ -70,15 +72,55 @@ class VideoCheckStore @Inject constructor(
 
     fun save(record: VideoCheckRecord) {
         val dir = File(root, record.id).apply { mkdirs() }
-        File(dir, REPORT).writeText(record.toJson().toString())
+        writeReport(dir, record.toJson().toString())
         prune()
     }
 
     fun list(): List<VideoCheckRecord> = root.listFiles().orEmpty()
-        .mapNotNull { dir -> runCatching { File(dir, REPORT).readText() }.getOrNull()?.let { read(dir.name, it) } }
+        .mapNotNull { dir -> reportText(dir)?.let { read(dir.name, it) } }
         .sortedByDescending { it.recordedAt }
 
-    fun get(id: String): VideoCheckRecord? = runCatching { File(File(root, id), REPORT).readText() }.getOrNull()?.let { read(id, it) }
+    fun get(id: String): VideoCheckRecord? = reportText(File(root, id))?.let { read(id, it) }
+
+    /**
+     * Removes folders that hold a recording but no report: a recording the app was closed in
+     * the middle of. Folders younger than [graceMs] are left, so a recording in progress is
+     * never touched. Safe to call at any time, off the main thread.
+     */
+    fun sweepOrphans(graceMs: Long = ORPHAN_GRACE_MS) {
+        val now = System.currentTimeMillis()
+        root.listFiles().orEmpty().forEach { dir ->
+            val hasReport = File(dir, REPORT_ENCRYPTED).exists() || File(dir, REPORT).exists()
+            if (dir.isDirectory && !hasReport && now - dir.lastModified() > graceMs) {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    /** The report's text: the encrypted file, or an older plain one, which is encrypted now. */
+    private fun reportText(dir: File): String? {
+        val sealed = File(dir, REPORT_ENCRYPTED)
+        if (sealed.exists()) {
+            return runCatching { sealed.readBytes() }.getOrNull()
+                ?.let { photos.decrypt(it) }
+                ?.toString(Charsets.UTF_8)
+        }
+        val plain = File(dir, REPORT)
+        val text = runCatching { plain.readText() }.getOrNull() ?: return null
+        runCatching { writeReport(dir, text) }
+        return text
+    }
+
+    private fun writeReport(dir: File, text: String) {
+        val sealed = File(dir, REPORT_ENCRYPTED)
+        val temp = File(dir, "$REPORT_ENCRYPTED.tmp")
+        temp.writeBytes(photos.encrypt(text.toByteArray(Charsets.UTF_8)))
+        if (!temp.renameTo(sealed)) {
+            sealed.delete()
+            temp.renameTo(sealed)
+        }
+        File(dir, REPORT).delete()
+    }
 
     /** Deletes the check, its video and its photos. */
     fun delete(id: String) {
@@ -146,7 +188,10 @@ class VideoCheckStore @Inject constructor(
     private companion object {
         const val DIRECTORY = "video_checks"
         const val VIDEO = "video.mp4"
+        /** The old plain report, read once and replaced by [REPORT_ENCRYPTED]. */
         const val REPORT = "check.json"
+        const val REPORT_ENCRYPTED = "check.bin"
+        const val ORPHAN_GRACE_MS = 60L * 60L * 1000L
         const val PREFS = "squeeze_video_checks"
         const val KEY_KEEP = "keep_videos"
     }

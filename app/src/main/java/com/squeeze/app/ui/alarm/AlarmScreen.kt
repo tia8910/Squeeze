@@ -68,7 +68,8 @@ import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.LocalIsDarkTheme
 
-private val Gold = Color(0xFFF5C55E)
+// Blue for selection and accents: gold is kept for Pro and records.
+private val Accent = Color(0xFF36A0FF)
 
 /** Sets the coach alarm: the time, the days, how the coach wakes you, and what happens after. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -172,11 +173,11 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B2A6B), Color(0xFF081C45))))
-                .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).padding(16.dp),
+                .border(1.dp, Accent.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("WAKE ME AT", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text("WAKE ME AT", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Switch(
                     checked = s.enabled,
                     onCheckedChange = {
@@ -221,7 +222,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     val on = day in s.days
                     Box(
                         Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
-                            .background(if (on) Gold else Color(0x6607101F))
+                            .background(if (on) Accent else Color(0x6607101F))
                             .toggleable(value = on, role = Role.Checkbox) {
                                 change(s.copy(days = if (on) s.days - day else s.days + day))
                             }
@@ -230,7 +231,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     ) {
                         androidx.compose.material3.Text(
                             com.squeeze.app.ui.training.dayShort(i),
-                            color = if (on) Color(0xFF1A1408) else Color(0xFFC9D6F0),
+                            color = if (on) Color(0xFF081C45) else Color(0xFFC9D6F0),
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 13.sp,
                         )
@@ -253,7 +254,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         if (s.enabled && (!canNotify || !canFullScreen)) {
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card)
-                    .border(1.5.dp, Gold, RoundedCornerShape(18.dp)).padding(14.dp),
+                    .border(1.5.dp, Accent, RoundedCornerShape(18.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("The alarm cannot ring yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
@@ -280,7 +281,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
                     .background(if (on) Brush.linearGradient(listOf(Color(0x591768FF), card)) else Brush.linearGradient(listOf(card, card)))
-                    .border(if (on) 1.5.dp else 1.dp, if (on) Gold else line, RoundedCornerShape(20.dp))
+                    .border(if (on) 1.5.dp else 1.dp, if (on) Accent else line, RoundedCornerShape(20.dp))
                     .clickable { change(s.copy(voice = v)) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -299,11 +300,11 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 }
                 Box(
                     Modifier.size(40.dp).clip(CircleShape)
-                        .background(if (playing == v) Gold else MaterialTheme.colorScheme.primary)
+                        .background(if (playing == v) Accent else MaterialTheme.colorScheme.primary)
                         .clickable { preview(v) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF1A1408) else Color.White, fontWeight = FontWeight.ExtraBold)
+                    androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF081C45) else Color.White, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -318,7 +319,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             Text(
                 "Allow alarms for Squeeze.fit so the coach can wake you on time.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Gold,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
                     if (Build.VERSION.SDK_INT >= 31) {
                         runCatching {
@@ -372,7 +373,7 @@ private fun PermissionRow(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text("Open settings", color = Gold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
+        Text("Open settings", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
     }
 }
 

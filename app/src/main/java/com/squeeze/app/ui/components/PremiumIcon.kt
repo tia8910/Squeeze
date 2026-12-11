@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -40,7 +41,21 @@ private val GoldInk = Color(0xFF2A1C05)
  * for Pro itself and for records.
  */
 @Composable
-fun PremiumIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 42.dp, gold: Boolean = false) {
+fun PremiumIcon(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 42.dp, gold: Boolean = false, ring: Color? = null) {
+    if (ring != null) {
+        // A selection ring drawn round the tile with the same curve, a small gap outside it.
+        val gap = 3.dp
+        val stroke = 2.dp
+        Box(
+            modifier
+                .border(stroke, ring, RoundedCornerShape(size * 0.31f + gap + stroke))
+                .padding(gap + stroke),
+            contentAlignment = Alignment.Center,
+        ) {
+            PremiumIcon(icon, Modifier, size, gold, ring = null)
+        }
+        return
+    }
     val shape = RoundedCornerShape(size * 0.31f)
     val ink = if (gold) GoldInk else SteelInk
     Box(

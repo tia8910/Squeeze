@@ -129,15 +129,15 @@ fun MorningRoutineScreen(onDone: () -> Unit = {}) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF1B2A4A), Color(0xFF0A1222), Color(0xFF0A1222)))),
+            .background(Brush.verticalGradient(listOf(com.squeeze.app.ui.theme.Brand.Navy, com.squeeze.app.ui.theme.Brand.DarkGround, com.squeeze.app.ui.theme.Brand.DarkGround))),
     ) {
-        // Morning sun in the corner.
+        // Morning light in the corner, in the brand's blue.
         Box(
             Modifier
                 .size(300.dp)
                 .align(Alignment.TopEnd)
                 .padding(start = 110.dp, bottom = 110.dp)
-                .background(Brush.radialGradient(listOf(Color(0x73FBBF24), Color.Transparent))),
+                .background(Brush.radialGradient(listOf(Color(0x5936A0FF), Color.Transparent))),
         )
         when (stage) {
             Stage.OVERVIEW -> Overview(streak, onStart = { stage = Stage.RUNNING })
@@ -159,21 +159,27 @@ fun MorningRoutineScreen(onDone: () -> Unit = {}) {
 @Composable
 private fun Header(streak: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Pill("☀️ MORNING ACTIVATION · $TotalMinutes MIN")
+        Pill(com.squeeze.app.i18n.tr("MORNING ACTIVATION · {0} MIN").replace("{0}", "$TotalMinutes"), com.squeeze.app.ui.components.LineIcons.Sun)
         Spacer(Modifier.weight(1f))
-        if (streak > 0) Pill("🔥 Day $streak")
+        if (streak > 0) Pill(com.squeeze.app.i18n.tr("Day {0}").replace("{0}", "$streak"), com.squeeze.app.ui.components.LineIcons.Flame)
     }
 }
 
 @Composable
-private fun Pill(text: String) {
-    Text(
-        text,
-        color = Color.White,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x80050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
-    )
+private fun Pill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color(0x80050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(icon, contentDescription = null, tint = com.squeeze.app.ui.theme.Brand.BlueLight, modifier = Modifier.size(14.dp))
+        Text(
+            text,
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            modifier = Modifier.padding(start = 6.dp),
+        )
+    }
 }
 
 @Composable
@@ -289,7 +295,7 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
                         val h = size.height * 0.07f
                         val c = Offset(size.width * 0.5f, size.height * 0.5f)
                         drawOval(
-                            color = if (holding) Color(0xFF4ADE80) else Color(0xFFF59E0B),
+                            color = if (holding) Color(0xFF36A0FF) else Color(0xFFC9D6F0),
                             topLeft = Offset(c.x - w / 2, c.y - h / 2),
                             size = Size(w, h),
                             style = Stroke(3.dp.toPx()),
@@ -308,7 +314,7 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(if (segment.rest) Color(0xE6D97706) else Color(0xD916A34A))
+                .background(if (segment.rest) Color(0xE6081C45) else Color(0xE61768FF))
                 .padding(13.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -318,11 +324,11 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
             Box(Modifier.size(if (move.vacuum) 86.dp else 120.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawCircle(Color(0x1FFFFFFF), style = Stroke(7.dp.toPx()))
-                    drawArc(Color(0xFFFBBF24), -90f, 360f * progress, useCenter = false, style = Stroke(7.dp.toPx()))
+                    drawArc(Color(0xFF36A0FF), -90f, 360f * progress, useCenter = false, style = Stroke(7.dp.toPx()))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$remaining", color = Color.White, fontSize = if (move.vacuum) 24.sp else 34.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("seconds", color = Color(0xFFC9D6F0), fontSize = 10.sp)
+                    Text("$remaining", color = Color.White, fontSize = if (move.vacuum) 30.sp else 42.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight)
+                    Text("seconds", color = Color(0xFFC9D6F0), fontSize = 11.sp)
                 }
             }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
@@ -358,11 +364,8 @@ private fun Finished(streak: Int, onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(120.dp).clip(CircleShape).background(Color(0x3316A34A)).border(3.dp, Color(0xFF4ADE80), CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Text("🔥", fontSize = 48.sp) }
-        Text("Day $streak", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Flame, size = 96.dp)
+        Text(com.squeeze.app.i18n.tr("Day {0}").replace("{0}", "$streak"), color = Color.White, fontSize = 56.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight)
         Text(
             if (streak <= 1) "Done. Same time tomorrow." else "Routine done, $streak mornings in a row.",
             color = Color(0xFFC9D6F0),

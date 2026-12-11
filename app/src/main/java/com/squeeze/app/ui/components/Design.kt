@@ -59,9 +59,21 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
  */
 object SqueezeShape {
     val CardRadius = 24.dp
+    /** Panels and inner cards: plan cards, sheets inside a screen, hero sub cards. */
+    val PanelRadius = 20.dp
     val TileRadius = 16.dp
     val RowRadius = 15.dp
+    /** Chips, small buttons and segmented options. */
+    val ChipRadius = 12.dp
     val CardPadding = 20.dp
+
+    // The shared shapes, so screens stop inventing their own radii.
+    val Card = androidx.compose.foundation.shape.RoundedCornerShape(CardRadius)
+    val Panel = androidx.compose.foundation.shape.RoundedCornerShape(PanelRadius)
+    val Tile = androidx.compose.foundation.shape.RoundedCornerShape(TileRadius)
+    val RowShape = androidx.compose.foundation.shape.RoundedCornerShape(RowRadius)
+    val Chip = androidx.compose.foundation.shape.RoundedCornerShape(ChipRadius)
+    val Pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
 }
 
 /** Card fill, border and row fills flip with the theme; everything else is shared. */
@@ -211,16 +223,19 @@ fun PrimaryButton(
     leading: @Composable (() -> Unit)? = null,
 ) {
     val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    // A slow band of light across the button: the one place the eye should go.
-    val shine = androidx.compose.animation.core.rememberInfiniteTransition(label = "shine")
-    val sweep by shine.animateFloat(
-        initialValue = -0.6f,
-        targetValue = 1.6f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            tween(durationMillis = 3_200, delayMillis = 1_400, easing = LinearOutSlowInEasing),
-        ),
-        label = "sweep",
-    )
+    // A band of light crosses the button twice when it appears, the one place the eye should
+    // go, then it rests. None with animations turned off.
+    val reduce = rememberReduceMotion()
+    val shine = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(-0.6f) }
+    androidx.compose.runtime.LaunchedEffect(reduce) {
+        if (reduce) return@LaunchedEffect
+        repeat(2) {
+            shine.snapTo(-0.6f)
+            kotlinx.coroutines.delay(1_400)
+            shine.animateTo(1.6f, tween(durationMillis = 3_200, easing = LinearOutSlowInEasing))
+        }
+    }
+    val sweep by shine.asState()
     Button(
         onClick = onClick,
         interactionSource = source,
@@ -530,16 +545,13 @@ fun HeroCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(SqueezeShape.CardRadius)
-    val glow = androidx.compose.animation.core.rememberInfiniteTransition(label = "hero")
-    val drift by glow.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            tween(9_000, easing = androidx.compose.animation.core.LinearEasing),
-            androidx.compose.animation.core.RepeatMode.Reverse,
-        ),
-        label = "drift",
-    )
+    // The light drifts once across the card, slowly, then rests where it lands.
+    val reduce = rememberReduceMotion()
+    val glow = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduce) 0.5f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(reduce) {
+        if (!reduce) glow.animateTo(0.5f, tween(9_000, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    val drift by glow.asState()
     Column(
         modifier = modifier
             .shadow(16.dp, shape, ambientColor = Brand.Blue.copy(alpha = 0.6f), spotColor = Brand.Blue.copy(alpha = 0.6f))

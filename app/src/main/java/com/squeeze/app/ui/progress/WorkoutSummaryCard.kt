@@ -47,7 +47,7 @@ private fun ExerciseLine(ex: ExerciseSummary) {
         Row {
             Text(ex.exercise, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             if (ex.personalRecord) {
-                Text("🏆 New best", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("★ New best", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.gold)
             }
         }
         val best = ex.today.bestSet

@@ -1,6 +1,7 @@
 package com.squeeze.core.workout
 
 import com.squeeze.core.model.Goal
+import com.squeeze.core.model.Teen
 import com.squeeze.core.model.TrainingAge
 import com.squeeze.core.program.Equipment
 import com.squeeze.core.program.ExerciseLibrary
@@ -41,7 +42,10 @@ data class PlannedItem(
     val compound: Boolean = false,
     val prescription: Prescription? = null,
     val weakPoint: Boolean = false,
-)
+) {
+    /** A hold: the prescription's numbers are seconds. Train and the log say "s", not reps. */
+    val hold: Boolean get() = prescription?.hold == true
+}
 
 /**
  * @param addOn a short session stacked after another on the same day, because the user chose
@@ -101,8 +105,12 @@ data class HybridWeek(
  *
  * **Content.** Gym days reuse the programme's split and exercise library; calisthenics picks
  * each movement's progression by experience; endurance sessions progress from easy to
- * intervals to a long session as they are added. The AI scan's weak points come first on
- * every strength day and get an extra set.
+ * intervals to a long session as they are added. The scan's weak points come first on
+ * every strength day and get more weekly sets.
+ *
+ * **Teens.** The teen program trains for skill, strength and habits: no Lose fat or Making
+ * weight week, every set ends two or three reps from failure, volume starts at the low end and
+ * hard moves wait for experience.
  */
 object HybridPlanner {
 
@@ -120,15 +128,19 @@ object HybridPlanner {
         /** The skill the user is working toward, and their step on it. */
         skill: CaliSkill? = null,
         skillLevel: Int = 0,
+        /** The teen program (13 to 17), see [Teen]. */
+        teen: Boolean = false,
     ): HybridWeek {
-        val cali = CaliInput(caliLevels, skill, skillLevel)
+        val goal = if (teen) Teen.safeGoal(goal) else goal
+        val cali = CaliInput(caliLevels, skill, skillLevel, teen)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
-        val days = daysPerWeek.coerceIn(1, 7)
+        // At most six days: one day a week stays free to recover.
+        val days = daysPerWeek.coerceIn(1, 6)
         val notes = mutableListOf<String>()
 
         // ── Share the sessions out ───────────────────────────────────────────────────────
         val counts = allocate(chosen, days, goal)
-        notes += "${goalLabel(goal)} across ${chosen.joinToString { it.label }} on $days days: " +
+        notes += "${if (teen) teenLabel(goal) else goalLabel(goal)} across ${chosen.joinToString { it.label }} on $days days: " +
             counts.entries.joinToString { (d, n) -> "${d.label} ×$n" } + "."
 
         // ── Build each discipline's sessions ─────────────────────────────────────────────
@@ -140,7 +152,13 @@ object HybridPlanner {
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
             notes += "Your scan's weak points, ${weakGroups.joinToString { it.name.lowercase() }}, come " +
-                "first on strength days and get an extra set."
+                "first on strength days and get more sets each week."
+        }
+        if (daysPerWeek > 6) {
+            notes += "One day a week stays free to recover."
+        }
+        if (teen && strengthSessions.isNotEmpty()) {
+            notes += "Every set ends with 2 to 3 reps left in the tank. Clean technique first, then more weight."
         }
 
         // ── Lay them out ─────────────────────────────────────────────────────────────────
@@ -285,7 +303,7 @@ object HybridPlanner {
         equipment: Set<Equipment>,
         cali: CaliInput,
     ): List<PlannedSession> = when (d) {
-        Discipline.GYM -> gym(n, goal, age, weak, equipment)
+        Discipline.GYM -> gym(n, goal, age, weak, equipment, cali.teen)
         Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak, cali)
         Discipline.PILATES -> (0 until n).map { pilates(it) }
         Discipline.YOGA -> (0 until n).map { yoga(it) }
@@ -295,17 +313,17 @@ object HybridPlanner {
             (0 until n).map { skill(d, it) }
     }
 
-    private fun gym(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, equipment: Set<Equipment>): List<PlannedSession> {
+    private fun gym(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, equipment: Set<Equipment>, teen: Boolean): List<PlannedSession> {
         val split = if (n == 1) {
             listOf(com.squeeze.core.program.SplitDay("Full Body", listOf(MuscleGroup.QUADS, MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS, MuscleGroup.ABS)))
         } else {
             SplitPlanner.plan(n.coerceIn(2, 6))
         }
         val week = split.take(n)
-        val weekly = GymSessions.weeklyTargets(goal, age, weak)
+        val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen)
         return week.indices.map { i ->
             val day = week[i]
-            val items = GymSessions.session(week, i, weekly, goal, age, weak, equipment)
+            val items = GymSessions.session(week, i, weekly, goal, age, weak, equipment, teen)
             PlannedSession(
                 Discipline.GYM, "Gym, ${day.name}", minutes = GymSessions.minutes(items),
                 intensity = Intensity.MODERATE, items = items,
@@ -329,11 +347,26 @@ object HybridPlanner {
 
     private val HOLDS = setOf("Hollow body hold", "L-sit", "Wall handstand hold")
 
+    /** True when [move] is already in the session by name, or is the same movement ("Chin-up" and "Chin-up (slow eccentric)", "Parallel-bar dip" and "Dips"). */
+    private fun isDuplicate(move: String, used: Set<String>): Boolean {
+        val m = move.lowercase()
+        val root = m.substringBefore(" (")
+        return used.any { u ->
+            val r = u.substringBefore(" (")
+            u == m || r == root || (("dip" in r) && ("dip" in root) && !r.startsWith("bench") && !root.startsWith("bench"))
+        }
+    }
+
     /**
      * The user's calisthenics state for one call. Passed along rather than kept on this object,
      * which is shared: two weeks built at once must not see each other's levels.
      */
-    internal data class CaliInput(val levels: Map<CaliTrack, Int>, val skill: CaliSkill?, val skillLevel: Int)
+    internal data class CaliInput(
+        val levels: Map<CaliTrack, Int>,
+        val skill: CaliSkill?,
+        val skillLevel: Int,
+        val teen: Boolean = false,
+    )
 
     private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         val level = when (age) {
@@ -353,6 +386,7 @@ object HybridPlanner {
             // A weak point missing from this day is added, then everything weak goes first.
             val groups = (base + weak.filter { it in LADDERS && it !in base && n < 4 }).distinct()
                 .sortedByDescending { it in weak }
+            val used = mutableSetOf<String>()
             val items = groups.flatMap { group ->
                 val isWeak = group in weak
                 val track = Calisthenics.trackFor(group)
@@ -367,20 +401,27 @@ object HybridPlanner {
                     } else {
                         listOf(steps[at])
                     }
-                    picks.map { step -> caliItem(step, steps.getOrNull(steps.indexOf(step) + 1), group, goal, age, isWeak) }
+                    picks.filter { used.add(it.name.lowercase()) }
+                        .map { step -> caliItem(step, steps.getOrNull(steps.indexOf(step) + 1), group, goal, age, isWeak, teen = cali.teen) }
                 } else {
                     val ladder = LADDERS[group] ?: return@flatMap emptyList()
-                    val move = ladder[level.coerceAtMost(ladder.lastIndex)]
-                    val p = Coaching.prescribe(goal, age, compound = group != MuscleGroup.CALVES, weakPoint = isWeak)
-                    val detail = if (move in HOLDS) "${p.sets} × 20–40 s holds · rest ${p.restSeconds / 60} min" else p.summary
-                    listOf(PlannedItem(move, detail, group, group != MuscleGroup.CALVES, p, isWeak))
+                    // The ladder step for the level, or the next one down that is not already in
+                    // the session: a chin-up on the pull track is not planned twice.
+                    val from = level.coerceAtMost(ladder.lastIndex)
+                    val move = (from downTo 0).map { ladder[it] }.firstOrNull { m -> !isDuplicate(m, used) }
+                        ?: return@flatMap emptyList()
+                    used.add(move.lowercase())
+                    val hold = move in HOLDS
+                    val base = Coaching.prescribe(goal, age, compound = group != MuscleGroup.CALVES && !hold, weakPoint = isWeak, teen = cali.teen)
+                    val p = if (hold) base.copy(reps = 20..40, hold = true) else base
+                    listOf(PlannedItem(move, p.summary, group, group != MuscleGroup.CALVES && !hold, p, isWeak))
                 }
             }.let { list ->
                 // The skill comes first on the first day, while the user is fresh.
                 val sk = cali.skill
                 if (i == 0 && sk != null) {
                     val step = sk.steps[cali.skillLevel.coerceIn(0, sk.steps.lastIndex)]
-                    listOf(caliItem(step, sk.steps.getOrNull(cali.skillLevel + 1), null, goal, age, false, skillName = sk.name)) + list
+                    listOf(caliItem(step, sk.steps.getOrNull(cali.skillLevel + 1), null, goal, age, false, skillName = sk.name, teen = cali.teen)) + list
                 } else {
                     list
                 }
@@ -402,11 +443,13 @@ object HybridPlanner {
         age: TrainingAge,
         weak: Boolean,
         skillName: String? = null,
+        teen: Boolean = false,
     ): PlannedItem {
-        val base = Coaching.prescribe(goal, age, compound = !step.hold, weakPoint = weak)
-        val p = Prescription(sets = base.sets.coerceIn(3, 5), reps = step.reps, rir = base.rir, restSeconds = base.restSeconds)
-        val unit = if (step.hold) " s" else ""
-        val detail = "${p.sets} × ${step.reps.first}–${step.reps.last}$unit"
+        val base = Coaching.prescribe(goal, age, compound = !step.hold, weakPoint = weak, teen = teen)
+        val p = Prescription(
+            sets = base.sets.coerceIn(3, 5), reps = step.reps, rir = base.rir, restSeconds = base.restSeconds, hold = step.hold,
+        )
+        val detail = p.shortText
         return PlannedItem(
             name = skillName?.let { "$it: ${step.name}" } ?: step.name,
             detail = detail,
@@ -434,7 +477,7 @@ object HybridPlanner {
             PlannedItem("Saw", "6 each side"),
             PlannedItem("Double-leg stretch", "8 reps"),
             PlannedItem("Swan", "6 reps"),
-            PlannedItem("Side plank", "2 × 20–30 s each side"),
+            PlannedItem("Side plank", "2 × 20 to 30 s each side"),
             PlannedItem("Leg pull front", "6 reps"),
             PlannedItem("Seal", "8 reps"),
         )
@@ -456,7 +499,7 @@ object HybridPlanner {
             PlannedItem("Savasana", "3 min"),
         )
         val b = listOf(
-            PlannedItem("Cat–cow", "10 breaths"),
+            PlannedItem("Cat and cow", "10 breaths"),
             PlannedItem("Downward dog", "1 min"),
             PlannedItem("Crescent lunge", "5 breaths each side"),
             PlannedItem("Chair pose", "5 breaths × 3"),
@@ -510,7 +553,7 @@ object HybridPlanner {
                     listOf(
                         PlannedItem("Warm-up", "10 min easy"),
                         PlannedItem("Intervals", intervals),
-                        PlannedItem("Cool-down", "5–10 min easy"),
+                        PlannedItem("Cool-down", "5 to 10 min easy"),
                     ),
                     "Hard efforts raise your ceiling, VO₂max, and burn the most per minute.",
                 )
@@ -538,6 +581,7 @@ object HybridPlanner {
             PlannedSession(
                 d, "HIIT circuit ${if (i % 2 == 0) "A" else "B"}", 30, Intensity.HARD,
                 listOf(
+                    PlannedItem("Warm-up", "5 min: easy jog on the spot, squats, arm circles"),
                     PlannedItem("Format", "$rounds rounds · 40 s work / 20 s rest · 1 min between rounds"),
                     PlannedItem(if (i % 2 == 0) "Jump squats" else "Kettlebell swings", "40 s"),
                     PlannedItem("Push-ups", "40 s"),
@@ -589,9 +633,15 @@ object HybridPlanner {
         }
         return PlannedSession(
             d, "${d.label}, practice", 75, Intensity.HARD,
-            listOf(PlannedItem("Your session / club training", "60–90 min")) + prehab,
+            listOf(PlannedItem("Your session / club training", "60 to 90 min")) + prehab,
             "Your sport comes first; the 10-minute add-on protects what it loads most.",
         )
+    }
+
+    private fun teenLabel(goal: Goal) = when (goal) {
+        Goal.HYPERTROPHY -> "Building muscle and skill"
+        Goal.STRENGTH -> "Getting stronger"
+        else -> "Strength, skill and habits"
     }
 
     private fun goalLabel(goal: Goal) = when (goal) {

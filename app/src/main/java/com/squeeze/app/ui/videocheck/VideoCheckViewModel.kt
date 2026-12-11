@@ -80,6 +80,8 @@ data class VideoCheckUi(
     val recordId: String? = null,
     val recording: Boolean = false,
     val saved: Boolean = false,
+    /** Photos and the report are being written; leaving now must not delete the folder. */
+    val saving: Boolean = false,
     val failure: String? = null,
 )
 
@@ -125,6 +127,8 @@ class VideoCheckViewModel @Inject constructor(
     private class Pending(val record: VideoCheckRecord, val entity: MeasurementEntity?, val photos: Map<VideoCheck.Step, Bitmap>, val scores: Map<MuscleGroup, Double>)
 
     init {
+        // A recording cut off by the app closing left a folder with no report: remove it.
+        viewModelScope.launch(Dispatchers.IO) { runCatching { store.sweepOrphans() } }
         viewModelScope.launch {
             profileDao.get()?.let { p ->
                 heightCm = p.heightCm
@@ -436,11 +440,20 @@ class VideoCheckViewModel @Inject constructor(
     fun save() {
         val p = pending ?: return
         pending = null
-        viewModelScope.launch {
+        // Marked first, so a Back pressed during the writes does not discard the folder.
+        _state.value = _state.value.copy(saving = true)
+        // Finishes even if the screen is left meanwhile, so no half-written check remains.
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
             val ids = withContext(Dispatchers.IO) {
                 p.photos.mapNotNull { (step, bitmap) -> photoStore.save(bitmap)?.let { step.name to it } }.toMap()
             }
-            store.save(p.record.copy(photos = ids))
+            val stored = withContext(Dispatchers.IO) { runCatching { store.save(p.record.copy(photos = ids)) }.isSuccess }
+            if (!stored) {
+                ids.values.forEach { photoStore.delete(it) }
+                pending = p
+                _state.value = _state.value.copy(saving = false)
+                return@launch
+            }
             // The measurement keeps a photo of its own, so deleting the check later does not
             // leave its row in the history pointing at nothing.
             p.entity?.let { entity ->
@@ -448,13 +461,15 @@ class VideoCheckViewModel @Inject constructor(
                 measurementDao.insert(entity.copy(photoId = own))
             }
             if (p.scores.isNotEmpty()) coach.savePhysique(LocalDate.now().toEpochDay(), goal, p.scores)
-            _state.value = _state.value.copy(saved = true)
+            _state.value = _state.value.copy(saved = true, saving = false)
         }
     }
 
     /** Leaves without saving: the recording is removed. */
     fun discard() {
-        _state.value.recordId?.let { id -> if (!_state.value.saved) store.discard(id) }
+        val s = _state.value
+        if (s.saved || s.saving) return
+        s.recordId?.let { id -> runCatching { store.discard(id) } }
     }
 
     fun again() {

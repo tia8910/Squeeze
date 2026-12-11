@@ -13,13 +13,25 @@ function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
 }
 
-Deno.test("home page renders with the brand and the tagline", async () => {
+Deno.test("home page renders with its search terms, canonical and structured data", async () => {
   const response = await get("/");
   const body = await response.text();
 
   assert(response.status === 200, `expected 200, got ${response.status}`);
   assert(body.includes("squeeze"), "wordmark missing");
-  assert(body.includes("Your real coach."), "tagline missing");
+  assert(body.includes("<h1>Body fat from a photo."), "keyword H1 missing");
+  for (const term of ["body fat", "Workout planner", "Form coach", "meal plan", "Physique check"]) {
+    assert(body.includes(term), `${term} missing`);
+  }
+  assert(body.includes('<link rel="canonical" href="https://squeeze.fit/">'), "canonical missing");
+  assert(body.includes('content="https://squeeze.fit/static/og.png"'), "absolute og:image missing");
+  assert(body.includes("play.google.com/store/apps/details?id=fit.squeeze.app"), "Play link missing");
+  const ld = body.match(/<script type="application\/ld\+json">(.*?)<\/script>/s);
+  assert(ld !== null, "JSON-LD missing");
+  const types = JSON.parse(ld![1])["@graph"].map((n: { "@type": string }) => n["@type"]);
+  for (const t of ["Organization", "MobileApplication", "FAQPage"]) {
+    assert(types.includes(t), `${t} missing from JSON-LD`);
+  }
   assert(
     response.headers.get("content-type")?.includes("text/html") === true,
     "wrong content type",
@@ -27,16 +39,56 @@ Deno.test("home page renders with the brand and the tagline", async () => {
 });
 
 Deno.test("privacy policy is reachable and states the core claim", async () => {
-  for (const path of ["/privacy", "/privacy-policy", "/privacy/"]) {
+  for (const path of ["/privacy", "/privacy/"]) {
     const response = await get(path);
     const body = await response.text();
 
     assert(response.status === 200, `${path} returned ${response.status}`);
     assert(
-      body.includes("drive.appdata") && body.includes("never uploaded"),
-      `${path} does not state what leaves the phone and what never does`,
+      body.includes("drive.appdata") && body.includes("Photos and videos stay on your phone"),
+      `${path} does not state what leaves the phone and what stays`,
     );
+    assert(body.includes("mailto:"), `${path} has no email contact`);
+    assert(body.includes('href="https://squeeze.fit/privacy"'), `${path} canonical missing`);
   }
+});
+
+Deno.test("the old policy address redirects permanently", async () => {
+  const response = await get("/privacy-policy");
+  assert(response.status === 301, `expected 301, got ${response.status}`);
+  assert(response.headers.get("location") === "/privacy", "wrong redirect target");
+});
+
+Deno.test("terms and accuracy pages render", async () => {
+  const terms = await (await get("/terms")).text();
+  assert(terms.includes("Terms of use") && terms.includes("Google Play"), "terms incomplete");
+  const accuracy = await (await get("/accuracy")).text();
+  assert(accuracy.includes("&plusmn;4.0") && accuracy.includes("&plusmn;0.6"), "accuracy numbers missing");
+});
+
+Deno.test("llms.txt files are served", async () => {
+  for (const path of ["/llms.txt", "/llms-full.txt"]) {
+    const response = await get(path);
+    const body = await response.text();
+    assert(response.status === 200, `${path} returned ${response.status}`);
+    assert(body.startsWith("# Squeeze Fit") && body.includes("fit.squeeze.app"), `${path} incomplete`);
+  }
+});
+
+Deno.test("public copy keeps the house rules", async () => {
+  for (const path of ["/", "/privacy", "/terms", "/accuracy", "/llms-full.txt"]) {
+    const body = (await (await get(path)).text()).replace(/<style>.*?<\/style>/s, "");
+    const visible = body.replace(/<[^>]+>/g, " ");
+    assert(!/\bnever\b/i.test(visible), `${path} says "never"`);
+    assert(!/\bAI\b/.test(visible) && !/\bmodels?\b/i.test(visible), `${path} says AI or model`);
+    assert(!/[\u2013\u2014]/.test(visible), `${path} uses a dash`);
+  }
+});
+
+Deno.test("404 is not indexed", async () => {
+  const body = await (await get("/nope")).text();
+  assert(body.includes('name="robots" content="noindex"'), "404 missing noindex");
+  assert(!body.includes('rel="canonical"'), "404 must not have a canonical");
 });
 
 Deno.test("unknown paths 404 rather than erroring", async () => {
@@ -90,9 +142,16 @@ Deno.test("non-idempotent methods are refused", async () => {
 Deno.test("robots and sitemap are absolute and consistent", async () => {
   const robots = await (await get("/robots.txt")).text();
   assert(robots.includes("https://squeeze.fit/sitemap.xml"), "sitemap URL not absolute");
+  for (const bot of ["GPTBot", "ClaudeBot", "PerplexityBot", "Google-Extended"]) {
+    assert(robots.includes(`User-agent: ${bot}`), `${bot} not named`);
+  }
+  assert(!robots.includes("Disallow"), "robots.txt disallows something");
 
   const sitemap = await (await get("/sitemap.xml")).text();
-  assert(sitemap.includes("https://squeeze.fit/privacy"), "privacy URL missing");
+  for (const path of ["/", "/accuracy", "/privacy", "/terms"]) {
+    assert(sitemap.includes(`<loc>https://squeeze.fit${path}</loc>`), `${path} missing from sitemap`);
+  }
+  assert(sitemap.includes("<lastmod>"), "lastmod missing");
 });
 
 Deno.test("security headers are present on every response", async () => {

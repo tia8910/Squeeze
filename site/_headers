@@ -2,5 +2,9 @@
   x-content-type-options: nosniff
   referrer-policy: strict-origin-when-cross-origin
   x-frame-options: DENY
+  strict-transport-security: max-age=31536000; includeSubDomains
   content-security-policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'
   cache-control: public, max-age=300
+/static/*
+  ! cache-control
+  cache-control: public, max-age=604800

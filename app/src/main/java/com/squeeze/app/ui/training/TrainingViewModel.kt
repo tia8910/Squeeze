@@ -92,6 +92,8 @@ class TrainingViewModel @Inject constructor(
             val profile = profileDao.get()
             val disciplines = coach.disciplines()
             val time = coach.trainingTime()
+            // The equipment the week is built with, as last saved (all of it by default).
+            val equipment = runCatching { coach.savedEquipment() }.getOrNull()?.takeIf { it.isNotEmpty() }
             _state.update {
                 it.copy(
                     profileMissing = profile == null,
@@ -101,6 +103,7 @@ class TrainingViewModel @Inject constructor(
                     daysPerWeek = profile?.trainingDaysPerWeek ?: it.daysPerWeek,
                     disciplines = disciplines,
                     trainingTime = time,
+                    equipment = equipment ?: it.equipment,
                 )
             }
             refreshWeek()
@@ -151,6 +154,8 @@ class TrainingViewModel @Inject constructor(
             // The goal is set in You: saved as it is stored now, never as Train last read it.
             coach.saveTrainingChoices(storedGoal() ?: current.goal, current.trainingAge, current.daysPerWeek)
             coach.saveDisciplines(chosen)
+            // The week, the log and the calories are built with this equipment from now on.
+            coach.saveEquipment(current.equipment)
             _state.update { it.copy(disciplines = chosen) }
             refreshWeek()
         }

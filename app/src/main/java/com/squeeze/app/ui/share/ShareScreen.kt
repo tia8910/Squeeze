@@ -110,9 +110,10 @@ class ShareViewModel @Inject constructor(
     fun load() {
         viewModelScope.launch {
             val inputs = coach.achievementInputs()
-            val readings = measurements.since(Long.MIN_VALUE).mapNotNull { m ->
-                (m.referenceBodyFatPercent ?: m.visualBodyFatPercent ?: m.shapeBodyFatPercent)?.let { m.epochDay to it }
-            }
+            // The smoothed trend, as on Body: a card should not show one noisy reading's swing.
+            // Teens share effort and habits, not body size.
+            val teen = coach.isTeen()
+            val readings = if (teen) emptyList() else coach.bodyFatTrend().map { it.epochDay to it.level }
             _hasPhoto.value = measurements.since(Long.MIN_VALUE).any { it.photoId != null }
             val firstDay = (inputs.scanDays + inputs.workoutDays).minOrNull()
             val today = java.time.LocalDate.now().toEpochDay()
@@ -120,10 +121,10 @@ class ShareViewModel @Inject constructor(
                 weeks = firstDay?.let { ((today - it) / 7).toInt().coerceAtLeast(1) } ?: 1,
                 bodyFatChange = if (readings.size >= 2) readings.last().second - readings.first().second else null,
                 trend = readings.takeLast(12).map { it.second },
-                streakWeeks = Achievements.weekStreakDays(inputs.workoutDays).second,
+                streakWeeks = coach.streakWeeks(),
                 workouts = inputs.workoutDays.size,
                 awards = Achievements.all(inputs).count { it.earned },
-                weightKg = measurements.since(Long.MIN_VALUE).filter { it.weightKg != null }.maxByOrNull { it.epochDay }?.weightKg,
+                weightKg = if (teen) null else coach.trendWeightKg(),
             )
         }
     }
@@ -367,7 +368,7 @@ private fun renderCard(context: Context, s: ShareStats, styleIndex: Int, showFat
 /** Three stat tiles along the bottom of the card. */
 private fun drawTiles(c: Canvas, s: ShareStats, pad: Float, arabic: Boolean, text: (Float, Boolean, Int) -> Paint, weightKg: Double?) {
     val tiles = listOf(
-        "🔥 ${s.streakWeeks}" to com.squeeze.app.i18n.tr("week streak"),
+        "${s.streakWeeks}" to com.squeeze.app.i18n.tr("week streak"),
         "${s.workouts}" to com.squeeze.app.i18n.tr("workouts"),
         // The weight takes the awards tile only when the user chose to show it.
         if (weightKg != null) "%.1f".format(weightKg) to com.squeeze.app.i18n.tr("kg") else "${s.awards}" to com.squeeze.app.i18n.tr("awards"),

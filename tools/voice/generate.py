@@ -11,6 +11,7 @@ Each line becomes res/raw/vo_<id>.mp3 (English) or res/raw-ar/vo_<id>.mp3 (Arabi
     python3 tools/voice/generate.py                  # English lines that have no file yet
     python3 tools/voice/generate.py --lang ar        # Arabic lines that have no file yet
     python3 tools/voice/generate.py --ids alarm_     # only ids starting with alarm_
+    python3 tools/voice/generate.py --only n_1,w_to  # only these exact ids
     python3 tools/voice/generate.py --force          # regenerate even when a file exists
     python3 tools/voice/generate.py --dry-run        # list what would be generated
 """
@@ -31,11 +32,15 @@ OUT = {"en": ROOT / "app/src/main/res/raw", "ar": ROOT / "app/src/main/res/raw-a
 API = "https://api.elevenlabs.io/v1/text-to-speech/{voice}?output_format=mp3_44100_128"
 
 
-def speak(text: str, voice: str, model: str, lang: str) -> bytes:
+DEFAULT_SETTINGS = {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True}
+
+
+def speak(text: str, voice: str, model: str, lang: str, settings: dict | None = None) -> bytes:
     body = {
         "text": text,
         "model_id": model,
-        "voice_settings": {"stability": 0.45, "similarity_boost": 0.8, "style": 0.35, "use_speaker_boost": True},
+        # A line can carry its own settings, e.g. the flat numbers said mid-sentence.
+        "voice_settings": settings or DEFAULT_SETTINGS,
     }
     if model != "eleven_multilingual_v2":
         body["language_code"] = lang
@@ -75,6 +80,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--lang", choices=["en", "ar"], default="en")
     p.add_argument("--ids", default="", help="only ids starting with this")
+    p.add_argument("--only", default="", help="only these exact ids, comma separated")
     p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args()
@@ -82,8 +88,11 @@ def main() -> None:
     data = json.loads(LINES.read_text(encoding="utf-8"))
     voice = data["voices"][a.lang]
     todo = []
+    only = {i.strip() for i in a.only.split(",") if i.strip()}
     for line in data["lines"]:
         if not line["id"].startswith(a.ids):
+            continue
+        if only and line["id"] not in only:
             continue
         # A line someone recorded by hand is kept as it is, even with --force.
         if line.get(f"{a.lang}_source"):
@@ -102,7 +111,7 @@ def main() -> None:
         print(f"  {line['id']}: {text}")
         if a.dry_run:
             continue
-        finish(speak(text, voice, model, a.lang), out)
+        finish(speak(text, voice, model, a.lang, line.get(f"{a.lang}_settings")), out)
     print("done" if not a.dry_run else "dry run, nothing written")
 
 

@@ -29,8 +29,8 @@ class GymSessionsTest {
             sessions(gymWeek(days, goal, age)).forEach { s ->
                 val label = "$days days $goal $age ${s.title}"
                 val sets = s.items.sumOf { it.prescription!!.sets }
-                assertTrue(s.items.size in GymSessions.MIN_MOVES..GymSessions.MAX_MOVES, "$label: ${s.items.size} moves")
-                assertTrue(sets in GymSessions.MIN_SESSION_SETS..GymSessions.MAX_SESSION_SETS, "$label: $sets sets")
+                assertTrue(s.items.size in GymSessions.MIN_MOVES..GymSessions.maxMoves(days), "$label: ${s.items.size} moves")
+                assertTrue(sets in GymSessions.MIN_SESSION_SETS..GymSessions.maxSessionSets(days), "$label: $sets sets")
                 assertEquals(s.items.size, s.items.map { it.name }.distinct().size, "$label repeats a move")
                 assertTrue(s.items.all { it.prescription!!.sets in 2..5 }, "$label has a move outside 2 to 5 sets")
                 assertTrue(s.minutes in 30..90, "$label: ${s.minutes} min")

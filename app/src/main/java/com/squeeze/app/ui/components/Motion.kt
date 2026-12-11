@@ -72,7 +72,30 @@ import kotlin.math.sin
  * Every loop is long and low-contrast. Motion that competes with the numbers is noise.
  */
 
-/** Slowly drifting blue light, for heroes and onboarding. Draw content on top. */
+/**
+ * True when the user has turned animations off on the phone (Remove animations, or an animator
+ * duration scale of 0). Ambient loops then stand still; motion that carries meaning snaps.
+ */
+@Composable
+fun rememberReduceMotion(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(context) { reduceMotion(context) }
+}
+
+/** [rememberReduceMotion] outside composition. */
+fun reduceMotion(context: android.content.Context): Boolean =
+    runCatching {
+        android.provider.Settings.Global.getFloat(
+            context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+    }.getOrDefault(false)
+
+/**
+ * Slowly drifting blue light, for heroes and onboarding. Draw content on top. The light drifts
+ * once, slowly, to its resting place and then holds still, so a screen left open goes idle.
+ */
 @Composable
 fun AuroraBackground(
     modifier: Modifier = Modifier,
@@ -80,9 +103,11 @@ fun AuroraBackground(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val dark = LocalIsDarkTheme.current
-    val t = rememberInfiniteTransition(label = "aurora")
-    val a by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "a")
-    val b by t.animateFloat(0f, 1f, infiniteRepeatable(tween(19_000, easing = LinearEasing), RepeatMode.Reverse), label = "b")
+    val reduce = rememberReduceMotion()
+    val drift = remember { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(reduce) { if (!reduce) drift.animateTo(1f, tween(14_000, easing = LinearEasing)) }
+    val a = 0.5f * drift.value
+    val b = 0.6f * drift.value
     val ground = if (dark) Brand.DarkGround else Brand.Ground
     val glow = if (dark) Brand.DarkBlue else Brand.Blue
     val alpha = when {

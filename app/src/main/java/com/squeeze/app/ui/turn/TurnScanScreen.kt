@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -95,13 +97,8 @@ fun TurnScanScreen(
     LaunchedEffect(weightKg) { if (weightKg != null) viewModel.weightKg = weightKg }
     LaunchedEffect(state.saved) { if (state.saved) onFinished() }
 
-    var allowed by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = granted
-        if (granted) viewModel.start()
-    }
+    // After a permanent "Don't allow", the start button opens the settings page instead.
+    val camera = com.squeeze.app.ui.scan.rememberCameraAccess(onGranted = viewModel::start)
 
     val voice = remember { VoiceGuide(context) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
@@ -119,8 +116,9 @@ fun TurnScanScreen(
         when (state.step) {
             TurnStep.INTRO -> Intro(
                 state = state,
-                onStart = { if (allowed) viewModel.start() else ask.launch(Manifest.permission.CAMERA) },
+                onStart = camera::request,
                 onToggleDepth = viewModel::toggleDepth,
+                cameraBlocked = camera.blocked,
             )
             TurnStep.HOLD -> Waiting(state.cue)
             TurnStep.TURNING -> Turning(state, viewModel)
@@ -136,7 +134,12 @@ fun TurnScanScreen(
                 "✕",
                 color = Color.White,
                 fontSize = 20.sp,
-                modifier = Modifier.clickable(onClick = onClose).padding(4.dp),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose)
+                    .padding(top = 10.dp)
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
             )
             Text("360° scan", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
             if (state.depthCamera != null && state.step == TurnStep.INTRO) DepthChip(state.useDepth, viewModel::toggleDepth)
@@ -160,7 +163,7 @@ private fun DepthChip(on: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> Unit) {
+private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> Unit, cameraBlocked: Boolean = false) {
     val spin = rememberInfiniteTransition(label = "spin")
     val angle by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "angle")
     Column(
@@ -191,20 +194,29 @@ private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> 
             color = Muted, fontSize = 13.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
         )
         Spacer(Modifier.height(14.dp))
-        IntroRow("↻", "Turn slowly in place", "About 10 seconds, one full turn")
-        IntroRow("📱", "Phone at waist height", "Propped up, 2 to 3 m away")
-        IntroRow("🩳", "Fitted shorts, midsection bare", "Arms crossed high on your chest")
+        IntroRow(com.squeeze.app.ui.components.LineIcons.Compare, "Turn slowly in place", "About 10 seconds, one full turn")
+        IntroRow(com.squeeze.app.ui.components.LineIcons.Camera, "Phone at waist height", "Propped up, 2 to 3 m away")
+        IntroRow(com.squeeze.app.ui.components.LineIcons.Person, "Fitted shorts, midsection bare", "Arms crossed high on your chest")
         if (state.depthCamera != null) {
             val back = state.depthCamera.facing == CameraCharacteristics.LENS_FACING_BACK
             IntroRow(
-                "◎",
+                com.squeeze.app.ui.components.LineIcons.Target,
                 if (state.useDepth) "Depth camera on" else "Depth camera off",
                 if (state.useDepth && back) "Uses the back camera. The voice guides you." else "Tap to switch",
                 onClick = onToggleDepth,
             )
         }
+        if (cameraBlocked) {
+            Text(
+                "Allow the camera in Settings to start.",
+                color = Color.White,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+        }
         Text(
-            "Start the turn",
+            if (cameraBlocked) "Open settings" else "Start the turn",
             color = Ink,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 15.sp,
@@ -212,12 +224,12 @@ private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> 
             modifier = Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
                 .clickable(onClick = onStart).padding(vertical = 15.dp),
         )
-        Text("Nothing is recorded. It all stays on your phone.", color = Color(0xFF7F8FB2), fontSize = 11.5.sp, modifier = Modifier.padding(top = 10.dp))
+        Text("Your photo stays on your phone.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
 @Composable
-private fun IntroRow(icon: String, title: String, sub: String, onClick: (() -> Unit)? = null) {
+private fun IntroRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -225,7 +237,7 @@ private fun IntroRow(icon: String, title: String, sub: String, onClick: (() -> U
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Blue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Text(icon, fontSize = 18.sp, color = Color.White)
+            androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.padding(start = 12.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
@@ -237,7 +249,7 @@ private fun IntroRow(icon: String, title: String, sub: String, onClick: (() -> U
 @Composable
 private fun Waiting(text: String) {
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        CircularProgressIndicator(color = Blue)
+        com.squeeze.app.ui.components.ScanPulse(size = 160.dp)
         Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
@@ -345,7 +357,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 val sex = state.sex
                 if (sex != null) {
                     val band = runCatching { com.squeeze.core.bodycomp.ReferenceBands.bodyFat(e.percent, sex, state.age).label }.getOrNull()
-                    band?.let { Text(it, color = Green, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
+                    band?.let { Text(it, color = Color(0xFF93C5FD), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
                 }
             }
         }
@@ -433,7 +445,8 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 fontSize = 15.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(56.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp))
-                    .clickable(onClick = onAgain).padding(vertical = 14.dp),
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Scan again"), onClick = onAgain).padding(vertical = 14.dp)
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Scan again") },
             )
         }
     }

@@ -38,8 +38,8 @@ data class NutritionUiState(
     val foodAdded: String? = null,
     /** When the user trains, to time meals around it. */
     val trainingTime: com.squeeze.core.coach.TrainingTime? = null,
-    /** Glasses of water ticked today. */
-    val water: Int = 0,
+    /** Water drunk today, in ml; both water controls read and write it. */
+    val waterMl: Int = 0,
     /** Foods ticked off this week's shopping list. */
     val bought: Set<String> = emptySet(),
 )
@@ -67,7 +67,7 @@ class NutritionViewModel @Inject constructor(
             val favourites = coach.favouriteFoods()
             val custom = coach.customFoods().map { it.name }
             val time = coach.trainingTime()
-            val water = coach.waterToday()
+            val water = coach.waterMlToday()
             val bought = coach.boughtThisWeek()
             val eaten = coach.mealsEatenToday()
             _state.update {
@@ -78,7 +78,7 @@ class NutritionViewModel @Inject constructor(
                     favouritesDirty = false,
                     customFoods = custom,
                     trainingTime = time,
-                    water = water,
+                    waterMl = water,
                     bought = bought,
                     eaten = eaten,
                 )
@@ -113,9 +113,14 @@ class NutritionViewModel @Inject constructor(
     }
 
     /** Sets today's glasses of water. */
-    fun setWater(glasses: Int) {
-        coach.setWaterToday(glasses)
-        _state.value = _state.value.copy(water = coach.waterToday())
+    fun setWater(glasses: Int) = setWaterMl(glasses.coerceAtLeast(0) * 250)
+
+    /** Adds one glass of water. */
+    fun addGlass() = setWaterMl(_state.value.waterMl + 250)
+
+    private fun setWaterMl(ml: Int) {
+        coach.setWaterMlToday(ml)
+        _state.update { it.copy(waterMl = coach.waterMlToday()) }
     }
 
     /** Ticks a food off this week's shopping list, or back on. */

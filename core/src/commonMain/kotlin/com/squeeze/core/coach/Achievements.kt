@@ -92,7 +92,31 @@ object Achievements {
         Achievement(id, title, detail, emoji, weeks.first.getOrNull(n - 1), weeks.second.coerceAtMost(n), n)
 
     /**
-     * Consecutive training weeks, counted in 7-day blocks from the epoch.
+     * The one streak every screen shows (settings, widget, share card, insights): weeks in a
+     * row, ending last week, each with at least [perWeek] sessions in its seven days. The week
+     * in progress adds one as soon as it has reached [perWeek] too, and never breaks the
+     * streak while it is still going. A gap resets it to zero, so a streak stops showing once
+     * training stops.
+     *
+     * @param workoutDays the epoch day of every session, duplicates allowed
+     */
+    fun currentWeekStreak(workoutDays: Collection<Long>, today: Long, perWeek: Int = 1): Int {
+        val need = perWeek.coerceAtLeast(1)
+        val days = workoutDays.toSet()
+        fun done(end: Long) = days.count { it in (end - 6)..end }
+        var n = 0
+        var end = today - 7
+        while (n < 104) {
+            if (done(end) < need) break
+            n++
+            end -= 7
+        }
+        return n + if (done(today) >= need) 1 else 0
+    }
+
+    /**
+     * Consecutive training weeks, counted in 7-day blocks from the epoch. For the badges'
+     * earned days; the streak to show is [currentWeekStreak].
      *
      * @return the day each streak length was first reached (index 0 for 1 week), and the
      *   current run of consecutive weeks including this one or the last

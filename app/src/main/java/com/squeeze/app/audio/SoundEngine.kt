@@ -30,7 +30,8 @@ import javax.inject.Singleton
  * **Cues** are short and tied to something the user just did. They are tagged as
  * sonification, which means the system lets them sound over music instead of ducking it —
  * a 600ms chime has no business interrupting whatever someone is listening to while they
- * train. They follow the ringer: silenced phone, silent app.
+ * train. They follow the Gym sounds switch and the ringer, like [GymSounds]: a silenced phone
+ * stays silent unless earbuds are in.
  *
  * **The ambient bed** is music, and behaves like it. It takes real audio focus and gives it
  * up on demand, and it will not start at all if something else is already playing. That last
@@ -78,15 +79,18 @@ class SoundEngine @Inject constructor(
     }
 
     /**
-     * Plays a one-shot cue, if sound is on and the phone is not silenced.
+     * Plays a one-shot cue under the same rule as the gym sounds: the Gym sounds switch in
+     * Settings is on, and the phone may play out loud (the ringer is on, or earbuds are in, see
+     * [SoundPrefs.mayPlay]). The old separate sound switch no longer has a say.
      *
      * Fire and forget: the track releases itself once the buffer has been consumed, so a
      * caller never has to manage its lifetime.
      */
     fun play(cue: Cue) {
         if (cue.loops) return
-        if (!uiSettings.soundEnabled.value) return
-        if (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        if (!SoundPrefs.gymSounds(context) || !SoundPrefs.mayPlay(context)) return
+        // Into earbuds the cue rides the media channel, which silent mode leaves alone.
+        val inEars = SoundPrefs.earbuds(context)
 
         scope.launch {
             val pcm = pcmFor(cue)
@@ -94,7 +98,7 @@ class SoundEngine @Inject constructor(
             val track = buildTrack(
                 pcm = pcm,
                 sampleRate = cue.sampleRate,
-                usage = AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
+                usage = if (inEars) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
                 contentType = AudioAttributes.CONTENT_TYPE_SONIFICATION,
             ) ?: return@launch
 

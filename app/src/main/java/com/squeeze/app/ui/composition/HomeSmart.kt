@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.squeeze.app.ui.components.LineIcons
 import com.squeeze.app.ui.components.PremiumIcon
 import com.squeeze.app.ui.i18n.Text
@@ -92,16 +94,17 @@ internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF2F7BFF), Color(0xFF1452E0), Color(0xFF0B2A6B))))
+            // Starts deep enough that white and ice text read at AA.
+            .background(Brush.linearGradient(listOf(Color(0xFF1452E0), Color(0xFF0E3FB8), Color(0xFF0B2A6B))))
             .clickable(onClick = pick.action)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PremiumIcon(pick.icon, size = 46.dp, gold = true)
+        PremiumIcon(pick.icon, size = 46.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(pick.kicker, color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+            Text(pick.kicker, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
             Text(pick.title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Text(pick.line, color = Color(0xFFDCE6FA), style = MaterialTheme.typography.bodySmall)
+            Text(pick.line, color = Color(0xFFE6EEFC), style = MaterialTheme.typography.bodySmall)
         }
         com.squeeze.app.ui.components.Chevron(Color.White)
     }
@@ -125,7 +128,7 @@ internal fun RecoveryCheck() {
             Text(
                 when (answer) {
                     null -> "How do you feel this morning?"
-                    Readiness.TIRED -> "Recovery day: today's session is one set lighter per exercise."
+                    Readiness.TIRED -> "Recovery day: one set fewer, a lighter load."
                     Readiness.OKAY -> "A normal day. Train as planned."
                     Readiness.GREAT -> "Feeling strong. A good day to chase a record."
                 },
@@ -164,18 +167,18 @@ internal fun WeeklyStoryCard(onOpen: () -> Unit) {
     if (day != DayOfWeek.SUNDAY && day != DayOfWeek.MONDAY) return
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF2A1F06), Color(0xFF101A2C))))
-            .border(1.5.dp, Gold.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF0E3FB8), Color(0xFF081C45))))
+            .border(1.dp, Color(0xFF36A0FF).copy(alpha = 0.6f), RoundedCornerShape(22.dp))
             .clickable(onClick = onOpen)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PremiumIcon(LineIcons.Award, size = 42.dp, gold = true)
+        PremiumIcon(LineIcons.Calendar, size = 42.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("YOUR WEEK", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+            Text("YOUR WEEK", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
             Text("Your week in five cards", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
         }
-        com.squeeze.app.ui.components.Chevron(Gold)
+        com.squeeze.app.ui.components.Chevron(Color.White)
     }
 }
 
@@ -199,16 +202,25 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
             Text("WELCOME BACK", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
-            Text("✕", color = Color(0xFFC9D6F0), modifier = Modifier.clickable {
-                prefs.edit().putBoolean("winback_hidden", true).apply()
-                hidden = true
-            }.padding(4.dp))
+            Text(
+                "✕",
+                color = Color(0xFFC9D6F0),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close")) {
+                        prefs.edit().putBoolean("winback_hidden", true).apply()
+                        hidden = true
+                    }
+                    .padding(top = 12.dp)
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
+            )
         }
         Text(
             if (change != null && change < 0) {
-                com.squeeze.app.i18n.tr("You dropped {0}% body fat with your coach. Pick up where you left off.").replace("{0}", "⁦%.1f⁩".format(-change))
+                com.squeeze.app.i18n.tr("You dropped {0}% body fat since you started. Pick up where you left off.").replace("{0}", "⁦%.1f⁩".format(-change))
             } else {
-                com.squeeze.app.i18n.tr("Your plan, your coach and your alarm are waiting. Pick up where you left off.")
+                com.squeeze.app.i18n.tr("Your plan and your coach are waiting. Pick up where you left off.")
             },
             color = Color.White,
             style = MaterialTheme.typography.titleSmall,

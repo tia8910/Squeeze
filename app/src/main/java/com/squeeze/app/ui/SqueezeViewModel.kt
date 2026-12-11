@@ -239,7 +239,8 @@ class SqueezeViewModel @Inject constructor(
                 leanMassTrend = snapshot.leanMassTrend,
                 repeatability = snapshot.repeatability,
                 calibration = snapshot.calibration,
-                goalProgress = goalProgress(profile, snapshot, measurements),
+                // Teens get no body fat or weight target and no ETA.
+                goalProgress = if (coach.isTeen()) null else goalProgress(profile, snapshot, measurements),
                 summary = coach.dashboard(),
                 loading = false,
             )
@@ -265,12 +266,14 @@ class SqueezeViewModel @Inject constructor(
         return GoalPlanner.evaluate(
             target = target,
             currentBodyFatPercent = latest?.level,
-            currentWeightKg = measurements.firstNotNullOfOrNull { it.weightKg },
+            // The smoothed trend, like every other plan: one heavy morning does not move the ETA.
+            currentWeightKg = snapshot.weightTrend.lastOrNull()?.level ?: measurements.firstNotNullOfOrNull { it.weightKg },
             // Only once the slope is distinguishable from noise. Before that the honest
             // answer is that there is no rate yet, which GoalPlanner reports as TOO_EARLY.
             actualRatePerWeek = latest?.takeIf { it.isChangeSignificant }?.weeklyChange,
             todayEpochDay = LocalDate.now().toEpochDay(),
             sex = profile.sex,
+            teen = com.squeeze.core.model.Teen.isTeen(profile.birthYear, LocalDate.now().year),
         )
     }
 
@@ -322,6 +325,9 @@ class SqueezeViewModel @Inject constructor(
             // The photograph goes with the row. Leaving it would mean the user deleted a
             // measurement and the most sensitive part of it quietly stayed on the device.
             measurement.photoId?.let { photoStore.delete(it) }
+            // And its body read, once nothing else was measured that day, so the deleted scan
+            // stops steering the week's priorities and Fuel.
+            coach.deletePhysique(measurement.epochDay)
 
             refresh()
         }

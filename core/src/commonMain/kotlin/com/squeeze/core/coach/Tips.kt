@@ -4,10 +4,10 @@ import com.squeeze.core.model.Goal
 
 /** When the user usually trains — it moves the pre/post-workout meal and the advice. */
 enum class TrainingTime(val label: String, val window: String) {
-    EARLY_MORNING("Early morning", "5–8 am"),
-    MORNING("Morning", "8 am–12 pm"),
-    AFTERNOON("Afternoon", "12–5 pm"),
-    EVENING("Evening", "5–9 pm"),
+    EARLY_MORNING("Early morning", "5 to 8 am"),
+    MORNING("Morning", "8 am to 12 pm"),
+    AFTERNOON("Afternoon", "12 to 5 pm"),
+    EVENING("Evening", "5 to 9 pm"),
     NIGHT("Night", "after 9 pm"),
 }
 
@@ -67,8 +67,8 @@ object CoachTips {
         val protein = c.proteinG?.let { "$it g" } ?: "your protein target"
         return when (c.goal) {
             Goal.CUT -> listOf(
-                "Spread $protein over 3–4 meals, it protects muscle in a deficit and keeps hunger down.",
-                "Keep lifting heavy while you cut. It protects your muscle.",
+                "Spread $protein over 3 to 4 meals.",
+                "Keep lifting heavy while you cut.",
                 "8 to 10 thousand steps a day. The easiest calories you'll burn.",
                 "Judge your cut by the weekly trend, not the daily scale.",
                 "Half your plate, vegetables.",
@@ -93,8 +93,8 @@ object CoachTips {
                 "Steady calories every day. Consistency wins the recomp.",
             )
             Goal.MAKE_WEIGHT -> listOf(
-                "Lose weight gradually toward the date. Rapid cuts cost strength.",
-                "Keep $protein high and training heavy so the weight that comes off is not muscle.",
+                "Lose weight gradually toward the date.",
+                "Keep $protein high and training heavy.",
                 "Weigh in at the same time each morning.",
             )
         }

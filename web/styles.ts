@@ -74,7 +74,7 @@ header {
 }
 .bar { display: flex; align-items: center; justify-content: space-between; height: 68px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
-.brand img { width: 34px; height: 34px; }
+.brand img { width: 34px; height: 34px; object-fit: contain; display: block; }
 .brand span { font-weight: 800; font-size: 19px; letter-spacing: -0.5px; }
 .brand span i { color: var(--blue); font-style: normal; }
 .bar nav { display: flex; gap: 22px; align-items: center; }
@@ -83,9 +83,12 @@ header {
 
 /* --- Hero --- */
 .hero { text-align: center; padding-top: 72px; padding-bottom: 56px; }
-.hero img.mark { width: 132px; height: 132px; }
+.hero img.mark { width: 132px; height: 132px; object-fit: contain; }
 .hero h1 {
-  font-size: clamp(40px, 8vw, 68px);
+  font-size: clamp(34px, 6.4vw, 60px);
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
   font-weight: 900;
   letter-spacing: -0.05em;
   margin: 20px 0 0;
@@ -176,11 +179,28 @@ code.perm {
 .prose li { margin-bottom: 7px; }
 .prose strong { color: var(--navy); }
 .updated { color: var(--muted); font-size: 14px; }
+.prose.wide { max-width: 880px; }
+h1.page { font-size: clamp(30px, 5vw, 42px); letter-spacing: -0.03em; margin-bottom: 6px; line-height: 1.15; }
+
+/* --- Accuracy table --- */
+.table { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-tile); }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { color: var(--muted); font-weight: 700; background: var(--sunken); }
+tbody th { color: var(--navy); font-weight: 700; }
+td { color: var(--body); }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+
+/* --- FAQ --- */
+.faq details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+.faq summary { cursor: pointer; font-weight: 700; font-size: 17px; }
+.faq summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.faq p { color: var(--body); margin: 10px 0 0; max-width: 720px; }
 
 /* --- Footer --- */
 footer { border-top: 1px solid var(--line); padding: 34px 0; margin-top: 34px; }
 .footrow { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: center; }
-footer a { color: var(--muted); text-decoration: none; font-size: 14px; margin-right: 18px; }
+footer a { color: var(--muted); text-decoration: none; font-size: 14px; margin-right: 18px; display: inline-block; padding: 4px 0; }
 footer a:hover { color: var(--blue); }
 .copy { color: var(--muted); font-size: 14px; }
 
