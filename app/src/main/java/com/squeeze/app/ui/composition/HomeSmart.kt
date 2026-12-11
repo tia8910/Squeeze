@@ -128,9 +128,9 @@ internal fun RecoveryCheck() {
             Text(
                 when (answer) {
                     null -> "How do you feel this morning?"
-                    Readiness.TIRED -> "Recovery day: one set fewer, a lighter load."
+                    Readiness.TIRED -> "Recovery day. One set fewer, a lighter load."
                     Readiness.OKAY -> "A normal day. Train as planned."
-                    Readiness.GREAT -> "Feeling strong. A good day to chase a record."
+                    Readiness.GREAT -> "Feeling strong. Good day to chase a record."
                 },
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.ExtraBold,

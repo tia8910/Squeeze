@@ -101,8 +101,7 @@ object BodyFindings {
             WeakPointAnalysis.strongPoints(girths, sex).take(MAX_PART_FINDINGS).forEach { group ->
                 findings += strength(
                     "${label(group)} ahead of the rest of you",
-                    "Measurably above the balanced proportion for your frame. Worth knowing " +
-                        "when you cut: this is the part with the most to lose.",
+                    "Ahead of the balanced proportion for your frame. Keep training it hard when you cut.",
                 ).copy(part = true)
             }
 
@@ -124,8 +123,7 @@ object BodyFindings {
             when (metric.band?.label) {
                 "Healthy" -> findings += strength(
                     "Waist under half your height",
-                    "${metric.formatted()}, clear of the 0.5 boundary, which is the single " +
-                        "best screen there is for central fat.",
+                    "${metric.formatted()}, clear of the 0.5 line.",
                 )
 
                 "Slim" -> findings += strength(

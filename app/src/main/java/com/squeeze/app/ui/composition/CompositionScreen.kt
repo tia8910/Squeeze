@@ -401,7 +401,7 @@ private fun ToolsList(actions: HomeActions) {
         com.squeeze.app.ui.components.Eyebrow("Your tools", Modifier.padding(bottom = 6.dp))
         com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
         com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
-        com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then vs now", actions.onCompare)
+        com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then and now", actions.onCompare)
         com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
         com.squeeze.app.ui.components.Hairline()
     }
@@ -564,7 +564,7 @@ private fun HistorySection(
             caption = if (measurements.size == 1) {
                 "Two more scans and your trend appears."
             } else {
-                "${measurements.size} measurements. Tap one to see what it was made of."
+                "${measurements.size} measurements. Tap one for the details."
             },
         )
 
@@ -745,7 +745,7 @@ private fun EmptyState(
                     !hasWaist ->
                         "Saved. Add your waist to see body fat."
                     else ->
-                        "Saved. One value looks off, open it in History."
+                        "Saved. One value looks off. Check it in History."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = subColour,
@@ -799,8 +799,7 @@ private fun RepeatabilityCard(score: RepeatabilityScore) {
 
         Text(
             text = (
-                "Repeat measurements vary by ±%.2f points. Two readings must differ by more " +
-                    "than %.2f points before the difference is real."
+                "Your readings vary by ±%.2f points. A change bigger than %.2f points is real."
                 ).format(score.withinSessionStdDev, score.repeatabilityCoefficient),
             style = MaterialTheme.typography.bodySmall,
             color = subColour,

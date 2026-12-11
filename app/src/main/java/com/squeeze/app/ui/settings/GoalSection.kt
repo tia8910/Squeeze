@@ -57,7 +57,7 @@ enum class GoalOption(
     LOSE_FAT(
         Goal.CUT,
         "Lose fat",
-        "Lose fat, keep every bit of muscle.",
+        "Lose fat, keep your muscle.",
         wantsBodyFat = true,
         wantsWeight = false,
     ),

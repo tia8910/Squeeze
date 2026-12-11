@@ -164,7 +164,7 @@ fun ProfileSection(
 
         if (!complete) {
             Text(
-                text = "All three are needed before the app can estimate anything.",
+                text = "Add all three to see your numbers.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(top = 10.dp),

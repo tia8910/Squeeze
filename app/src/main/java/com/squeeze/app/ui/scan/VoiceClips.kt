@@ -85,10 +85,10 @@ internal object VoiceClips {
         "Back to the camera, spread your lats wide" to "vc_step_back_lat_spread",
         "Face the camera, hands behind your head, one leg out, crunch your abs" to "vc_step_abs_and_thigh",
         "Come on, champ, show us what you've got!" to "sw_go",
-        "Dig deep and focus with me. No giving up today!" to "sw_push_1",
+        "Dig deep. Stay with me." to "sw_push_1",
         "Stay steady. Every second brings you closer to your goal." to "sw_push_2",
-        "That's it, beast! Keep the same power." to "sw_lap",
-        "Amazing! Bravo, champ, great work!" to "sw_best",
+        "That's it! Hold that power." to "sw_lap",
+        "Best lap yet. Brilliant!" to "sw_best",
         "Great, champ! Almost there. Dig deep!" to "iv_almost",
         "Five, four, three, two, one!" to "iv_count",
     )

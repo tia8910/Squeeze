@@ -241,7 +241,7 @@ class BackupManager @Inject constructor(
             true
         } catch (e: Exception) {
             if (e is DriveUnauthorized) setReconnect(true)
-            _status.value = _status.value.copy(working = false, message = "Backup failed: ${e.message}")
+            _status.value = _status.value.copy(working = false, message = "Backup didn't finish: ${e.message}")
             false
         }
     }
@@ -258,7 +258,7 @@ class BackupManager @Inject constructor(
             prefs.edit().putLong(KEY_LAST, now).putLong(KEY_REMOTE_MODIFIED, backup.modifiedMs ?: -1L).apply()
             _status.value = _status.value.copy(working = false, lastBackupMs = now, message = "Restored from Google Drive")
         } catch (e: Exception) {
-            _status.value = _status.value.copy(working = false, message = "Restore failed: ${e.message}")
+            _status.value = _status.value.copy(working = false, message = "Restore didn't finish: ${e.message}")
             throw e
         }
     }

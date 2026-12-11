@@ -258,7 +258,7 @@ object CoachAlarm {
         return NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(com.squeeze.app.i18n.tr("Coach alarm"))
-            .setContentText(com.squeeze.app.i18n.tr("Time to wake up, champ."))
+            .setContentText(com.squeeze.app.i18n.tr("Good morning. Time to move."))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

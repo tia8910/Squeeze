@@ -127,24 +127,19 @@ object LightingQuality {
         // worst thing rather than the first thing.
         val advice = when {
             signature.clippedFraction > MAX_CLIPPED ->
-                "Parts of the photo are pure white or pure black, so the detail there is " +
-                    "gone rather than dim. Move out of direct sun or away from a bare bulb."
+                "Too much contrast. Move out of direct sun or away from a bare bulb."
 
             signature.meanLuminance < MIN_MEAN ->
-                "Too dark to read definition. Face a window, or turn on more light, the " +
-                    "phone's flash will not reach you at this distance."
+                "Too dark. Face a window or turn on more light."
 
             signature.meanLuminance > MAX_MEAN ->
                 "Overexposed. Step out of direct light so the camera can record shading."
 
             signature.sideGradient > MAX_SIDE_GRADIENT ->
-                "The light is coming from one side, which carves shadows that look like " +
-                    "muscle definition. Turn so the light is behind the phone, or use a " +
-                    "window in front of you rather than beside you."
+                "Side light fakes definition. Face the light, with it behind your phone."
 
             signature.verticalGradient > MAX_VERTICAL_GRADIENT ->
-                "The light is coming from above, which shadows under your ribs and reads as " +
-                    "definition. A window or lamp at chest height gives a truer picture."
+                "Overhead light fakes definition. Use a window or lamp at chest height."
 
             else -> null
         }

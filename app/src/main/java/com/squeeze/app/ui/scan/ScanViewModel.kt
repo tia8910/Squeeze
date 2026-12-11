@@ -479,10 +479,10 @@ class ScanViewModel @Inject constructor(
 
                 DetectionFailure.PoseImplausible -> "Stand upright, arms clear of your sides."
                 DetectionFailure.SegmentationFailed ->
-                    "Your outline is hard to separate from the background."
+                    "We can't separate you from the background."
 
                 DetectionFailure.ScaleUnreliable ->
-                    "The background is being counted as part of you, try a plainer wall."
+                    "The background is blending into you. Try a plainer wall."
 
                 DetectionFailure.PhotoUnreadable -> "Waiting for the camera."
                 is DetectionFailure.NotFacingCamera -> reason.advice

@@ -379,7 +379,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
 
         state.jump?.let {
             Text(
-                "Far from your last scan of %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent),
+                "Very different from your last %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent),
                 color = Color(0xFFFDBA74),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,

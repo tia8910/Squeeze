@@ -180,7 +180,7 @@
   },
   {
    "id": "pc_done",
-   "en": "All done, great work. See you next week, even better.",
+   "en": "All done, great work. Same time next week.",
    "ar": "خلصنا يا بطل، شغل عالي. نشوفك الأسبوع الجاي وانت أحسن.",
    "screen": "All done. Great work."
   },
@@ -258,7 +258,7 @@
   },
   {
    "id": "mr_done",
-   "en": "Well done, morning routine finished. Have a great day.",
+   "en": "Morning routine done. Have a strong day.",
    "ar": "برافو عليك، خلصت روتين الصبح. يومك حلو يا بطل.",
    "screen": "Done. Great start to the day."
   },
@@ -614,9 +614,9 @@
   },
   {
    "id": "sw_push_1",
-   "en": "Dig deep and focus with me. No giving up today!",
+   "en": "Dig deep. Stay with me.",
    "ar": "شد حيلك وركز معايا، النهارده مفيش استسلام!",
-   "screen": "Dig deep and focus with me. No giving up today!",
+   "screen": "Dig deep. Stay with me.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -642,30 +642,30 @@
   },
   {
    "id": "sw_lap",
-   "en": "That's it, beast! Keep the same power.",
+   "en": "That's it! Hold that power.",
    "ar": "عاش يا وحش! كده تمام، كمّل بنفس القوة.",
-   "screen": "That's it, beast! Keep the same power.",
+   "screen": "That's it! Hold that power.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
    "id": "sw_best",
-   "en": "Amazing! Bravo, champ, great work!",
+   "en": "Best lap yet. Brilliant!",
    "ar": "الله عليك! برافو يا بطل، شغل عالي!",
-   "screen": "Amazing! Bravo, champ, great work!",
+   "screen": "Best lap yet. Brilliant!",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
    "id": "iv_rest",
-   "en": "Don't think about the tiredness. Think about the moment you reach what you want.",
+   "en": "Rest. Breathe. Picture the finish.",
    "ar": "متفكرش في التعب، فكر في اللحظة اللي هتوصل فيها للي إنت عايزه.",
-   "screen": "Don't think about the tiredness. Think about the moment you reach what you want.",
+   "screen": "Rest. Breathe. Picture the finish.",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
    "id": "iv_half",
-   "en": "Still time left. Don't slack off, you've got this!",
+   "en": "Still time on the clock. Stay on it!",
    "ar": "لسه معانا وقت، متكسلش، إنت قدها!",
-   "screen": "Still time left. Don't slack off, you've got this!",
+   "screen": "Still time on the clock. Stay on it!",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -677,9 +677,9 @@
   },
   {
    "id": "iv_last",
-   "en": "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
+   "en": "Last push. You're stronger than you feel. Finish it!",
    "ar": "يلا يا وحش، قربت تخلص! إنت أقوى من التعب، وأقوى من أي عذر.",
-   "screen": "Come on, beast, almost done! You're stronger than the tiredness and any excuse.",
+   "screen": "Last push. You're stronger than you feel. Finish it!",
    "ar_source": "Recorded by the owner in ElevenLabs (voice: Ziad), cut from one take; not generated"
   },
   {
@@ -1882,8 +1882,8 @@
   },
   {
    "id": "log_light_3",
-   "en": "Taking it lighter today. Smart training.",
-   "screen": "Taking it lighter today. Smart training."
+   "en": "Lighter today. That's smart training.",
+   "screen": "Lighter today. That's smart training."
   },
   {
    "id": "log_back_1",
@@ -1902,8 +1902,8 @@
   },
   {
    "id": "log_beat_1",
-   "en": "Today's a day to beat last week.",
-   "screen": "Today's a day to beat last week."
+   "en": "Today, we beat last week.",
+   "screen": "Today, we beat last week."
   },
   {
    "id": "log_beat_2",

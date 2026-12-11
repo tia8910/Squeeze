@@ -325,14 +325,10 @@ object FrontalityCheck {
         val shoulderToHeight = shoulderSpan * imageAspectRatio / bodyHeightFraction
 
         if (shoulderToHeight < MIN_SHOULDER_TO_HEIGHT) {
-            return "You look turned away from the camera, your shoulders appear narrower " +
-                "than they should for your height. Stand square to the lens, with both " +
-                "shoulders the same distance from it."
+            return "You look turned away. Stand square to the camera, both shoulders facing it."
         }
         if (shoulderToHeight > MAX_SHOULDER_TO_HEIGHT) {
-            return "Your shoulders appear unusually wide for your height, which usually " +
-                "means your arms were counted as part of them. Let your arms hang clear of " +
-                "your sides."
+            return "Your arms are touching your sides. Let them hang clear."
         }
 
         return evaluateTorso(geometry)
@@ -384,8 +380,7 @@ object FrontalityCheck {
 
         val shoulderToHip = shoulderSpan / hipSpan
         if (shoulderToHip < min || shoulderToHip > max) {
-            return "Your upper and lower body look twisted relative to each other. Stand " +
-                "square, feet level, and keep your hips facing the camera."
+            return "You look twisted. Stand square, feet level, hips facing the camera."
         }
 
         return null

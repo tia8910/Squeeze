@@ -52,8 +52,8 @@ fun GoalCard(progress: GoalProgress, onEditGoal: () -> Unit, modifier: Modifier 
                 text = when (progress.verdict) {
                     GoalVerdict.ON_TRACK -> "On track"
                     GoalVerdict.BEHIND -> "Behind schedule"
-                    GoalVerdict.WRONG_DIRECTION -> "Going the wrong way"
-                    GoalVerdict.UNREALISTIC -> "That date is not reachable"
+                    GoalVerdict.WRONG_DIRECTION -> "Moving away from goal"
+                    GoalVerdict.UNREALISTIC -> "That date is too soon"
                     GoalVerdict.TOO_EARLY -> "Too early to tell"
                 },
                 style = MaterialTheme.typography.titleSmall,

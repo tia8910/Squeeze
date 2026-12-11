@@ -299,7 +299,7 @@ fun SettingsScreen(
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Shield,
                     title = "Block screenshots",
-                    detail = "Also hides the app in recent apps.",
+                    detail = "Also hides Squeeze in recent apps.",
                     checked = blockScreenshots,
                     onCheckedChange = onBlockScreenshotsChange,
                 )
@@ -349,7 +349,7 @@ fun SettingsScreen(
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 Text(
-                    "With earbuds in you hear the coach and the sounds even on silent. On the speaker they follow silent mode.",
+                    "With earbuds, you hear your coach even on silent. On the speaker, silent means silent.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -687,8 +687,7 @@ private fun AboutCard() {
             )
         }
         Text(
-            text = "Build ${BuildConfig.VERSION_CODE} · the network is used only for Google " +
-                "Drive backup, and only after you sign in.",
+            text = "Build ${BuildConfig.VERSION_CODE} · Goes online only for Google Drive backup, after you sign in.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

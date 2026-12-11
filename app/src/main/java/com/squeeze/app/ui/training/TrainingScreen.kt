@@ -153,7 +153,7 @@ fun TrainingScreen(
                 if (onOpenYou != null) {
                     androidx.compose.material3.TextButton(onClick = onOpenYou, modifier = Modifier.padding(top = 10.dp)) {
                         Text(
-                            com.squeeze.app.i18n.tr("Goal: {0}. Change it in You").replace("{0}", com.squeeze.app.i18n.tr(state.goal.label())),
+                            com.squeeze.app.i18n.tr("Goal: {0}. Change it in You.").replace("{0}", com.squeeze.app.i18n.tr(state.goal.label())),
                             style = MaterialTheme.typography.bodySmall,
                             color = com.squeeze.app.ui.components.Ink.accent,
                         )
@@ -273,7 +273,7 @@ fun TrainingScreen(
         Expandable("Your week, explained") {
             week.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             state.plannedKcalPerDay?.let {
-                Text("Burns about $it kcal a day on average, already in your nutrition plan.", style = MaterialTheme.typography.bodySmall)
+                Text("Burns about $it kcal a day. Already in your meals.", style = MaterialTheme.typography.bodySmall)
             }
             androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel"); com.squeeze.app.ui.components.Chevron() }
         }
@@ -434,9 +434,7 @@ private fun WeakPointCard(weakPoints: List<WeakPoint>) {
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = "These are proportions, not absolutes, the parts furthest from where " +
-                    "the rest of your body sits. The block below gives the first " +
-                    "${WeakPointAnalysis.MAX_PRIORITIES} of them extra sets.",
+                text = "Measured against the rest of you. Your block gives the top ${WeakPointAnalysis.MAX_PRIORITIES} extra sets.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

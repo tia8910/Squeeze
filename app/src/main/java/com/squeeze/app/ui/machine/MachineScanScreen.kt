@@ -164,7 +164,7 @@ fun MachineScanScreen(
                         color = Color.White,
                     )
                     Text(
-                        "Best guess, ${(guess.second * 100).toInt()}% sure. Not a gym machine? Retake it.",
+                        "Best guess, ${(guess.second * 100).toInt()}% sure. Not right? Retake it.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFC9D6F0),
                     )

@@ -223,15 +223,15 @@ private fun Welcome(onBegin: () -> Unit) {
                 }
             }
             val (title, body) = when (pager.currentPage) {
-                0 -> "Your body, read in 30 seconds." to "One photo becomes body fat, lean mass and a read of every muscle. It stays on your phone."
-                1 -> "A coach who counts every rep." to "Point your camera. He counts, checks depth and tells you out loud what to fix."
-                else -> "Everything in one app." to "Scan, train, eat and check your shape, with the coach beside you."
+                0 -> "Your body, read in 30 seconds." to "One photo. Body fat, lean mass and every muscle, read. It stays on your phone."
+                1 -> "A coach who counts every rep." to "Prop up your phone. Your coach counts, checks depth and calls the fix out loud."
+                else -> "Scan. Train. Eat. One coach." to "Body scans, training and meals, all coached, all in one place."
             }
             Text(title, color = Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 14.dp))
             Text(body, color = Soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
             Cta("Let's begin", enabled = true, onClick = onBegin)
             Text(
-                "Already a member? Restore",
+                "Coming back? Restore your data",
                 color = Soft,
                 style = MaterialTheme.typography.labelLarge,
                 textAlign = TextAlign.Center,
@@ -434,9 +434,9 @@ private fun Header(step: Int, onBack: () -> Unit) {
                 when (step) {
                     1 -> "Tell me your goal. I'll handle the rest."
                     2 -> "A few details, then we get to work."
-                    3 -> "Pick the days you can really keep."
-                    4 -> "Pick your look, and keep your progress safe."
-                    else -> "Done. This is built on your body."
+                    3 -> "Pick the days you'll actually keep."
+                    4 -> "Make it yours. Keep your progress safe."
+                    else -> "Done. Built on your body."
                 },
             ) + "”",
             color = Spoken,
@@ -488,10 +488,10 @@ private fun GoalOption.photo() = when (this) {
 }
 
 private fun GoalOption.week() = when (this) {
-    GoalOption.LOSE_FAT -> "You keep your lifts heavy and eat a little under what you burn."
-    GoalOption.BUILD_MUSCLE -> "You lift heavier sets and eat a small calorie surplus."
-    GoalOption.RECOMP -> "You train hard and eat right at what you burn."
-    else -> "You reach the number by the date you pick."
+    GoalOption.LOSE_FAT -> "Heavy lifts. A little less food than you burn."
+    GoalOption.BUILD_MUSCLE -> "Heavier sets. A small calorie surplus."
+    GoalOption.RECOMP -> "Hard training. Eat exactly what you burn."
+    else -> "Your number, by the date you pick."
 }
 
 @Composable
@@ -543,7 +543,7 @@ private fun BodyStep(
     if (tooYoung) {
         AgeNote(
             "Squeeze is for ages 13 and up.",
-            "Come back on your 13th birthday. Until then, play outside and move every day.",
+            "See you on your 13th birthday. Until then, play outside and move every day.",
         )
     } else if (teen) {
         AgeNote(
@@ -811,7 +811,7 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
         androidx.compose.material3.Icon(LineIcons.Scan, contentDescription = null, tint = Blue, modifier = Modifier.size(22.dp))
         Column(Modifier.padding(start = 12.dp)) {
             com.squeeze.app.ui.components.Eyebrow("First up", color = Spoken)
-            Text("A 30 second scan sets your starting line", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("30 seconds to your starting line", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -887,7 +887,7 @@ private fun RestoreSheet(onDismiss: () -> Unit) {
             Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(Color(0xFF3A4B6B)))
             Text("Restore your data", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp))
             Text(
-                "Sign in with Google and your numbers and logs come back from your own Drive. Photos stay on the phone.",
+                "Sign in with Google to bring back your numbers and logs from your Drive. Photos are not in the backup.",
                 color = Muted,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),

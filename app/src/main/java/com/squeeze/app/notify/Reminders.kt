@@ -33,7 +33,7 @@ enum class ReminderKind(
     /** The main button on the notification. */
     val action: String,
 ) {
-    TRAINING("Training reminder", "On your training days, until you have trained.", "training_v2", "Training reminders", true, "Start session"),
+    TRAINING("Training reminder", "Training days, until you've trained.", "training_v2", "Training reminders", true, "Start session"),
     SCAN("Weekly check-in", "A scan reminder every Sunday.", "scan_v1", "Weekly check-in", false, "Scan"),
     MEALS("Meal reminders", "Lunch and dinner, from your plan.", "meals_v2", "Meal reminders", true, "Open Fuel"),
     PROGRESS("Progress", "Monday recap, countdown and new records.", "progress_v2", "Progress and records", false, "Open"),
@@ -130,13 +130,13 @@ object Reminders {
 
     /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
-        Triple("Time to train", "Today's plan is ready.", "train"),
+        Triple("Time to train", "Today's session is ready.", "train"),
         Triple("Your coach is ready", "Prop your phone up. Your coach counts every rep.", "form"),
         Triple("Keep the streak going", "One good session today beats a perfect one next week.", "train"),
-        Triple("Small wins count", "Twenty minutes still counts.", "train"),
+        Triple("Small wins count", "Twenty minutes is a real session.", "train"),
         Triple("Every rep counts", "Train with your coach today. Every rep, called.", "form"),
-        Triple("Nobody does it for you", "You show up, you do the work. Today's session is waiting.", "train"),
-        Triple("Your future self says thanks", "Today's session is the one that counts. Let's go.", "train"),
+        Triple("Your session is waiting", "Show up, do the work. Your coach has it ready.", "train"),
+        Triple("One session closer", "Today's session is ready. Let's go.", "train"),
     )
 
     private val routine = listOf(
@@ -419,7 +419,7 @@ object Reminders {
             period == 1 -> tr("Then {0} a month.").replace("{0}", "⁦$price⁩")
             else -> null
         }
-        val cancel = tr("Keep Pro and do nothing, or cancel in Google Play.")
+        val cancel = tr("To keep Pro, do nothing. To stop, cancel in Google Play.")
         return title to listOfNotNull(then, cancel).joinToString(" ")
     }
 
@@ -535,11 +535,11 @@ object Reminders {
             }
 
             ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Lunch")) {
-                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Lunch is planned. Eat for your goal.", "fuel")
+                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Your lunch is in Fuel, built for your goal.", "fuel")
             }
 
             ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Dinner")) {
-                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Dinner is ready in Fuel.", "fuel")
+                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Tonight's dinner is planned in Fuel.", "fuel")
             }
 
             ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH) && isPro(context)) {
@@ -550,7 +550,7 @@ object Reminders {
                     var streak = 0
                     while (todayDay - 1 - streak in days) streak++
                     val (title, text) = if (streak >= 2) {
-                        "Day ${streak + 1} is waiting" to "$streak mornings in a row. Keep it going: 5 minutes, voice led."
+                        "Day ${streak + 1} is waiting" to "$streak mornings in a row. Five coached minutes keeps it going."
                     } else {
                         routine[(todayDay % routine.size).toInt()]
                     }
@@ -598,7 +598,7 @@ object Reminders {
             val text = when {
                 days >= 4 -> "Last week: $days training days. Strong week. Keep it rolling."
                 days >= 2 -> "Last week: $days training days. Solid. One more this week makes it great."
-                days == 1 -> "Last week: 1 session. Let's make it 2."
+                days == 1 -> "Last week: 1 session. Let's make it two."
                 else -> "New week. First session is waiting."
             }
             return Triple(ReminderKind.PROGRESS, "Your week in review", text)
@@ -631,7 +631,7 @@ object Reminders {
     fun postRecords(context: Context, exercises: List<String>) {
         if (exercises.isEmpty() || !enabled(context) || !enabled(context, ReminderKind.PROGRESS) || !canPost(context)) return
         val text = when (exercises.size) {
-            1 -> "New best on ${exercises[0]}. That is progress you can feel."
+            1 -> "New best on ${exercises[0]}. You're getting stronger."
             else -> "New bests on ${exercises.take(3).joinToString(", ")}. Huge session."
         }
         post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text, "insights")

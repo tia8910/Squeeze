@@ -188,7 +188,7 @@ private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Uni
     ) {
         Text("YOUR FIRST WEEK", color = Gold, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
         Text(
-            "Three steps and this screen comes alive with your score, your forecast and what we notice.",
+            "Three steps unlock your score, your forecast and what we notice.",
             color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp),
         )
         listOf(

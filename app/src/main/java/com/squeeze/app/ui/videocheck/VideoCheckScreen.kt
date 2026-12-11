@@ -117,7 +117,7 @@ fun VideoCheckScreen(
                 kotlinx.coroutines.delay(600)
                 voice.say("On stage. Quarter turns, then the mandatory poses. Follow my calls.", force = true)
             }
-            CheckStage.ANALYSING -> voice.say("That is a wrap. Reading your video now.", force = true)
+            CheckStage.ANALYSING -> voice.say("That's a wrap. Reading your video now.", force = true)
             else -> Unit
         }
     }
@@ -186,7 +186,7 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit, cameraBlocked: Boo
         )
         Text("On stage with your coach", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
         Text(
-            "Quarter turns and the mandatory poses, called by the coach while your phone records. Then your video is read frame by frame into a judges' card: muscularity, conditioning, symmetry and presentation.",
+            "Your coach calls quarter turns and the mandatory poses while your phone records. Then you get a judges' card: muscularity, conditioning, symmetry and presentation.",
             color = Muted, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp),
         )
         Column(Modifier.padding(top = 16.dp)) {

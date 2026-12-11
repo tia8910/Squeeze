@@ -467,7 +467,7 @@ fun SqueezeApp(
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
                             "Your training week",
-                            "A week built across your sports for your goal and weak points, with set by set coaching.",
+                            "A week built around your sports, your goal and your weak points. Every set coached.",
                             openPro,
                         )
                         return@composable
@@ -490,7 +490,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_LOG) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Workout logging", "Log every set and get progressive overload advice for the next one.", openPro)
+                        com.squeeze.app.ui.pro.ProLocked("Workout logging", "Log every set. Get the next weight, ready.", openPro)
                         return@composable
                     }
                     WorkoutLogScreen(
@@ -508,7 +508,7 @@ fun SqueezeApp(
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
                             "Live form coach",
-                            "The camera counts your reps and a voice coaches your form, rep by rep.",
+                            "Your camera counts every rep. Your coach fixes your form out loud.",
                             openPro,
                         )
                         return@composable
@@ -567,7 +567,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_PROGRESS) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Your progress", "Progressive overload on every lift and a summary of every workout.", openPro)
+                        com.squeeze.app.ui.pro.ProLocked("Your progress", "The next weight for every lift, and a recap of every workout.", openPro)
                         return@composable
                     }
                     com.squeeze.app.ui.progress.ProgressScreen(onLog = { go(ROUTE_LOG) })
@@ -575,7 +575,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_MACHINE) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Machine scan", "Photograph any gym machine to see how to use it and what to do on it.", openPro)
+                        com.squeeze.app.ui.pro.ProLocked("Machine scan", "Point at any gym machine. See how to use it and what to do on it.", openPro)
                         return@composable
                     }
                     MachineScanScreen(

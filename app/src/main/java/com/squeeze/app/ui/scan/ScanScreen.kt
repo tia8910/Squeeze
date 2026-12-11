@@ -357,7 +357,7 @@ private fun WeightStep(
                 }
             }
             Text(
-                "Step on the scale in the morning before eating",
+                "Weigh in the morning, before eating",
                 style = MaterialTheme.typography.bodySmall,
                 color = ink.sub,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -837,7 +837,7 @@ private fun CaptureStep(
 
             if (profileMissing) {
                 InfoCard(
-                    "Add your height in Settings first.",
+                    "Add your height in You first.",
                 )
             }
         }
@@ -1017,7 +1017,7 @@ private fun CaptureStep(
                     }
                 }
                 Text(
-                    "Analysed and kept on this phone.",
+                    "Read on this phone. Stays on this phone.",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -1239,7 +1239,7 @@ private fun CameraPermissionRequired(onRequest: () -> Unit) {
     ) {
         Text("Camera access", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Use the camera or pick two photos. They stay on this phone.",
+            text = "Use the camera or pick your photos. They stay on this phone.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
@@ -1267,7 +1267,7 @@ private fun FailureCard(failure: DetectionFailure) {
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Could not measure that photo", style = MaterialTheme.typography.titleSmall)
+            Text("We couldn't read that photo", style = MaterialTheme.typography.titleSmall)
             Text(
                 // Every message names something the user can change. "Detection failed" is
                 // useless; "step back so your feet are in frame" is actionable.
@@ -1332,13 +1332,13 @@ private fun CoveredResult(onRetake: () -> Unit) {
     ) {
         Icon(com.squeeze.app.ui.components.LineIcons.Person, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(56.dp))
         Text(
-            "Your body is under clothing",
+            "Your midsection is covered",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Text(
-            "A body read needs your midsection in view. Shorts, top off or lifted, whole body in frame, arms a hand away from your sides.",
+            "We need to see your midsection. Shorts, top lifted, whole body in frame, arms a hand away from your sides.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1521,9 +1521,9 @@ private fun ResultStep(
         val tips = listOfNotNull(
             // The two that question this reading come first: it is worth a second photo.
             state.jump?.takeIf { fromAi }?.let {
-                "Far from your last scan of %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
+                "Very different from your last %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
             },
-            "Read differently at each angle. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
+            "Your angles disagree. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
             when {
                 com.squeeze.core.scan.PhotoIssue.ARM_RAISED in state.photoIssues ||
                     com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in state.photoIssues ->
@@ -1959,9 +1959,9 @@ private fun VisualMatchSection(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = if (resolving) {
-                    "Which describes you? This settles it"
+                    "Which looks most like you?"
                 } else {
-                    "Which describes you? Optional"
+                    "Which looks most like you? Optional"
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -2009,8 +2009,7 @@ private fun VisualMatchSection(
             // so is more honest than blending them and reporting the midpoint.
             if (selected != null && measured != null && kotlin.math.abs(selected - measured) > 6.0) {
                 Text(
-                    text = ("Your measurements give %.0f%% and you picked nearer %.0f%%. " +
-                        "Both are saved. A tape at the navel settles it.")
+                    text = ("Your measurements say %.0f%%. Your pick says about %.0f%%. Both are saved. A tape at the navel settles it.")
                         .format(measured, selected),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
@@ -2049,7 +2048,7 @@ private fun KnownBodyFatCard(value: String, onValueChange: (String) -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Know your real number?", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "Have a DEXA or BodPod result? Add it once and every read becomes yours.",
+                text = "Have a DEXA or BodPod result? Add it once and every scan is tuned to you.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(

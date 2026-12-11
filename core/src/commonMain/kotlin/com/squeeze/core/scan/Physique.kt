@@ -493,8 +493,7 @@ object PhysiqueAnalysis {
             strengthEvidence = evidence,
             weaknessEvidence = (weakMeasured + extraEvidence + listOfNotNull(
                 bodyFatPercent?.takeIf { absCap != null && absCap < 1.0 }?.let {
-                    MuscleGroup.ABS to "At ${(it * 10).toInt() / 10.0}% body fat abs don't show yet, whatever is " +
-                        "underneath, they appear around ${if (female) "18 to 20" else "10 to 12"}%."
+                    MuscleGroup.ABS to "At ${(it * 10).toInt() / 10.0}% body fat, abs don't show yet. They appear around ${if (female) "18 to 20" else "10 to 12"}%."
                 },
             )).filterKeys { it in weaknesses },
             symmetry = symmetry.filter { it.group !in hidden },
@@ -570,7 +569,7 @@ object PhysiqueAnalysis {
             MuscleGroup.ABS -> "A strong trunk is what lets you brace under a heavy bar."
         }
         Goal.CUT, Goal.MAKE_WEIGHT -> if (group == MuscleGroup.ABS) {
-            "Your midsection still reads soft, this is where the cut shows last."
+            "Your midsection is where a cut shows last. Stay patient."
         } else {
             "It reads behind the rest; train it hard through the deficit so you lose fat here, " +
                 "not muscle."

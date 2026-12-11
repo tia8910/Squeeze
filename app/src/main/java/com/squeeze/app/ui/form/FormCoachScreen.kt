@@ -278,7 +278,7 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
             Text("SET UP FOR ${selected.label.uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
             Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
             Text("2. ${if (selected.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Begin on \"Ready\". Earbuds recommended.", style = MaterialTheme.typography.bodyMedium)
+            Text("3. Start on \"Ready\". Earbuds help.", style = MaterialTheme.typography.bodyMedium)
             if (teen) {
                 Text(
                     com.squeeze.app.i18n.tr("4. End each set with {0} reps left in the tank.").replace("{0}", "${com.squeeze.core.model.Teen.MIN_RIR}"),

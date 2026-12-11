@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
 internal val ALARM_LINES = mapOf(
     AlarmVoice.HYPE to listOf(
         "Morning, champ! Up you get, today is yours.",
-        "Come on, beast, your body is waiting. Let's crush it!",
+        "Up you get. Your body's ready, your plan's ready. Let's go!",
         "Open your eyes, champ. New day, new chance!",
     ),
     AlarmVoice.CALM to listOf(

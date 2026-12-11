@@ -193,12 +193,12 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
         }
         steps.getOrNull(here)?.let { now ->
             Text(
-                com.squeeze.app.i18n.tr("You are here: {0} · goal {1}").replace("{0}", now.name).replace("{1}", goalOf(now)),
+                com.squeeze.app.i18n.tr("You are here: {0} · Goal: {1}").replace("{0}", now.name).replace("{1}", goalOf(now)),
                 color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp),
             )
         }
         Text(
-            "Tap any step to watch its guide. Hit the top of the range twice and you climb to the next step on your own.",
+            "Tap any step for its guide. Hit the top of the range twice to move up.",
             color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
         )
     }

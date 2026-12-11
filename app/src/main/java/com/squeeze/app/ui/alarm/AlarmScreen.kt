@@ -257,7 +257,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     .border(1.5.dp, Accent, RoundedCornerShape(18.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("The alarm cannot ring yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Your alarm can't ring yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                 if (!canNotify) {
                     PermissionRow("Allow notifications for Squeeze.fit.") {
                         if (Build.VERSION.SDK_INT >= 33 &&
@@ -317,7 +317,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
 
         if (s.enabled && !CoachAlarm.canBook(context)) {
             Text(
-                "Allow alarms for Squeeze.fit so the coach can wake you on time.",
+                "Allow alarms for Squeeze.fit and your coach wakes you on time.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
@@ -335,7 +335,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             if (nextRing == null) {
                 com.squeeze.app.i18n.tr("The alarm is off")
             } else {
-                "✓ " + com.squeeze.app.i18n.tr("Saved. Next ring {0}").replace(
+                "✓ " + com.squeeze.app.i18n.tr("Set for {0}").replace(
                     "{0}",
                     nextRing.format(java.time.format.DateTimeFormatter.ofPattern("EEEE HH:mm", com.squeeze.app.i18n.Translator.formatLocale())),
                 )
