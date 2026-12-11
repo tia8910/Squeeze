@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -61,20 +64,13 @@ private val EN_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 internal fun dayShort(index: Int): String = if (Translator.arabic) AR_DAYS[index] else EN_DAYS[index]
 
-internal fun Discipline.emoji(): String = when (this) {
-    Discipline.GYM -> "🏋️"
-    Discipline.CALISTHENICS -> "🤸"
-    Discipline.PILATES -> "🧘‍♀️"
-    Discipline.YOGA -> "🧘"
-    Discipline.RUNNING -> "🏃"
-    Discipline.CYCLING -> "🚴"
-    Discipline.SWIMMING -> "🏊"
-    Discipline.HIIT -> "⚡"
-    Discipline.CROSSFIT -> "🔥"
-    Discipline.MARTIAL_ARTS -> "🥊"
-    Discipline.TEAM_SPORTS -> "⚽"
-    Discipline.CLIMBING -> "🧗"
-    Discipline.RACKET -> "🎾"
+/** The sport's line glyph, in place of an emoji. */
+internal fun Discipline.icon(): androidx.compose.ui.graphics.vector.ImageVector = SportIcons.of(this)
+
+/** "3 × 8 to 12", or "3 × 20 to 40 s" for a hold. */
+internal fun prescriptionLabel(name: String, p: com.squeeze.core.workout.Prescription): String {
+    val unit = if (com.squeeze.app.ui.log.isHold(name)) " " + com.squeeze.app.i18n.tr("s") else ""
+    return "${p.sets} × ${p.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${p.reps.last}$unit"
 }
 
 /** Short names for the tiles; the full label stays in the catalogue for everywhere else. */
@@ -146,7 +142,7 @@ internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit
                             .padding(vertical = 10.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        androidx.compose.material3.Text(d.emoji(), fontSize = 22.sp)
+                        androidx.compose.material3.Icon(d.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
                         Text(
                             d.short(),
                             style = MaterialTheme.typography.labelSmall,
@@ -265,15 +261,11 @@ internal fun TimePicker(time: com.squeeze.core.coach.TrainingTime?, onPick: (com
                     .padding(vertical = 12.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                androidx.compose.material3.Text(
-                    when (t) {
-                        com.squeeze.core.coach.TrainingTime.EARLY_MORNING -> "🌄"
-                        com.squeeze.core.coach.TrainingTime.MORNING -> "🌅"
-                        com.squeeze.core.coach.TrainingTime.AFTERNOON -> "☀️"
-                        com.squeeze.core.coach.TrainingTime.EVENING -> "🌇"
-                        com.squeeze.core.coach.TrainingTime.NIGHT -> "🌙"
-                    },
-                    fontSize = 20.sp,
+                androidx.compose.material3.Icon(
+                    SportIcons.of(t),
+                    contentDescription = null,
+                    tint = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     t.label,
@@ -325,8 +317,8 @@ internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> 
                 drawArc(Brand.Success, -90f, 360f * progress, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.Text("$done/$planned", fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-                Text("done", style = MaterialTheme.typography.labelSmall, color = muted(), fontSize = 9.sp)
+                androidx.compose.material3.Text("$done/$planned", fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, fontSize = 20.sp)
+                Text("done", style = MaterialTheme.typography.labelSmall, color = muted(), fontSize = 11.sp)
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
@@ -368,10 +360,11 @@ internal fun DayCards(week: HybridWeek, selected: Int, todayIndex: Int, doneDays
             ) {
                 val ink = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground
                 androidx.compose.material3.Text(dayShort(day.index), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = if (on) ink else if (day.index == todayIndex) MaterialTheme.colorScheme.primary else muted(), maxLines = 1)
-                androidx.compose.material3.Text(
-                    day.sessions.firstOrNull()?.discipline?.emoji() ?: "😴",
-                    fontSize = 20.sp,
-                    modifier = Modifier.padding(vertical = 5.dp),
+                androidx.compose.material3.Icon(
+                    day.sessions.firstOrNull()?.discipline?.icon() ?: com.squeeze.app.ui.components.LineIcons.Bed,
+                    contentDescription = day.sessions.firstOrNull()?.discipline?.label ?: com.squeeze.app.i18n.tr("Rest day"),
+                    tint = if (on) ink else MaterialTheme.colorScheme.onBackground.copy(alpha = if (day.rest) 0.55f else 1f),
+                    modifier = Modifier.padding(vertical = 5.dp).size(22.dp),
                 )
                 androidx.compose.material3.Text(
                     when {
@@ -407,7 +400,15 @@ internal fun DayHero(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(if (overVideo) Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)) else Brush.linearGradient(colors))
+            // Over the coach's video the white title sits on a night scrim at the top, so it
+            // reads over the brightest frame.
+            .background(
+                if (overVideo) {
+                    Brush.verticalGradient(0f to Color(0xB3050B18), 0.4f to Color(0x59050B18), 1f to Color(0x33050B18))
+                } else {
+                    Brush.linearGradient(colors)
+                },
+            )
             .padding(18.dp),
     ) {
         val eyebrow = when {
@@ -432,7 +433,7 @@ internal fun DayHero(
                         color = Color.White.copy(alpha = 0.8f),
                     )
                 }
-                androidx.compose.material3.Text(ses.discipline.emoji(), fontSize = 34.sp)
+                com.squeeze.app.ui.components.PremiumIcon(ses.discipline.icon(), size = 40.dp)
             }
             val items = ses.items
             if (items.isNotEmpty()) {
@@ -458,22 +459,23 @@ internal fun DayHero(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(item.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                                     if (item.weakPoint) {
+                                        // A weak point, not a record: blue, as every selection is.
                                         Text(
-                                            "★ priority",
+                                            "Priority",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color(0xFFF5C55E),
+                                            color = Color.White,
                                             modifier = Modifier
                                                 .padding(start = 6.dp)
                                                 .clip(RoundedCornerShape(50))
-                                                .background(Color(0x29F5C55E))
+                                                .background(Brand.Blue)
                                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                                         )
                                     }
                                 }
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Text(
-                                        item.prescription?.let { "${it.sets} × ${it.reps.first}–${it.reps.last}" } ?: item.detail,
+                                        item.prescription?.let { prescriptionLabel(item.name, it) } ?: item.detail,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.7f),
                                         maxLines = 1,
@@ -482,9 +484,10 @@ internal fun DayHero(
                             }
                             if (onOpen != null) {
                                 Box(
-                                    Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1768FF).copy(alpha = 0.85f)),
+                                    Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1768FF).copy(alpha = 0.85f))
+                                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Play") },
                                     contentAlignment = Alignment.Center,
-                                ) { androidx.compose.material3.Text("▶", fontSize = 11.sp, color = Color.White) }
+                                ) { androidx.compose.material3.Text("▶", fontSize = 11.sp, color = Color.White, modifier = Modifier.clearAndSetSemantics { }) }
                             }
                         }
                     }
@@ -513,7 +516,7 @@ internal fun DayHero(
     }
 }
 
-/** Sets done this week against the plan, priorities in orange. */
+/** Sets done this week against the plan, priorities in the deeper blue. */
 @Composable
 internal fun VolumeBars(rows: List<VolumeRow>) {
     Column(
@@ -532,10 +535,11 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
             val full = row.done >= row.planned && row.planned > 0
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    muscleLabel(row.group) + if (row.weakPoint) " ★" else "",
+                    muscleLabel(row.group) + if (row.weakPoint) " · " + com.squeeze.app.i18n.tr("priority") else "",
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 1,
-                    modifier = Modifier.width(96.dp),
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.width(128.dp),
                 )
                 Box(
                     Modifier
@@ -552,7 +556,7 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
                             .background(
                                 when {
                                     full -> Brush.horizontalGradient(listOf(Brand.Success, Brand.Success))
-                                    row.weakPoint -> Brush.horizontalGradient(listOf(Color(0xFFE9B23E), Color(0xFFF5C55E)))
+                                    row.weakPoint -> Brush.horizontalGradient(listOf(Brand.Blue, Brand.BlueLight))
                                     else -> Brush.horizontalGradient(listOf(Brand.IconBlueLight, Brand.IconBlueLight))
                                 },
                             ),

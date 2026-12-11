@@ -46,7 +46,8 @@ import com.squeeze.core.workout.Coaching
 import com.squeeze.core.workout.LoggedSet
 import kotlinx.coroutines.delay
 
-private val Gold = Color(0xFFF5C55E)
+/** The log's accent: the brand's light blue. Gold is kept for a real record. */
+private val Accent = Brand.BlueLight
 private val Soft = Color(0xFFC9D6F0)
 
 /** The session's header: the coach on video, the title, a live clock and calories, sets done. */
@@ -61,9 +62,9 @@ internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsD
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x6607101F), 0.35f to Color.Transparent, 0.65f to Color(0x99081C45), 1f to Color(0xF207101F))))
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                // A soft shadow keeps the gold label readable over any part of the photo.
+                // A soft shadow keeps the label readable over any part of the photo.
                 Text(
-                    "TODAY'S SESSION", color = Gold, fontWeight = FontWeight.ExtraBold,
+                    "TODAY'S SESSION", color = Accent, fontWeight = FontWeight.ExtraBold,
                     style = MaterialTheme.typography.labelSmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 6f)),
                 )
                 Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
@@ -71,7 +72,7 @@ internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsD
             }
             if (setsPlanned > 0) Ring(setsDone.toFloat() / setsPlanned, 66.dp, 7.dp) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.compose.material3.Text("$setsDone/$setsPlanned", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    androidx.compose.material3.Text("$setsDone/$setsPlanned", color = Color.White, fontSize = 17.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light)
                     Text("sets", color = Soft, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -105,7 +106,7 @@ private fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, tex
         Modifier.clip(RoundedCornerShape(50)).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = Gold, modifier = Modifier.size(14.dp))
+        Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(14.dp))
         androidx.compose.material3.Text(text, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 5.dp))
     }
 }
@@ -116,13 +117,13 @@ private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: and
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = stroke.toPx()
             drawArc(Color.White.copy(alpha = 0.16f), -90f, 360f, false, style = Stroke(w))
-            drawArc(Gold, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = Stroke(w, cap = StrokeCap.Round))
+            drawArc(Accent, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = Stroke(w, cap = StrokeCap.Round))
         }
         content()
     }
 }
 
-/** The rest between sets: a gold ring counting down, with Skip. */
+/** The rest between sets: a blue ring counting down, with Skip. */
 @Composable
 internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) {
     // Night blue in both themes, so the rest stands out from the white exercise cards.
@@ -133,7 +134,7 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
         Ring(left.toFloat() / total.coerceAtLeast(1), 48.dp, 5.dp) {
             androidx.compose.material3.Text(
                 "${left / 60}:${(left % 60).toString().padStart(2, '0')}",
-                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                color = Color.White, fontSize = 15.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light,
             )
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -170,7 +171,8 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
         while (secondsLeft > 0) {
             delay(1000)
             secondsLeft = left()
-            if (!ten && secondsLeft in 4..10) {
+            // Called on ten itself, not late: back on the screen at five, it stays quiet.
+            if (!ten && secondsLeft in 9..10) {
                 ten = true
                 onTen()
             }
@@ -199,6 +201,7 @@ internal fun ExerciseAccordion(
     exercise: ExerciseEntry,
     todays: List<LoggedSetEntity>,
     open: Boolean,
+    teen: Boolean = false,
     onToggle: () -> Unit,
     onLog: (Double, Int, Int?) -> Unit,
     onDelete: (LoggedSetEntity) -> Unit,
@@ -211,19 +214,23 @@ internal fun ExerciseAccordion(
     val done = todays.map { LoggedSet(it.weightKg, it.reps, it.rir) }
     val advice = Coaching.nextSet(done, p, exercise.compound, exercise.lowerBody)
     val finished = todays.size >= p.sets
-    val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps } ?: Double.MAX_VALUE
-    val newBest = exercise.lastSets.isNotEmpty() && todays.any { it.weightKg * 100 + it.reps > best }
+    // A record against every session before today, not only the last one.
+    val newBest = todays.any { exercise.isRecord(it.weightKg, it.reps) }
+    val hold = exercise.hold
+    val unit = if (hold) com.squeeze.app.i18n.tr("s") else ""
+    // Teens leave reps in the tank on every set: the choices start at the teen minimum.
+    val minRir = if (teen) com.squeeze.core.model.Teen.MIN_RIR else 0
     val shape = RoundedCornerShape(24.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(card)
-            .border(if (open) 1.5.dp else 1.dp, if (open) Gold.copy(alpha = 0.6f) else line, shape),
+            .border(if (open) 1.5.dp else 1.dp, if (open) Accent.copy(alpha = 0.7f) else line, shape),
     ) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(28.dp).clip(CircleShape).background(
                     when {
                         finished -> Brand.Success
-                        open -> Gold
+                        open -> Accent
                         else -> line
                     },
                 ),
@@ -237,12 +244,12 @@ internal fun ExerciseAccordion(
                 )
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
                     if (todays.isNotEmpty()) {
                         com.squeeze.app.i18n.tr("{0} of {1} sets").replace("{0}", "⁦${todays.size}⁩").replace("{1}", "⁦${p.sets}⁩")
                     } else {
-                        "⁦${p.sets} × ${p.reps.first}–${p.reps.last}⁩" + (exercise.lastSets.takeIf { it.isNotEmpty() }?.let { " · " + com.squeeze.app.i18n.tr("last") + " ⁦" + it.joinToString(", ") { s -> s.reps.toString() } + "⁩" } ?: "")
+                        "⁦${p.sets} × ${p.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${p.reps.last}$unit⁩" + (exercise.lastSets.takeIf { it.isNotEmpty() }?.let { " · " + com.squeeze.app.i18n.tr("last") + " ⁦" + it.joinToString(", ") { s -> "${s.reps}$unit" } + "⁩" } ?: "")
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -250,12 +257,15 @@ internal fun ExerciseAccordion(
                 )
             }
             if (newBest) {
+                // Gold for a real record, in the ink that reads on a white card too.
+                val gold = com.squeeze.app.ui.components.Ink.gold
                 Text(
                     "★ New best",
-                    color = Gold,
+                    color = gold,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Gold.copy(alpha = 0.16f)).padding(horizontal = 8.dp, vertical = 4.dp),
+                    maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, gold, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
@@ -267,9 +277,15 @@ internal fun ExerciseAccordion(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x241768FF)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(LineIcons.Bolt, contentDescription = null, tint = Gold, modifier = Modifier.size(16.dp))
+                Icon(LineIcons.Bolt, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(16.dp))
                 Text(
-                    if (todays.isEmpty()) exercise.suggestion.reason else advice.text,
+                    when {
+                        // A hold is timed: the call is in seconds, not reps.
+                        hold && finished -> com.squeeze.app.i18n.tr("That's your {0} holds, done.").replace("{0}", "${p.sets}")
+                        hold -> com.squeeze.app.i18n.tr("Hold for {0} to {1} seconds, then rest.").replace("{0}", "${p.reps.first}").replace("{1}", "${p.reps.last}")
+                        todays.isEmpty() -> exercise.suggestion.reason
+                        else -> advice.text
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp),
@@ -277,18 +293,19 @@ internal fun ExerciseAccordion(
             }
             val startKg = advice.weightKg ?: exercise.suggestion.weightKg ?: exercise.lastSets.maxOfOrNull { it.weightKg } ?: 0.0
             var kg by remember(exercise.name, todays.size) { mutableDoubleStateOf(startKg) }
-            var reps by remember(exercise.name, todays.size) { mutableIntStateOf(advice.reps.coerceAtLeast(1)) }
-            var rir by remember(exercise.name, todays.size) { mutableIntStateOf(p.rir.coerceIn(0, 3)) }
+            var reps by remember(exercise.name, todays.size) { mutableIntStateOf(if (hold) p.reps.first.coerceAtLeast(5) else advice.reps.coerceAtLeast(1)) }
+            var rir by remember(exercise.name, todays.size, teen) { mutableIntStateOf(p.rir.coerceIn(minRir, 3)) }
+            val repStep = if (hold) 5 else 1
             val step = Coaching.increment(exercise.compound, exercise.lowerBody)
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { kg = (kg - step).coerceAtLeast(0.0) }, { kg += step })
-                    Stepper(com.squeeze.app.i18n.tr("REPS"), reps.toString(), Modifier.weight(1f), { reps = (reps - 1).coerceAtLeast(1) }, { reps += 1 })
+                    if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { kg = (kg - step).coerceAtLeast(0.0) }, { kg += step })
+                    Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { reps = (reps - repStep).coerceAtLeast(1) }, { reps += repStep })
                 }
             }
             Text("REPS LEFT IN THE TANK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (0..3).forEach { r ->
+                (minRir..3).forEach { r ->
                     val on = rir == r
                     androidx.compose.material3.Text(
                         if (r == 3) "3+" else "$r",
@@ -303,16 +320,25 @@ internal fun ExerciseAccordion(
             }
             com.squeeze.app.ui.components.PrimaryButton(
                 text = if (finished) com.squeeze.app.i18n.tr("Log an extra set") else com.squeeze.app.i18n.tr("Log set {0}").replace("{0}", "⁦${todays.size + 1}/${p.sets}⁩"),
-                onClick = { onLog(kg, reps, rir) },
+                onClick = { onLog(if (hold) 0.0 else kg, reps, rir) },
             )
             todays.forEachIndexed { i, s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Text(
-                        "${i + 1}.  " + (if (s.weightKg > 0) "⁦${if (s.weightKg % 1.0 == 0.0) s.weightKg.toInt() else s.weightKg} kg × ${s.reps}⁩" else "⁦${s.reps}⁩ " + com.squeeze.app.i18n.tr("reps")),
+                        "${i + 1}.  " + when {
+                            s.weightKg > 0 -> "⁦${if (s.weightKg % 1.0 == 0.0) s.weightKg.toInt() else s.weightKg} kg × ${s.reps}⁩"
+                            hold -> "⁦${s.reps}⁩ " + com.squeeze.app.i18n.tr("seconds")
+                            else -> "⁦${s.reps}⁩ " + com.squeeze.app.i18n.tr("reps")
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    Text("Undo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onDelete(s) }.padding(6.dp))
+                    Box(
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).clickable { onDelete(s) }.padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Remove", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -331,7 +357,7 @@ private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: (
             Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            androidx.compose.material3.Text(value, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
+            androidx.compose.material3.Text(value, fontSize = 32.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 StepButton("−", onMinus)
                 StepButton("+", onPlus)
