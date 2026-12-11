@@ -14,7 +14,7 @@ export const REPO = "https://github.com/tia8910/Squeeze";
  * Privacy and support contact. The address needs Cloudflare Email Routing (or any mailbox)
  * set up for squeeze.fit before the site is deployed; see docs/PLAY_RELEASE.md.
  */
-export const CONTACT_EMAIL = "privacy@squeeze.fit";
+export const CONTACT_EMAIL = "contact@squeeze.fit";
 
 /** Date of the last content change, for the sitemap and the policy pages. */
 export const UPDATED_ISO = "2026-12-11";

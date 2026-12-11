@@ -42,7 +42,7 @@ Dashboard settings the repository cannot set (Cloudflare, zone squeeze.fit):
 
 - Security › Bots: "Block AI bots" off, and "Managed robots.txt" off, so `robots.txt` is
   served exactly as written.
-- Email › Email Routing: route `privacy@squeeze.fit` to the owner's inbox. The policy and the
+- Email › Email Routing: route `contact@squeeze.fit` to the owner's inbox. The policy and the
   terms give it as the contact address.
 
 ## Routes

@@ -82,4 +82,4 @@ Regenerate with `python3 store/src/build.py`.
 
 Category: Health & Fitness · Tags: Fitness, Nutrition, Body composition
 Website: https://squeeze.fit
-Email: privacy@squeeze.fit (set up Email Routing first, see web/README.md)
+Email: contact@squeeze.fit (set up Email Routing first, see web/README.md)

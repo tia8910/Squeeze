@@ -56,7 +56,7 @@ Upload the first AAB with Play App Signing on (the default). Then:
 
 Name, short and full description, and every graphic are in [`store/`](../store/listing.md),
 ready to paste and upload. Privacy policy: `https://squeeze.fit/privacy`. Terms:
-`https://squeeze.fit/terms`. Contact email: `privacy@squeeze.fit`; before submitting, turn on
+`https://squeeze.fit/terms`. Contact email: `contact@squeeze.fit`; before submitting, turn on
 Cloudflare Email Routing for squeeze.fit and route that address to your inbox (Play shows the
 contact email publicly and reviewers may write to it).
 

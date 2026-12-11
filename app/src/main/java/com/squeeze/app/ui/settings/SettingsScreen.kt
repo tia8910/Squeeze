@@ -694,8 +694,28 @@ private fun AboutCard() {
             modifier = Modifier.padding(top = 8.dp),
         )
         com.squeeze.app.ui.pro.LegalLinks(color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Questions and support: the address shows as text too, in case no mail app opens.
+        val mailContext = androidx.compose.ui.platform.LocalContext.current
+        Text(
+            text = "Contact us: $CONTACT_EMAIL",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .padding(top = 6.dp)
+                .clickable {
+                    runCatching {
+                        mailContext.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$CONTACT_EMAIL")),
+                        )
+                    }
+                }
+                .padding(vertical = 8.dp),
+        )
     }
 }
+
+/** Where users write for help, shown in About. */
+private const val CONTACT_EMAIL = "contact@squeeze.fit"
 
 /** One row that opens a page: icon, title and the arrow. */
 @Composable
