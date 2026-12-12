@@ -1,4 +1,6 @@
+import java.util.Base64
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 apply(from = "mediapipe-models.gradle.kts")
 
@@ -35,6 +37,48 @@ val googleWebClientId = "71286678065-4occld8qvre6itvgecp2mmrdeoqka9qe.apps.googl
 val releaseKeystorePath = secret("KEYSTORE_FILE")
 val hasReleaseSigning = releaseKeystorePath.isNotBlank() && file(releaseKeystorePath).exists()
 
+/**
+ * Debug signing key. A private key given through DEBUG_KEYSTORE_FILE (CI decodes it from the
+ * DEBUG_KEYSTORE_BASE64 secret) wins; otherwise the committed app/debug.keystore, whose
+ * password is public. See README "Debug signing key" for moving off the committed key.
+ */
+val committedDebugKeystore = file("debug.keystore")
+val debugKeystorePath = secret("DEBUG_KEYSTORE_FILE")
+val hasPrivateDebugKey = debugKeystorePath.isNotBlank() && file(debugKeystorePath).exists()
+
+/** Squeeze Pro is sold in this build; see PRO_ON_SALE below. */
+val proOnSale = true
+val playPublicKey = secret("PLAY_PUBLIC_KEY").trim()
+
+/**
+ * A Play licensing key looks like base64 of an RSA public key (about 392 characters,
+ * starting MIIBIjAN). Anything else would make every purchase fail its signature check.
+ */
+fun isPlausiblePlayKey(key: String): Boolean =
+    key.length >= 200 && runCatching { Base64.getDecoder().decode(key).size >= 160 }.getOrDefault(false)
+
+/**
+ * Release guards, checked before any release task runs. A release that will be signed (so it
+ * can ship) must carry the Play key while Pro is on sale: without it every purchase is charged
+ * and acknowledged but Pro stays locked. And a release is signed only with the release key,
+ * not the public debug key. An unsigned release (CI's R8 check, a local clone) still builds.
+ */
+val releaseProblems: List<String> = buildList {
+    if (hasReleaseSigning) {
+        if (proOnSale && playPublicKey.isBlank()) {
+            add("PLAY_PUBLIC_KEY is empty while PRO_ON_SALE is true. Add the Play Console licensing key (Monetize with Play, Monetization setup) as the PLAY_PUBLIC_KEY secret.")
+        } else if (proOnSale && !isPlausiblePlayKey(playPublicKey)) {
+            add("PLAY_PUBLIC_KEY does not look like a Play Console licensing key (base64 RSA public key).")
+        }
+        val releaseFile = file(releaseKeystorePath).canonicalFile
+        if (releaseFile == committedDebugKeystore.canonicalFile ||
+            (hasPrivateDebugKey && releaseFile == file(debugKeystorePath).canonicalFile)
+        ) {
+            add("KEYSTORE_FILE points at the debug key. Release builds are signed only with the release key.")
+        }
+    }
+}
+
 android {
     namespace = "com.squeeze.app"
     compileSdk = 36
@@ -67,12 +111,12 @@ android {
         // Squeeze Pro is on sale: the squeeze_pro subscription (monthly and yearly, each with a
         // 7-day free trial) is active in Play Console. false makes every feature free and hides
         // the paywall and Pro card.
-        buildConfigField("boolean", "PRO_ON_SALE", "true")
+        buildConfigField("boolean", "PRO_ON_SALE", proOnSale.toString())
 
-        // Play Console licensing key, used by PurchaseVerifier. Blank disables local
-        // verification and falls back to trusting the Play Store's own response, which is
-        // the right behaviour for a debug build with no Play Console behind it.
-        buildConfigField("String", "PLAY_PUBLIC_KEY", "\"${secret("PLAY_PUBLIC_KEY")}\"")
+        // Play Console licensing key, used by PurchaseVerifier. Blank is allowed only in debug
+        // builds and unsigned release builds; a signed release fails without it (see
+        // releaseProblems above), because a release with a blank key withholds Pro from buyers.
+        buildConfigField("String", "PLAY_PUBLIC_KEY", "\"$playPublicKey\"")
 
         // The *Web* OAuth client ID from the Google Cloud project, used by Sign in with
         // Google for Drive backup. Not a secret (it ships in every APK that uses it), so it
@@ -86,11 +130,22 @@ android {
         // registered for Google sign-in (Drive backup) matches every debug build, CI's
         // included. It is debug-only and public by design: it proves nothing about who built
         // the APK, and the release key stays secret.
+        //
+        // Only the debug build type uses it. The release build type below is signed with the
+        // release key or left unsigned, and releaseProblems refuses the debug key as a release
+        // key. A private debug key (DEBUG_KEYSTORE_FILE) replaces the committed one.
         getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            if (hasPrivateDebugKey) {
+                storeFile = file(debugKeystorePath)
+                storePassword = secret("DEBUG_KEYSTORE_PASSWORD")
+                keyAlias = secret("DEBUG_KEY_ALIAS", "androiddebugkey")
+                keyPassword = secret("DEBUG_KEY_PASSWORD", secret("DEBUG_KEYSTORE_PASSWORD"))
+            } else {
+                storeFile = committedDebugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
         }
         create("release") {
             // Guarded: configuring a signing config with null paths fails the build outright,
@@ -125,10 +180,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -136,6 +187,31 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    // The CLIP encoder is already 4-bit weights and barely compresses; stored uncompressed it
+    // is read straight from the APK instead of being inflated on first use.
+    androidResources {
+        noCompress += "onnx"
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+// Fail any release task of a signed build before it does work, with every reason at once.
+// preReleaseBuild runs ahead of every release task (assemble, bundle, lint vital).
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        val problems = releaseProblems
+        doFirst {
+            if (problems.isNotEmpty()) {
+                throw GradleException("Release build refused:\n - " + problems.joinToString("\n - "))
+            }
+        }
     }
 }
 
@@ -176,7 +252,6 @@ dependencies {
     implementation(libs.androidx.fragment)
 
     implementation(libs.billing.ktx)
-    implementation(libs.health.connect)
 
     implementation(libs.mediapipe.tasks.vision)
     implementation(libs.onnxruntime.android)

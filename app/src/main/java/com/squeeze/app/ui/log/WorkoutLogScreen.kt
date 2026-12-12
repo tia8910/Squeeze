@@ -79,7 +79,7 @@ fun WorkoutLogScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets & reps") })
+            FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets and reps") })
             FilterChip(selected = !state.strength, onClick = { viewModel.setStrength(false) }, label = { Text("Any other sport") })
         }
 
@@ -138,25 +138,25 @@ fun WorkoutLogScreen(
 @Composable
 private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, modifier: Modifier) {
     val seconds = rememberSessionSeconds(viewModel.sessionStartedAt)
-    // Minutes from the session clock once it has run a while; the plan's minutes when the
-    // workout is logged afterwards.
-    val minutes = if (seconds >= 300) seconds / 60 else state.minutes
+    // The same minutes Finish will save: from the sets logged here, capped. Read each second.
+    val minutes = remember(seconds, state.todaysSets.size, state.minutes) { viewModel.finishMinutes() }
     val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, minutes, state.weightKg)
     Column(
         modifier.fillMaxWidth()
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)))
             .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 14.dp),
     ) {
-        val ready = state.todaysSets.isNotEmpty()
+        // Live only for sets a Finish has not saved yet: a reopened log cannot save them twice.
+        val ready = state.unsavedSets > 0
         Text(
             com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩"),
-            color = if (ready) androidx.compose.ui.graphics.Color(0xFF1A1408) else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (ready) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                 .background(
                     if (ready) {
-                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF5C55E), androidx.compose.ui.graphics.Color(0xFFE0A93A)))
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep))
                     } else {
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
                     },
@@ -178,11 +178,19 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
 
     // The rest ring after a set logged in this session, timed by its exercise.
     val restSet = state.restSetId?.let { id -> state.todaysSets.firstOrNull { it.id == id } }
-    if (restSet != null) {
+    // What comes after the rest: the first exercise with sets still to do, and which set.
+    val upNext = state.exercises.firstOrNull { e -> state.todaysSets.count { it.exerciseName == e.name } < e.prescription.sets }
+    if (restSet != null && upNext == null && state.exercises.isNotEmpty() && state.unsavedSets > 0) {
+        // The last planned set is done: no rest to count and no call for a next set.
+        Text(
+            "That's the plan done. Tap Finish.",
+            style = MaterialTheme.typography.titleSmall,
+            color = com.squeeze.app.ui.components.Ink.accent,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+    } else if (restSet != null && upNext != null) {
         val restFor = state.exercises.firstOrNull { it.name == restSet.exerciseName }?.prescription?.restSeconds ?: 90
-        // What comes after the rest: the first exercise with sets still to do, and which set.
-        val upNext = state.exercises.firstOrNull { e -> state.todaysSets.count { it.exerciseName == e.name } < e.prescription.sets }
-        val next = upNext?.let { e -> "${e.name}, " + com.squeeze.app.i18n.tr("set {0}").replace("{0}", "${state.todaysSets.count { it.exerciseName == e.name } + 1}") }
+        val next = "${upNext.name}, " + com.squeeze.app.i18n.tr("set {0}").replace("{0}", "${state.todaysSets.count { it.exerciseName == upNext.name } + 1}")
         androidx.compose.runtime.key(restSet.id) {
             RestTimer(restFor, state.restStartedAt, next, viewModel::skipRest, viewModel::restOver, viewModel::restTen)
         }
@@ -200,6 +208,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
             exercise = exercise,
             todays = state.todaysSets.filter { it.exerciseName == exercise.name },
             open = open == i,
+            teen = state.teen,
             onToggle = { chosen = if (open == i) -1 else i },
             onLog = { kg, reps, rir -> viewModel.logSet(exercise, kg, reps, rir) },
             onDelete = viewModel::deleteSet,
@@ -319,7 +328,7 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
             Text(com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\""))
         }
     }
-    com.squeeze.app.ui.components.SecondaryButton("Not sure what a machine is? Scan it", onScanMachine)
+    com.squeeze.app.ui.components.SecondaryButton("Not sure about a machine? Scan it", onScanMachine)
 }
 
 @Composable

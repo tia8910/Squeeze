@@ -32,6 +32,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -49,6 +51,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,8 +86,12 @@ import kotlin.math.sin
 private const val LINE_PAUSE = "Quick break. Come back stronger."
 private const val LINE_COUNT = "Five, four, three, two, one!"
 
-/** The shortest time between the start of one coach line and a ten second cheer. */
+/** The shortest time between the start of one coach line and a cheer. */
 private const val CHEER_GAP_MS = 4_500L
+
+/** How often the coach cheers: every ten seconds on Hype, every twenty on Normal, never on Quiet. */
+private const val HYPE_CHEER_MS = 10_000L
+private const val NORMAL_CHEER_MS = 20_000L
 
 /** The get ready before the first round: long enough for the coach to count down from five. */
 private const val LEAD_IN_MS = 4_500L
@@ -118,7 +128,19 @@ private data class Plan(val workS: Int, val restS: Int, val rounds: Int) {
     }
 }
 
-private val PRESETS = listOf("Tabata" to Plan(20, 10, 8), "HIIT" to Plan(40, 20, 8), "Strength" to Plan(60, 30, 6))
+private val PRESETS = listOf("Tabata" to Plan(20, 10, 8), "HIIT" to Plan(40, 20, 8), "Circuit" to Plan(60, 30, 6))
+
+/** Keeps a plan across a rotation. */
+private val PlanSaver = androidx.compose.runtime.saveable.listSaver<Plan, Int>(
+    save = { listOf(it.workS, it.restS, it.rounds) },
+    restore = { Plan(it[0], it[1], it[2]) },
+)
+
+/** Keeps the laps across a rotation. */
+private val LapsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Long>, Long>(
+    save = { it.toList() },
+    restore = { mutableStateListOf<Long>().apply { addAll(it) } },
+)
 
 /** Short tones that cut through gym noise, on the media volume. */
 private class Beeper(context: Context) {
@@ -143,6 +165,7 @@ private class Beeper(context: Context) {
     /** Tick on even seconds, tock on odd ones, like a real watch. */
     fun tick(second: Long) {
         val id = if (second % 2L == 0L) tickId else tockId
+        if (!gymOn()) return
         if (id != 0) runCatching { pool?.play(id, 0.45f, 0.45f, 0, 0, 1f) }
     }
 
@@ -151,7 +174,15 @@ private class Beeper(context: Context) {
     fun lap() = play(ToneGenerator.TONE_PROP_ACK, 160)
     fun change() = play(ToneGenerator.TONE_DTMF_D, 420)
     fun finish() = play(ToneGenerator.TONE_CDMA_CONFIRM, 700)
-    private fun play(type: Int, ms: Int) { runCatching { tone?.startTone(type, ms) } }
+    private fun play(type: Int, ms: Int) {
+        if (!gymOn()) return
+        runCatching { tone?.startTone(type, ms) }
+    }
+
+    /** The Gym sounds switch in Settings and the phone's silent mode cover the watch's tones too. */
+    private fun gymOn(): Boolean =
+        com.squeeze.app.audio.SoundPrefs.gymSounds(appContext) && com.squeeze.app.audio.SoundPrefs.mayPlay(appContext)
+    private val appContext = context.applicationContext
     fun release() {
         runCatching { tone?.release() }
         runCatching { pool?.release() }
@@ -183,6 +214,7 @@ private fun countdown(ms: Long): String {
 fun StopwatchScreen() {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val voice = remember { VoiceGuide(context) }
     val beep = remember { Beeper(context) }
     DisposableEffect(Unit) {
@@ -193,42 +225,59 @@ fun StopwatchScreen() {
     }
 
     val store = remember { prefs(context) }
-    var voiceOn by remember { mutableStateOf(store.getBoolean("voice", true)) }
-    var soundOn by remember { mutableStateOf(store.getBoolean("sound", true)) }
-    var mode by remember { mutableStateOf(Mode.STOPWATCH) }
-    var plan by remember {
+    var voiceOn by rememberSaveable { mutableStateOf(store.getBoolean("voice", true)) }
+    var soundOn by rememberSaveable { mutableStateOf(store.getBoolean("sound", true)) }
+    var mode by rememberSaveable { mutableStateOf(Mode.STOPWATCH) }
+    var plan by rememberSaveable(stateSaver = PlanSaver) {
         mutableStateOf(Plan(store.getInt("work", 40), store.getInt("rest", 20), store.getInt("rounds", 8)))
     }
 
-    // Time is counted from the phone's clock, so it stays right if the screen sleeps.
-    var running by remember { mutableStateOf(false) }
-    var banked by remember { mutableLongStateOf(0L) }
-    var since by remember { mutableLongStateOf(0L) }
-    var now by remember { mutableLongStateOf(0L) }
-    val laps = remember { mutableStateListOf<Long>() }
-    var line by remember { mutableStateOf("") }
-    var pushes by remember { mutableIntStateOf(0) }
+    // Time is counted from the phone's clock, so it stays right if the screen sleeps, and the
+    // run is kept across a rotation.
+    var running by rememberSaveable { mutableStateOf(false) }
+    var banked by rememberSaveable { mutableLongStateOf(0L) }
+    var since by rememberSaveable { mutableLongStateOf(0L) }
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val laps = rememberSaveable(saver = LapsSaver) { mutableStateListOf<Long>() }
+    var line by rememberSaveable { mutableStateOf("") }
+    var pushes by rememberSaveable { mutableIntStateOf(0) }
     // When the coach last spoke, so a cheer never talks over a line that just started.
     var spokeAt by remember { mutableLongStateOf(0L) }
+    // When the coach last cheered, for the Normal and Hype rhythm.
+    var cheeredAt by remember { mutableLongStateOf(0L) }
+    // Asks before a back press loses a run.
+    var confirmLeave by remember { mutableStateOf(false) }
     // Picks each line fresh for the moment, remembering what was said across sessions.
     val lines = remember { CoachLines.Picker(context) }
 
     fun elapsed() = banked + if (running) now - since else 0L
 
-    fun coach(text: String) {
+    /**
+     * The coach's line: always shown on screen, and spoken when the voice is on, the phone may
+     * play (silent mode keeps him to earbuds) and the Coach voice level allows it. On Quiet he
+     * speaks only for a new best and the end of a rest, as Settings says.
+     */
+    fun coach(text: String, quietToo: Boolean = false) {
         line = text
         spokeAt = SystemClock.elapsedRealtime()
-        if (voiceOn) voice.say(text, force = true)
+        val quiet = com.squeeze.app.audio.SoundPrefs.talk(context) == com.squeeze.app.audio.CoachTalk.QUIET
+        if (voiceOn && (quietToo || !quiet) && com.squeeze.app.audio.SoundPrefs.mayPlay(context)) voice.say(text, force = true)
     }
 
     /**
-     * A short word from the coach every ten seconds, fitted to how long you have gone: settling
-     * in for the first minute, cheering after, and digging for grit past three minutes.
+     * A short word from the coach, fitted to how long you have gone: settling in for the first
+     * minute, cheering after, and digging for grit past three minutes. Every ten seconds on
+     * Hype, every twenty on Normal, none on Quiet.
      */
     fun cheer() {
-        if (SystemClock.elapsedRealtime() - spokeAt < CHEER_GAP_MS) return
-        // On Quiet the coach keeps to the minutes, the rounds and the laps.
-        if (com.squeeze.app.audio.SoundPrefs.talk(context) == com.squeeze.app.audio.CoachTalk.QUIET) return
+        val every = when (com.squeeze.app.audio.SoundPrefs.talk(context)) {
+            com.squeeze.app.audio.CoachTalk.HYPE -> HYPE_CHEER_MS
+            com.squeeze.app.audio.CoachTalk.NORMAL -> NORMAL_CHEER_MS
+            com.squeeze.app.audio.CoachTalk.QUIET -> return
+        }
+        val nowMs = SystemClock.elapsedRealtime()
+        if (nowMs - spokeAt < CHEER_GAP_MS || nowMs - cheeredAt < every - 500) return
+        cheeredAt = nowMs
         val t = elapsed()
         val moment = when {
             t < 60_000 -> CoachLines.Moment.EARLY
@@ -244,13 +293,35 @@ fun StopwatchScreen() {
 
     fun sound(play: (Beeper) -> Unit) { if (soundOn) play(beep) }
 
+    // Once the user chose to end, the handler steps aside and the back press goes through.
+    var leaving by remember { mutableStateOf(false) }
+    BackHandler(enabled = (running || banked > 0L) && !leaving) { confirmLeave = true }
+    LaunchedEffect(leaving) { if (leaving) backDispatcher?.onBackPressed() }
+    if (confirmLeave) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            title = { Text("End this session?") },
+            text = { Text("Your time and laps will be cleared.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmLeave = false
+                    running = false
+                    voice.stop()
+                    leaving = true
+                }) { Text("End session") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmLeave = false }) { Text("Keep going") }
+            },
+        )
+    }
+
     fun start() {
         since = SystemClock.elapsedRealtime()
         now = since
         running = true
         buzz(true)
         if (mode == Mode.STOPWATCH) {
-            if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.WHISTLE)
             coach(lines.pick(if (banked == 0L) CoachLines.Moment.START else CoachLines.Moment.RESUME))
         } else if (banked == 0L) {
             coach(LINE_COUNT)
@@ -280,9 +351,10 @@ fun StopwatchScreen() {
         val t = elapsed()
         val lapMs = t - laps.sum()
         laps.add(lapMs)
+        // A tap: a buzz, no tone.
         buzz()
-        sound { it.lap() }
-        coach(lines.pick(if (laps.size >= 2 && lapMs < laps.dropLast(1).min()) CoachLines.Moment.BEST else CoachLines.Moment.LAP))
+        val best = laps.size >= 2 && lapMs < laps.dropLast(1).min()
+        coach(lines.pick(if (best) CoachLines.Moment.BEST else CoachLines.Moment.LAP), quietToo = best)
     }
 
     if (running) KeepScreenOn()
@@ -290,13 +362,17 @@ fun StopwatchScreen() {
     // The clock: one tick a frame, and the coach and tones fire on what changed since the last.
     LaunchedEffect(running, mode) {
         if (!running) return@LaunchedEffect
+        now = SystemClock.elapsedRealtime()
         var lastMinute = elapsed() / 60_000
         var lastPhase = if (mode == Mode.INTERVALS) plan.phaseAt(elapsed()).index else -1
         var lastSecond = -1L
         var lastTick = elapsed() / 1000
         var lastTen = elapsed() / 10_000
         while (running) {
-            withFrameMillis { now = SystemClock.elapsedRealtime() }
+            // A frame when the screen shows; with the screen off or the app behind, a short wait
+            // instead, so the bells, the rounds and the coach keep time.
+            kotlinx.coroutines.withTimeoutOrNull(120L) { withFrameMillis { } }
+            now = SystemClock.elapsedRealtime()
             val t = elapsed()
             // The watch ticks every second it runs.
             val whole = t / 1000
@@ -331,7 +407,8 @@ fun StopwatchScreen() {
                         buzz(true)
                         val halfway = plan.rounds >= 4 && p.round == plan.rounds / 2 + 1
                         coach(
-                            lines.pick(
+                            quietToo = p.round > 1 && plan.restS > 0,
+                            text = lines.pick(
                                 when {
                                     p.round == plan.rounds && plan.rounds > 1 -> CoachLines.Moment.LAST
                                     p.round == plan.rounds - 1 && plan.rounds >= 3 -> CoachLines.Moment.ALMOST
@@ -421,7 +498,7 @@ fun StopwatchScreen() {
 
         // What the coach just said, so it reads with the sound off too.
         Text(
-            line.ifEmpty { if (mode == Mode.STOPWATCH) "Tap start. I will keep you moving." else "Set your rounds, then tap start." },
+            line.ifEmpty { if (mode == Mode.STOPWATCH) "Tap start. I'll keep you moving." else "Set your rounds, then tap start." },
             color = if (line.isEmpty()) Ink.mute else Ink.text,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
@@ -466,7 +543,11 @@ private fun ModeTabs(mode: Mode, enabled: Boolean, onPick: (Mode) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
         listOf(Mode.STOPWATCH to "Stopwatch", Mode.INTERVALS to "Intervals").forEach { (m, name) ->
             val on = m == mode
-            Column(Modifier.clickable(enabled = enabled || on) { onPick(m) }.padding(vertical = 6.dp)) {
+            Column(
+                Modifier
+                    .selectable(selected = on, enabled = enabled || on, role = androidx.compose.ui.semantics.Role.Tab) { onPick(m) }
+                    .padding(vertical = 6.dp),
+            ) {
                 Text(
                     name,
                     color = if (on) Ink.text else Ink.mute,
@@ -662,26 +743,27 @@ private fun Stepper(label: String, value: Int, unit: String, range: IntRange, st
     Hairline()
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Round("−", value - step >= range.first) { onChange(value - step) }
+        Round("−", com.squeeze.app.i18n.tr("Lower {0}").replace("{0}", com.squeeze.app.i18n.tr(label)), value - step >= range.first) { onChange(value - step) }
         Row(Modifier.width(92.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
             Text("⁦$value⁩", color = Ink.text, fontFamily = Outfit, fontSize = 26.sp, fontWeight = FontWeight.Light)
             if (unit.isNotEmpty()) Text(unit, color = Ink.mute, fontSize = 11.sp, modifier = Modifier.padding(start = 3.dp, bottom = 5.dp))
         }
-        Round("+", value + step <= range.last) { onChange(value + step) }
+        Round("+", com.squeeze.app.i18n.tr("Raise {0}").replace("{0}", com.squeeze.app.i18n.tr(label)), value + step <= range.last) { onChange(value + step) }
     }
 }
 
 @Composable
-private fun Round(sign: String, enabled: Boolean, onClick: () -> Unit) {
+private fun Round(sign: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(38.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .border(1.dp, if (enabled) Ink.accent else Ink.line, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(sign, color = if (enabled) Ink.accent else Ink.mute, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+        androidx.compose.material3.Text(sign, color = if (enabled) Ink.accent else Ink.mute, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -692,7 +774,7 @@ private fun androidx.compose.foundation.layout.RowScope.Toggle(label: String, on
             .weight(1f)
             .clip(CircleShape)
             .border(1.dp, if (on) Ink.accent else Ink.line, CircleShape)
-            .clickable { onChange(!on) }
+            .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,14 +1,22 @@
-import { homePage, notFoundPage, privacyPage } from "./pages.ts";
+import { ORIGIN, UPDATED_ISO } from "./content.ts";
+import {
+  accuracyPage,
+  homePage,
+  llmsFullTxt,
+  llmsTxt,
+  notFoundPage,
+  privacyPage,
+  termsPage,
+} from "./pages.ts";
 
 /**
  * The Squeeze.fit website.
  *
- * Deliberately not a backend. The Android app is built without the internet permission,
- * which is its central and independently verifiable privacy claim — so nothing here syncs,
- * stores or receives anything from the app, and nothing here should ever start doing so.
- * What this serves is the public face of the project: what the app does, why its accuracy
- * claims are framed the way they are, and the privacy policy that a Play Store listing is
- * required to link to.
+ * Deliberately not a backend. The app's only network use is the optional Google Drive backup
+ * of numbers (photos and videos stay on the phone) and Google Play, so nothing here syncs,
+ * stores or receives anything from the app. What this serves is the public face of the
+ * project: what the app does, how accurate it is, and the privacy policy and terms that the
+ * Play Store listing links to.
  *
  * No dependencies, by choice. `Deno.serve` is built in, so there is no import map to resolve
  * and no third-party module that can change under a deployment. The entire site is this
@@ -26,6 +34,7 @@ const CONTENT_TYPES: Record<string, string> = {
   webp: "image/webp",
   ico: "image/x-icon",
   txt: "text/plain; charset=utf-8",
+  md: "text/markdown; charset=utf-8",
   webmanifest: "application/manifest+json",
 };
 
@@ -34,6 +43,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "DENY",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
   // The pages are self-contained: inline style, one inline SVG set, no scripts at all.
   "content-security-policy": [
     "default-src 'none'",
@@ -92,6 +102,37 @@ async function serveStatic(pathname: string): Promise<Response> {
   }
 }
 
+function text(body: string): Response {
+  return new Response(body, {
+    headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS },
+  });
+}
+
+const SITEMAP_PATHS = ["/", "/accuracy", "/privacy", "/terms"];
+
+/** Search engines and assistants are all welcome; named so the intent is explicit. */
+const ROBOTS = `User-agent: *
+Allow: /
+
+# Search and assistants are welcome
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+Allow: /
+
+Sitemap: ${ORIGIN}/sitemap.xml
+`;
+
 export function handler(request: Request): Response | Promise<Response> {
   const url = new URL(request.url);
 
@@ -114,8 +155,26 @@ export function handler(request: Request): Response | Promise<Response> {
       return html(homePage());
 
     case "/privacy":
-    case "/privacy-policy":
       return html(privacyPage());
+
+    case "/terms":
+      return html(termsPage());
+
+    case "/accuracy":
+      return html(accuracyPage());
+
+    // The old policy address, kept working as a permanent redirect to the one canonical URL.
+    case "/privacy-policy":
+      return new Response(null, {
+        status: 301,
+        headers: { location: "/privacy", ...SECURITY_HEADERS },
+      });
+
+    case "/llms.txt":
+      return text(llmsTxt());
+
+    case "/llms-full.txt":
+      return text(llmsFullTxt());
 
     case "/health":
       return new Response("ok", {
@@ -123,20 +182,18 @@ export function handler(request: Request): Response | Promise<Response> {
       });
 
     case "/robots.txt":
-      return new Response(
-        `User-agent: *\nAllow: /\nSitemap: ${url.origin}/sitemap.xml\n`,
-        {
-          headers: { "content-type": "text/plain; charset=utf-8", ...SECURITY_HEADERS },
-        },
-      );
+      return text(ROBOTS);
 
     case "/sitemap.xml":
       return new Response(
         `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${url.origin}/</loc><priority>1.0</priority></url>
-  <url><loc>${url.origin}/privacy</loc><priority>0.5</priority></url>
-</urlset>`,
+${
+          SITEMAP_PATHS.map((p) => `  <url><loc>${ORIGIN}${p}</loc><lastmod>${UPDATED_ISO}</lastmod></url>`)
+            .join("\n")
+        }
+</urlset>
+`,
         {
           headers: { "content-type": "application/xml; charset=utf-8", ...SECURITY_HEADERS },
         },

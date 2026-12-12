@@ -50,7 +50,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -100,7 +103,23 @@ fun LockScreen(onAuthenticate: () -> Unit, stage: LockStage = LockStage.IDLE) {
         else -> "GOOD EVENING"
     }
 
-    Box(Modifier.fillMaxSize().background(Night)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            // Swallow every touch that reaches the lock. The app stays composed underneath
+            // after the first unlock, and a layer with no pointer input lets taps fall
+            // through to it. The unlock button still gets its tap: it handles the Main pass,
+            // and this consumes what is left on the Final pass.
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Final).changes.forEach { it.consume() }
+                    }
+                }
+            }
+            .semantics { isTraversalGroup = true }
+            .background(Night),
+    ) {
         // Two slow aurora clouds.
         Box(
             Modifier

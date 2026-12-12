@@ -68,6 +68,44 @@ object PhotoLoader {
     }.getOrNull()
 
     /**
+     * Decodes a camera JPEG, subsampled to [maxDimension] and turned upright.
+     *
+     * Call it off the main thread. Only the subsampled frame is ever decoded, and the
+     * sideways original is recycled once the upright copy exists, so one capture costs a
+     * few megabytes instead of the sensor's full size twice over.
+     */
+    fun decodeJpeg(bytes: ByteArray, rotationDegrees: Int, maxDimension: Int = MAX_DIMENSION): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxDimension)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        if (rotationDegrees == 0) decoded else rotate(decoded, rotationDegrees)
+    }.getOrNull()
+
+    /**
+     * Scales [bitmap] down so its longest edge is at most [maxDimension], recycling the
+     * original when a smaller copy was made. Returns the bitmap itself when it already fits.
+     */
+    fun shrink(bitmap: Bitmap, maxDimension: Int = MAX_DIMENSION): Bitmap {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        if (longest <= maxDimension) return bitmap
+        val k = maxDimension.toFloat() / longest
+        val scaled = runCatching {
+            Bitmap.createScaledBitmap(bitmap, (bitmap.width * k).toInt().coerceAtLeast(1), (bitmap.height * k).toInt().coerceAtLeast(1), true)
+        }.getOrNull() ?: return bitmap
+        if (scaled != bitmap) bitmap.recycle()
+        return scaled
+    }
+
+    /** Turns [bitmap] upright by [degrees], recycling the original when a copy was made. */
+    fun upright(bitmap: Bitmap, degrees: Int): Bitmap =
+        if (degrees == 0) bitmap else runCatching { rotate(bitmap, degrees) }.getOrDefault(bitmap)
+
+    /**
      * Largest power-of-two subsample that keeps both edges within [maxDimension].
      *
      * BitmapFactory rounds a non-power-of-two down to the next power of two anyway, so

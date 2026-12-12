@@ -2,17 +2,15 @@
 -keep class net.zetetic.database.** { *; }
 -keep class androidx.sqlite.db.** { *; }
 
-# Play Billing response classes are reflected over by the library
--keep class com.android.billingclient.api.** { *; }
+# Play Billing ships its own consumer keep rules, and PurchaseVerifier is called directly,
+# so neither needs a rule here: R8 may shrink and rename both.
 
-# Purchase verification: keeping this class name stable is deliberate. Local verification
-# is defeated by patching the APK regardless of obfuscation, so hiding it buys nothing;
-# see PurchaseVerifier for why that exposure is accepted.
--keep class com.squeeze.app.billing.PurchaseVerifier { *; }
-
-# Core domain models are serialised to JSON for programme export/import
--keep class com.squeeze.core.model.** { *; }
--keep class com.squeeze.core.program.** { *; }
+# Core domain enums are stored by name (Room converters, preferences). Keep only what a
+# name lookup needs; the rest of core is shrunk and renamed like app code.
+-keepclassmembers enum com.squeeze.core.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # On-device models. MediaPipe and ONNX Runtime call into Java from native code, and
 # MediaPipe's task options are protobuf messages built by reflection; R8 cannot see either

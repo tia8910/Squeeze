@@ -54,6 +54,8 @@ import com.squeeze.core.corpus.RegionScore
  */
 @Composable
 fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
+    // Scan photographs on screen: kept out of screenshots and the recents preview.
+    com.squeeze.app.ui.components.SecureScreen()
     val state by viewModel.state.collectAsState()
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
 
@@ -96,12 +98,11 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
                 Modifier.fillMaxWidth().padding(32.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
-                CircularProgressIndicator()
+                com.squeeze.app.ui.components.OrbitLoader()
             }
 
             state.subject == null -> NoticePill(
-                "No scan photographs left to judge. Take a scan and come back, every scan " +
-                    "keeps its photo, so the set grows as you use the app.",
+                "No photos left to label. Take a scan and come back.",
             )
 
             else -> {

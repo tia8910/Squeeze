@@ -1,6 +1,7 @@
 package com.squeeze.app.ui.scan
 
 import android.content.Context
+import com.squeeze.app.audio.CoachTalk
 
 /**
  * What the stopwatch coach says, sorted by the moment it fits, so he talks like a coach on the
@@ -17,6 +18,12 @@ internal object CoachLines {
         START, RESUME, EARLY, CHEER, LATE, PUSH, LAP, BEST, WORK, REST, HALF, ALMOST, LAST, DONE,
         LOG_START, LOG_SET, LOG_PR, LOG_EX_DONE, LOG_REST_DONE, LOG_LIGHT, LOG_BACK, LOG_BEAT, LOG_REST_TEN,
         FORM_TWO, FORM_LAST, FORM_TARGET, FORM_SLOW, FORM_SUM_CLEAN, FORM_SUM_MOST, FORM_SUM_WORK,
+
+        /**
+         * The last planned set of the whole workout is logged: said instead of LOG_EX_DONE when
+         * nothing is left, and in place of a rest call, since there is no next set.
+         */
+        LOG_PLAN_DONE,
     }
 
     private val pools: Map<Moment, List<Pair<String, String>>> = mapOf(
@@ -72,24 +79,24 @@ internal object CoachLines {
             "sw_late_07" to "You've come too far to quit.",
             "sw_late_08" to "Dig deeper, there's more in you!",
             "sw_late_09" to "Hold your form, even now.",
-            "sw_late_10" to "Ugly is fine. Just keep going!",
+            "sw_late_10" to "Steady reps. Keep going!",
             "sw_late_11" to "Grit time. Show me!",
             "sw_late_12" to "Breathe through it. You're okay.",
             "sw_late_13" to "Stay tough, champ!",
             "sw_late_14" to "Nobody's watching. Do it anyway!",
         ),
         Moment.PUSH to listOf(
-            "sw_push_1" to "Dig deep and focus with me. No giving up today!",
+            "sw_push_1" to "Dig deep. Stay with me.",
             "sw_push_2" to "Stay steady. Every second brings you closer to your goal.",
-            "sw_push_3" to "Give it everything you've got. Nothing comes easy. Real strength is finishing when you are tired.",
-            "sw_push_4" to "Do not watch the clock. Focus on your form. Every second counts.",
+            "sw_push_3" to "Give it everything you've got, and keep your form.",
+            "sw_push_4" to "Don't watch the clock. Focus on your form.",
             "sw_push_5" to "Keep going. You're building something today.",
             "sw_push_6" to "Long efforts build strong people. Stay with it.",
             "sw_push_7" to "Every minute you hold is a win.",
             "sw_push_8" to "Stay patient. Strength is built right here.",
         ),
         Moment.LAP to listOf(
-            "sw_lap" to "That's it, beast! Keep the same power.",
+            "sw_lap" to "That's it! Hold that power.",
             "sw_lap_2" to "Lap in the bag. Go again!",
             "sw_lap_3" to "Lap done. Same energy!",
             "sw_lap_4" to "Good lap. Keep that rhythm!",
@@ -97,14 +104,14 @@ internal object CoachLines {
             "sw_lap_6" to "Nice split. Stay on it!",
         ),
         Moment.BEST to listOf(
-            "sw_best" to "Amazing! Bravo, champ, great work!",
+            "sw_best" to "Best lap yet. Brilliant!",
             "sw_best_2" to "New best lap! Huge!",
             "sw_best_3" to "Fastest lap yet, champ!",
             "sw_best_4" to "That's your best. Brilliant!",
             "sw_best_5" to "Record lap! Keep it coming!",
         ),
         Moment.WORK to listOf(
-            "sw_push_1" to "Dig deep and focus with me. No giving up today!",
+            "sw_push_1" to "Dig deep. Stay with me.",
             "iv_work_1" to "Work! Go hard!",
             "iv_work_2" to "Go time! Full effort!",
             "iv_work_3" to "Here we go. Attack it!",
@@ -113,7 +120,7 @@ internal object CoachLines {
             "iv_work_6" to "Let's go! Strong and fast!",
         ),
         Moment.REST to listOf(
-            "iv_rest" to "Do not think about the tiredness. Think about the moment you reach what you want.",
+            "iv_rest" to "Rest. Breathe. Picture the finish.",
             "iv_rest_2" to "Rest. Shake out the arms.",
             "iv_rest_3" to "Breathe deep. Slow it down.",
             "iv_rest_4" to "Good round. Recover now.",
@@ -122,7 +129,7 @@ internal object CoachLines {
             "iv_rest_7" to "Nice work. Get your breath back.",
         ),
         Moment.HALF to listOf(
-            "iv_half" to "Still time left. Do not slack off, you've got this!",
+            "iv_half" to "Still time on the clock. Stay on it!",
             "iv_half_2" to "Halfway there. Keep the pace!",
             "iv_half_3" to "Half done. The second half is yours!",
             "iv_half_4" to "Halfway! Don't fade now!",
@@ -134,13 +141,13 @@ internal object CoachLines {
             "iv_almost_4" to "So close now. Dig in!",
         ),
         Moment.LAST to listOf(
-            "iv_last" to "Come on, beast, almost done! You are stronger than the tiredness and any excuse.",
+            "iv_last" to "Last push. You're stronger than you feel. Finish it!",
             "iv_last_2" to "Last round! Empty the tank!",
             "iv_last_3" to "Final round. Everything you've got!",
             "iv_last_4" to "This is the last one. Finish it!",
         ),
         Moment.DONE to listOf(
-            "iv_done" to "Amazing! Bravo, champ, great work! Catch your breath and be proud of today. You are not competing with anyone but yourself, trying to be better than yesterday. Keep going, and the results will speak for you.",
+            "iv_done" to "Amazing work! Catch your breath and be proud of today.",
             "iv_done_2" to "Done! That was a serious session.",
             "iv_done_3" to "Finished! Be proud of that one.",
             "iv_done_4" to "That's a wrap, champ. Great work!",
@@ -157,7 +164,7 @@ internal object CoachLines {
         Moment.LOG_SET to listOf(
             "log_set_01" to "Good set.",
             "log_set_02" to "Nice work, rest up.",
-            "log_set_03" to "Solid set, champ.",
+            "log_set_03" to "Solid set.",
             "log_set_04" to "That's how you do it.",
             "log_set_05" to "Clean reps. Well done.",
             "log_set_06" to "Strong set.",
@@ -181,23 +188,29 @@ internal object CoachLines {
             "log_ex_done_02" to "All sets done. Move to the next one.",
             "log_ex_done_03" to "Finished that one. Nice job.",
             "log_ex_done_04" to "Done with this one. Onto the next.",
-            "log_ex_done_05" to "Every set done. Well played.",
+            "log_ex_done_05" to "Every set done. Nice work.",
             "log_ex_done_06" to "That's the last set. Great work.",
         ),
         Moment.LOG_REST_DONE to listOf(
             "log_rest_01" to "Rest's over. Next set!",
             "log_rest_02" to "Time's up. Let's go again.",
-            "log_rest_03" to "Back to the bar, champ.",
+            "log_rest_03" to "Back to it.",
             "log_rest_04" to "Rest done. Get set.",
             "log_rest_05" to "Okay, next set. Let's move.",
             "log_rest_06" to "Break's over. Make it count.",
             "log_rest_07" to "Up you get. Next set.",
             "log_rest_08" to "Ready? Next set now.",
         ),
+        Moment.LOG_PLAN_DONE to listOf(
+            "log_plan_done_1" to "That's the whole plan done. Tap Finish when you're ready.",
+            "log_plan_done_2" to "Last set of the day. Great session.",
+            "log_plan_done_3" to "Plan complete. Strong work today.",
+            "log_plan_done_4" to "That's everything for today. Tap Finish to save it.",
+        ),
         Moment.LOG_LIGHT to listOf(
             "log_light_1" to "Lighter today. Quality reps, no ego.",
             "log_light_2" to "Easy day on the body. Clean reps only.",
-            "log_light_3" to "Taking it lighter today. Smart training.",
+            "log_light_3" to "Lighter today. That's smart training.",
         ),
         Moment.LOG_BACK to listOf(
             "log_back_1" to "Welcome back. We ease in today.",
@@ -205,12 +218,12 @@ internal object CoachLines {
             "log_back_3" to "You're back. Steady start, no rush.",
         ),
         Moment.LOG_BEAT to listOf(
-            "log_beat_1" to "Today's a day to beat last week.",
+            "log_beat_1" to "Today, we beat last week.",
             "log_beat_2" to "You're ready for more today. Let's beat last time.",
             "log_beat_3" to "New numbers on the table today. Let's go.",
         ),
         Moment.LOG_REST_TEN to listOf(
-            "log_ten_1" to "Ten seconds. Chalk up.",
+            "log_ten_1" to "Ten seconds. Get in position.",
             "log_ten_2" to "Ten seconds. Get set.",
             "log_ten_3" to "Ten seconds. Breathe and get ready.",
             "log_ten_4" to "Ten more seconds. Next set's yours.",
@@ -233,7 +246,7 @@ internal object CoachLines {
         ),
         Moment.FORM_SLOW to listOf(
             "form_slow_1" to "Slow on the way down.",
-            "form_slow_2" to "Control it. Slower down.",
+            "form_slow_2" to "Control it. Slow it down.",
             "form_slow_3" to "Don't rush. Own every rep.",
         ),
         Moment.FORM_SUM_CLEAN to listOf(
@@ -283,7 +296,7 @@ internal object CoachLines {
             "form_deeper" to "Go a little deeper.",
             "form_deeper_2" to "Bit lower this time.",
             "form_deeper_3" to "Sink a little deeper.",
-            "form_deeper_4" to "More depth, you've got it.",
+            "form_deeper_4" to "More depth on this one.",
         ),
         "Chest up." to listOf(
             "form_chest_up" to "Chest up.",
@@ -522,20 +535,58 @@ internal object CoachLines {
     /**
      * The clips for "Next up, Back Squat. Three sets of eight to twelve.", or null when the
      * exercise has no recording (one typed by hand), so the coach skips the call rather than
-     * switch to the phone's voice halfway through.
+     * switch to the phone's voice halfway through. The numbers are the flat ones recorded for
+     * the middle of a sentence (n_1 to n_20), and one set says "set of".
      */
     fun nextUpIds(name: String, sets: Int, reps: IntRange): List<String>? {
         if (name !in libraryNames || sets !in 1..20 || reps.first !in 1..20 || reps.last !in 1..20) return null
         return buildList {
             add(exerciseId(name))
-            add("num_$sets")
-            add("w_sets_of")
-            add("num_${reps.first}")
+            add("n_$sets")
+            add(if (sets == 1) "w_set_of" else "w_sets_of")
+            add("n_${reps.first}")
             if (reps.last != reps.first) {
                 add("w_to")
-                add("num_${reps.last}")
+                add("n_${reps.last}")
             }
         }
+    }
+
+    /** Lines said only on Hype: the ten second call and the stopwatch's cheer every ten seconds. */
+    private val hypeOnly = setOf(Moment.CHEER, Moment.EARLY, Moment.LATE, Moment.LOG_REST_TEN)
+
+    /**
+     * Lines said even on Quiet: a new best, the end of a rest (the log's rest timer, or an
+     * interval round starting after its rest), and the end of the plan.
+     */
+    private val quietToo = setOf(
+        Moment.BEST, Moment.LOG_PR, Moment.LOG_REST_DONE, Moment.LOG_PLAN_DONE,
+        Moment.WORK, Moment.HALF, Moment.ALMOST, Moment.LAST,
+    )
+
+    /** Whether the coach says a line for [moment] at the Coach voice level [talk]. */
+    fun speaks(moment: Moment, talk: CoachTalk): Boolean = when (talk) {
+        CoachTalk.HYPE -> true
+        CoachTalk.NORMAL -> moment !in hypeOnly
+        CoachTalk.QUIET -> moment in quietToo
+    }
+
+    /** The minute calls count as the stopwatch's minute moment, said from Normal up. */
+    private val momentsByText: Map<String, Set<Moment>> = buildMap<String, MutableSet<Moment>> {
+        pools.forEach { (moment, lines) -> lines.forEach { (_, text) -> getOrPut(text) { mutableSetOf() } += moment } }
+        minutes.forEach { (_, text) -> getOrPut(text) { mutableSetOf() } += Moment.PUSH }
+    }
+
+    /**
+     * The moments a line of chatter belongs to, or an empty set for a guidance line (a scan,
+     * form or routine instruction), which the Coach voice level does not hold back.
+     */
+    fun momentsOf(text: String): Set<Moment> = momentsByText[text].orEmpty()
+
+    /** Whether [text] may be said at the Coach voice level [talk]: guidance always is. */
+    fun allowed(text: String, talk: CoachTalk): Boolean {
+        val moments = momentsOf(text)
+        return moments.isEmpty() || moments.any { speaks(it, talk) }
     }
 
     /** The clip id for a coach line, or null when it is not one of these. */

@@ -57,7 +57,7 @@ enum class GoalOption(
     LOSE_FAT(
         Goal.CUT,
         "Lose fat",
-        "Lose fat, keep every bit of muscle.",
+        "Lose fat, keep your muscle.",
         wantsBodyFat = true,
         wantsWeight = false,
     ),
@@ -113,11 +113,16 @@ fun GoalSection(
     targetEpochDay: Long?,
     onGoalChange: (Goal, Double?, Double?, Long?) -> Unit,
     modifier: Modifier = Modifier,
+    teen: Boolean = false,
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     val today = LocalDate.now()
 
-    var option by remember(goal) { mutableStateOf(GoalOption.of(goal)) }
+    // The teen program offers growth or maintenance only, with no body fat or weight loss target.
+    val offered = if (teen) TeenUi.options else GoalOption.entries
+    var option by remember(goal, teen) { mutableStateOf(GoalOption.of(goal).let { if (teen) TeenUi.safe(it) else it }) }
+    val askFat = option.wantsBodyFat && !teen
+    val askWeight = option.wantsWeight && !(teen && option == GoalOption.RECOMP)
     var fatText by remember(targetBodyFatPercent) {
         mutableStateOf(targetBodyFatPercent?.let { "%.0f".format(it) } ?: "")
     }
@@ -141,7 +146,7 @@ fun GoalSection(
 
     // Every field the chosen goal asks for has to be filled. Saving a recomp with only a
     // weight would store a goal the progress card then cannot report half of.
-    val valid = (!option.wantsBodyFat || fatValid) && (!option.wantsWeight || weightValid)
+    val valid = (!askFat || fatValid) && (!askWeight || weightValid)
     val deadline = today.plusWeeks(weeks.toLong())
     val hasGoal = targetBodyFatPercent != null || targetWeightKg != null
 
@@ -149,7 +154,11 @@ fun GoalSection(
         Text("Your goal", style = MaterialTheme.typography.titleSmall)
 
         Text(
-            text = "Set a target and a date to track your pace.",
+            text = if (teen) {
+                "Teen program: skill, strength and good habits first. Pick what to build."
+            } else {
+                "Set a target and a date to track your pace."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
@@ -159,7 +168,7 @@ fun GoalSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.horizontalScroll(rememberScrollState()),
         ) {
-            GoalOption.entries.forEach { candidate ->
+            offered.forEach { candidate ->
                 FilterChip(
                     selected = option == candidate,
                     onClick = { justSaved = false; option = candidate },
@@ -169,13 +178,13 @@ fun GoalSection(
         }
 
         Text(
-            text = option.blurb,
+            text = if (teen && option == GoalOption.RECOMP) "Eat what you burn and get stronger." else option.blurb,
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
         )
 
-        if (option.wantsBodyFat) {
+        if (askFat) {
             OutlinedTextField(
                 value = fatText,
                 onValueChange = { justSaved = false; fatText = it.take(4) },
@@ -192,7 +201,7 @@ fun GoalSection(
             )
         }
 
-        if (option.wantsWeight) {
+        if (askWeight) {
             OutlinedTextField(
                 value = weightText,
                 onValueChange = { justSaved = false; weightText = it.take(5) },
@@ -240,8 +249,8 @@ fun GoalSection(
                     if (valid) {
                         onGoalChange(
                             option.goal,
-                            fat.takeIf { option.wantsBodyFat },
-                            weight.takeIf { option.wantsWeight },
+                            fat.takeIf { askFat },
+                            weight.takeIf { askWeight },
                             deadline.toEpochDay(),
                         )
                         justSaved = true

@@ -85,7 +85,7 @@ object ProgressAnalysis {
             .mapValues { (_, rows) ->
                 rows.groupBy { it.epochDay }.entries.sortedBy { it.key }.map { (day, daySets) ->
                     val s = daySets.map { it.set }
-                    val best = s.maxBy { Coaching.estimatedOneRepMax(it) }
+                    val best = s.maxWith(compareBy<LoggedSet> { Coaching.estimatedOneRepMax(it) }.thenBy { it.reps })
                     ExerciseSession(
                         epochDay = day,
                         sets = s,
@@ -102,23 +102,39 @@ object ProgressAnalysis {
             // What needs attention first: stalled and regressing lifts above the ones moving.
             .sortedWith(compareBy<ExerciseProgress> { it.trend == Trend.PROGRESSING }.thenByDescending { it.latest.epochDay })
 
+    /**
+     * What a session is judged by: the estimated max for a loaded lift, and the best set's
+     * reps for a bodyweight move logged at 0 kg, whose estimated max is always zero.
+     */
+    private fun score(s: ExerciseSession, bodyweight: Boolean): Double =
+        if (bodyweight) s.bestSet.reps.toDouble() else s.estimatedMax
+
     private fun progressOf(exercise: String, list: List<ExerciseSession>): ExerciseProgress {
         if (list.size < 2) {
-            return ExerciseProgress(exercise, list, Trend.NEW, null, "Log it again next session, the trend starts with the second one.")
+            return ExerciseProgress(exercise, list, Trend.NEW, null, "Log it again next session. The trend starts with the second one.")
         }
-        val first = list.first().estimatedMax
-        val change = if (first > 0) (list.last().estimatedMax - first) / first * 100 else null
-        val bestIndex = list.indices.maxBy { list[it].estimatedMax }
+        val bodyweight = list.all { it.estimatedMax <= 0.0 }
+        val scores = list.map { score(it, bodyweight) }
+        val first = scores.first()
+        val change = if (first > 0) (scores.last() - first) / first * 100 else null
+        val bestIndex = scores.indices.maxBy { scores[it] }
         val sinceBest = list.lastIndex - bestIndex
-        val recentDrop = list.last().estimatedMax < list[bestIndex].estimatedMax * 0.95
+        val recentDrop = scores.last() < scores[bestIndex] * 0.95
 
         val (trend, advice) = when {
-            sinceBest == 0 -> Trend.PROGRESSING to "New best last session. Keep adding a rep or the smallest plate."
+            sinceBest == 0 -> Trend.PROGRESSING to if (bodyweight) {
+                "New best last session. Keep adding a rep, then take the next step."
+            } else {
+                "New best last session. Keep adding a rep or the smallest plate."
+            }
             recentDrop && sinceBest >= 2 -> Trend.REGRESSING to
-                "Down ${pct(list.last().estimatedMax, list[bestIndex].estimatedMax)}% from your best. Check sleep and food; " +
-                "if it continues, take a lighter week."
-            sinceBest >= STALL_SESSIONS -> Trend.STALLED to
+                "Down ${pct(scores.last(), scores[bestIndex])}% from your best. Check sleep and food. " +
+                "If it continues, take a lighter week."
+            sinceBest >= STALL_SESSIONS -> Trend.STALLED to if (bodyweight) {
+                "No new best in $sinceBest sessions. Take an easier variation for a week and build back up."
+            } else {
                 "No new best in $sinceBest sessions. Drop the weight 10% and build back up, or switch rep range for a few weeks."
+            }
             else -> Trend.PROGRESSING to if (sinceBest == 1) {
                 "On track, 1 session since your best, which is normal."
             } else {
@@ -138,11 +154,37 @@ object ProgressAnalysis {
                 exercise = exercise,
                 today = today,
                 previous = before.lastOrNull(),
-                personalRecord = before.isNotEmpty() && today.estimatedMax > before.maxOf { it.estimatedMax },
+                personalRecord = before.isNotEmpty() && today.sets.any { isAllTimeBest(before.flatMap { it.sets }, it) },
             )
         }
         return WorkoutSummary(exercises)
     }
+
+    /**
+     * True when [set] is an all time best for the exercise against every earlier set in
+     * [history]: a higher estimated max than ever for a loaded lift, or more reps than ever
+     * at bodyweight. Beating only the last session, after a back-off or a tired day, is not
+     * a record. An empty history is a first time, not a record.
+     *
+     * For the workout log's "new best" moment: pass every set logged before this one, from
+     * earlier sessions and from today.
+     */
+    fun isAllTimeBest(history: List<LoggedSet>, set: LoggedSet): Boolean {
+        if (set.reps <= 0) return false
+        val earlier = history.filter { it.reps > 0 }
+        if (earlier.isEmpty()) return false
+        return if (set.weightKg <= 0.0) {
+            val bodyweight = earlier.filter { it.weightKg <= 0.0 }
+            bodyweight.isNotEmpty() && earlier.none { it.weightKg > 0.0 } && set.reps > bodyweight.maxOf { it.reps }
+        } else {
+            val loaded = earlier.filter { it.weightKg > 0.0 }
+            loaded.isNotEmpty() && Coaching.estimatedOneRepMax(set) > loaded.maxOf { Coaching.estimatedOneRepMax(it) } + 1e-9
+        }
+    }
+
+    /** [isAllTimeBest] from the dated log: every set of [exercise] logged before [day], plus [today]. */
+    fun isAllTimeBest(log: List<DatedSet>, exercise: String, day: Long, today: List<LoggedSet>, set: LoggedSet): Boolean =
+        isAllTimeBest(log.filter { it.exercise == exercise && it.epochDay < day }.map { it.set } + today, set)
 
     private fun pct(now: Double, then: Double) = ((then - now) / then * 100).roundToInt()
 }

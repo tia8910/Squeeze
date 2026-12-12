@@ -2,7 +2,6 @@ package com.squeeze.app.audio
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
@@ -60,9 +59,10 @@ enum class GymSound(val res: Int) {
  * Plays the app's gym sounds.
  *
  * Sounds belong to moments, not to buttons: a set logged, rest over, a new best. Taps and
- * switches stay silent. The sounds follow the phone: on silent or vibrate nothing plays,
- * and otherwise they use the notification-style sound channel, so they sit over music
- * instead of stopping it.
+ * switches stay silent. On the speaker the sounds follow the phone: on silent or vibrate nothing
+ * plays, and otherwise they use the notification-style sound channel, so they sit over music
+ * instead of stopping it. With earbuds or headphones in only you hear them, so they play on
+ * the media channel, which silent mode leaves alone, at the volume you hear your music.
  *
  * Every sound is loaded once into a sound pool when first asked for, so the next play starts
  * at once; one that is still loading the first time is skipped rather than played late.
@@ -71,35 +71,42 @@ object GymSounds {
 
     private const val VOLUME = 0.85f
 
-    private var pool: SoundPool? = null
-    private val ids = mutableMapOf<GymSound, Int>()
-    private val ready = mutableSetOf<Int>()
+    /** One loaded set of sounds, on one audio channel. */
+    private class Bank(val pool: SoundPool, val ids: Map<GymSound, Int>, val ready: MutableSet<Int>)
+
+    private var speaker: Bank? = null
+    private var ears: Bank? = null
     private val main = Handler(Looper.getMainLooper())
 
     @Synchronized
-    private fun pool(context: Context): SoundPool? {
-        pool?.let { return it }
+    private fun bank(context: Context, inEars: Boolean): Bank? {
+        (if (inEars) ears else speaker)?.let { return it }
         val created = runCatching {
             SoundPool.Builder()
                 .setMaxStreams(3)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        .setUsage(if (inEars) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
                 .build()
         }.getOrNull() ?: return null
-        created.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(this) { ready += id } }
         val app = context.applicationContext
-        GymSound.entries.forEach { sound -> ids[sound] = created.load(app, sound.res, 1) }
-        pool = created
-        return created
+        val ready = mutableSetOf<Int>()
+        created.setOnLoadCompleteListener { _, id, status -> if (status == 0) synchronized(this) { ready += id } }
+        val bank = Bank(created, GymSound.entries.associateWith { sound -> created.load(app, sound.res, 1) }, ready)
+        if (inEars) ears = bank else speaker = bank
+        return bank
     }
 
-    /** Loads every sound ahead of time, so the first moment that needs one is not silent. */
+    /**
+     * Loads every sound ahead of time, for the speaker and for earbuds, so the first moment that
+     * needs one is not silent, even after earbuds go in.
+     */
     fun warmUp(context: Context) {
-        pool(context)
+        bank(context, inEars = false)
+        bank(context, inEars = true)
     }
 
     /**
@@ -108,10 +115,10 @@ object GymSounds {
      */
     fun play(context: Context, sound: GymSound, delayMs: Long = 0L) {
         if (!SoundPrefs.gymSounds(context) || !SoundPrefs.mayPlay(context)) return
-        val p = pool(context) ?: return
-        val id = ids[sound] ?: return
+        val bank = bank(context, SoundPrefs.earbuds(context)) ?: return
+        val id = bank.ids[sound] ?: return
         val go = Runnable {
-            if (synchronized(this) { id in ready }) runCatching { p.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+            if (synchronized(this) { id in bank.ready }) runCatching { bank.pool.play(id, VOLUME, VOLUME, 1, 0, 1f) }
         }
         if (delayMs > 0) main.postDelayed(go, delayMs) else go.run()
     }

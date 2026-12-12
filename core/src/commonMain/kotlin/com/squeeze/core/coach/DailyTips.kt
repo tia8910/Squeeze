@@ -25,8 +25,8 @@ object DailyTips {
 
     val all = listOf(
         DailyTip(
-            hook = "Do you do the vacuum every morning?",
-            teaser = "Let me tell you what it does for you.",
+            hook = "Doing the vacuum every morning?",
+            teaser = "Here's what it does for you.",
             title = "The morning vacuum",
             points = listOf("Trains the deep core muscle that holds your belly in", "A flatter waist over the weeks", "Better posture and a steadier lower back"),
             how = "On an empty stomach, breathe all the air out, pull your navel to your spine and hold 20 seconds. Three times.",
@@ -216,7 +216,7 @@ object DailyTips {
         DailyTip(
             hook = "Drinking your calories?",
             teaser = "Juice and soda add up fast.",
-            title = "Eat your calories, do not drink them",
+            title = "Eat your calories, don't drink them",
             points = listOf("Drinks do not fill you up", "Easy to cut without feeling hungry", "Steadier energy"),
             how = "Swap juice and soda for water, tea or coffee without sugar.",
             open = null,
@@ -234,7 +234,7 @@ object DailyTips {
         DailyTip(
             hook = "Warming up before training?",
             teaser = "Five minutes saves weeks of injury.",
-            title = "Never skip the warm up",
+            title = "Always warm up",
             points = listOf("Warmer muscles lift more", "Joints move freely", "Lower injury risk"),
             how = "Five minutes of easy cardio, then two light sets of your first lift.",
             open = null,
@@ -278,7 +278,7 @@ object DailyTips {
         ),
         DailyTip(
             hook = "Stressed this week?",
-            teaser = "Stress holds on to belly fat.",
+            teaser = "It shows up in your hunger and your sleep.",
             title = "Calm the stress",
             points = listOf("High stress raises hunger", "It hurts your sleep", "Training clears your head"),
             how = "Ten slow breaths, a short walk, or an easy session today.",
@@ -287,8 +287,8 @@ object DailyTips {
         ),
         DailyTip(
             hook = "Skipping leg day?",
-            teaser = "Your legs burn the most.",
-            title = "Never skip legs",
+            teaser = "Your biggest muscles are waiting.",
+            title = "Don't skip legs",
             points = listOf("The biggest muscles burn the most calories", "A balanced, stronger body", "Better athletic power"),
             how = "Squats, lunges and hip hinges at least twice a week.",
             open = "train",
@@ -323,7 +323,7 @@ object DailyTips {
         ),
         DailyTip(
             hook = "Planning your meals ahead?",
-            teaser = "It is the easiest diet trick.",
+            teaser = "The simplest habit there is.",
             title = "Plan it, then eat it",
             points = listOf("Fewer random choices", "Your protein is already there", "Saves time and money"),
             how = "Look at tomorrow's meals tonight and get the protein ready.",
@@ -342,7 +342,7 @@ object DailyTips {
         DailyTip(
             hook = "Eating enough to train hard?",
             teaser = "Too little food stalls your progress.",
-            title = "Do not under eat",
+            title = "Eat enough to grow",
             points = listOf("Strength drops on very low calories", "Muscle is lost faster", "Hunger gets harder to manage"),
             how = "Lose slowly: about half a kilo a week is plenty.",
             open = null,

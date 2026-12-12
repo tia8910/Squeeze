@@ -93,12 +93,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.squeeze.app.audio.LocalSoundEngine
 import com.squeeze.app.scan.DetectionFailure
-import com.squeeze.core.audio.Cue
 import com.squeeze.core.bodycomp.VisualAssessment
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.LocalIsDarkTheme
@@ -250,30 +250,6 @@ fun ScanScreen(
  * Prefilled with the last recorded weight, so the usual case is one tap. Skippable, because a
  * scan without a weight is worse than one with it and much better than one not taken.
  */
-@Composable
-private fun ScanModeCard(icon: String, title: String, sub: String, onClick: () -> Unit) {
-    androidx.compose.foundation.layout.Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(androidx.compose.ui.graphics.Color(0xFF0E1628), androidx.compose.ui.graphics.Color(0xFF143A6B)),
-                ),
-            )
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.material3.Text(icon, fontSize = 28.sp, color = androidx.compose.ui.graphics.Color.White)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = androidx.compose.ui.graphics.Color(0xFF93A3C4))
-        }
-        com.squeeze.app.ui.components.Chevron(androidx.compose.ui.graphics.Color.White, 26.dp)
-    }
-}
-
 /**
  * The start of a scan: the coach showing where to stand, today's weight as one big number,
  * and the other ways to scan underneath.
@@ -319,7 +295,7 @@ private fun WeightStep(
             )
             GlassRound(androidx.compose.material.icons.Icons.Rounded.Close, onClose, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text("BODY SCAN", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                Text("BODY SCAN", color = com.squeeze.app.ui.theme.Brand.BlueLight, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                 Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 4.dp))
                 Text("Phone at chest height, then step back, head to feet.", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.92f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             }
@@ -381,7 +357,7 @@ private fun WeightStep(
                 }
             }
             Text(
-                "Step on the scale in the morning before eating",
+                "Weigh in the morning, before eating",
                 style = MaterialTheme.typography.bodySmall,
                 color = ink.sub,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -390,7 +366,7 @@ private fun WeightStep(
 
             com.squeeze.app.ui.components.Eyebrow("Choose how", Modifier.padding(top = 10.dp))
             ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back · 30 s", card, line, selected = way == 0, badge = "FREE") { way = 0 }
-            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, crown = true) { way = 1 } }
+            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
             onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "Ten poses, one judges card", card, line, selected = way == 2, crown = true) { way = 2 } }
 
             Text(
@@ -532,9 +508,23 @@ private fun CaptureStep(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val imageCapture = remember { ImageCapture.Builder().build() }
+    // Capped near 3 MP: the measurement reads normalised fractions and gains nothing from the
+    // sensor's full size, while a full-size frame costs about 50 MB once decoded.
+    val imageCapture = remember {
+        ImageCapture.Builder()
+            .setResolutionSelector(
+                androidx.camera.core.resolutionselector.ResolutionSelector.Builder()
+                    .setResolutionStrategy(
+                        androidx.camera.core.resolutionselector.ResolutionStrategy(
+                            android.util.Size(2048, 1536),
+                            androidx.camera.core.resolutionselector.ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER,
+                        ),
+                    )
+                    .build(),
+            )
+            .build()
+    }
     val scope = rememberCoroutineScope()
-    val sound = LocalSoundEngine.current
 
     var useFrontCamera by remember { mutableStateOf(false) }
     var captureFailed by remember { mutableStateOf(false) }
@@ -599,28 +589,35 @@ private fun CaptureStep(
         }
         fun take(n: Int) {
             imageCapture.takePicture(
-                ContextCompat.getMainExecutor(context),
+                ScanThreads.capture,
                 object : ImageCapture.OnImageCapturedCallback() {
                     override fun onCaptureSuccess(image: ImageProxy) {
-                        // Only on a frame that actually decoded. A shutter sound for a capture
-                        // that produced nothing would tell the user the opposite of the truth.
+                        // Decoded here, on the capture thread, subsampled and turned upright;
+                        // only the finished bitmap goes back to the main thread.
                         val bitmap = image.decodeToBitmap()
                         image.close()
-                        if (bitmap != null) {
-                            if (shots.isEmpty()) sound?.play(Cue.CAPTURE)
-                            shots += bitmap
-                        }
-                        if (bitmap != null && n + 1 < burst) {
-                            mainHandler.postDelayed({ take(n + 1) }, BURST_GAP_MS)
-                        } else {
-                            deliver()
+                        mainHandler.post {
+                            // Only on a frame that actually decoded, once per burst. A shutter
+                            // for a capture that produced nothing would say the opposite of
+                            // the truth.
+                            if (bitmap != null) {
+                                if (shots.isEmpty()) {
+                                    com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
+                                }
+                                shots += bitmap
+                            }
+                            if (bitmap != null && n + 1 < burst) {
+                                mainHandler.postDelayed({ take(n + 1) }, BURST_GAP_MS)
+                            } else {
+                                deliver()
+                            }
                         }
                     }
 
                     override fun onError(exception: ImageCaptureException) {
                         // The step is unchanged when nothing was taken; the message says so,
                         // so the user taps again instead of waiting for a photo.
-                        deliver()
+                        mainHandler.post { deliver() }
                     }
                 },
             )
@@ -640,32 +637,34 @@ private fun CaptureStep(
             return@LaunchedEffect
         }
 
-        var busy = false
+        // Read on the analyser's own thread; only the hint goes back to the main thread.
+        val busy = java.util.concurrent.atomic.AtomicBoolean(false)
         var lastCheck = 0L
         var goodStreak = 0
 
-        imageAnalysis.setAnalyzer(ContextCompat.getMainExecutor(context)) { proxy ->
+        imageAnalysis.setAnalyzer(ScanThreads.analysis) { proxy ->
             val now = SystemClock.elapsedRealtime()
             // Two models per frame at preview rate would heat the phone and drop the
             // preview. A person getting into position does not move faster than this.
-            if (busy || now - lastCheck < AUTO_DETECT_INTERVAL_MS) {
+            if (busy.get() || now - lastCheck < AUTO_DETECT_INTERVAL_MS) {
                 proxy.close()
                 return@setAnalyzer
             }
             lastCheck = now
-            busy = true
+            busy.set(true)
 
             val frame = runCatching { proxy.toBitmap() }.getOrNull()
             val degrees = proxy.imageInfo.rotationDegrees
             proxy.close()
 
             if (frame == null) {
-                busy = false
+                busy.set(false)
                 return@setAnalyzer
             }
+            val upright = com.squeeze.app.scan.PhotoLoader.upright(frame, degrees)
 
             scope.launch {
-                val hint = onCheckFraming(frame.rotated(degrees), useFrontCamera)
+                val hint = onCheckFraming(upright, useFrontCamera)
                 framingHint = hint
                 if (voiceOn && hint != null && countdown == 0) voice.say(hint)
 
@@ -676,7 +675,7 @@ private fun CaptureStep(
                     // into place.
                     if (goodStreak >= AUTO_DETECT_CONFIRMATIONS && countdown == 0) {
                         goodStreak = 0
-                        busy = false
+                        busy.set(false)
 
                         // The countdown re-checks the framing every second and abandons the
                         // shot if it breaks.
@@ -706,8 +705,8 @@ private fun CaptureStep(
 
                         countdown = 0
                         if (!abandoned) {
+                            // The shutter sounds from the capture itself, once, on success.
                             shoot()
-                            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
                             if (voiceOn) voice.say("Got it.", force = true)
                         }
                         return@launch
@@ -715,7 +714,7 @@ private fun CaptureStep(
                 } else {
                     goodStreak = 0
                 }
-                busy = false
+                busy.set(false)
             }
         }
     }
@@ -838,7 +837,7 @@ private fun CaptureStep(
 
             if (profileMissing) {
                 InfoCard(
-                    "Add your height in Settings first.",
+                    "Add your height in You first.",
                 )
             }
         }
@@ -1018,7 +1017,7 @@ private fun CaptureStep(
                     }
                 }
                 Text(
-                    "Analysed and kept on this phone.",
+                    "Read on this phone. Stays on this phone.",
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
@@ -1070,7 +1069,7 @@ private fun CaptureStep(
  * yet, and lean mass, fat mass and FFMI from today's weight.
  */
 @Composable
-private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, weightKg: Double?, heightCm: Double?) {
+private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, weightKg: Double?, heightCm: Double?, teen: Boolean = false) {
     val gold = Color(0xFFF5C55E)
     val green = Color(0xFF34D399)
     val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
@@ -1091,7 +1090,7 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
                 modifier = Modifier.clip(RoundedCornerShape(50)).background((if (down) green else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }
-        if (previous.isNotEmpty() && percent < previous.minOf { it.second }) {
+        if (!teen && previous.isNotEmpty() && percent < previous.minOf { it.second }) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2A1F06), card)))
@@ -1135,7 +1134,7 @@ private fun ResultFigure(value: String, label: String, modifier: Modifier) {
 /** The pose header: back, a bar per pose, which pose this is, and the coach doing it. */
 @Composable
 private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
-    val gold = Color(0xFFF5C55E)
+    val gold = Color(0xFF36A0FF) // the blue accent: progress, not a record
     val index = when (step) {
         ScanStep.SIDE -> 1
         ScanStep.BACK -> 2
@@ -1181,7 +1180,7 @@ private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
 /** One line of what to do in this pose, and HOLD once the coach has it. */
 @Composable
 private fun PoseCue(step: ScanStep, holding: Boolean) {
-    val gold = Color(0xFFF5C55E)
+    val gold = Color(0xFF36A0FF) // the blue accent: progress, not a record
     val cue = when (step) {
         ScanStep.SIDE -> "Turn to your right side, arms forward"
         ScanStep.BACK -> "Back to the camera, arms a hand away"
@@ -1240,7 +1239,7 @@ private fun CameraPermissionRequired(onRequest: () -> Unit) {
     ) {
         Text("Camera access", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Use the camera or pick two photos. They stay on this phone.",
+            text = "Use the camera or pick your photos. They stay on this phone.",
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )
@@ -1268,7 +1267,7 @@ private fun FailureCard(failure: DetectionFailure) {
         ),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Could not measure that photo", style = MaterialTheme.typography.titleSmall)
+            Text("We couldn't read that photo", style = MaterialTheme.typography.titleSmall)
             Text(
                 // Every message names something the user can change. "Detection failed" is
                 // useless; "step back so your feet are in frame" is actionable.
@@ -1311,59 +1310,13 @@ private fun AnalysingStep() {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator()
-        Text("Measuring", style = MaterialTheme.typography.titleMedium)
+        com.squeeze.app.ui.components.ScanPulse(size = 180.dp)
+        com.squeeze.app.ui.components.Eyebrow("Measuring")
         Text(
-            text = "Running on this device.",
+            text = "On your phone.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/**
- * What the part model actually did, in one sentence, appended to a neck failure.
- *
- * **Why this is on a user's screen at all.** The neck is the one measurement that decides
- * whether this app produces a reading or prints a constant, and it has now failed three times
- * for three different reasons that were indistinguishable from the outside: the model refused,
- * the model was overruled by the silhouette, and the model measured the top of a trapezius.
- * Each time the only evidence was a single centimetre figure, and each time a diagnosis was
- * made from it that turned out to be wrong.
- *
- * The ratio to the face settles it in one glance. A neck measures about nine tenths of bare
- * face width — 0.92 and 0.83 on the two readings taken from a real photograph through this
- * pipeline. A figure near or above 1.3 is shoulder. And "no mask" is a different failure from
- * "a mask that found nothing", which no wording of the sentence above could distinguish.
- */
-private fun neckProvenance(state: ScanUiState): String {
-    val reading = state.neckReading
-    return when {
-        !state.partMaskRead ->
-            " The part model did not run on this photo, so that figure came from your " +
-                "outline, which cannot tell a neck from the hair and shoulders around it."
-
-        reading == null ->
-            " The part model ran and found no bare neck between your chin and your shoulders."
-
-        else ->
-            (
-                " The part model read it at %.3f of the frame against a face of %.3f, a " +
-                    "ratio of %.2f, where a neck is about 0.9, and %.0f%% of the band was " +
-                    "bare skin. Waist: %s of the frame by the outline, %s by the part model."
-                )
-                .format(
-                    reading.widthFraction,
-                    reading.faceWidthFraction,
-                    if (reading.faceWidthFraction > 0.0) {
-                        reading.widthFraction / reading.faceWidthFraction
-                    } else {
-                        0.0
-                    },
-                    reading.bandCoverage * 100.0,
-                    state.silhouetteWaistFraction?.let { "%.3f".format(it) } ?: "none",
-                    reading.waistWidthFraction?.let { "%.3f".format(it) } ?: "none",
-                )
     }
 }
 
@@ -1377,15 +1330,15 @@ private fun CoveredResult(onRetake: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        androidx.compose.material3.Text("👕", fontSize = 56.sp)
+        Icon(com.squeeze.app.ui.components.LineIcons.Person, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(56.dp))
         Text(
-            "Your body is under clothing",
+            "Your midsection is covered",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.ExtraBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Text(
-            "A body read needs your midsection in view. Shorts, top off or lifted, whole body in frame, arms a hand away from your sides.",
+            "We need to see your midsection. Shorts, top lifted, whole body in frame, arms a hand away from your sides.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1547,11 +1500,9 @@ private fun ResultStep(
                     else -> "Front photo only"
                 },
                 photo = state.resultPhoto,
+                female = female,
             )
             state.sexMismatch?.let { SexMismatchCard(it) }
-            state.profile?.let { p ->
-                BandScale(h.percent, p.sex, java.time.LocalDate.now().year - p.birthYear)
-            }
             if (female) HowItReads(femaleReadings)
         }
 
@@ -1561,6 +1512,8 @@ private fun ResultStep(
                 previous = state.previousReadings,
                 weightKg = weight.toCm(),
                 heightCm = state.profile?.heightCm,
+                // A teen's scan is not a race to the lowest number.
+                teen = com.squeeze.app.ui.composition.isTeenAge(state.profile?.birthYear),
             )
         }
 
@@ -1568,9 +1521,9 @@ private fun ResultStep(
         val tips = listOfNotNull(
             // The two that question this reading come first: it is worth a second photo.
             state.jump?.takeIf { fromAi }?.let {
-                "Far from your last scan of %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
+                "Very different from your last %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
             },
-            "Read differently at each angle. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
+            "Your angles disagree. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
             when {
                 com.squeeze.core.scan.PhotoIssue.ARM_RAISED in state.photoIssues ||
                     com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in state.photoIssues ->
@@ -1579,7 +1532,7 @@ private fun ResultStep(
                     "Next time: wear shorts"
                 else -> null
             },
-            "Shorts instead of loose trousers, so chest and legs are read too."
+            "Shorts instead of loose trousers next time."
                 .takeIf { com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in state.photoIssues && state.photoIssues.size > 1 },
             state.bareAbdomenFraction?.takeIf { it < BodyPartMap.MIN_BARE_ABDOMEN }?.let { "Bare midriff next time for a true waist." },
             "Get your hips in next time for a sharper read.".takeIf { state.framing == ScanFraming.UPPER_BODY },
@@ -1617,6 +1570,15 @@ private fun ResultStep(
     }
 
     // Save and retake stay in reach while the result scrolls beneath them.
+    if (state.saveFailed) {
+        Text(
+            "Could not save. Try again.",
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 84.dp),
+        )
+    }
     Row(
         Modifier
             .align(Alignment.BottomCenter)
@@ -1651,7 +1613,11 @@ private fun ResultStep(
             modifier = Modifier.height(54.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
         ) {
-            androidx.compose.material3.Text("↺", fontWeight = FontWeight.ExtraBold)
+            androidx.compose.material3.Text(
+                "↺",
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Retake") },
+            )
         }
     }
     }
@@ -1669,23 +1635,16 @@ private fun ImageProxy.decodeToBitmap(): Bitmap? {
     val plane = planes.firstOrNull() ?: return null
     val buffer = plane.buffer
     val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
-    val decoded = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
-        .getOrNull() ?: return null
-
     // The sensor is mounted sideways in almost every phone, so the JPEG that comes back is
     // in sensor orientation and the upright angle lives in imageInfo.rotationDegrees.
-    // Ignoring it handed the pipeline a body lying on its side, which is not a subtle
-    // failure: the pose model's ordering check requires chin above shoulders above hips,
-    // and a rotated frame satisfies none of it. Every camera capture was being measured
-    // sideways or refused outright, while gallery uploads worked because the loader there
-    // reads EXIF.
-    val degrees = imageInfo.rotationDegrees
-    if (degrees == 0) return decoded
+    // Subsampled while decoding, so a frame never exists at the sensor's full size.
+    return com.squeeze.app.scan.PhotoLoader.decodeJpeg(bytes, imageInfo.rotationDegrees)
+}
 
-    val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
-    return runCatching {
-        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-    }.getOrDefault(decoded)
+/** Background threads for the camera: one decodes captures, one reads preview frames. */
+private object ScanThreads {
+    val capture: java.util.concurrent.ExecutorService by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    val analysis: java.util.concurrent.ExecutorService by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
 }
 
 private val TIMER_OPTIONS = listOf(0, 5, 10, 15)
@@ -1718,15 +1677,6 @@ private const val AUTO_DETECT_CONFIRMATIONS = 3
 
 /** Long enough to drop the arm that was holding the phone, short enough not to drift. */
 private const val AUTO_DETECT_COUNTDOWN_SECONDS = 3
-
-/** Rotates a preview frame upright, matching what [decodeToBitmap] does for a capture. */
-private fun Bitmap.rotated(degrees: Int): Bitmap {
-    if (degrees == 0) return this
-    val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
-    return runCatching {
-        Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
-    }.getOrDefault(this)
-}
 
 /** Suspends until CameraX hands over the provider, instead of nesting a listener callback. */
 private suspend fun ListenableFuture<ProcessCameraProvider>.awaitProvider(): ProcessCameraProvider =
@@ -1937,48 +1887,6 @@ private fun String.toCm(): Double? = trim().replace(',', '.').latinDigits().toDo
  * least between people of the same size, which is what makes inferring it defensible at all.
  */
 /**
- * The sites this photo measured but could not stand behind, and how to get them next time.
- *
- * Shown rather than silently dropped, so a missing chest reads as "your arm was in the way"
- * instead of as the scan failing.
- */
-@Composable
-private fun WithheldCard(withheld: Map<String, String>, issues: Set<com.squeeze.core.scan.PhotoIssue>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Not judged from this photo", style = MaterialTheme.typography.titleSmall)
-            withheld.forEach { (site, reason) ->
-                Row(Modifier.fillMaxWidth()) {
-                    Text(site, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Text(
-                        reason,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            val tip = when {
-                com.squeeze.core.scan.PhotoIssue.ARM_RAISED in issues ||
-                    com.squeeze.core.scan.PhotoIssue.ARM_ACROSS_BODY in issues ->
-                    "Next time, arms a hand's width from your sides."
-                com.squeeze.core.scan.PhotoIssue.LEGS_COVERED in issues ->
-                    "Wear shorts to include your legs."
-                else -> "A few readings were left out."
-            }
-            Text(
-                tip,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-    }
-}
-
-/**
  * One editable measurement.
  *
  * A site the scan could not measure is shown empty and labelled, rather than hidden. Hiding
@@ -2051,9 +1959,9 @@ private fun VisualMatchSection(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = if (resolving) {
-                    "Which describes you? This settles it"
+                    "Which looks most like you?"
                 } else {
-                    "Which describes you? Optional"
+                    "Which looks most like you? Optional"
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
@@ -2101,10 +2009,7 @@ private fun VisualMatchSection(
             // so is more honest than blending them and reporting the midpoint.
             if (selected != null && measured != null && kotlin.math.abs(selected - measured) > 6.0) {
                 Text(
-                    text = ("Your measurements give %.0f%% and what you picked is nearer " +
-                        "%.0f%%. That gap is too large to be noise, the scan has most " +
-                        "likely mis-measured a site. Both are saved, and the estimate will " +
-                        "sit between them, but a tape reading would settle it.")
+                    text = ("Your measurements say %.0f%%. Your pick says about %.0f%%. Both are saved. A tape at the navel settles it.")
                         .format(measured, selected),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
@@ -2143,7 +2048,7 @@ private fun KnownBodyFatCard(value: String, onValueChange: (String) -> Unit) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Know your real number?", style = MaterialTheme.typography.titleSmall)
             Text(
-                text = "Have a DEXA or BodPod result? Add it once and every read becomes yours.",
+                text = "Have a DEXA or BodPod result? Add it once and every scan is tuned to you.",
                 style = MaterialTheme.typography.bodySmall,
             )
             OutlinedTextField(
@@ -2153,303 +2058,6 @@ private fun KnownBodyFatCard(value: String, onValueChange: (String) -> Unit) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-/**
- * The figure the scan actually keeps.
- *
- * Promoted above the measurements because it is what the estimate is built from, not a
- * second opinion on it. Everything below reaches a percentage through
- * `widthCm = widthPixels / bodyHeightPixels × height`, and that division is where a scan
- * goes wrong — one bad mask edge moves every girth together while each stays individually
- * plausible. This number never performs that division, so the failure cannot reach it.
- *
- * It is not presented as precise, and the copy says so. It is presented as the one reading
- * on this screen whose errors are its own.
- */
-@Composable
-private fun ShapeHeadline(
-    estimate: BodyFatEstimate,
-    indices: ShapeIndices? = null,
-    /**
-     * The outline's own bound, when the appearance match has taken over the headline from it.
-     *
-     * Non-null means [estimate] is no longer the outline's — the outline gave a floor, the
-     * user placed themselves on the appearance ladder, and that carries ±5 against the
-     * floor's ±9. The bound is still worth printing, because it is a genuine second opinion
-     * and because a user who picks a band well under it should be told the two disagree.
-     */
-    supersededBound: BodyFatEstimate? = null,
-    /**
-     * True when [estimate] is the tape equation run on the girths this photograph produced,
-     * rather than the outline's reading of its border.
-     *
-     * The card had no way to express this, which is why a scan that measured a waist, a neck
-     * and a chest still printed the outline's constant under "not resolved by the photo".
-     */
-    fromTape: Boolean = false,
-    /** True when those girths rest on a stature worked out from the trunk, not measured. */
-    scaleInferred: Boolean = false,
-    /** True when [estimate] is the on-device vision-language model's reading of the photo. */
-    fromAi: Boolean = false,
-    /**
-     * The specific things this photograph got wrong, in the order they cost accuracy.
-     *
-     * Passed in rather than left to the cards further down the screen, because on an
-     * unresolved reading they are not footnotes — they are the reason there is no reading,
-     * and they are the only part of this card the user can act on.
-     */
-    blockers: List<String> = emptyList(),
-) {
-    // A reading carrying the plateau's interval is not a measurement of this body's fat — the
-    // outline could not separate lean from very lean, and said so by widening to ±9. The card
-    // has to say the same thing, because a number in display type reads as certain no matter
-    // what is printed under it.
-    val bounded = estimate.standardErrorPercent >= SilhouetteBodyFat.PLATEAU_ERROR_PERCENT
-    // The outline gave up and the appearance ladder answered in its place.
-    val fromAppearance = supersededBound != null && !fromAi
-    // The interval starts where the method's knowledge starts. A bounded reading has ruled
-    // out everything below its floor — the copy under this number says so in words — so
-    // drawing the range down to 3% contradicted the card's own sentence, and made the leanest
-    // thing on screen a figure the method had already excluded.
-    val low = (estimate.percent - estimate.standardErrorPercent)
-        .coerceAtLeast(estimate.floorPercent ?: 3.0)
-        // An interval cannot begin above the figure it belongs to, whatever any upstream
-        // clamp did to one and not the other.
-        .coerceAtMost(estimate.percent)
-    val high = estimate.percent + estimate.standardErrorPercent
-    val dark = LocalIsDarkTheme.current
-
-    BrandCard(Modifier.fillMaxWidth()) {
-        HeroMetric(
-            value = "%.1f".format(estimate.percent),
-            unit = "%",
-            // "Best estimate" was a claim a bounded reading cannot support, and the figure
-            // it labelled was worse than imprecise: it came from height and weight through
-            // Deurenberg, so three photographs of the same man at 70 kg — soft, mid, and with
-            // visible abdominal separation — all returned 17.3%. That substitution is gone;
-            // what is left is the outline's own floor, which is a bound and says so.
-            label = when {
-                fromTape -> "Measured from your waist and neck"
-                fromAi -> "Read on your phone from how you look"
-                fromAppearance -> "From how you look"
-                bounded -> "Leanest your outline can claim"
-                else -> "From your shape"
-            },
-            // Shown for every reading, not only the uncertain ones. Every figure in this app
-            // has an interval; hiding it is the core dishonesty of this app category, and a
-            // single number to one decimal place claims a precision no method here has.
-            interval = "most likely %.0f to %.0f%%".format(low, high),
-            // "Read from your photo" used to appear here whenever the abdomen's definition
-            // score cleared a threshold. It is gone, and the reason is worth keeping: that
-            // score had no zero, so a patch of blank wall cleared the threshold too, and the
-            // band was asserting a photographic reading over the plateau's own constant. A
-            // false claim of precision is worse than the honest refusal it replaced.
-            band = when {
-                bounded -> "Not resolved by the photo"
-                // Said because it is the thing that was untrue for a long time and is now
-                // true: the girths came off this photograph and the figure came off them.
-                fromTape -> "Read from your photo"
-                fromAi -> "Read from your photo, on your phone"
-                fromAppearance -> "Your appearance, not your outline"
-                else -> null
-            },
-        )
-
-        Text(
-            text = when {
-                // The scan measured this body rather than bounding it. Worth saying what it
-                // measured, because "read from your photo" has been claimed before on the
-                // strength of something that turned out to be reading the camera's noise.
-                fromTape ->
-                    "Your waist and your neck were measured off this photograph and put " +
-                        "through the tape equation, the same one a fabric tape feeds, on " +
-                        "girths the picture supplied instead of your hands. Nothing here " +
-                        "is the method's own floor and nothing came from your weight." +
-                        if (scaleInferred) {
-                            " Your feet were out of frame, so your height in the picture " +
-                                "was worked out from your proportions rather than measured. " +
-                                "That softens the scale, and the range above is already " +
-                                "widened for it."
-                        } else {
-                            ""
-                        }
-
-                // The model read it. Said plainly what it is, what it looked at, what it was
-                // tested on and that nothing left the phone — and the outline's floor is
-                // printed beside it, because the two are independent and can disagree.
-                fromAi ->
-                    "A model running on this phone looked at your photo the way a coach " +
-                        "would, at whether your abdominal muscles show through the skin, " +
-                        "which your outline cannot see, and compared it with descriptions " +
-                        "of bodies from stage-lean to overweight. Nothing left your phone. " +
-                        (
-                            supersededBound?.let {
-                                "Your outline on its own only got as far as \"no leaner " +
-                                    "than %.1f%%\". ".format(it.floorPercent ?: it.percent)
-                            } ?: ""
-                            ) +
-                        "Pick the line that matches you below."
-
-                // The outline bounded it and the ladder answered. Both numbers are printed,
-                // because a user who places himself well under what his own outline would
-                // allow has told the app something it should not quietly average away.
-                fromAppearance ->
-                    "Read from how you look, which is the one thing a silhouette cannot " +
-                        "see. Your outline only got as far as \"no leaner than " +
-                        "%.1f%%\"".format(
-                            supersededBound?.floorPercent ?: supersededBound?.percent ?: 0.0,
-                        ) +
-                        ", it knows your edge and nothing inside it, and what separates a " +
-                        "lean body from a very lean one is entirely inside. This carries " +
-                        "five points either side against the outline's nine, so it leads. " +
-                        "The saved record combines the two."
-
-                bounded ->
-                    "Your outline could not settle this one. What separates a lean body " +
-                        "from a very lean one is abdominal definition, and a silhouette " +
-                        "throws that away, it knows your edge and nothing inside it. So " +
-                        "this is a floor, not a reading of you: you are no leaner than " +
-                        "this, and the outline cannot say how much softer, which is why " +
-                        "the range above starts here and runs upwards only. The app used " +
-                        "to fill the gap from your height and weight, which gave every " +
-                        "photo at your weight the same answer whatever your body looked " +
-                        "like. It no longer does that. A side photo settles it from a " +
-                        "picture, it measures your abdomen front to back, the axis a " +
-                        "front view cannot see, and a tape at your navel or your own " +
-                        "known figure settle it from a measurement."
-
-                else ->
-                    "Read from your shape."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (dark) Brand.DarkMuted else Brand.Muted,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-
-        // Why this photograph could not answer, inside the card rather than below it.
-        //
-        // The scan already detects each of these and already says so — in separate cards
-        // further down, under a figure in display type. That ordering had the app diagnosing
-        // the exact reason it could not read the body and then answering anyway, with the
-        // diagnosis out of sight.
-        //
-        // It is not a cosmetic complaint. Measured on a real scan: on an overexposed
-        // photograph the abdomen came back with a standard deviation of 12 grey levels out
-        // of 255, against 31 and 33 on two normally-lit bodies. The shading that carries
-        // abdominal definition was gone before the file was written, so no amount of work on
-        // the estimator recovers it — but "step out of direct light" recovers it entirely,
-        // and that sentence was three cards down.
-        // Shown on an appearance-led reading too: the outline still failed, the reasons are
-        // still the ones the user can act on, and a better photograph next time is what stops
-        // this needing a self-assessment at all.
-        if ((bounded || fromAppearance) && blockers.isNotEmpty()) {
-            Column(
-                modifier = Modifier.padding(top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = "What stopped it reading you:",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                blockers.forEach { blocker ->
-                    Text(
-                        text = "• $blocker",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (dark) Brand.DarkMuted else Brand.Muted,
-                    )
-                }
-            }
-        }
-
-        // What the outline actually measured, shown only when it could not settle the answer.
-        //
-        // "Not resolved by the photo" is unfalsifiable on its own, and two opposite situations
-        // produce it: a genuinely lean body the method has no power to place, and a
-        // denominator with an arm in it. The first calls for a side photo or a tape; the
-        // second calls for standing differently. Without the ratio there is no way to tell
-        // them apart, including for whoever is fixing the app.
-        if (bounded && indices != null) {
-            Text(
-                // Numbers only. An earlier version of this line also said whether the hip had
-                // been checked against the hip joints, and that claim was worse than useless:
-                // it read "checked" on a photograph where the hip band was measuring a pair of
-                // trousers, because the check it names is the one that let those through.
-                text = buildString {
-                    val hip = indices.waistToHip
-                    append("Your outline measured: ")
-                    append("waist %.2f× your shoulders".format(indices.waistToShoulder))
-                    if (hip != null) append(", waist %.2f× your hips".format(hip))
-                    append(
-                        ". Anything the outline picked up beside you, trousers at the hip, " +
-                            "an arm against your side, your thighs together, makes a " +
-                            "denominator wider and the reading leaner, which is why a lean " +
-                            "figure from this method is held rather than reported.",
-                    )
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = if (dark) Brand.DarkMuted else Brand.Muted,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-    }
-}
-
-/**
- * What this number is and is not.
- *
- * Placed immediately above Save, where it is read at the moment the figure is about to be
- * committed rather than skimmed past on the way in.
- *
- * Written after three photo-native methods were built and measured against labelled
- * reference photographs, and all three failed the same way below twenty per cent: what
- * separates a lean body from a very lean one is abdominal definition, and in an uncontrolled
- * phone photograph that signal sits underneath lighting, pose and camera. So this is not a
- * disclaimer in the legal sense of covering the app — it is the honest description of a
- * measurement whose limits are known and measured, and it names them specifically enough to
- * be acted on rather than hedging in general.
- *
- * The last line is the one that matters. Absolute accuracy is a systematic offset that
- * cancels when you compare yourself against yourself, and the direction of travel survives
- * every error listed above it. Someone who reads only that sentence has taken the right
- * thing from the screen.
- */
-@Composable
-private fun AccuracyDisclaimer() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        ),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Treat this as an estimate",
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Text(
-                text = "What shapes the read:",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            listOf(
-                "Light. Soft light from the front.",
-                "A sharp photo on a plain background.",
-                "Same pose, same clothes, arms clear.",
-                "Your build.",
-            ).forEach { line ->
-                Text(
-                    text = "· $line",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(
-                text = "Watch the trend. Same conditions every time.",
-                style = MaterialTheme.typography.bodySmall,
             )
         }
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand night, the dark ground (Brand.DarkGround). -->
+    <color name="squeeze_night">#FF050B18</color>
+    <!-- Brand blue (Brand.Blue). -->
+    <color name="squeeze_blue">#FF1768FF</color>
+</resources>

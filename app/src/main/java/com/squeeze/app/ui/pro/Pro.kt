@@ -160,9 +160,11 @@ private fun BillingNote(message: BillingMessage, color: Color, modifier: Modifie
         when (message) {
             BillingMessage.CHECKING -> "Checking Google Play…"
             BillingMessage.RESTORED -> "Pro restored"
-            BillingMessage.NOTHING_FOUND -> "No purchase on this Google account"
+            BillingMessage.NOTHING_FOUND -> "No purchase found on this Google account"
             BillingMessage.PENDING -> "Payment pending in Google Play"
             BillingMessage.ERROR -> "Couldn't reach Google Play. Try again."
+            BillingMessage.UNAVAILABLE -> "Purchases aren't open in this version yet. You have not been charged."
+            BillingMessage.UNVERIFIED -> "Google Play couldn't confirm this purchase. It will be refunded automatically."
         },
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.ExtraBold,
@@ -179,6 +181,7 @@ private fun BillingNote(message: BillingMessage, color: Color, modifier: Modifie
 @Composable
 fun PaywallScreen(onClose: () -> Unit, goalLine: String? = null, viewModel: ProViewModel = hiltViewModel(), onOpen: (String) -> Unit = {}) {
     // Always the dark premium look, whatever the app theme: the one screen that is a showcase.
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
         PaywallContent(onClose, goalLine, viewModel, onOpen)
     }
@@ -245,10 +248,11 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
 
             if (state.pro && !state.debugUnlocked) {
                 ProMember(
-                    planName = when (state.plan) {
-                        Products.YEARLY -> "Yearly"
-                        Products.MONTHLY -> "Monthly"
-                        Products.REVIEW_ACCESS -> "Access code"
+                    planName = when {
+                        state.plan == Products.REVIEW_ACCESS -> "Access code"
+                        state.plan == Products.PRO_LIFETIME -> "Lifetime"
+                        state.basePlan == Products.YEARLY -> "Yearly"
+                        state.basePlan == Products.MONTHLY -> "Monthly"
                         else -> null
                     },
                     trialDaysLeft = state.trialDaysLeft,
@@ -294,7 +298,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             if (state.pro && !state.debugUnlocked) {
                 if (state.trialDaysLeft != null) {
                     Text(
-                        "Full Pro access during your trial. Your plan begins when it ends.",
+                        "Everything in Pro, free during your trial. Billing starts when it ends.",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                         textAlign = TextAlign.Center,
@@ -363,6 +367,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 TextButton(onClick = viewModel::restore) { Text("Restore purchase") }
                 TextButton(onClick = onClose) { Text("Not now") }
             }
+            if (!showBar) LegalLinks()
             Spacer(Modifier.height(8.dp))
         }
         }
@@ -406,6 +411,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            LegalLinks()
             HaveACode(viewModel::redeem)
             }
         }
@@ -441,13 +447,12 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
     var open by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
-    val gold = Color(0xFFF5C55E)
     if (!open) {
         Text(
             "Have a code?",
-            color = gold,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            color = TermsGrey,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp),
         )
@@ -477,6 +482,8 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
                     .clickable(enabled = code.isNotBlank()) {
                         if (onRedeem(code)) {
                             note = "Pro unlocked on this phone"
+                        } else if (!looksLikePromoCode(code)) {
+                            note = "That code didn't work. Check it and try again."
                         } else {
                             // Any other code is a Play promo code: Play applies it to the purchase.
                             note = "Opening Google Play to apply your code"
@@ -493,8 +500,43 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
-        note?.let { Text(it, color = Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+        note?.let { Text(it, color = if (it == "That code didn't work. Check it and try again.") Color(0xFFFCA5A5) else Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
     }
+}
+
+/** Play promo codes are letters and digits, about 20 long; anything else is a typo, not a code. */
+private fun looksLikePromoCode(code: String): Boolean {
+    val clean = code.filter(Char::isLetterOrDigit)
+    return clean.length in 16..23 && clean == code.trim().filterNot { it == ' ' || it == '-' }
+}
+
+/** The privacy policy and terms, opened on the website. */
+@Composable
+internal fun LegalLinks(modifier: Modifier = Modifier, color: Color = TermsGrey) {
+    val context = LocalContext.current
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "Privacy policy",
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.clickable(role = Role.Button) { openWeb(context, PRIVACY_URL) }.padding(horizontal = 8.dp, vertical = 10.dp),
+        )
+        Text("·", color = color, style = MaterialTheme.typography.labelMedium)
+        Text(
+            "Terms",
+            color = color,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.clickable(role = Role.Button) { openWeb(context, TERMS_URL) }.padding(horizontal = 8.dp, vertical = 10.dp),
+        )
+    }
+}
+
+const val PRIVACY_URL = "https://squeeze.fit/privacy"
+const val TERMS_URL = "https://squeeze.fit/terms"
+
+/** Opens a web page in the browser; nothing happens on a phone without one. */
+fun openWeb(context: Context, url: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** Where Google Play's reviewers enter the access code from the App access declaration. */
@@ -511,7 +553,7 @@ private fun AccessCodeDialog(onRedeem: (String) -> Boolean, onDismiss: () -> Uni
                 onValueChange = { code = it; wrong = false },
                 singleLine = true,
                 isError = wrong,
-                supportingText = { if (wrong) Text("That code isn't valid") },
+                supportingText = { if (wrong) Text("That code didn't work. Check it and try again.") },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
@@ -584,7 +626,8 @@ private fun PlanCard(
                     textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
                 )
             }
-            Text(price, style = MaterialTheme.typography.titleMedium, color = if (was != null) Color(0xFFF5C55E) else Color.Unspecified)
+            // The intro price in gold, dark enough to read on a light card.
+            Text(price, style = MaterialTheme.typography.titleMedium, color = if (was != null) com.squeeze.app.ui.components.Ink.gold else Color.Unspecified)
             Text(per, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -776,6 +819,26 @@ fun PlanOfferScreen(
     targetEpochDay: Long?,
     onClose: () -> Unit,
     viewModel: ProViewModel = hiltViewModel(),
+    onFreeScan: () -> Unit = onClose,
+    onOpen: (String) -> Unit = { onClose() },
+    teen: Boolean = false,
+) {
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
+    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
+        PlanOfferContent(goal, targetBodyFatPercent, targetEpochDay, onClose, viewModel, onFreeScan, onOpen, teen)
+    }
+}
+
+@Composable
+private fun PlanOfferContent(
+    goal: com.squeeze.core.model.Goal,
+    targetBodyFatPercent: Double?,
+    targetEpochDay: Long?,
+    onClose: () -> Unit,
+    viewModel: ProViewModel,
+    onFreeScan: () -> Unit,
+    onOpen: (String) -> Unit,
+    teen: Boolean,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plans by viewModel.plans.collectAsStateWithLifecycle()
@@ -787,7 +850,7 @@ fun PlanOfferScreen(
     // A purchase made here lands back on the dashboard, already unlocked.
     val wasPro = remember { state.pro }
     if (state.pro && !wasPro && !state.debugUnlocked) {
-        ProWelcome(onStart = onClose, onDone = onClose)
+        ProWelcome(onStart = { onOpen("form_coach") }, onDone = onClose)
         return
     }
 
@@ -795,7 +858,7 @@ fun PlanOfferScreen(
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val offer = plans.firstOrNull { it.basePlanId == chosen } ?: defaultPlan(plans)
     val trialDays = offer?.trialDays ?: 0
-    val goalName = when (goal) {
+    val goalName = if (teen) "Teen" else when (goal) {
         com.squeeze.core.model.Goal.CUT -> "Lose fat"
         com.squeeze.core.model.Goal.HYPERTROPHY -> "Build muscle"
         com.squeeze.core.model.Goal.RECOMP -> "Recomposition"
@@ -804,7 +867,7 @@ fun PlanOfferScreen(
     }
     val weeks = targetEpochDay?.let { ((it - java.time.LocalDate.now().toEpochDay()) / 7).toInt() }?.takeIf { it > 0 }
     val goalLine = when {
-        targetBodyFatPercent != null && weeks != null -> "$goalName to ${"%.0f".format(targetBodyFatPercent)}% in $weeks weeks"
+        !teen && targetBodyFatPercent != null && weeks != null -> "$goalName to ${"%.0f".format(targetBodyFatPercent)}% in $weeks weeks"
         else -> "Your $goalName plan"
     }
     val soft = Color(0xFFD3DDF2)
@@ -835,9 +898,9 @@ fun PlanOfferScreen(
                 Column(Modifier.padding(top = 18.dp)) {
                     listOf(
                         "Live form coach that counts every rep",
-                        "Physique and video check, with a judges card",
+                        "Physique and video checks, with a judges' card",
                         "Your training week and meals from foods you like",
-                        "Machine scan, morning activation and the coach alarm",
+                        "Machine scan and morning activation",
                     ).forEach { line ->
                         Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Check, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp))
@@ -846,7 +909,7 @@ fun PlanOfferScreen(
                     }
                     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(18.dp))
-                        Text("Body scan and trend stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                        Text("Body scan, 360 scan, trend and coach alarm stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
                 if (plans.isNotEmpty()) {
@@ -909,15 +972,25 @@ fun PlanOfferScreen(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
-            HaveACode(viewModel::redeem)
+            LegalLinks()
             Text(
-                "Continue with the free scan",
+                "Keep using the free scan",
                 color = soft,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onClose).padding(vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onFreeScan).padding(vertical = 10.dp),
             )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Restore purchase",
+                    color = TermsGrey,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(role = Role.Button, onClick = viewModel::restore).padding(horizontal = 10.dp, vertical = 10.dp),
+                )
+            }
+            HaveACode(viewModel::redeem)
         }
     }
 }
@@ -929,7 +1002,6 @@ private val PRO_TOOLS = listOf(
     Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "video_check"),
     Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "machine"),
     Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning", "morning_routine"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Bell, "Coach alarm", "coach_alarm"),
 )
 
 /** The nickname, if the user gave one, for the coach's lines. */
@@ -956,7 +1028,7 @@ private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
-            Text("Your whole coach is open. Cancel any time in Google Play.", color = Color(0xFFD3DDF2), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Text("Your whole coach is unlocked. Cancel anytime in Google Play.", color = Color(0xFFD3DDF2), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 (PRO_TOOLS.map { it.first to it.second } + listOf(
                     com.squeeze.app.ui.components.LineIcons.Train to "Your training week",
@@ -1048,20 +1120,22 @@ private fun ProMember(
             }
         }
     }
-    HaveACode(onRedeem)
     if (showManage) PrimaryButton(text = "Manage in Google Play", onClick = onManage)
     TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+    LegalLinks()
 }
 
 /** A gold crown with the Pro features turning around it on a dashed ring. */
 @Composable
 private fun CrownOrbit(modifier: Modifier = Modifier) {
     val gold = Color(0xFFF5C55E)
-    val turn by androidx.compose.animation.core.rememberInfiniteTransition(label = "orbit").animateFloat(
-        0f, 360f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(40000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "turn",
-    )
+    // The ring turns a little as the screen opens, then rests; still with animations off.
+    val reduce = com.squeeze.app.ui.components.rememberReduceMotion()
+    val spin = remember { androidx.compose.animation.core.Animatable(if (reduce) 60f else 0f) }
+    LaunchedEffect(reduce) {
+        if (!reduce) spin.animateTo(60f, androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    val turn = spin.value
     val icons = listOf(
         com.squeeze.app.ui.components.LineIcons.Mic,
         com.squeeze.app.ui.components.LineIcons.Film,
@@ -1112,12 +1186,7 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
         else -> com.squeeze.app.i18n.tr("{0} months").replace("{0}", "⁦${plan.periodMonths}⁩")
     }
     val monthly = if (plan.periodMonths > 1 && plan.priceCurrencyCode.isNotEmpty()) {
-        runCatching {
-            java.text.NumberFormat.getCurrencyInstance(java.util.Locale.ENGLISH).apply {
-                currency = java.util.Currency.getInstance(plan.priceCurrencyCode)
-                maximumFractionDigits = 0
-            }.format(plan.priceMicros / 1_000_000.0 / plan.periodMonths)
-        }.getOrNull()
+        runCatching { perMonth(plan) }.getOrNull()
     } else {
         null
     }
@@ -1141,16 +1210,16 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
 /** What Pro opens, in two groups, each with its premium icon. Only what Pro truly unlocks. */
 private val PRO_SECTIONS = listOf(
     "YOUR LIVE COACH" to listOf(
-        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "The camera counts every rep and a voice fixes your form as you move"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Your camera counts every rep. Your coach fixes your form out loud"),
         Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "A live read of every muscle as you pose, with symmetry and posture"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "The coach leads six poses and builds one report with your video"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "The coach leads ten poses and builds one report with your video"),
         Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "Point at any gym machine and see how to use it"),
         Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation", "Five coached minutes to wake your body, by voice"),
     ),
     "YOUR PLAN" to listOf(
         Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body", "Your weak points first, every set coached, the next weight ready"),
         Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love", "Calories, macros and 11 micronutrients, timed around your training"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Notebook, "Every set logged", "Progressive overload on every lift and a summary of every workout"),
+        Triple(com.squeeze.app.ui.components.LineIcons.Notebook, "Every set logged", "The next weight for every lift, and a recap of every workout"),
         Triple(com.squeeze.app.ui.components.LineIcons.Cloud, "Automatic Google Drive backup", "Every day, to your own Drive"),
     ),
 )
@@ -1214,7 +1283,7 @@ private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onT
                 modifier = Modifier.padding(top = 8.dp),
             )
             if (status == null) {
-                Text("Built on your body, running privately on your phone.", color = Color(0xFFB9D3FF), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                Text("Built on your body. Private to your phone.", color = Color(0xFFB9D3FF), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -1229,13 +1298,11 @@ private fun CoachReel() {
     val reel = listOf(
         Triple(com.squeeze.app.R.raw.coach_pose_front_flexed, com.squeeze.app.R.drawable.coach2_front, "Live form coach"),
         Triple(com.squeeze.app.R.raw.coach_pose_back_flexed, com.squeeze.app.R.drawable.coach2_back, "Skill paths"),
-        Triple(com.squeeze.app.R.raw.coach_turn_360, com.squeeze.app.R.drawable.coach2_side, "360° scan"),
         Triple(com.squeeze.app.R.raw.coach_scan_setup, com.squeeze.app.R.drawable.coach2_quarter, "Physique check"),
     )
     val icons = listOf(
         com.squeeze.app.ui.components.LineIcons.Mic,
         com.squeeze.app.ui.components.LineIcons.Steps,
-        com.squeeze.app.ui.components.LineIcons.Scan,
         com.squeeze.app.ui.components.LineIcons.Insights,
     )
     var playing by rememberSaveable { mutableStateOf(0) }
@@ -1257,7 +1324,7 @@ private fun CoachReel() {
                     .size(width = 140.dp, height = 200.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .border(if (i == playing) 1.5.dp else 1.dp, if (i == playing) Color(0xFFF5C55E) else Color(0x66F5C55E), RoundedCornerShape(20.dp))
-                    .clickable { playing = i },
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Play")) { playing = i },
             ) {
                 if (i == playing) {
                     com.squeeze.app.ui.components.CoachClip(clip, Modifier.fillMaxSize(), poster = poster)
@@ -1294,8 +1361,8 @@ private fun TrialTimeline(trialDays: Int, modifier: Modifier = Modifier) {
         val remindOn = if (trialDays >= 2) day((trialDays - 2).coerceAtLeast(1)) else com.squeeze.app.i18n.tr("Before it ends")
         val steps = listOf(
             Triple(com.squeeze.app.ui.components.LineIcons.Check, "Today", "Everything unlocked"),
-            Triple(com.squeeze.app.ui.components.LineIcons.Bell, remindOn, "We remind you. Cancel in Google Play in two taps and pay nothing"),
-            Triple(com.squeeze.app.ui.components.LineIcons.Crown, day(trialDays), "Your plan starts"),
+            Triple(com.squeeze.app.ui.components.LineIcons.Bell, remindOn, "We'll remind you. Cancel in Google Play before then and pay nothing."),
+            Triple(com.squeeze.app.ui.components.LineIcons.Crown, day(trialDays), "Billing starts"),
         )
         steps.forEachIndexed { i, (icon, title, detail) ->
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {

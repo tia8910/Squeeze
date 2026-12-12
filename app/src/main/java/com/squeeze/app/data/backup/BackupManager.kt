@@ -63,7 +63,9 @@ sealed interface DriveAccess {
  * hour, using the access Google already granted — no prompt. If access was revoked it stops and
  * marks the status for reconnecting rather than prompting out of nowhere.
  *
- * **What leaves the phone:** the JSON from [BackupCodec] — numbers and settings, no photographs.
+ * **What leaves the phone:** the JSON from [BackupCodec], numbers and settings with no
+ * photographs, sealed by [BackupCrypto]. The backup that was in Drive before this phone first
+ * wrote is kept as a second file.
  */
 @Singleton
 class BackupManager @Inject constructor(
@@ -87,6 +89,9 @@ class BackupManager @Inject constructor(
         ),
     )
     val status: StateFlow<BackupStatus> = _status.asStateFlow()
+
+    /** Pro backs up automatically; everyone else backs up with "Back up now". */
+    val entitlement: StateFlow<com.squeeze.app.billing.EntitlementState> get() = entitlements.state
 
     private val _restores = MutableStateFlow(0)
 
@@ -139,12 +144,16 @@ class BackupManager @Inject constructor(
         return granted.isEmpty() || DRIVE_APPDATA in granted
     }
 
-    /** Records which Google account holds the backup, for the backup card. */
+    /** Records which Google account holds the backup, for the backup card and its key. */
     private fun remember(result: com.google.android.gms.auth.api.identity.AuthorizationResult) {
         val account = runCatching { result.toGoogleSignInAccount() }.getOrNull()
         val email = account?.email ?: _status.value.email ?: "Google account"
         val name = account?.displayName ?: _status.value.name
-        prefs.edit().putString(KEY_EMAIL, email).putString(KEY_NAME, name).apply()
+        prefs.edit()
+            .putString(KEY_EMAIL, email)
+            .putString(KEY_NAME, name)
+            .apply { account?.id?.let { putString(KEY_ACCOUNT_ID, it) } }
+            .apply()
         _status.value = _status.value.copy(email = email, name = name, message = null)
     }
 
@@ -178,28 +187,61 @@ class BackupManager @Inject constructor(
 
     // ── Backup and restore ───────────────────────────────────────────────────────────────
 
-    /** The backup in Drive, if there is one. */
+    /**
+     * True once this phone has settled what to do with a backup already in Drive: there was
+     * none, the user restored it, or the user chose to keep this phone's data. Until then
+     * nothing is uploaded, so a new phone cannot write over the only copy of years of data.
+     * A phone that has backed up before counts as settled.
+     */
+    private fun decided(): Boolean = prefs.getBoolean(KEY_DECIDED, false) || prefs.getLong(KEY_LAST, 0L) > 0L
+
+    private fun markDecided() {
+        prefs.edit().putBoolean(KEY_DECIDED, true).apply()
+    }
+
+    /** The backup in Drive, if there is one. Finding none settles the restore question. */
     suspend fun findBackup(token: String): RemoteBackup? = try {
-        drive.find(token)
+        drive.find(token).also { if (it == null) markDecided() }
     } catch (e: DriveUnauthorized) {
         setReconnect(true)
         throw e
     }
 
+    /** True when a backup in Drive is waiting for the user to restore it or not. */
+    suspend fun needsDecision(token: String): RemoteBackup? =
+        if (decided()) null else findBackup(token)
+
+    /** The user chose this phone's data over the backup in Drive; that backup is kept as the second file. */
+    suspend fun keepThisPhone(token: String): Boolean {
+        markDecided()
+        return backupNow(token)
+    }
+
+    /** How many entries this phone holds, for the restore question. */
+    suspend fun localEntries(): Int = codec.entries()
+
+    /** Uploads now, unless a backup in Drive is still waiting for the restore decision. */
     suspend fun backupNow(token: String): Boolean = lock.withLock { upload(token) }
 
     private suspend fun upload(token: String): Boolean {
         if (!codec.hasData()) return false
+        if (!decided()) return false
         _status.value = _status.value.copy(working = true, message = null)
         return try {
-            drive.upload(token, codec.export(), drive.find(token)?.id)
+            val existing = drive.find(token)
+            // A file this phone did not write (another phone's, or one from before this
+            // install) is kept as the second copy before it is replaced.
+            if (existing != null && existing.modifiedMs != prefs.getLong(KEY_REMOTE_MODIFIED, -1L)) {
+                drive.keepAsPrevious(token, existing)
+            }
+            val written = drive.upload(token, BackupCrypto.seal(codec.export(), sealIdentity()), existing?.id)
             val now = System.currentTimeMillis()
-            prefs.edit().putLong(KEY_LAST, now).apply()
+            prefs.edit().putLong(KEY_LAST, now).putLong(KEY_REMOTE_MODIFIED, written ?: -1L).apply()
             _status.value = _status.value.copy(working = false, lastBackupMs = now, message = "Backed up to Google Drive")
             true
         } catch (e: Exception) {
             if (e is DriveUnauthorized) setReconnect(true)
-            _status.value = _status.value.copy(working = false, message = "Backup failed: ${e.message}")
+            _status.value = _status.value.copy(working = false, message = "Backup didn't finish: ${e.message}")
             false
         }
     }
@@ -207,27 +249,43 @@ class BackupManager @Inject constructor(
     suspend fun restore(token: String, backup: RemoteBackup): Unit = lock.withLock {
         _status.value = _status.value.copy(working = true, message = null)
         try {
-            codec.restore(drive.download(token, backup.id))
+            val text = drive.download(token, backup.id)
+            codec.restore(if (BackupCrypto.isSealed(text)) BackupCrypto.open(text, openIdentities()) else text)
+            markDecided()
             _restores.value += 1
             // What was just restored is what Drive already holds.
             val now = System.currentTimeMillis()
-            prefs.edit().putLong(KEY_LAST, now).apply()
+            prefs.edit().putLong(KEY_LAST, now).putLong(KEY_REMOTE_MODIFIED, backup.modifiedMs ?: -1L).apply()
             _status.value = _status.value.copy(working = false, lastBackupMs = now, message = "Restored from Google Drive")
         } catch (e: Exception) {
-            _status.value = _status.value.copy(working = false, message = "Restore failed: ${e.message}")
+            _status.value = _status.value.copy(working = false, message = "Restore didn't finish: ${e.message}")
             throw e
         }
     }
 
+    /** The identity the backup key is derived from: the account's email, else its id. */
+    private fun sealIdentity(): String =
+        prefs.getString(KEY_EMAIL, null)?.takeIf { '@' in it }
+            ?: prefs.getString(KEY_ACCOUNT_ID, null)
+            ?: ACCOUNT_FALLBACK
+
+    private fun openIdentities(): List<String> = listOfNotNull(
+        prefs.getString(KEY_EMAIL, null)?.takeIf { '@' in it },
+        prefs.getString(KEY_ACCOUNT_ID, null),
+        ACCOUNT_FALLBACK,
+    )
+
     /**
      * Backs up in the background when signed in and the last backup is over an hour old.
      * Silent: never shows a prompt, so a revoked grant just marks the status for reconnecting.
+     * Waits while a backup in Drive has not been restored or turned down yet.
      */
     fun backupIfDue() {
         val s = _status.value
         if (!s.configured || s.email == null || s.needsReconnect || s.working) return
-        // Automatic backup is part of Pro; a restore from onboarding stays open to everyone.
+        // Automatic backup is part of Pro; a restore and "Back up now" stay open to everyone.
         if (!entitlements.state.value.pro) return
+        if (!decided()) return
         if (System.currentTimeMillis() - (s.lastBackupMs ?: 0L) < MIN_INTERVAL_MS) return
         scope.launch {
             val access = runCatching { authorize() }.getOrNull() ?: return@launch
@@ -250,6 +308,10 @@ class BackupManager @Inject constructor(
         const val KEY_NAME = "name"
         const val KEY_LAST = "last_backup_ms"
         const val KEY_RECONNECT = "needs_reconnect"
+        const val KEY_DECIDED = "restore_decided"
+        const val KEY_ACCOUNT_ID = "account_id"
+        const val KEY_REMOTE_MODIFIED = "remote_modified_ms"
+        const val ACCOUNT_FALLBACK = "squeeze-google-account"
         const val DRIVE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"
         const val MIN_INTERVAL_MS = 60 * 60 * 1000L
         const val NOT_CONFIGURED = "Google sign-in isn't set up in this build yet (no web client ID)."

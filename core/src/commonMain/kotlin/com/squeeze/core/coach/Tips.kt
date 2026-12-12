@@ -4,10 +4,10 @@ import com.squeeze.core.model.Goal
 
 /** When the user usually trains — it moves the pre/post-workout meal and the advice. */
 enum class TrainingTime(val label: String, val window: String) {
-    EARLY_MORNING("Early morning", "5–8 am"),
-    MORNING("Morning", "8 am–12 pm"),
-    AFTERNOON("Afternoon", "12–5 pm"),
-    EVENING("Evening", "5–9 pm"),
+    EARLY_MORNING("Early morning", "5 to 8 am"),
+    MORNING("Morning", "8 am to 12 pm"),
+    AFTERNOON("Afternoon", "12 to 5 pm"),
+    EVENING("Evening", "5 to 9 pm"),
     NIGHT("Night", "after 9 pm"),
 }
 
@@ -54,9 +54,9 @@ object CoachTips {
                 add("Rest day: same protein, slightly fewer carbs, and a walk.")
             }
             c.weakPoints.firstOrNull()?.let {
-                if (c.trainingToday) add("Train your ${it.lowercase()} first today, while you're fresh, it's your focus area.")
+                if (c.trainingToday) add("Train your ${it.lowercase()} first today, while you're fresh. It's your focus.")
             }
-            c.microGaps.firstOrNull()?.let { add("Your meals run short on ${it.lowercase()} this week, see Fuel → Details for the foods that fix it.") }
+            c.microGaps.firstOrNull()?.let { add("Your meals run short on ${it.lowercase()} this week. See Your plan in Fuel for the fix.") }
         }
         val pool = goalTips(c)
         val rotating = pool[(c.epochDay % pool.size).toInt().let { if (it < 0) it + pool.size else it }]
@@ -67,8 +67,8 @@ object CoachTips {
         val protein = c.proteinG?.let { "$it g" } ?: "your protein target"
         return when (c.goal) {
             Goal.CUT -> listOf(
-                "Spread $protein over 3–4 meals, it protects muscle in a deficit and keeps hunger down.",
-                "Keep lifting heavy while you cut. It protects your muscle.",
+                "Spread $protein over 3 to 4 meals.",
+                "Keep lifting heavy while you cut.",
                 "8 to 10 thousand steps a day. The easiest calories you'll burn.",
                 "Judge your cut by the weekly trend, not the daily scale.",
                 "Half your plate, vegetables.",
@@ -77,7 +77,7 @@ object CoachTips {
                 "Beat last time by one rep or the smallest plate.",
                 "Sleep 7 to 9 hours. The best supplement there is.",
                 "A small surplus builds muscle. Trust the plan's numbers.",
-                "Get $protein across 4 meals, each meal is a chance to start building.",
+                "Get $protein across 4 meals. Every meal builds.",
                 "Finish most sets 1 to 2 reps from failure.",
             )
             Goal.STRENGTH -> listOf(
@@ -89,12 +89,12 @@ object CoachTips {
             Goal.RECOMP -> listOf(
                 "The scale may hold still. Trust your photos and the tape.",
                 "Hit $protein every day; it's what lets you build muscle at maintenance calories.",
-                "Train hard and progress every week.",
+                "Add a rep or a little weight every week.",
                 "Steady calories every day. Consistency wins the recomp.",
             )
             Goal.MAKE_WEIGHT -> listOf(
-                "Lose weight gradually toward the date. Rapid cuts cost strength.",
-                "Keep $protein high and training heavy so the weight that comes off is not muscle.",
+                "Lose weight gradually toward the date.",
+                "Keep $protein high and training heavy.",
                 "Weigh in at the same time each morning.",
             )
         }

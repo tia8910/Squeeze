@@ -85,14 +85,12 @@ object VisualAssessment {
         VisualBand(
             percent = 30.0,
             label = "High",
-            markers = "Clearly rounded stomach, waist noticeably wider than the chest, fat " +
-                "visible on the upper back and chest.",
+            markers = "Rounded stomach, waist wider than the chest, softness across the upper back and chest.",
         ),
         VisualBand(
             percent = 35.0,
             label = "Very high",
-            markers = "The stomach is the widest part of the body by a clear margin, with " +
-                "fat carried on the arms and legs as well.",
+            markers = "The midsection is the widest part of the body, with softness on the arms and legs too.",
         ),
     )
 
@@ -133,7 +131,7 @@ object VisualAssessment {
         VisualBand(
             percent = 30.0,
             label = "Above average",
-            markers = "A rounded lower stomach, fuller hips and thighs, softer upper arms.",
+            markers = "Rounded lower stomach, fuller hips and thighs.",
         ),
         VisualBand(
             percent = 35.0,
@@ -144,8 +142,7 @@ object VisualAssessment {
         VisualBand(
             percent = 42.0,
             label = "Very high",
-            markers = "Fat clearly carried across the stomach, hips, thighs and upper arms, " +
-                "with the waist no longer defined.",
+            markers = "Softness across the stomach, hips, thighs and upper arms, with little waist definition.",
         ),
     )
 

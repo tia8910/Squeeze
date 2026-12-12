@@ -45,7 +45,59 @@ data class ExerciseEntry(
     val weakPoint: Boolean,
     val compound: Boolean = false,
     val lowerBody: Boolean = false,
-)
+    /** The best estimated one-rep max ever logged before today, for a loaded move. */
+    val bestE1rm: Double? = null,
+    /** The most reps ever logged at bodyweight before today (seconds, for a hold). */
+    val bestReps: Int? = null,
+    /** A hold, logged and shown in seconds instead of reps. */
+    val hold: Boolean = false,
+) {
+    /**
+     * True when this set beats every set of this exercise ever logged before today: a heavier
+     * estimated max under load, or more reps (seconds) at bodyweight. A first time is no record.
+     */
+    fun isRecord(weightKg: Double, reps: Int): Boolean {
+        if (reps <= 0) return false
+        return if (weightKg > 0.0) {
+            val best = bestE1rm ?: return false
+            Coaching.estimatedOneRepMax(LoggedSet(weightKg, reps)) > best + 1e-6
+        } else {
+            val best = bestReps ?: return false
+            reps > best
+        }
+    }
+}
+
+/**
+ * Which of today's sets a saved session already covers: the newest set id at the last save,
+ * per day. The log enables Finish only for sets after it, so a reopened log cannot save the
+ * same workout twice, and the form coach marks its own session the same way.
+ */
+internal object FinishMarks {
+    private const val PREFS = "squeeze_log"
+    private const val KEY = "finished_"
+
+    private fun store(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** The newest set id a saved session covers today, or 0. */
+    fun through(context: Context): Long =
+        store(context).getLong(KEY + java.time.LocalDate.now().toEpochDay(), 0L)
+
+    /** Marks today's sets up to [newestId] as saved; older days are dropped. */
+    fun mark(context: Context, newestId: Long) {
+        val today = java.time.LocalDate.now().toEpochDay()
+        val prefs = store(context)
+        val stale = prefs.all.keys.filter { it.startsWith(KEY) && it != KEY + today }
+        prefs.edit()
+            .apply { stale.forEach { remove(it) } }
+            .putLong(KEY + today, maxOf(newestId, through(context)))
+            .apply()
+    }
+}
+
+/** True for a move held for time: its "reps" are seconds. */
+internal fun isHold(name: String): Boolean =
+    com.squeeze.core.workout.Calisthenics.find(name)?.hold == true || name.contains("hold", ignoreCase = true)
 
 /** One strength session of this week's plan, to log from: the day it is on and whether that is today. */
 data class PlanPick(val day: String, val today: Boolean, val session: com.squeeze.core.workout.PlannedSession)
@@ -74,6 +126,10 @@ data class WorkoutLogUiState(
     val restStartedAt: Long = 0L,
     /** This week's strength sessions, today's first, to pick one to log. */
     val plan: List<PlanPick> = emptyList(),
+    /** Sets logged today since the last Finish; Finish is live only while this is above 0. */
+    val unsavedSets: Int = 0,
+    /** The teen program: no sets to failure, at least [com.squeeze.core.model.Teen.MIN_RIR] in the tank. */
+    val teen: Boolean = false,
 ) {
     val estimatedKcal: Int
         get() = ActivityCalories.netKcal(if (strength) Sport.STRENGTH else sport, intensity, minutes, weightKg)
@@ -102,6 +158,25 @@ class WorkoutLogViewModel @Inject constructor(
     private var age = TrainingAge.INTERMEDIATE
     private var weak: Set<MuscleGroup> = emptySet()
     private var lighter = false
+
+    /** A week or more since the last strength session: today's loads come down about 10%. */
+    private var easeIn = false
+
+    /** The teen program: every set leaves at least Teen.MIN_RIR reps in the tank. */
+    private var teen = false
+
+    /**
+     * The best set of each exercise before today, from the whole history: estimated max under
+     * load, and the most reps at bodyweight. A new best is measured against these, not against
+     * last session only. Computed here from [CoachRepository.progress]; it can move to a shared
+     * core helper once there is one.
+     */
+    private var bestE1rm: Map<String, Double> = emptyMap()
+    private var bestReps: Map<String, Int> = emptyMap()
+
+    /** Exercises whose set is being saved, so a double tap on Log set saves one set. */
+    private val inFlight = mutableSetOf<String>()
+
 
     /** Completes once the profile is read, so no card is built with the default goal. */
     private val loaded = CompletableDeferred<Unit>()
@@ -147,6 +222,23 @@ class WorkoutLogViewModel @Inject constructor(
             }
             weak = coach.aiWeakTrainingGroups(goal).toSet()
             lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
+            teen = runCatching { coach.isTeen() }.getOrDefault(false)
+            val today = java.time.LocalDate.now().toEpochDay()
+            val lastTrained = runCatching {
+                coach.recentSessions(60).filter { it.sport == Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
+            }.getOrNull()
+            easeIn = lastTrained != null && today - lastTrained >= EASE_IN_DAYS
+            runCatching { coach.progress() }.getOrNull()?.let { all ->
+                val e1rm = mutableMapOf<String, Double>()
+                val reps = mutableMapOf<String, Int>()
+                all.forEach { p ->
+                    val before = p.sessions.filter { it.epochDay < today }.flatMap { it.sets }.filter { it.reps > 0 }
+                    before.filter { it.weightKg > 0.0 }.maxOfOrNull { Coaching.estimatedOneRepMax(it) }?.let { e1rm[p.exercise] = it }
+                    before.filter { it.weightKg <= 0.0 }.maxOfOrNull { it.reps }?.let { reps[p.exercise] = it }
+                }
+                bestE1rm = e1rm
+                bestReps = reps
+            }
             val weight = measurementDao.latestWeightKg() ?: 75.0
             loaded.complete(Unit)
             // Read first, then update the state as it is now.
@@ -159,6 +251,7 @@ class WorkoutLogViewModel @Inject constructor(
                     sport = pending?.sport?.takeIf { sport -> sport != Sport.STRENGTH } ?: Sport.RUNNING,
                     minutes = pending?.minutes ?: 45,
                     intensity = pending?.intensity ?: Intensity.MODERATE,
+                    teen = teen,
                 )
             }
             rememberPlan(pending?.exercises.orEmpty())
@@ -189,6 +282,17 @@ class WorkoutLogViewModel @Inject constructor(
             }
         } else if (pending.exercises.isNotEmpty()) {
             _state.update { it.copy(strength = true) }
+        } else if (pending.sport != Sport.STRENGTH) {
+            // A cardio machine scanned mid-workout: its session opens on the sport tab, ready to save.
+            _state.update {
+                it.copy(
+                    strength = false,
+                    sport = pending.sport,
+                    title = pending.title,
+                    minutes = pending.minutes,
+                    intensity = pending.intensity,
+                )
+            }
         }
         rememberPlan(pending.exercises)
         addAll(pending.exercises.map { it.name to it.group })
@@ -228,9 +332,17 @@ class WorkoutLogViewModel @Inject constructor(
                 it.copy(strength = true)
             }
         }
-        addAll(items.map { it.name to it.group })
-        // The coach opens once the cards are built, so he can name the first exercise.
+        // The coach opens once the cards are built, so he can name the first exercise. Set
+        // before the cards start building, and cleared when nothing new needs building.
         if (fresh) opening = true
+        val launched = addAll(items.map { it.name to it.group })
+        if (fresh && !launched) {
+            opening = false
+            viewModelScope.launch {
+                loaded.await()
+                openSession()
+            }
+        }
     }
 
     private fun rememberPlan(items: List<com.squeeze.core.workout.PlannedItem>) {
@@ -245,8 +357,7 @@ class WorkoutLogViewModel @Inject constructor(
 
     /** Adds an exercise with its prescription and today's suggestion from the last session. */
     fun addExercise(name: String, knownGroup: MuscleGroup? = null) {
-        // Picked by hand: a dumbbell goes back on the rack.
-        if (_state.value.exercises.none { it.name == name }) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.DUMBBELL)
+        // A tap on a list: no sound. Sounds are kept for moments.
         addAll(listOf(name to knownGroup))
     }
 
@@ -270,7 +381,8 @@ class WorkoutLogViewModel @Inject constructor(
         if (!com.squeeze.app.audio.SoundPrefs.mayPlay(context)) return
         val talk = com.squeeze.app.audio.SoundPrefs.talk(context)
         val speaks = when (moment) {
-            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR, com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE -> true
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR, com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE,
+            com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PLAN_DONE -> true
             com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_TEN -> talk == com.squeeze.app.audio.CoachTalk.HYPE
             com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET -> talk == com.squeeze.app.audio.CoachTalk.HYPE ||
                 (talk == com.squeeze.app.audio.CoachTalk.NORMAL && ++setsSaid % 2 == 0)
@@ -307,17 +419,14 @@ class WorkoutLogViewModel @Inject constructor(
      * when today's loads go up, or a plain start.
      */
     private suspend fun openSession() {
-        val today = java.time.LocalDate.now().toEpochDay()
-        val lastTrained = runCatching {
-            coach.recentSessions(60).filter { it.sport == com.squeeze.core.workout.Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
-        }.getOrNull()
-        val climbing = _state.value.exercises.any { e ->
+        val climbing = !easeIn && _state.value.exercises.any { e ->
             val best = e.lastSets.maxOfOrNull { it.weightKg } ?: return@any false
             (e.suggestion.weightKg ?: 0.0) > best
         }
         val moment = when {
             lighter -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_LIGHT
-            lastTrained != null && today - lastTrained >= 8 -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_BACK
+            // The loads are already eased in by entry(), so the line and the numbers agree.
+            easeIn -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_BACK
             climbing -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_BEAT
             else -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_START
         }
@@ -329,17 +438,56 @@ class WorkoutLogViewModel @Inject constructor(
 
     override fun onCleared() {
         if (voiceHolder.isInitialized()) voice.shutdown()
+        // Left without Finish: the sets logged here still count as today's session, saved
+        // quietly, so the week, Fuel, streaks and reminders all see it.
+        val s = _state.value
+        val saved = finishedThrough()
+        if (!s.finishing && s.todaysSets.any { it.id > saved }) {
+            val minutes = finishMinutes()
+            val title = s.title
+            val newest = s.todaysSets.maxOfOrNull { it.id } ?: 0L
+            markFinished(newest)
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching {
+                    coach.logSession(Sport.STRENGTH, title, minutes, Intensity.MODERATE, null)
+                    coach.celebrateRecords(coach.workoutSummary().records)
+                }
+            }
+        }
         super.onCleared()
+    }
+
+    private fun finishedThrough(): Long = FinishMarks.through(context)
+
+    private fun markFinished(newestId: Long) = FinishMarks.mark(context, newestId)
+
+    /**
+     * The session's minutes for calories: from the first to the last set logged here plus a
+     * warm up and the last rest, when sets were logged on this screen; otherwise the clock,
+     * kept under twice the plan; the plan's minutes when it was logged afterwards. Never
+     * above [MAX_MINUTES], so a log left open all day cannot log hours of training.
+     */
+    fun finishMinutes(): Int {
+        val now = SystemClock.elapsedRealtime()
+        val first = savedState.get<Long>(KEY_FIRST_SET)?.takeIf { it <= now }
+        val last = savedState.get<Long>(KEY_LAST_SET)?.takeIf { it <= now }
+        val planned = _state.value.minutes
+        val minutes = when {
+            first != null && last != null && last >= first -> ((last - first) / 60_000L).toInt() + WARM_UP_AND_REST_MIN
+            sessionSeconds() >= 300 -> (sessionSeconds() / 60).coerceAtMost((planned * 2).coerceAtLeast(30))
+            else -> planned
+        }
+        return minutes.coerceIn(1, MAX_MINUTES)
     }
 
     /**
      * Adds several exercises in one coroutine, in the order given. Names already on the log or
      * still being added are skipped.
      */
-    private fun addAll(items: List<Pair<String, MuscleGroup?>>) {
+    private fun addAll(items: List<Pair<String, MuscleGroup?>>): Boolean {
         val fresh = items.distinctBy { it.first }
             .filter { (name, _) -> name !in adding && _state.value.exercises.none { it.name == name } }
-        if (fresh.isEmpty()) return
+        if (fresh.isEmpty()) return false
         val names = fresh.map { it.first }.toSet()
         adding += names
         viewModelScope.launch {
@@ -359,6 +507,7 @@ class WorkoutLogViewModel @Inject constructor(
                 adding -= names
             }
         }
+        return true
     }
 
     private suspend fun entry(name: String, knownGroup: MuscleGroup?): ExerciseEntry {
@@ -367,10 +516,27 @@ class WorkoutLogViewModel @Inject constructor(
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
         val lowerBody = group in LOWER
-        val prescription = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak)
+        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen)
+        // Teens leave at least two reps in the tank on every set: no sets to failure.
+        val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
         val last = coach.lastSession(name)
-        val next = Coaching.next(last, prescription, compound, lowerBody)
-        if (!lighter) return ExerciseEntry(name, group, prescription, next, last, group in weak, compound, lowerBody)
+        val planNext = Coaching.next(last, prescription, compound, lowerBody)
+        val hold = isHold(name)
+        val bests = Triple(bestE1rm[name], bestReps[name], hold)
+        // Back after a week or more away: about 10% off the last load, so "we ease in" is true.
+        val next = if (easeIn && !lighter) {
+            val top = last.filter { it.reps > 0 }.maxOfOrNull { it.weightKg }?.takeIf { it > 0.0 }
+            if (top == null) {
+                planNext
+            } else {
+                val eased = Coaching.backOff(top, Coaching.increment(compound, lowerBody)).coerceAtLeast(Coaching.increment(compound, lowerBody))
+                // English here; the screen translates it sentence by sentence.
+                planNext.copy(weightKg = eased, reps = prescription.reps, reason = "Back after a break: ${fmtKg(eased)} kg today, then build up.")
+            }
+        } else {
+            planNext
+        }
+        if (!lighter) return entryOf(name, group, prescription, next, last, compound, lowerBody, bests)
 
         // A tired morning: one set fewer, one more rep in the tank and about 7.5% less load.
         val p = prescription.copy(sets = (prescription.sets - 1).coerceAtLeast(1), rir = prescription.rir + 1)
@@ -385,32 +551,68 @@ class WorkoutLogViewModel @Inject constructor(
                 reason = next.reason + " Tired today: ${fmtKg(easier)} kg, ${p.rir} in the tank.",
             )
         }
-        return ExerciseEntry(name, group, p, suggestion, last, group in weak, compound, lowerBody)
+        return entryOf(name, group, p, suggestion, last, compound, lowerBody, bests)
     }
+
+    private fun entryOf(
+        name: String,
+        group: MuscleGroup?,
+        prescription: Prescription,
+        suggestion: Suggestion,
+        last: List<LoggedSet>,
+        compound: Boolean,
+        lowerBody: Boolean,
+        bests: Triple<Double?, Int?, Boolean>,
+    ) = ExerciseEntry(
+        name = name,
+        group = group,
+        prescription = prescription,
+        suggestion = suggestion,
+        lastSets = last,
+        weakPoint = group in weak,
+        compound = compound,
+        lowerBody = lowerBody,
+        bestE1rm = bests.first,
+        bestReps = bests.second,
+        hold = bests.third,
+    )
 
     fun logSet(exercise: ExerciseEntry, weightKg: Double, reps: Int, rir: Int?) {
         if (reps <= 0) return
-        // Every set: plates onto the bar. A set past last session's best: the gym cheers too,
+        // One set per tap: a second tap before the first is saved is ignored.
+        if (!inFlight.add(exercise.name)) return
+        val now = SystemClock.elapsedRealtime()
+        if (savedState.get<Long>(KEY_FIRST_SET)?.takeIf { it <= now } == null) savedState[KEY_FIRST_SET] = now
+        savedState[KEY_LAST_SET] = now
+        // Every set: plates onto the bar. A set past the all time best: the gym cheers too,
         // once per exercise, so the cheer still means something on the third good set.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
-        val best = exercise.lastSets.maxOfOrNull { it.weightKg * 100 + it.reps }
-        val record = best != null && weightKg * 100 + reps > best && cheered.add(exercise.name)
+        val record = exercise.isRecord(weightKg, reps) && cheered.add(exercise.name)
         if (record) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
         // Then a word from the coach: a new best, the last planned set, or a word on the set.
-        val done = _state.value.todaysSets.count { it.exerciseName == exercise.name } + 1 == exercise.prescription.sets
+        val logged = _state.value.todaysSets.groupingBy { it.exerciseName }.eachCount()
+        val done = (logged[exercise.name] ?: 0) + 1 == exercise.prescription.sets
+        // The last planned set of the whole plan: the coach closes the plan, no next set.
+        val planDone = done && _state.value.exercises.all { e -> e.name == exercise.name || (logged[e.name] ?: 0) >= e.prescription.sets }
         coachSays(
             when {
                 record -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PR
+                planDone -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_PLAN_DONE
                 done -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_EX_DONE
                 else -> com.squeeze.app.ui.scan.CoachLines.Moment.LOG_SET
             },
             delayMs = if (record) 1_600 else 700,
             // The last planned set: the coach names what comes next.
-            then = if (done) nextUp(exercise.name) else null,
+            then = if (done && !planDone) nextUp(exercise.name) else null,
         )
+        val safeRir = if (teen) rir?.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR) else rir
         viewModelScope.launch {
-            coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, rir))
-            refresh()
+            try {
+                coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, safeRir))
+                refresh()
+            } finally {
+                inFlight -= exercise.name
+            }
         }
     }
 
@@ -425,16 +627,15 @@ class WorkoutLogViewModel @Inject constructor(
 
     /** Closes a strength session: its duration goes to the activity log for calories. */
     fun finishStrength() {
-        if (_state.value.finishing || _state.value.message != null) return
+        // Only sets not yet saved by a Finish today: a reopened log cannot save them twice.
+        if (_state.value.finishing || _state.value.message != null || _state.value.unsavedSets == 0) return
         _state.update { it.copy(finishing = true) }
         // The workout is done: the kettlebell goes down.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.KETTLEBELL)
         viewModelScope.launch {
-            // Minutes from the session clock once it has run a while; the plan's minutes when
-            // the workout is logged afterwards.
-            val seconds = sessionSeconds()
             val s = _state.value
-            val minutes = if (seconds >= 300) seconds / 60 else s.minutes
+            markFinished(s.todaysSets.maxOfOrNull { it.id } ?: 0L)
+            val minutes = finishMinutes()
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
@@ -442,8 +643,7 @@ class WorkoutLogViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     minutes = minutes,
-                    message = "Saved: $sets sets, about $kcal kcal. Your nutrition plan and " +
-                        "this week's volume now include it.",
+                    message = "Saved. $sets sets, about $kcal kcal. Your meals and weekly volume are updated.",
                     summary = summary,
                     finishing = false,
                 )
@@ -486,9 +686,11 @@ class WorkoutLogViewModel @Inject constructor(
         val justLogged = if (seen != null && newest > seen) newest else null
         if (seen == null || newest > seen) newestSeenId = newest
         val now = SystemClock.elapsedRealtime()
+        val saved = finishedThrough()
         _state.update { s ->
             s.copy(
                 todaysSets = sets,
+                unsavedSets = sets.count { it.id > saved },
                 recent = recent,
                 restSetId = justLogged ?: s.restSetId?.takeIf { id -> sets.any { it.id == id } },
                 restStartedAt = if (justLogged != null) now else s.restStartedAt,
@@ -505,6 +707,17 @@ class WorkoutLogViewModel @Inject constructor(
     private companion object {
         val LOWER = setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES)
         const val KEY_STARTED_AT = "session_started_at"
+        const val KEY_FIRST_SET = "session_first_set"
+        const val KEY_LAST_SET = "session_last_set"
+
+        /** Days away after which the loads ease in. */
+        const val EASE_IN_DAYS = 8
+
+        /** The longest strength session the log will record. */
+        const val MAX_MINUTES = 180
+
+        /** A warm up before the first set and a rest after the last. */
+        const val WARM_UP_AND_REST_MIN = 8
 
         /** About 7.5% under [kg], on the plates the exercise moves in, and always below it. */
         fun tiredLoad(kg: Double, step: Double): Double {

@@ -77,7 +77,7 @@ class MachineScanViewModel @Inject constructor(
         viewModelScope.launch {
             val match = withContext(Dispatchers.Default) { recognizer.recognise(photo) }
             if (match == null) {
-                _state.value = _state.value.copy(analysing = false, error = "The on-device model could not run on this phone.")
+                _state.value = _state.value.copy(analysing = false, error = "Machine scan isn't available on this phone.")
                 return@launch
             }
             _state.value = _state.value.copy(analysing = false, match = match)
@@ -93,7 +93,7 @@ class MachineScanViewModel @Inject constructor(
         viewModelScope.launch {
             val bitmap = withContext(Dispatchers.IO) { PhotoLoader.load(context, uri) }
             if (bitmap == null) {
-                _state.value = MachineScanUiState(error = "That photo could not be opened.")
+                _state.value = MachineScanUiState(error = "That photo won't open. Try another.")
             } else {
                 onPhoto(bitmap)
             }
@@ -121,7 +121,7 @@ class MachineScanViewModel @Inject constructor(
             val goal = profile?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() } ?: Goal.HYPERTROPHY
             val age = profile?.let { runCatching { TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: TrainingAge.INTERMEDIATE
             val weak = exercise.group in coach.aiWeakTrainingGroups(goal)
-            val prescription = Coaching.prescribe(goal, age, exercise.compound, weak)
+            val prescription = Coaching.prescribe(goal, age, exercise.compound, weak, teen = coach.isTeen())
             val last = coach.lastSession(exercise.name)
             _state.value = _state.value.copy(
                 exercise = exercise,

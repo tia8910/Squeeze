@@ -1,7 +1,9 @@
 package com.squeeze.core.nutrition
 
+import com.squeeze.core.bodycomp.GoalPlanner
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.Sex
+import com.squeeze.core.model.Teen
 import com.squeeze.core.model.TrainingAge
 import com.squeeze.core.text.fixed
 import kotlin.math.abs
@@ -62,6 +64,19 @@ data class NutritionInputs(
     val plannedExerciseKcalPerDay: Double? = null,
     /** The planned week in a few words, e.g. "Gym ×3, Running ×2", for the explanation. */
     val plannedSummary: String? = null,
+    /**
+     * The trend adjustment the last check-in settled on, kcal a day, so the loop remembers
+     * what it already corrected. Null before the first one is stored; the plan then works it
+     * out from the trend alone, as before.
+     */
+    val previousAdjustmentKcal: Int? = null,
+    /** Days since [previousAdjustmentKcal] was stored. A new correction is applied once a week. */
+    val previousAdjustmentDaysAgo: Long? = null,
+    /**
+     * Which days of the planned week train, Monday first (seven entries), so Fuel's training
+     * days match the week. Null lays [trainingDaysPerWeek] out on the default days.
+     */
+    val trainingDays: List<Boolean>? = null,
 )
 
 data class Macros(val calories: Int, val proteinG: Int, val carbsG: Int, val fatG: Int)
@@ -154,7 +169,45 @@ object NutritionPlanner {
     /** Fewer logged sessions than this in two weeks, and the plan trusts the programme instead. */
     private const val MIN_LOGGED_SESSIONS = 3
 
-    fun plan(input: NutritionInputs): NutritionPlan {
+    /**
+     * @param teen the teen program (13 to 17): maintenance or growth calories only, no dated
+     *   weight or body fat target, teen protein and nutrient values. Also on when
+     *   [NutritionInputs.ageYears] is a teen age.
+     */
+    fun plan(input: NutritionInputs, teen: Boolean = false): NutritionPlan {
+        val isTeen = teen || Teen.isTeen(input.ageYears)
+        return if (isTeen) {
+            build(
+                input.copy(
+                    goal = Teen.safeGoal(input.goal),
+                    targetWeightKg = null,
+                    targetBodyFatPercent = null,
+                    daysToDeadline = null,
+                ),
+                teen = true,
+            )
+        } else {
+            build(input, teen = false)
+        }
+    }
+
+    /** Fewer days than this between check-ins, and the stored adjustment is kept as it is. */
+    private const val CHECK_IN_DAYS = 7L
+
+    /** The most the remembered adjustment can move calories from the formula, either way. */
+    private const val MAX_TOTAL_ADJUSTMENT_KCAL = 800
+
+    /**
+     * Below this energy availability (kcal per kg lean mass after exercise) an adult is held:
+     * 30 for women, the clinical low line, and 25 for men, whose threshold sits lower.
+     */
+    private const val MIN_ENERGY_AVAILABILITY_FEMALE = 30.0
+    private const val MIN_ENERGY_AVAILABILITY_MALE = 25.0
+
+    /** Under this BMI an adult plan holds weight instead of cutting. */
+    const val MIN_BMI = 18.5
+
+    private fun build(input: NutritionInputs, teen: Boolean): NutritionPlan {
         val reasoning = mutableListOf<String>()
         val warnings = mutableListOf<String>()
         val w = input.weightKg
@@ -177,12 +230,12 @@ object NutritionPlanner {
 
         val leanMass = input.bodyFatPercent?.takeIf { it in 3.0..60.0 }?.let { w * (1 - it / 100.0) }
         val bmr = if (leanMass != null) {
-            reasoning += "Body fat ${input.bodyFatPercent!!.fixed(1)}%, so lean mass is " +
+            reasoning += "Body fat ${input.bodyFatPercent!!.fixed(1)}% and lean mass " +
                 "${leanMass.fixed(1)} kg. Your resting burn is worked out from it."
             370.0 + 21.6 * leanMass
         } else {
-            warnings += "No body-fat reading yet, so resting burn is estimated from height, " +
-                "weight and age. A scan makes it more personal."
+            warnings += "No body fat reading yet. Resting burn comes from height, weight and " +
+                "age. A scan makes it more personal."
             10 * w + 6.25 * input.heightCm - 5 * input.ageYears + if (female) -161 else 5
         }
 
@@ -195,6 +248,8 @@ object NutritionPlanner {
         } else {
             input.trainingDaysPerWeek.coerceIn(0, 7)
         }
+        // Exercise calories above rest, per day, for the energy availability floor.
+        val exerciseKcal = logged ?: input.plannedExerciseKcalPerDay ?: (bmr * 0.05 * days)
         val maintenance = if (logged != null) {
             reasoning += "You logged ${input.loggedSessions} sessions in two weeks, about " +
                 "${logged.roundToInt()} kcal a day. Your daily burn is about " +
@@ -213,57 +268,82 @@ object NutritionPlanner {
         }
 
         // ── What the goal asks for ───────────────────────────────────────────────────────
-        val intended = intendedRate(input, leanMass, reasoning, warnings)
+        val intended = intendedRate(input, leanMass, teen, reasoning, warnings)
 
         // ── What the trend says about the formula ────────────────────────────────────────
-        var adjustment = 0
+        // The loop remembers: a stored adjustment carries over, and a check-in a week or more
+        // after it moves it by half the new gap, so a correction that worked is not undone
+        // the moment the trend is back on plan.
+        val carried = input.previousAdjustmentKcal
+        val due = carried == null || (input.previousAdjustmentDaysAgo ?: Long.MAX_VALUE) >= CHECK_IN_DAYS
+        var adjustment = carried ?: 0
         val observed = input.weightTrendKgPerWeek
         if (observed != null && (input.trendDays ?: 0) >= MIN_TREND_DAYS) {
             val gap = observed - intended
-            if (abs(gap) > DEAD_BAND_KG_PER_WEEK) {
-                adjustment = (-gap * KCAL_PER_KG / 7.0).roundToInt()
+            if (abs(gap) > DEAD_BAND_KG_PER_WEEK && due) {
+                val correction = (-gap * KCAL_PER_KG / 7.0).roundToInt()
                     .coerceIn(-MAX_ADJUSTMENT_KCAL, MAX_ADJUSTMENT_KCAL)
-                reasoning += if (adjustment < 0) {
+                adjustment = if (carried == null) correction else {
+                    (carried + correction / 2).coerceIn(-MAX_TOTAL_ADJUSTMENT_KCAL, MAX_TOTAL_ADJUSTMENT_KCAL)
+                }
+                reasoning += if (correction < 0) {
                     "Your weight is moving ${signed(observed)} kg a week against ${signed(intended)} " +
-                        "planned, so calories are down ${abs(adjustment)} kcal."
+                        "planned. Calories are down ${abs(adjustment)} kcal."
                 } else {
                     "Your weight is moving ${signed(observed)} kg a week against ${signed(intended)} " +
-                        "planned, so calories are up ${abs(adjustment)} kcal."
+                        "planned. Calories are up ${abs(adjustment)} kcal."
                 }
+            } else if (abs(gap) > DEAD_BAND_KG_PER_WEEK) {
+                reasoning += "Your weight is moving ${signed(observed)} kg a week. Your next " +
+                    "calorie check is due within a week."
             } else {
                 reasoning += "Your weight is moving ${signed(observed)} kg a week, right on plan."
             }
         }
+        if (carried != null && carried != 0 && adjustment == carried) {
+            reasoning += if (carried < 0) {
+                "Calories stay ${abs(carried)} kcal under the formula, where your trend set them."
+            } else {
+                "Calories stay $carried kcal over the formula, where your trend set them."
+            }
+        }
 
         var calories = (maintenance + intended * KCAL_PER_KG / 7.0 + adjustment).roundToInt()
-        val floor = max(if (female) MIN_CALORIES_FEMALE else MIN_CALORIES_MALE, bmr.roundToInt())
+
+        // Energy availability: what is left for the body after training, per kg of lean mass.
+        // An adult is never planned under 30 (women) or 25 (men); a growing teen gets 45 and
+        // never less than maintenance.
+        val ffm = leanMass ?: estimatedLeanMass(input)
+        val eaFloor = ((if (teen) Teen.ENERGY_AVAILABILITY else if (female) MIN_ENERGY_AVAILABILITY_FEMALE else MIN_ENERGY_AVAILABILITY_MALE) * ffm + exerciseKcal).roundToInt()
+        val floor = maxOf(
+            if (female) MIN_CALORIES_FEMALE else MIN_CALORIES_MALE,
+            bmr.roundToInt(),
+            eaFloor,
+            if (teen) maintenance.roundToInt() else 0,
+        )
         if (calories < floor) {
-            warnings += "Calories were held at $floor, going lower costs muscle and " +
-                "training quality faster than it costs fat."
+            if (!teen) warnings += "Calories are held at $floor kcal, the least your body needs for your training."
             calories = floor
         }
 
         // ── Macros ───────────────────────────────────────────────────────────────────────
-        val proteinPerLean = when (input.goal) {
-            Goal.CUT, Goal.MAKE_WEIGHT -> 2.7
-            Goal.RECOMP -> 2.5
-            Goal.HYPERTROPHY, Goal.STRENGTH -> 2.2
+        val proteinPerLean = proteinPerLeanKg(input.goal)
+        // Bodyweight capped at a BMI of 27, so a heavier user is not prescribed protein or
+        // fat for fat tissue.
+        val capped = min(w, 27.0 * (input.heightCm / 100.0) * (input.heightCm / 100.0))
+        val protein = when {
+            teen -> Teen.PROTEIN_G_PER_KG * capped
+            leanMass != null -> proteinPerLean * leanMass
+            else -> proteinPerLean * 0.85 * capped
         }
-        val protein = if (leanMass != null) {
-            proteinPerLean * leanMass
-        } else {
-            // Without lean mass, bodyweight capped at a BMI of 27 so a heavier user is not
-            // prescribed protein for fat tissue.
-            val capped = min(w, 27.0 * (input.heightCm / 100.0) * (input.heightCm / 100.0))
-            proteinPerLean * 0.85 * capped
-        }
-        var fat = max((if (input.goal == Goal.CUT) 0.7 else 0.8) * w, 0.22 * calories / 9.0)
+        var fat = max((if (input.goal == Goal.CUT) 0.7 else 0.8) * capped, 0.22 * calories / 9.0)
         var carbs = (calories - protein * 4 - fat * 9) / 4.0
         if (carbs < 50) {
             fat = max(0.2 * calories / 9.0, fat - (50 - carbs) * 4 / 9.0)
             carbs = max(0.0, (calories - protein * 4 - fat * 9) / 4.0)
         }
         reasoning += when {
+            teen -> "Protein ${protein.roundToInt()} g a day, ${Teen.PROTEIN_G_PER_KG.fixed(1)} g per kg of bodyweight."
             leanMass == null -> "Protein ${protein.roundToInt()} g a day, from your bodyweight."
             input.goal == Goal.CUT || input.goal == Goal.MAKE_WEIGHT ->
                 "Protein ${protein.roundToInt()} g a day, ${proteinPerLean.fixed(1)} g per kg of lean mass, to keep your muscle in a deficit."
@@ -292,14 +372,15 @@ object NutritionPlanner {
         if (input.priorityGroups.isNotEmpty() && intended >= 0) {
             reasoning += "Your focus areas get priority in training, and this protein is what grows them."
         } else if (input.priorityGroups.isNotEmpty()) {
-            reasoning += "Your focus areas keep priority in training, so the deficit takes fat, not muscle."
+            reasoning += "Your focus areas keep priority in training."
         }
 
         // The week's meals, from the user's favourite foods, and the micronutrients they
         // supply on an average day of it.
-        val week = MealBuilder.week(trainingDay, restDay, days, input.favouriteFoods, input.trainingTime)
+        val flags = input.trainingDays?.takeIf { it.size == 7 && logged == null }
+        val week = MealBuilder.week(trainingDay, restDay, days, input.favouriteFoods, input.trainingTime, flags)
         val meals = week.firstOrNull { "training" in it.name }?.meals ?: week.first().meals
-        val microTargets = MicroTargets.targets(input.sex, input.ageYears, days, calories)
+        val microTargets = MicroTargets.targets(input.sex, input.ageYears, days, calories, teen)
         val micros = microTargets.map { (nutrient, target) ->
             MicroCoverage(
                 nutrient,
@@ -312,8 +393,8 @@ object NutritionPlanner {
         }
         input.trainingTime?.let { t ->
             reasoning += when (t) {
-                com.squeeze.core.coach.TrainingTime.EARLY_MORNING -> "You train early, so your workout meal comes first and breakfast is recovery."
-                com.squeeze.core.coach.TrainingTime.NIGHT -> "You train at night, so your workout meal comes last. Keep it light."
+                com.squeeze.core.coach.TrainingTime.EARLY_MORNING -> "You train early. Your workout meal comes first and breakfast is recovery."
+                com.squeeze.core.coach.TrainingTime.NIGHT -> "You train at night. A light meal comes before your session and your recovery meal after it."
                 else -> "Your workout meal sits right before your session."
             }
         }
@@ -332,7 +413,7 @@ object NutritionPlanner {
             meals = meals,
             week = week,
             micros = micros,
-            microAdvice = MicroTargets.advice(micros, input.goal, input.sex, days),
+            microAdvice = MicroTargets.advice(micros, input.goal, input.sex, days, input.ageYears),
             sodiumMg = MicroTargets.sodiumMg(days),
             reasoning = reasoning,
             warnings = warnings,
@@ -343,6 +424,7 @@ object NutritionPlanner {
     private fun intendedRate(
         input: NutritionInputs,
         leanMass: Double?,
+        teen: Boolean,
         reasoning: MutableList<String>,
         warnings: MutableList<String>,
     ): Double {
@@ -350,15 +432,44 @@ object NutritionPlanner {
         val female = input.sex == Sex.FEMALE
         val bf = input.bodyFatPercent
         val leanOffset = if (female) 8.0 else 0.0
+        val minWeight = minSafeWeightKg(input.heightCm)
 
         // What a dated goal needs, when one is set: the weight to arrive at (given directly,
-        // or implied by a body-fat target at today's lean mass) over the weeks remaining.
+        // or implied by a body-fat target at today's lean mass) over the weeks remaining. A
+        // target under a healthy weight or body fat is planned at the healthy floor instead.
         val weeks = input.daysToDeadline?.takeIf { it >= 7 }?.let { it / 7.0 }
-        val goalWeight = input.targetWeightKg
-            ?: input.targetBodyFatPercent?.let { t -> leanMass?.let { it / (1 - t / 100.0) } }
-        val required = if (weeks != null && goalWeight != null) (goalWeight - w) / weeks else null
+        val safeBf = input.targetBodyFatPercent?.let { GoalPlanner.safeTarget(it, input.sex) }
+        val rawGoalWeight = input.targetWeightKg
+            ?: safeBf?.let { t -> leanMass?.let { it / (1 - t / 100.0) } }
+        val goalWeight = rawGoalWeight?.let { max(it, minWeight) }
+        if ((rawGoalWeight != null && rawGoalWeight < minWeight) ||
+            (safeBf != null && input.targetBodyFatPercent != null && safeBf != input.targetBodyFatPercent)
+        ) {
+            warnings += "Your target is under a healthy range for your height. The plan aims for the healthy end of it."
+        }
+        var required = if (weeks != null && goalWeight != null) (goalWeight - w) / weeks else null
 
-        val maxLoss = -0.01 * w
+        // A target on the far side of the goal (a cut to a heavier weight, a bulk to a
+        // lighter one) is not followed; the goal is.
+        if (required != null) {
+            val losing = input.goal == Goal.CUT || input.goal == Goal.MAKE_WEIGHT
+            val gaining = input.goal == Goal.HYPERTROPHY
+            if (losing && required > 0.01) {
+                warnings += "Your target weight is above your current weight. The plan follows your goal."
+                required = null
+            } else if (gaining && required < -0.01) {
+                warnings += "Your target weight is below your current weight. The plan follows your goal."
+                required = null
+            }
+        }
+
+        // The fastest loss by how lean the user already is: the leaner, the slower.
+        val maxLoss = -w * when {
+            bf == null -> 0.007
+            bf > 20 + leanOffset -> 0.01
+            bf > 12 + leanOffset -> 0.007
+            else -> 0.005
+        }
         val maxGain = when (input.trainingAge) {
             TrainingAge.NOVICE -> 0.0025 * w
             TrainingAge.INTERMEDIATE -> 0.0015 * w
@@ -375,7 +486,7 @@ object NutritionPlanner {
             Goal.MAKE_WEIGHT -> -0.005 * w
             Goal.RECOMP -> if (bf != null && bf > 15 + leanOffset) -0.0025 * w else 0.0
             Goal.STRENGTH -> 0.001 * w
-            Goal.HYPERTROPHY -> if (bf != null && bf > 20 + leanOffset) {
+            Goal.HYPERTROPHY -> if (!teen && bf != null && bf > 20 + leanOffset) {
                 warnings += "At ${bf.fixed(1)}% body fat a bulk adds mostly fat. The plan " +
                     "uses a small surplus; a cut or recomposition first would build a better " +
                     "base."
@@ -385,13 +496,14 @@ object NutritionPlanner {
             }
         }
 
-        val rate = if (required != null && input.goal != Goal.STRENGTH) {
-            val clamped = required.coerceIn(maxLoss, maxGain)
+        var rate = if (required != null && input.goal != Goal.STRENGTH) {
+            val need = required
+            val clamped = need.coerceIn(maxLoss, maxGain)
             reasoning += "Your goal is ${goalWeight!!.fixed(1)} kg in ${weeks!!.fixed(1)} weeks, " +
-                "${signed(required)} kg a week."
-            if (clamped != required) {
-                warnings += "That deadline needs ${signed(required)} kg/week, faster than is " +
-                    "safe. The plan uses ${signed(clamped)} kg/week, move the date to keep " +
+                "${signed(need)} kg a week."
+            if (clamped != need) {
+                warnings += "That deadline needs ${signed(need)} kg/week, faster than is " +
+                    "safe. The plan uses ${signed(clamped)} kg/week. Move the date to keep " +
                     "it honest."
             }
             clamped
@@ -399,7 +511,27 @@ object NutritionPlanner {
             default
         }
 
+        // No loss for a teen, for an adult under a healthy weight, or one already at the
+        // lean end of healthy.
+        if (rate < 0) {
+            val bmi = w / ((input.heightCm / 100.0) * (input.heightCm / 100.0))
+            val tooLean = bf != null && bf <= GoalPlanner.safeTargetRange(input.sex).start
+            when {
+                teen -> rate = 0.0
+                bmi < MIN_BMI -> {
+                    warnings += "Your weight is under the healthy range for your height. The plan holds your weight instead of cutting. A doctor can help you set a goal."
+                    rate = 0.0
+                }
+                tooLean -> {
+                    warnings += "Your body fat is already at the lean end of healthy. The plan holds your weight instead of cutting."
+                    rate = 0.0
+                }
+            }
+        }
+        if (teen && rate < 0) rate = 0.0
+
         reasoning += when {
+            teen && rate <= 0.01 -> "Pace: maintenance calories, fuel for training and growing."
             rate < -0.01 -> "Pace: lose ${abs(rate).fixed(2)} kg a week, a safe rate for your body."
             rate > 0.01 -> "Pace: gain ${rate.fixed(2)} kg a week, as fast as muscle is really built."
             else -> "Pace: same weight, while fat goes down and muscle goes up."
@@ -408,4 +540,22 @@ object NutritionPlanner {
     }
 
     private fun signed(v: Double) = (if (v > 0) "+" else "") + v.fixed(2)
+
+    /** Protein, g per kg of lean mass, for an adult goal. */
+    fun proteinPerLeanKg(goal: Goal): Double = when (goal) {
+        Goal.CUT, Goal.MAKE_WEIGHT -> 2.7
+        Goal.RECOMP -> 2.5
+        Goal.HYPERTROPHY, Goal.STRENGTH -> 2.2
+    }
+
+    /** The lightest healthy weight for a height: a BMI of [MIN_BMI]. */
+    fun minSafeWeightKg(heightCm: Double): Double = MIN_BMI * (heightCm / 100.0) * (heightCm / 100.0)
+
+    /** Lean mass from height and weight (Boer), when there is no body fat reading. */
+    private fun estimatedLeanMass(input: NutritionInputs): Double =
+        if (input.sex == Sex.FEMALE) {
+            0.252 * input.weightKg + 0.473 * input.heightCm - 48.3
+        } else {
+            0.407 * input.weightKg + 0.267 * input.heightCm - 19.2
+        }.coerceIn(0.5 * input.weightKg, 0.95 * input.weightKg)
 }

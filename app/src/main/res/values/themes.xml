@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Squeeze" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark from the first frame: the window behind the app is the brand night, so a cold start
+         does not flash white before the (dark by default) app draws. -->
+    <style name="Theme.Squeeze" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/squeeze_night</item>
+        <item name="android:colorBackground">@color/squeeze_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
 </resources>

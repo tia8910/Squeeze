@@ -67,6 +67,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -103,13 +105,8 @@ fun VideoCheckScreen(
     LaunchedEffect(state.saved) { if (state.saved) onSaved() }
     DisposableEffect(Unit) { onDispose { viewModel.discard() } }
 
-    var allowed by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        allowed = granted
-        if (granted) viewModel.begin()
-    }
+    // After a permanent "Don't allow", the start button opens the settings page instead.
+    val camera = com.squeeze.app.ui.scan.rememberCameraAccess(onGranted = viewModel::begin)
 
     val voice = remember { VoiceGuide(context) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
@@ -120,7 +117,7 @@ fun VideoCheckScreen(
                 kotlinx.coroutines.delay(600)
                 voice.say("On stage. Quarter turns, then the mandatory poses. Follow my calls.", force = true)
             }
-            CheckStage.ANALYSING -> voice.say("That is a wrap. Reading your video now.", force = true)
+            CheckStage.ANALYSING -> voice.say("That's a wrap. Reading your video now.", force = true)
             else -> Unit
         }
     }
@@ -128,12 +125,17 @@ fun VideoCheckScreen(
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.stage) {
             CheckStage.INTRO -> Intro(
-                onStart = { if (allowed) viewModel.begin() else ask.launch(Manifest.permission.CAMERA) },
+                onStart = camera::request,
                 onRecords = onRecords,
+                cameraBlocked = camera.blocked,
             )
             CheckStage.RECORDING -> Recording(state, viewModel)
             CheckStage.ANALYSING -> Analysing(state.analysed, state.framesRead, state.framesTotal)
-            CheckStage.REPORT -> Report(state, onSave = viewModel::save)
+            CheckStage.REPORT -> {
+                // Pose photos on screen: kept out of screenshots and the recents preview.
+                com.squeeze.app.ui.components.SecureScreen()
+                Report(state, onSave = viewModel::save)
+            }
             CheckStage.FAILED -> Failed(state.failure.orEmpty(), viewModel::again)
         }
         TopBar(state, onClose)
@@ -146,7 +148,17 @@ private fun TopBar(state: VideoCheckUi, onClose: () -> Unit) {
         Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text("✕", color = Color.White, fontSize = 20.sp, modifier = Modifier.clickable(onClick = onClose).padding(4.dp))
+        androidx.compose.material3.Text(
+            "✕",
+            color = Color.White,
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose)
+                .padding(top = 10.dp)
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
+        )
         Text("Video check", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
         if (state.stage == CheckStage.RECORDING && state.recording) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFFEF4444)))
@@ -160,7 +172,7 @@ private fun TopBar(state: VideoCheckUi, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
+private fun Intro(onStart: () -> Unit, onRecords: () -> Unit, cameraBlocked: Boolean = false) {
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(top = 60.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
@@ -174,7 +186,7 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
         )
         Text("On stage with your coach", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
         Text(
-            "Quarter turns and the mandatory poses, called by the coach while your phone records. Then your video is read frame by frame into a judges' card: muscularity, conditioning, symmetry and presentation.",
+            "Your coach calls quarter turns and the mandatory poses while your phone records. Then you get a judges' card: muscularity, conditioning, symmetry and presentation.",
             color = Muted, fontSize = 13.5.sp, modifier = Modifier.padding(top = 6.dp),
         )
         Column(Modifier.padding(top = 16.dp)) {
@@ -196,7 +208,14 @@ private fun Intro(onStart: () -> Unit, onRecords: () -> Unit) {
             "Phone propped at waist height, 2 to 3 m away. Fitted shorts, midsection bare. About a minute.",
             color = Muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp),
         )
-        WhiteButton("Start recording", onStart, Modifier.padding(top = 20.dp))
+        if (cameraBlocked) {
+            Text(
+                "Allow the camera in Settings to record.",
+                color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 16.dp).fillMaxWidth(),
+            )
+        }
+        WhiteButton(if (cameraBlocked) "Open settings" else "Start recording", onStart, Modifier.padding(top = 20.dp))
         Text(
             "Your records",
             color = Color(0xFFC9D6F0),
@@ -339,7 +358,7 @@ private fun Analysing(done: Int, framesRead: Int, framesTotal: Int) {
         "Your judges' card",
     )
     Column(Modifier.fillMaxSize().padding(top = 110.dp, start = 28.dp, end = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        CircularProgressIndicator(color = Blue, modifier = Modifier.size(64.dp))
+        com.squeeze.app.ui.components.OrbitLoader(size = 64.dp)
         Text("Analysing your video", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
         Text("It all stays on your phone", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         if (done == 0 && framesTotal > 0) {
@@ -382,8 +401,8 @@ private fun Report(state: VideoCheckUi, onSave: () -> Unit) {
             state.report?.let { PhysiqueCard(it, posture = state.posture) }
         }
         WhiteButton(
-            "Save to my records",
-            onSave,
+            if (state.saving) "Saving" else "Save to my records",
+            { if (!state.saving) onSave() },
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
         )
     }
@@ -504,7 +523,7 @@ private fun JudgesCardView(card: com.squeeze.core.physique.JudgesCard) {
 @Composable
 private fun Failed(why: String, onAgain: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        androidx.compose.material3.Text("🎬", fontSize = 44.sp)
+        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Film, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
         Text(why, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
         WhiteButton("Try again", onAgain, Modifier.padding(top = 22.dp))
     }

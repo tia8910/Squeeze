@@ -47,7 +47,10 @@ class SqueezeApplication : Application() {
         billingManager.get().start()
 
         // Reminders are booked with the alarm clock, so they arrive while the app is closed.
-        com.squeeze.app.notify.Reminders.schedule(this)
+        // Off the main thread: it reads preferences and talks to AlarmManager, and the first
+        // frame should not wait for it.
+        val app = this
+        Thread({ runCatching { com.squeeze.app.notify.Reminders.schedule(app) } }, "squeeze-reminders").start()
     }
 
     /** The phone's language changed: follow it when the app is set to the phone's language. */

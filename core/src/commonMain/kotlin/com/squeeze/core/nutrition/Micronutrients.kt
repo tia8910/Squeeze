@@ -2,6 +2,7 @@ package com.squeeze.core.nutrition
 
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.Sex
+import com.squeeze.core.model.Teen
 
 /**
  * The micronutrients the plan tracks: the ones lifters most often run short of, and the ones
@@ -55,21 +56,39 @@ data class MicroCoverage(
  */
 object MicroTargets {
 
-    fun targets(sex: Sex, ageYears: Int, trainingDaysPerWeek: Int, calories: Int): Map<Micronutrient, Double> {
+    /**
+     * @param teen the teen program; also on for ages 13 to 17. Teens get the reference values
+     *   for growth: calcium 1,300 mg, and iron 15 mg for girls and 11 mg for boys from 14.
+     */
+    fun targets(
+        sex: Sex,
+        ageYears: Int,
+        trainingDaysPerWeek: Int,
+        calories: Int,
+        teen: Boolean = false,
+    ): Map<Micronutrient, Double> {
         val female = sex == Sex.FEMALE
         val sweat = trainingDaysPerWeek.coerceIn(0, 7) / 7.0
+        val young = teen || Teen.isTeen(ageYears)
+        val upTo13 = young && ageYears <= 13
         return mapOf(
             Micronutrient.FIBER to maxOf(25.0, calories / 1000.0 * 14),
             Micronutrient.CALCIUM to when {
+                young -> 1_300.0
                 female && ageYears > 50 -> 1_200.0
                 !female && ageYears > 70 -> 1_200.0
                 else -> 1_000.0
             },
-            Micronutrient.IRON to if (female && ageYears <= 50) 18.0 else 8.0,
-            Micronutrient.MAGNESIUM to (if (female) 320.0 else 420.0) + 60.0 * sweat,
-            Micronutrient.POTASSIUM to (if (female) 2_600.0 else 3_400.0) + 400.0 * sweat,
-            Micronutrient.ZINC to if (female) 8.0 else 11.0,
-            Micronutrient.VITAMIN_C to if (female) 75.0 else 90.0,
+            Micronutrient.IRON to when {
+                young && upTo13 -> 8.0
+                young -> if (female) 15.0 else 11.0
+                female && ageYears <= 50 -> 18.0
+                else -> 8.0
+            },
+            Micronutrient.MAGNESIUM to (if (young) (if (female) 360.0 else 410.0) else if (female) 320.0 else 420.0) + 60.0 * sweat,
+            Micronutrient.POTASSIUM to (if (young) (if (female) 2_300.0 else 3_000.0) else if (female) 2_600.0 else 3_400.0) + 400.0 * sweat,
+            Micronutrient.ZINC to if (young && female) 9.0 else if (female) 8.0 else 11.0,
+            Micronutrient.VITAMIN_C to if (young) (if (female) 65.0 else 75.0) else if (female) 75.0 else 90.0,
             Micronutrient.FOLATE to 400.0,
             Micronutrient.VITAMIN_B12 to 2.4,
             Micronutrient.VITAMIN_D to if (ageYears > 70) 20.0 else 15.0,
@@ -84,7 +103,13 @@ object MicroTargets {
     fun sodiumMg(trainingDaysPerWeek: Int): Int = 1_500 + 1_000 * trainingDaysPerWeek.coerceIn(0, 7) / 7
 
     /** Plain-language notes that follow from the gaps and from the goal. */
-    fun advice(coverage: List<MicroCoverage>, goal: Goal, sex: Sex, trainingDaysPerWeek: Int): List<String> =
+    fun advice(
+        coverage: List<MicroCoverage>,
+        goal: Goal,
+        sex: Sex,
+        trainingDaysPerWeek: Int,
+        ageYears: Int? = null,
+    ): List<String> =
         buildList {
             coverage.filter { it.short }.forEach { gap ->
                 add("${gap.nutrient.label} averages ${gap.percent}% across this week, add ${gap.nutrient.fixes}.")
@@ -98,9 +123,19 @@ object MicroTargets {
                     "potassium and magnesium, salt your food normally and aim for about " +
                     "${sodiumMg(trainingDaysPerWeek)} mg sodium a day.")
             }
-            if (sex == Sex.FEMALE) {
-                add("Iron needs are more than double a man's. If you tire easily or train hard, " +
-                    "ask for a ferritin test before supplementing.")
+            val young = Teen.isTeen(ageYears)
+            if (young) {
+                add("Aim for 1,300 mg of calcium a day while you grow. Milk, yogurt or cheese at three meals covers it.")
+            }
+            if (sex == Sex.FEMALE && (ageYears == null || ageYears <= 50)) {
+                add(
+                    if (young) {
+                        "If you tire easily, ask a doctor to check your iron."
+                    } else {
+                        "Iron needs are more than double a man's. If you tire easily or train hard, " +
+                            "ask for a ferritin test before supplementing."
+                    },
+                )
             }
         }
 }

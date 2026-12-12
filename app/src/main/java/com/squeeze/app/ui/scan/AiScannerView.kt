@@ -343,7 +343,7 @@ private fun StageList(scanner: AiScanner) {
                 if (scanner.muscleRegions.isNotEmpty()) {
                     add(
                         StageLine(
-                            "Judging each muscle group",
+                            "Reading each muscle group",
                             scanner.activeGroup
                                 ?.takeIf { scanner.stage == ScannerStage.MUSCLES }
                                 ?.let { "Looking at your ${it.label.lowercase()}…" }
@@ -416,10 +416,10 @@ private fun StageRow(line: StageLine, done: Boolean, active: Boolean) {
 /** What each reference body is, by the body fat it stands for — tools/vlm/prompts.py. */
 private fun referenceName(anchor: Double): String = when (anchor) {
     5.0 -> "Stage-lean"
-    8.0 -> "Visible six-pack"
-    15.0 -> "Soft lower stomach"
+    8.0 -> "Clear six-pack"
+    15.0 -> "Some ab definition"
     20.0 -> "No visible abs"
-    30.0 -> "Rounded belly"
+    30.0 -> "Fuller midsection"
     else -> "%.0f%% body".format(anchor)
 }
 
@@ -842,7 +842,7 @@ fun PhysiqueCard(
             Text("BALANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
             report.symmetry.forEach { finding ->
                 Row(verticalAlignment = Alignment.Top) {
-                    androidx.compose.material3.Text("⚖️", fontSize = 16.sp)
+                    androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Scale, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(18.dp))
                     Text(finding.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                 }
             }

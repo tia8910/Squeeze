@@ -88,20 +88,52 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
+/** The names the plan, the ladders and the gym library use for each form coach exercise. */
+private fun aliases(exercise: FormExercise): List<String> = when (exercise) {
+    FormExercise.SQUAT -> listOf("Squat", "Bodyweight squat", "Box squat", "Air squat")
+    FormExercise.PUSH_UP -> listOf("Push-up", "Push-Up")
+    FormExercise.BICEP_CURL -> listOf("Dumbbell Curl", "Bicep curl", "Biceps curl")
+}
+
 @HiltViewModel
-class FormCoachViewModel @Inject constructor(private val coach: CoachRepository) : ViewModel() {
-    /** The top of the rep range this week's plan gives the exercise, or ten when it has none. */
+class FormCoachViewModel @Inject constructor(
+    private val coach: CoachRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context,
+) : ViewModel() {
+    /** The name each exercise is logged under: the one this week's plan uses, so sets count there. */
+    private val logNames = mutableMapOf<FormExercise, String>()
+
+    /** The teen program: every set stops with reps left in the tank. */
+    var teen by mutableStateOf(false)
+        private set
+
+    init {
+        viewModelScope.launch { teen = runCatching { coach.isTeen() }.getOrDefault(false) }
+    }
+
+    private fun logName(exercise: FormExercise): String = logNames[exercise] ?: aliases(exercise).first()
+
+    /**
+     * The top of the rep range this week's plan gives the exercise, or ten when it has none.
+     * The plan's own name for it is matched without regard to case, and remembered for logging.
+     */
     suspend fun targetReps(exercise: FormExercise): Int = runCatching {
-        coach.week()?.days.orEmpty().asSequence().flatMap { it.sessions }.flatMap { it.items }
-            .firstOrNull { it.name == exercise.logName && it.prescription != null }?.prescription?.reps?.last
+        val names = aliases(exercise).map { it.lowercase() }
+        val item = coach.week()?.days.orEmpty().asSequence().flatMap { it.sessions }.flatMap { it.items }
+            .firstOrNull { it.name.lowercase() in names && it.prescription != null }
+        item?.let { logNames[exercise] = it.name }
+        item?.prescription?.reps?.last
     }.getOrNull()?.takeIf { it in 3..20 } ?: 10
+
+    /** Reps in the tank to log: the teen minimum for teens, unknown otherwise. */
+    private fun rir(): Int? = if (teen) com.squeeze.core.model.Teen.MIN_RIR else null
 
     /** Saves the set to today's workout log. Bodyweight moves are logged at 0 kg. */
     fun save(exercise: FormExercise, reps: Int, weightKg: Double) {
         if (reps <= 0) return
         viewModelScope.launch {
             val group = runCatching { com.squeeze.core.program.MuscleGroup.valueOf(exercise.muscleGroup) }.getOrNull()
-            coach.logSet(exercise.logName, group, LoggedSet(weightKg, reps, null))
+            coach.logSet(logName(exercise), group, LoggedSet(weightKg, reps, rir()))
         }
     }
 
@@ -120,9 +152,9 @@ class FormCoachViewModel @Inject constructor(private val coach: CoachRepository)
         viewModelScope.launch {
             if (reps > 0) {
                 val group = runCatching { com.squeeze.core.program.MuscleGroup.valueOf(exercise.muscleGroup) }.getOrNull()
-                coach.logSet(exercise.logName, group, LoggedSet(weightKg, reps, null))
+                coach.logSet(logName(exercise), group, LoggedSet(weightKg, reps, rir()))
             }
-            val minutes = ((SystemClock.elapsedRealtime() - startedAt) / 60_000L).toInt().coerceIn(1, 600)
+            val minutes = ((SystemClock.elapsedRealtime() - startedAt) / 60_000L).toInt().coerceIn(1, 180)
             coach.logSession(
                 com.squeeze.core.workout.Sport.STRENGTH,
                 exercise.label,
@@ -130,6 +162,8 @@ class FormCoachViewModel @Inject constructor(private val coach: CoachRepository)
                 com.squeeze.core.workout.Intensity.MODERATE,
                 null,
             )
+            // The log will not offer to save these sets again as another session.
+            com.squeeze.app.ui.log.FinishMarks.mark(context, coach.todaysSets().maxOfOrNull { it.id } ?: 0L)
             coach.celebrateRecords(coach.workoutSummary().records)
             onSaved()
         }
@@ -140,7 +174,7 @@ private enum class Stage { PICK, LIVE, DONE }
 
 /**
  * Live form coaching: the camera tracks the body on this phone, counts reps and a voice gives
- * one short cue per rep. Nothing is recorded; frames are read and dropped.
+ * one short cue per rep. Frames are read and dropped.
  */
 @Composable
 fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hiltViewModel()) {
@@ -153,6 +187,7 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
 
     // At the end of each set the coach sums it up: how clean the reps were.
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val summaryVoice = remember { VoiceGuide(context) }
     val summaryLines = remember { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
     DisposableEffect(Unit) { onDispose { summaryVoice.shutdown() } }
@@ -170,7 +205,7 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
     }
 
     when (stage) {
-        Stage.PICK -> PickStep(exercise, onPick = { exercise = it }, onStart = {
+        Stage.PICK -> PickStep(exercise, teen = viewModel.teen, onPick = { exercise = it }, onStart = {
             analyzer = FormAnalyzer(exercise)
             stage = Stage.LIVE
         })
@@ -186,14 +221,17 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
                 stage = Stage.LIVE
             },
             onFinish = { weight ->
-                viewModel.finish(exercise, analyzer.history.size, weight, onDone)
+                // Saving takes a moment: leave only if the screen is still the one showing.
+                viewModel.finish(exercise, analyzer.history.size, weight) {
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) onDone()
+                }
             },
         )
     }
 }
 
 @Composable
-private fun PickStep(selected: FormExercise, onPick: (FormExercise) -> Unit, onStart: () -> Unit) {
+private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercise) -> Unit, onStart: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -240,12 +278,18 @@ private fun PickStep(selected: FormExercise, onPick: (FormExercise) -> Unit, onS
             Text("SET UP FOR ${selected.label.uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
             Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
             Text("2. ${if (selected.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Begin on \"Ready\". Earbuds recommended.", style = MaterialTheme.typography.bodyMedium)
+            Text("3. Start on \"Ready\". Earbuds help.", style = MaterialTheme.typography.bodyMedium)
+            if (teen) {
+                Text(
+                    com.squeeze.app.i18n.tr("4. End each set with {0} reps left in the tank.").replace("{0}", "${com.squeeze.core.model.Teen.MIN_RIR}"),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
 
         PrimaryButton(text = "Start camera", onClick = onStart)
         Text(
-            "Runs on your phone. Nothing is recorded.",
+            "Runs on your phone and stays on it.",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             textAlign = TextAlign.Center,
@@ -270,11 +314,8 @@ private val Bones = listOf(
 private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, target: Int, onFinish: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var allowed by remember {
-        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
+    val camera = rememberCameraAccess()
+    val allowed = camera.allowed
 
     var joints by remember { mutableStateOf<Map<Int, Joint>>(emptyMap()) }
     var update by remember { mutableStateOf<FormUpdate?>(null) }
@@ -289,8 +330,12 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
     var slowSaidAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val pose = remember { LivePose(context) }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    // The camera bound for this set, released as soon as the set ends, not when the screen closes.
+    val bound = remember { arrayOfNulls<ProcessCameraProvider>(1) }
     DisposableEffect(Unit) {
         onDispose {
+            runCatching { bound[0]?.unbindAll() }
+            bound[0] = null
             voice.shutdown()
             executor.execute { pose.close() }
             executor.shutdown()
@@ -301,7 +346,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
         voice.say("Ready. Start your first rep when you are in position.", force = true)
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF0A1222))) {
+    Box(Modifier.fillMaxSize().background(com.squeeze.app.ui.theme.Brand.DarkGround)) {
         if (allowed) {
             val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
             // The camera is running: the screen stays awake.
@@ -353,6 +398,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                     }
                 }
                 provider.unbindAll()
+                bound[0] = provider
                 runCatching {
                     provider.bindToLifecycle(
                         lifecycleOwner,
@@ -398,10 +444,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                 }
             }
         } else {
-            Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("The form coach needs the camera.", color = Color.White, textAlign = TextAlign.Center)
-                TextButton(onClick = { ask.launch(Manifest.permission.CAMERA) }) { Text("Allow camera") }
-            }
+            CameraDenied(camera, "The form coach needs the camera.", Modifier.align(Alignment.Center))
         }
 
         // Top bar and rep counter.
@@ -427,7 +470,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
             )
         }
         Column(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 16.dp), horizontalAlignment = Alignment.End) {
-            Text("${update?.reps ?: 0}", color = Color.White, fontSize = 80.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 80.sp)
+            Text("${update?.reps ?: 0}", color = Color.White, fontSize = 88.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight, lineHeight = 88.sp)
             Text("reps · set $set", color = Color(0xFFC9D6F0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
 
@@ -454,7 +497,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEB0A1222), Color(0xFF0A1222))))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEB050B18), Color(0xFF050B18))))
                 .padding(18.dp),
         ) {
             val score = update?.score ?: 100
@@ -497,14 +540,14 @@ private fun DoneStep(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF22C55E), Color(0xFF15803D), Color(0xFF065F46))))
+                .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.Navy)))
                 .padding(18.dp),
         ) {
             Text("SET $set DONE · ${exercise.label.uppercase()}", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$reps", color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold)
+                Text("$reps", color = Color.White, fontSize = 60.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight)
                 Text(" reps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).weight(1f))
-                Text("$score%", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text("$score%", color = Color.White, fontSize = 34.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light)
                 Text(" form", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
             Text(

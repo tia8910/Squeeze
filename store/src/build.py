@@ -1,8 +1,11 @@
 """Renders the Play Store graphics in store/ with headless Chromium.
 
 Run from the repository root: python3 store/src/build.py
-The screens show the app's real layout and features with sample numbers.
+The screens show the app's real layout and features with sample numbers. It also renders the
+website's social card (web/static/og.png, 1200 x 630); rebuild the site after it changes.
 """
+import glob
+import os
 import pathlib
 import subprocess
 
@@ -13,14 +16,23 @@ OUT = ROOT / "store"
 SRC = OUT / "src"
 FONT = (ROOT / "app/src/main/res/font").as_uri()
 ICON = (OUT / "icon-512.png").as_uri()
-CHROME = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome"
+WEB_STATIC = ROOT / "web" / "static"
+
+
+def find_chrome():
+    """CHROME from the environment, else the newest Playwright Chromium on this machine."""
+    if os.environ.get("CHROME"):
+        return os.environ["CHROME"]
+    found = sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"))
+    if not found:
+        raise SystemExit("No Chromium found: set CHROME to a Chrome or Chromium binary.")
+    return found[-1]
+
+
+CHROME = find_chrome()
 
 CSS = f"""
-@font-face {{ font-family: J; src: url({FONT}/jakarta_regular.ttf); font-weight: 400; }}
-@font-face {{ font-family: J; src: url({FONT}/jakarta_medium.ttf); font-weight: 500; }}
-@font-face {{ font-family: J; src: url({FONT}/jakarta_semibold.ttf); font-weight: 600; }}
-@font-face {{ font-family: J; src: url({FONT}/jakarta_bold.ttf); font-weight: 700; }}
-@font-face {{ font-family: J; src: url({FONT}/jakarta_extrabold.ttf); font-weight: 800; }}
+@font-face {{ font-family: J; src: url({FONT}/inter.ttf); font-weight: 100 900; }}
 * {{ box-sizing: border-box; margin: 0; padding: 0; }}
 body {{ font-family: J; color: #081C45; overflow: hidden; }}
 .shot {{ width: 1080px; height: 1920px; position: relative; overflow: hidden;
@@ -77,6 +89,7 @@ body {{ font-family: J; color: #081C45; overflow: hidden; }}
 """
 
 CHECK = '<svg width="30" height="30" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#1768FF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+LOCK = '<svg width="24" height="24" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
 SHIELD = '<svg width="120" height="120" viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" fill="rgba(255,255,255,.18)" stroke="#fff" stroke-width="1.4"/><path d="M8 12l3 3 5-6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
@@ -109,7 +122,7 @@ SCREENS = {
           <div class="tile"><span>Lean mass</span><b>62.0 kg</b></div></div>
         <div class="btn">Scan my body</div>
         <div class="card"><div class="label">ANALYSED ON THIS PHONE</div>
-          <div class="sub" style="font-size:25px;margin-top:10px">The photo never leaves your device.</div></div>
+          <div class="sub" style="font-size:25px;margin-top:10px">Your photo stays on your phone.</div></div>
     """),
     "2-physique": ("PHYSIQUE ANALYSIS", "See what to bring up next",
                    "Every muscle group read from your scan, matched to your goal.", f"""
@@ -131,16 +144,16 @@ SCREENS = {
           <div class="sub">Shows as body fat drops, keep the deficit</div>
         </div>
     """),
-    "3-privacy": ("PRIVATE BY DESIGN", "Your photos never leave your phone",
-                  "No account. No ads. No tracking. Everything stays encrypted on your device.", f"""
+    "3-privacy": ("PRIVATE BY DESIGN", "Your photos stay on your phone",
+                  "No account. No ads. No tracking. Your photos are analysed and kept encrypted on your phone.", f"""
         {STATUS}
         <div class="card hero" style="text-align:center;padding:44px">{SHIELD}
           <div style="font-size:40px;font-weight:800;margin-top:14px">Privacy centre</div>
           <div style="font-size:25px;opacity:.85;margin-top:6px">What happens to your data</div></div>
         <div class="card">
           <div class="priv"><div class="check">{CHECK}</div><div><b>Analysed on this phone</b><span>Scans run on device, no cloud</span></div></div>
-          <div class="priv"><div class="check">{CHECK}</div><div><b>Photos never uploaded</b><span>Not to us, not to anyone</span></div></div>
-          <div class="priv"><div class="check">{CHECK}</div><div><b>Encrypted storage</b><span>Locked with your fingerprint or face</span></div></div>
+          <div class="priv"><div class="check">{CHECK}</div><div><b>Photos stay on your phone</b><span>Analysed and kept right here</span></div></div>
+          <div class="priv"><div class="check">{CHECK}</div><div><b>Encrypted photos</b><span>Add a fingerprint lock if you like</span></div></div>
           <div class="priv"><div class="check">{CHECK}</div><div><b>No ads, no analytics</b><span>Nothing tracks what you do</span></div></div>
           <div class="priv"><div class="check">{CHECK}</div><div><b>Backup is your choice</b><span>Only to a hidden folder in your own Drive</span></div></div>
         </div>
@@ -195,14 +208,30 @@ FEATURE = f"""
     <div style="font-weight:800;font-size:56px;line-height:1.08;margin-top:16px">Body fat from one photo. Coached on your phone.</div>
     <div style="display:inline-flex;align-items:center;gap:12px;margin-top:28px;background:rgba(255,255,255,.12);
       border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:14px 24px;font-weight:700;font-size:22px">
-      🔒 Photos never leave your phone</div>
+      {LOCK} Photos stay on your phone</div>
   </div>
 </div>"""
 
 
-def render(name, body, w, h):
+# The website's social card (Open Graph and Twitter), 1200 x 630.
+OG = f"""
+<div style="width:1200px;height:630px;position:relative;overflow:hidden;color:#fff;
+  background: radial-gradient(620px 480px at 92% 0%, #2f7dff, transparent 65%),
+              linear-gradient(135deg,#0b2a6b,#081C45 70%);">
+  <img src="{ICON}" style="position:absolute;right:100px;top:155px;width:320px;height:320px;border-radius:72px;box-shadow:0 30px 80px rgba(0,0,0,.45)">
+  <div style="position:absolute;left:80px;top:120px;width:640px">
+    <div style="font-weight:700;font-size:22px;letter-spacing:6px;color:#8DB3FF">SQUEEZE FIT</div>
+    <div style="font-weight:800;font-size:62px;line-height:1.08;margin-top:18px">Body fat from a photo. Workouts, form coach and meals.</div>
+    <div style="display:inline-flex;align-items:center;gap:12px;margin-top:32px;background:rgba(255,255,255,.12);
+      border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:14px 26px;font-weight:700;font-size:24px">
+      {LOCK} Photos stay on your phone</div>
+  </div>
+</div>"""
+
+
+def render(name, body, w, h, out=None):
     html = SRC / f"{name}.html"
-    png = OUT / f"{name}.png"
+    png = out or OUT / f"{name}.png"
     html.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style><body>{body}</body>")
     subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--hide-scrollbars", "--disable-gpu",
                     f"--window-size={w},{h + 300}", f"--screenshot={png}", html.as_uri()],
@@ -214,6 +243,7 @@ def render(name, body, w, h):
 
 if __name__ == "__main__":
     render("feature-1024x500", FEATURE, 1024, 500)
+    render("og", OG, 1200, 630, out=WEB_STATIC / "og.png")
     for name, (kick, head, sub, screen) in SCREENS.items():
         body = (f'<div class="shot"><div class="cap"><div class="kick">{kick}</div><h1>{head}</h1><p>{sub}</p></div>'
                 f'<div class="phone">{screen}</div></div>')

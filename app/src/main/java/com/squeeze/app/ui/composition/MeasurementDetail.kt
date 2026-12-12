@@ -97,8 +97,14 @@ fun MeasurementDetailDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        // The dialog is its own window, so it carries the secure flag itself: the decrypted
+        // photo stays out of screenshots and the recents preview.
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+        ),
     ) {
+        com.squeeze.app.ui.components.SecureScreen()
         Column(
             Modifier
                 .fillMaxSize()
@@ -122,7 +128,7 @@ fun MeasurementDetailDialog(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = sourceLabel(entry.source),
+                        text = detailSourceLabel(entry),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
@@ -159,6 +165,7 @@ fun MeasurementDetailDialog(
                     band = bodyFat?.band?.label,
                     photo = photo,
                     photoLoading = photoLoading,
+                    female = profile?.sex == com.squeeze.core.model.Sex.FEMALE,
                 )
 
                 val tiles = listOfNotNull(
@@ -175,9 +182,9 @@ fun MeasurementDetailDialog(
                 physique?.let { report ->
                     if (report.strengths.isNotEmpty() || report.weaknesses.isNotEmpty()) {
                         BrandCard(Modifier.fillMaxWidth()) {
-                            PartsRow("Strong", report.strengths.take(3).map { it.label }, Color(0xFF16A34A))
+                            PartsRow("Strong", report.strengths.take(3).map { it.label }, com.squeeze.app.ui.components.Ink.accent)
                             if (report.strengths.isNotEmpty() && report.weaknesses.isNotEmpty()) Spacer(Modifier.height(10.dp))
-                            PartsRow("Focus", report.weaknesses.map { it.label }, Color(0xFFF97316))
+                            PartsRow("Focus", report.weaknesses.map { it.label }, com.squeeze.app.ui.components.Ink.accent)
                         }
                     }
                 }
@@ -214,87 +221,31 @@ fun MeasurementDetailDialog(
     }
 }
 
-/** Body fat on a ring, beside the scan's own photo, which opens blurred until tapped. */
+/**
+ * The record's hero, laid out like the Body home: eyebrow, the thin number, its band and the
+ * ruler, with the scan's own photo beside it hidden until tapped.
+ */
 @Composable
-private fun HeroCard(bodyFatPercent: Double?, band: String?, photo: Bitmap?, photoLoading: Boolean) {
-    var shown by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(230.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF0F2A5C), Color(0xFF081226)))),
-    ) {
-        Column(Modifier.padding(18.dp).fillMaxHeight()) {
-            Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
-                val sweep by animateFloatAsState(
-                    targetValue = ((bodyFatPercent ?: 0.0) / 40.0).coerceIn(0.0, 1.0).toFloat(),
-                    animationSpec = tween(1200),
-                    label = "ring",
-                )
-                Canvas(Modifier.fillMaxSize()) {
-                    val stroke = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(Color.White.copy(alpha = 0.1f), 0f, 360f, false, style = stroke)
-                    drawArc(Color(0xFF22C55E), -90f, 360f * sweep, false, style = stroke)
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Absolute.Left) {
-                        androidx.compose.material3.Text(
-                            text = bodyFatPercent?.let { "%.1f".format(it) } ?: "--",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                        )
-                        androidx.compose.material3.Text("%", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
-                    }
-                    Text("body fat", style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
-                }
+private fun HeroCard(bodyFatPercent: Double?, band: String?, photo: Bitmap?, photoLoading: Boolean, female: Boolean = false) {
+    Column(Modifier.fillMaxWidth()) {
+        com.squeeze.app.ui.components.Eyebrow("Body fat")
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                com.squeeze.app.ui.components.ThinNumber(bodyFatPercent?.let { "%.1f".format(it) } ?: "·", "%", size = 88.dp)
+                band?.let { com.squeeze.app.ui.components.BandChip(it, Modifier.padding(top = 6.dp)) }
             }
-            Spacer(Modifier.weight(1f))
-            band?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF86EFAC),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color(0xFF22C55E).copy(alpha = 0.18f))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                )
-            }
-        }
-
-        val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
-        if (photo != null || photoLoading) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(12.dp)
-                    .fillMaxHeight()
-                    .width(140.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF0B1A3E))
-                    .clickable { shown = true; photo?.let { viewer.open = it } },
-                contentAlignment = Alignment.Center,
-            ) {
-                photo?.let {
-                    Image(
-                        bitmap = it.asImageBitmap(),
-                        contentDescription = com.squeeze.app.i18n.tr("The photograph this scan was measured from"),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().then(if (shown) Modifier else Modifier.blur(18.dp)),
-                    )
-                }
-                if (photoLoading) CircularProgressIndicator(color = Color.White)
-                if (photo != null && !shown) {
-                    // Blur needs Android 12; the veil keeps the photo private on every phone.
-                    Box(Modifier.fillMaxSize().background(Color(0xCC081226)), contentAlignment = Alignment.Center) {
-                        Text("Tap to view", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    }
+            val frame = Modifier.padding(start = 12.dp).height(150.dp).width(104.dp)
+            when {
+                photo != null -> com.squeeze.app.ui.scan.PhotoVeil(photo, frame)
+                photoLoading -> Box(frame.clip(RoundedCornerShape(18.dp)).background(Color(0xFF0B1A3E)), contentAlignment = Alignment.Center) {
+                    com.squeeze.app.ui.components.OrbitLoader()
                 }
             }
         }
+        bodyFatPercent?.let {
+            com.squeeze.app.ui.components.BodyFatRuler(it, female, Modifier.padding(top = 16.dp))
+        }
+        com.squeeze.app.ui.components.Hairline(Modifier.padding(top = 14.dp))
     }
 }
 
@@ -402,13 +353,14 @@ private fun DetailGroup(
     }
 }
 
-private fun sourceLabel(source: String): String = when (source) {
+private fun detailSourceLabel(entry: MeasurementEntity): String = when (entry.source) {
     "PHOTO" -> "Photo scan"
     "PHOTO_FRONT_ONLY" -> "Photo scan, front only"
-    // Without this it fell through to "Tape measurement", which is the one label it must
-    // never carry: its scale was inferred rather than measured.
+    // Without these it fell through to "Tape measurement", which is the one label a photo
+    // must never carry.
     "PHOTO_TRUNK_SCALED" -> "Photo scan, trunk framing"
+    "PHOTO_TURN" -> if (entry.note == "Video check") "Video check" else "360° scan"
     "REFERENCE_SCAN" -> "Reference scan"
     "BIA_SCALE" -> "Bioimpedance scale"
-    else -> "Tape measurement"
+    else -> if (entry.source.startsWith("PHOTO")) "Photo scan" else "Tape measurement"
 }

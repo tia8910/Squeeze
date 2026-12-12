@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.training
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +53,8 @@ private val Soft: Color @Composable get() = if (dark) Color(0xFF93A0BA) else Col
 private val Ice: Color @Composable get() = if (dark) Color(0xFF8DB3FF) else Color(0xFF1768FF)
 private val Ink: Color @Composable get() = if (dark) Color.White else Color(0xFF0B1B3F)
 private val DoneText: Color @Composable get() = if (dark) Color(0xFFA7F3D0) else Color(0xFF047857)
-private val Accent = Color(0xFFF5C55E)
+/** The path's accent: blue, readable on the card in either theme. Gold is for Pro and records. */
+private val Accent: Color @Composable get() = if (dark) Color(0xFF36A0FF) else Color(0xFF1768FF)
 private val Done = Color(0xFF34D399)
 private val BlueAction = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
 
@@ -64,7 +67,7 @@ internal fun CoachLine(text: String) {
             .border(1.dp, Line, RoundedCornerShape(22.dp)).padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Bulb, contentDescription = null, tint = Color(0xFFF5C55E), modifier = Modifier.size(20.dp))
+        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Bulb, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
         Text(text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }
@@ -170,11 +173,15 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    androidx.compose.material3.Text(
-                        when { state == 0 -> "✓"; i > here + 1 -> "🔒"; else -> "${i + 1}" },
-                        color = when (state) { 0 -> Done; 1 -> Color.White; else -> Soft },
-                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
-                    )
+                    if (state == 2 && i > here + 1) {
+                        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Lock, contentDescription = com.squeeze.app.i18n.tr("Locked"), tint = Soft, modifier = Modifier.size(18.dp))
+                    } else {
+                        androidx.compose.material3.Text(
+                            if (state == 0) "✓" else "${i + 1}",
+                            color = when (state) { 0 -> Done; 1 -> Color.White; else -> Soft },
+                            fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                        )
+                    }
                     Text(
                         step.name,
                         color = when (state) { 0 -> DoneText; 1 -> Color.White; else -> Soft },
@@ -186,12 +193,12 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
         }
         steps.getOrNull(here)?.let { now ->
             Text(
-                "📍 " + "You are here: %s · goal %s".format(now.name, goalOf(now)),
+                com.squeeze.app.i18n.tr("You are here: {0} · Goal: {1}").replace("{0}", now.name).replace("{1}", goalOf(now)),
                 color = Accent, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp),
             )
         }
         Text(
-            "Tap any step to watch its guide. Hit the top of the range twice and you climb to the next step on your own.",
+            "Tap any step for its guide. Hit the top of the range twice to move up.",
             color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -248,7 +255,8 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                 androidx.compose.material3.Text(
                     "✕", color = Color.White, fontSize = 16.sp,
                     modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).clip(CircleShape)
-                        .background(Color(0x9907101F)).clickable(onClick = onDismiss).padding(top = 7.dp),
+                        .background(Color(0x9907101F)).clickable(onClick = onDismiss)
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") }.padding(top = 7.dp),
                     textAlign = TextAlign.Center,
                 )
                 Text(current, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
@@ -256,7 +264,7 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
                 if (step != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Fact(if (step.hold) "Hold" else "Reps", if (step.hold) "${step.reps.first}–${step.reps.last} s" else "${step.reps.first}–${step.reps.last}", Modifier.weight(1f))
+                        Fact(if (step.hold) "Hold" else "Reps", "${step.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${step.reps.last}" + if (step.hold) " s" else "", Modifier.weight(1f))
                         Fact("Climb at", goalOf(step), Modifier.weight(1f))
                     }
                     Text("HOW TO", color = Ice, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 16.dp))

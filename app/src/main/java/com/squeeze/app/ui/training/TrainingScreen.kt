@@ -77,6 +77,8 @@ fun TrainingScreen(
     nextStep: com.squeeze.core.coach.JourneyStep? = null,
     onNextStep: () -> Unit = {},
     onPlanChanged: () -> Unit = {},
+    /** Opens You, where the goal is set; without it the goal line is plain text. */
+    onOpenYou: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // A new week changes nutrition, the dashboard and the next step.
@@ -148,12 +150,23 @@ fun TrainingScreen(
                     }
                 }
 
-                Text(
-                    "Goal: ${state.goal.label()}. Change it in You.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
+                if (onOpenYou != null) {
+                    androidx.compose.material3.TextButton(onClick = onOpenYou, modifier = Modifier.padding(top = 10.dp)) {
+                        Text(
+                            com.squeeze.app.i18n.tr("Goal: {0}. Change it in You.").replace("{0}", com.squeeze.app.i18n.tr(state.goal.label())),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = com.squeeze.app.ui.components.Ink.accent,
+                        )
+                        com.squeeze.app.ui.components.Chevron()
+                    }
+                } else {
+                    Text(
+                        "Goal: ${state.goal.label()}. Change it in You.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 18.dp),
+                    )
+                }
                 if (week != null) {
                     androidx.compose.material3.TextButton(onClick = { editing = false }, modifier = Modifier.fillMaxWidth()) {
                         Text("Cancel")
@@ -183,11 +196,8 @@ fun TrainingScreen(
     // ── The week: ring, day cards, the chosen day in full, then the tools. ───────────────
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     var selected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(todayIndex) }
-    val soundContext = androidx.compose.ui.platform.LocalContext.current
     val startSession: (PlannedSession) -> Unit = { session ->
-        // A workout starts: chalked hands clap, then the coach's whistle.
-        com.squeeze.app.audio.GymSounds.play(soundContext, com.squeeze.app.audio.GymSound.CHALK)
-        com.squeeze.app.audio.GymSounds.play(soundContext, com.squeeze.app.audio.GymSound.WHISTLE, delayMs = 650)
+        // A tap: no sound. The log's own moments carry the sounds.
         viewModel.startLog(session)
         onLog()
     }
@@ -216,18 +226,18 @@ fun TrainingScreen(
             DayCards(week, selected, todayIndex, state.doneDays) { selected = it }
         }
 
-        androidx.compose.animation.AnimatedContent(
-            targetState = selected,
-            label = "day",
-            modifier = Modifier.entrance(1),
-        ) { index ->
-            // The coach flexing behind today's session, in the golden hour look.
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
-                com.squeeze.app.ui.theme.VideoBackdrop(
-                    com.squeeze.app.R.raw.coach_pose_front_flexed,
-                    Modifier.matchParentSize(),
-                    poster = com.squeeze.app.R.drawable.coach2_front,
-                )
+        // The coach flexing behind the chosen day, in the golden hour look. One player for the
+        // screen: only the card over it changes with the day, so a tap does not restart the video.
+        Box(Modifier.entrance(1).fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
+            com.squeeze.app.ui.theme.VideoBackdrop(
+                com.squeeze.app.R.raw.coach_pose_front_flexed,
+                Modifier.matchParentSize(),
+                poster = com.squeeze.app.R.drawable.coach2_front,
+            )
+            androidx.compose.animation.AnimatedContent(
+                targetState = selected,
+                label = "day",
+            ) { index ->
                 DayHero(
                     day = week.days[index],
                     isToday = index == todayIndex,
@@ -263,7 +273,7 @@ fun TrainingScreen(
         Expandable("Your week, explained") {
             week.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
             state.plannedKcalPerDay?.let {
-                Text("Burns about $it kcal a day on average, already in your nutrition plan.", style = MaterialTheme.typography.bodySmall)
+                Text("Burns about $it kcal a day. Already in your meals.", style = MaterialTheme.typography.bodySmall)
             }
             androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel"); com.squeeze.app.ui.components.Chevron() }
         }
@@ -276,9 +286,7 @@ fun TrainingScreen(
                     "Volume builds week by week, then a planned deload.",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                androidx.compose.material3.OutlinedButton(onClick = viewModel::generate, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (state.mesocycle == null) "Build my block" else "Rebuild my block")
-                }
+                SecondaryButton(if (state.mesocycle == null) "Build my block" else "Rebuild my block", viewModel::generate, Modifier.fillMaxWidth())
                 state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
                 if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
                 MesocycleView(state, viewModel)
@@ -308,11 +316,8 @@ private fun MesocycleView(state: TrainingUiState, viewModel: TrainingViewModel) 
             mesocycle.weeks.getOrNull(state.selectedWeek)?.let { WeekDetail(it) }
 
             if (mesocycle.notes.isNotEmpty()) {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
+                BrandCard(Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("How to run it", style = MaterialTheme.typography.titleSmall)
                         mesocycle.notes.forEach {
                             Text("• $it", style = MaterialTheme.typography.bodySmall)
@@ -329,7 +334,7 @@ private fun WeekDetail(week: TrainingWeek) {
         if (week.isDeload) {
             InfoCard(
                 title = "Deload week",
-                body = "A planned lighter week. It protects your progress.",
+                body = "A planned lighter week.",
             )
         }
 
@@ -339,8 +344,8 @@ private fun WeekDetail(week: TrainingWeek) {
 
 @Composable
 private fun SessionCard(session: Session) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    BrandCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -367,12 +372,11 @@ private fun SessionCard(session: Session) {
                         // Sets × reps @ RIR. The load is deliberately absent: the programme
                         // prescribes proximity to failure and the lifter picks the weight,
                         // which is both safer and more accurate than a percentage table.
-                        text = "%d × %d–%d @ %d RIR".format(
-                            prescription.sets,
-                            prescription.repRangeLow,
-                            prescription.repRangeHigh,
-                            prescription.targetRir,
-                        ),
+                        text = com.squeeze.app.i18n.tr("{0} × {1} to {2}, {3} in the tank")
+                            .replace("{0}", "${prescription.sets}")
+                            .replace("{1}", "${prescription.repRangeLow}")
+                            .replace("{2}", "${prescription.repRangeHigh}")
+                            .replace("{3}", "${prescription.targetRir}"),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                     )
@@ -430,9 +434,7 @@ private fun WeakPointCard(weakPoints: List<WeakPoint>) {
                 style = MaterialTheme.typography.titleSmall,
             )
             Text(
-                text = "These are proportions, not absolutes, the parts furthest from where " +
-                    "the rest of your body sits. The block below gives the first " +
-                    "${WeakPointAnalysis.MAX_PRIORITIES} of them extra sets.",
+                text = "Measured against the rest of you. Your block gives the top ${WeakPointAnalysis.MAX_PRIORITIES} extra sets.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -197,18 +197,9 @@ object Insights {
         return out
     }
 
-    /** Weeks in a row, ending last week, with at least the planned sessions. */
-    fun streakWeeks(input: InsightInput): Int {
-        var n = 0
-        var end = input.today - 7
-        while (n < 104) {
-            val done = input.trainedDays.count { it in (end - 6)..end }
-            if (done < max(1, input.plannedPerWeek)) break
-            n++
-            end -= 7
-        }
-        return n
-    }
+    /** Weeks in a row with at least the planned sessions: [com.squeeze.core.coach.Achievements.currentWeekStreak]. */
+    fun streakWeeks(input: InsightInput): Int =
+        com.squeeze.core.coach.Achievements.currentWeekStreak(input.trainedDays, input.today, input.plannedPerWeek)
 
     /** The most recent [weekday] (0 = Monday) strictly before today. Epoch day 0 was a Thursday. */
     private fun lastWeekday(today: Long, weekday: Int): Long {

@@ -51,7 +51,15 @@ data class PlanOption(
 )
 
 /** What a purchase or a restore came to, for a short line on the Pro screen. */
-enum class BillingMessage { CHECKING, RESTORED, NOTHING_FOUND, PENDING, ERROR }
+enum class BillingMessage {
+    CHECKING, RESTORED, NOTHING_FOUND, PENDING, ERROR,
+
+    /** This build cannot check purchases (no Play key in a release build), so it does not sell. */
+    UNAVAILABLE,
+
+    /** Play reported a purchase whose signature did not check out; it is left for Play to refund. */
+    UNVERIFIED,
+}
 
 /** Lets composables outside a Hilt ViewModel read the plans, for the trial wording. */
 @dagger.hilt.EntryPoint
@@ -114,6 +122,14 @@ class BillingManager @Inject constructor(
         _message.value = null
     }
 
+    /**
+     * True when this is a release build without the Play public key. Such a build cannot tell a
+     * real purchase from a forged one, so it does not sell at all: the purchase sheet is not
+     * opened and nothing is acknowledged, so no buyer is charged for Pro they cannot get.
+     */
+    val salesBlocked: Boolean
+        get() = !BuildConfig.DEBUG && !PurchaseVerifier.isConfigured(BuildConfig.PLAY_PUBLIC_KEY)
+
     /** Connects, reconciles entitlement and loads the plans. Safe to call repeatedly. */
     fun start() {
         scope.launch {
@@ -133,6 +149,7 @@ class BillingManager @Inject constructor(
                 Reconcile.PRO -> BillingMessage.RESTORED
                 Reconcile.PENDING -> BillingMessage.PENDING
                 Reconcile.NONE -> BillingMessage.NOTHING_FOUND
+                Reconcile.UNVERIFIED -> if (salesBlocked) BillingMessage.UNAVAILABLE else BillingMessage.UNVERIFIED
                 Reconcile.FAILED -> BillingMessage.ERROR
             }
             if (outcome != Reconcile.FAILED && _plans.value.isEmpty()) loadPlans()
@@ -158,7 +175,7 @@ class BillingManager @Inject constructor(
     }
 
     /** What a reconcile found. Only [FAILED] leaves the cached entitlement untouched. */
-    enum class Reconcile { PRO, PENDING, NONE, FAILED }
+    enum class Reconcile { PRO, PENDING, NONE, UNVERIFIED, FAILED }
 
     /**
      * Reads every owned product and subscription and updates [Entitlements].
@@ -180,30 +197,39 @@ class BillingManager @Inject constructor(
 
         var plan: String? = null
         var pending = false
+        var unverified = false
+        var autoRenewing = true
         for (purchase in owned) {
             val ours = Products.PRO_SUBSCRIPTION in purchase.products || Products.PRO_LIFETIME in purchase.products
             when (purchase.purchaseState) {
                 Purchase.PurchaseState.PURCHASED -> {
-                    // Acknowledged whatever the signature says: Play refunds anything left
-                    // unacknowledged for 3 days, so a wrong key must not refund every sale.
-                    // The signature decides the entitlement only.
-                    acknowledgeIfNeeded(purchase)
-                    if (ours && purchase.isVerified()) {
-                        plan = if (Products.PRO_LIFETIME in purchase.products) {
-                            Products.PRO_LIFETIME
-                        } else {
-                            plan ?: Products.PRO_SUBSCRIPTION
+                    // Only a purchase whose signature checks out is acknowledged and unlocks Pro.
+                    // One that does not (a release built without the Play key, or a wrong key)
+                    // is left unacknowledged, so Play refunds it within 3 days: a buyer is never
+                    // charged for Pro this build cannot give them.
+                    if (purchase.isVerified()) {
+                        acknowledgeIfNeeded(purchase)
+                        if (ours) {
+                            if (Products.PRO_LIFETIME in purchase.products) {
+                                plan = Products.PRO_LIFETIME
+                            } else {
+                                plan = plan ?: Products.PRO_SUBSCRIPTION
+                                autoRenewing = purchase.isAutoRenewing
+                            }
                         }
+                    } else if (ours) {
+                        unverified = true
                     }
                 }
                 Purchase.PurchaseState.PENDING -> if (ours) pending = true
                 else -> Unit
             }
         }
-        entitlements.update(pro = plan != null, plan = plan)
+        entitlements.update(pro = plan != null, plan = plan, autoRenewing = plan != Products.PRO_SUBSCRIPTION || autoRenewing)
         when {
             plan != null -> Reconcile.PRO
             pending -> Reconcile.PENDING
+            unverified -> Reconcile.UNVERIFIED
             else -> Reconcile.NONE
         }
     }
@@ -231,9 +257,13 @@ class BillingManager @Inject constructor(
                     val intro = ph.dropLast(1).any { it.priceAmountMicros in 1 until base }
                     return (if (free) 2 else 0) + (if (intro) 1 else 0)
                 }
-                // Offers carrying tags (win-back, retention, upgrade) are for the screens made
-                // for them, so they never become the default. The base plan has no offer id.
-                val open = offers.filter { it.offerId == null || it.offerTags.isEmpty() }
+                // Offers tagged for win-back, retention or upgrade are for the screens made for
+                // them, so they never become the default. Other tags (Play also copies the base
+                // plan's own tags onto its offers) do not hide an offer. The base plan has no
+                // offer id.
+                val open = offers.filter { o ->
+                    o.offerId == null || o.offerTags.none { tag -> SPECIAL_TAGS.any { tag.contains(it, ignoreCase = true) } }
+                }
                 if (open.isEmpty()) return@mapNotNull null
                 val chosen = open.maxByOrNull { score(it) * 10 + if (it.offerId == null) 0 else 1 } ?: open.first()
                 val phases = chosen.pricingPhases.pricingPhaseList
@@ -270,6 +300,10 @@ class BillingManager @Inject constructor(
 
     /** Opens Google Play's purchase sheet for [plan]. */
     fun subscribe(activity: Activity, plan: PlanOption) {
+        if (salesBlocked) {
+            _message.value = BillingMessage.UNAVAILABLE
+            return
+        }
         val product = details
         if (product == null) {
             _message.value = BillingMessage.ERROR
@@ -307,14 +341,21 @@ class BillingManager @Inject constructor(
         when (result.responseCode) {
             BillingClient.BillingResponseCode.OK -> {
                 val plan = pendingPlan
-                purchases
+                val bought = purchases
                     ?.firstOrNull { Products.PRO_SUBSCRIPTION in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED }
-                    ?.let { entitlements.trialStarted(it.purchaseTime, pendingTrialDays, plan?.price, plan?.periodMonths ?: 0) }
-                pendingTrialDays = 0
+                if (bought != null) {
+                    entitlements.trialStarted(bought.purchaseTime, pendingTrialDays, plan?.price, plan?.periodMonths ?: 0)
+                    plan?.let { entitlements.basePlanBought(it.basePlanId) }
+                    // Kept while the payment is pending, so a trial that settles later still
+                    // gets its reminder; cleared once the purchase has gone through.
+                    pendingTrialDays = 0
+                    pendingPlan = null
+                }
                 scope.launch {
                     _message.value = when (reconcile()) {
                         Reconcile.PRO -> null
                         Reconcile.PENDING -> BillingMessage.PENDING
+                        Reconcile.UNVERIFIED -> if (salesBlocked) BillingMessage.UNAVAILABLE else BillingMessage.UNVERIFIED
                         Reconcile.NONE, Reconcile.FAILED -> BillingMessage.ERROR
                     }
                 }
@@ -337,6 +378,7 @@ class BillingManager @Inject constructor(
             _message.value = when (outcome) {
                 Reconcile.PRO -> BillingMessage.RESTORED
                 Reconcile.PENDING -> BillingMessage.PENDING
+                Reconcile.UNVERIFIED -> if (salesBlocked) BillingMessage.UNAVAILABLE else BillingMessage.UNVERIFIED
                 Reconcile.NONE, Reconcile.FAILED -> BillingMessage.ERROR
             }
         }
@@ -360,6 +402,9 @@ class BillingManager @Inject constructor(
     }
 
     private companion object {
+        /** Offer tags that mark an offer for its own screen, never the default. */
+        val SPECIAL_TAGS = listOf("winback", "win-back", "win_back", "retention", "upgrade")
+
         /** ISO 8601 periods as Play sends them: P1M, P1Y, P1W, P7D. */
         fun months(period: String): Int = when {
             period.endsWith("Y") -> 12 * (period.filter(Char::isDigit).toIntOrNull() ?: 1)

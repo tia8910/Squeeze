@@ -92,7 +92,7 @@ class GoalPlanTest {
     fun `gaining is held to a much slower ceiling than losing`() {
         // Muscle accrues far more slowly than fat comes off, so the same gap over the same
         // weeks is realistic downward and not upward.
-        val losing = evaluate(15.0, inDays = 56, current = 20.0, ratePerWeek = -0.6)
+        val losing = evaluate(17.0, inDays = 56, current = 22.0, ratePerWeek = -0.6)
         val gaining = GoalPlanner.evaluate(
             target = GoalTarget(
                 goal = Goal.HYPERTROPHY,
@@ -151,7 +151,8 @@ class GoalPlanTest {
 
         assertNotNull(heavy)
         assertNotNull(light)
-        assertTrue(heavy.actions.any { it.contains("160 to 220g") }, "${heavy.actions}")
-        assertTrue(light.actions.any { it.contains("96 to 132g") }, "${light.actions}")
+        // The nutrition plan's number in a deficit: 2.7 g per kg of lean mass.
+        assertTrue(heavy.actions.any { it.contains("216 g") }, "${heavy.actions}")
+        assertTrue(light.actions.any { it.contains("130 g") }, "${light.actions}")
     }
 }

@@ -81,9 +81,7 @@ fun RecordSummary(
 
         if (reference != null) {
             Text(
-                text = "A reference body at about ${reference.bandPercent}%, not you, and " +
-                    "not built from your measurements. It is here for one purpose: if this " +
-                    "looks nothing like you, the scan is wrong.",
+                text = "A reference body at about ${reference.bandPercent}%. It is not you. If it looks nothing like you, retake the scan.",
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
             )

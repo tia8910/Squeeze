@@ -39,8 +39,8 @@ class DatabaseKeyManager @Inject constructor(
     /**
      * Returns the database passphrase, generating and wrapping one on first call.
      *
-     * @return raw passphrase bytes. Callers must zero the array once SQLCipher has taken
-     *   it; see [SqueezeDatabaseFactory].
+     * @return raw passphrase bytes. SQLCipher keeps a reference to this array and reads it
+     *   every time it opens a connection, so callers must not clear it.
      */
     fun getOrCreatePassphrase(): ByteArray {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -60,7 +60,9 @@ class DatabaseKeyManager @Inject constructor(
         prefs.edit()
             .putString(KEY_WRAPPED_PASSPHRASE, Base64.encodeToString(wrapped, Base64.NO_WRAP))
             .putString(KEY_WRAP_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
-            .apply()
+            // commit, not apply: a process death before an async write would lose the only
+            // copy of the key and leave the database unreadable on the next launch.
+            .commit()
 
         return passphrase
     }
