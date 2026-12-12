@@ -402,6 +402,7 @@ private fun ToolsList(actions: HomeActions) {
         com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
         com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
         com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then and now", actions.onCompare)
+        com.squeeze.app.ui.components.ToolRow(icons.Insights, "Insights", "See what changed this week", actions.onInsights)
         com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
         com.squeeze.app.ui.components.Hairline()
     }

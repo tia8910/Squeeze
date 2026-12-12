@@ -1,6 +1,5 @@
 package com.squeeze.app.ui
 
-import com.squeeze.app.ui.components.OrbitOverlay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +125,9 @@ private enum class Destination(
     COMPOSITION("composition", "Body", Icons.AutoMirrored.Filled.ShowChart),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
     NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
-    INSIGHTS("insights", "Insights", Icons.AutoMirrored.Filled.ShowChart),
+    // Opened from the Body screen's tools, so the bar keeps four tabs and Scan: room for
+    // every label to grow with the system text size without being cut.
+    INSIGHTS("insights", "Insights", Icons.AutoMirrored.Filled.ShowChart, inBar = false),
     SETTINGS("settings", "You", Icons.Default.Person),
 }
 
@@ -250,15 +252,12 @@ fun SqueezeApp(
     val activeTab = Destination.entries.firstOrNull { destination ->
         backStackEntry?.destination?.hierarchy?.any { it.route == destination.route } == true
     }
-    // Anything that is not one of the Orbit's tabs is a screen inside one: it gets a back
-    // arrow and the whole height, and the Orbit steps aside.
+    // Anything that is not one of the bar's tabs is a screen inside one: it gets a back
+    // arrow and the whole height, and the bar steps aside.
     val tabRoutes = Destination.entries.filter { it.inBar }.map { it.route }.toSet()
     val isFullScreenTask = currentRoute != null && currentRoute !in tabRoutes
 
-    // The Orbit: tabs fan out of one orb; see OrbitNav.
-    var orbitOpen by remember { mutableStateOf(false) }
     val selectTab: (Destination) -> Unit = { destination ->
-        orbitOpen = false
         lastNavAt = android.os.SystemClock.elapsedRealtime()
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -267,7 +266,6 @@ fun SqueezeApp(
         }
     }
     val openScan: () -> Unit = {
-        orbitOpen = false
         go(ROUTE_SCAN)
     }
     val shownTab = activeTab ?: Destination.COMPOSITION
@@ -276,7 +274,7 @@ fun SqueezeApp(
     // two seconds leaves. Back on any other tab goes to Body first, as navigation already does.
     var lastBack by remember { mutableStateOf(0L) }
     val exitContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route && !orbitOpen) {
+    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) {
             (exitContext as? android.app.Activity)?.finish()
@@ -329,12 +327,8 @@ fun SqueezeApp(
         bottomBar = {
             if (isFullScreenTask) return@Scaffold
 
-            com.squeeze.app.ui.components.OrbitDock(
-                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
-                currentIcon = shownTab.lineIcon(),
-                scanLabel = com.squeeze.app.i18n.tr("Scan"),
-                onScan = openScan,
-            )
+            // A visible bar: every section is one tap away and named, with Scan in the middle.
+            MainNavBar(active = shownTab, onScan = openScan, onSelect = selectTab)
         },
     ) { padding ->
         // Navigating to the celebration screen and popping back to the dashboard, used after
@@ -439,6 +433,7 @@ fun SqueezeApp(
                             onFormCoach = { go(ROUTE_FORM) },
                             onCompare = { go(ROUTE_COMPARE) },
                             onAwards = { go(ROUTE_ACHIEVEMENTS) },
+                            onInsights = { go(Destination.INSIGHTS.route) },
                         ),
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,
@@ -825,34 +820,11 @@ fun SqueezeApp(
         }
     }
 
-    if (!isFullScreenTask) {
-        // Tap the orb: the tabs fan out. Tap it again: the scan.
-        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
-        run {
-            OrbitOverlay(
-                open = orbitOpen,
-                items = fan.map { d ->
-                    com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
-                },
-                currentIcon = shownTab.lineIcon(),
-                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
-                onToggle = {
-                    if (orbitOpen) {
-                        orbitOpen = false
-                        openScan()
-                    } else {
-                        orbitOpen = true
-                    }
-                },
-                onDismiss = { orbitOpen = false },
-            )
-        }
-    }
     }
     }
 }
 
-/** Each tab's line icon in the Orbit. */
+/** Each tab's line icon in the bar. */
 private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
     Destination.COMPOSITION -> com.squeeze.app.ui.components.LineIcons.Person
     Destination.TRAINING -> com.squeeze.app.ui.components.LineIcons.Train
@@ -898,5 +870,106 @@ private fun EditorialTopBar(title: String, onBack: (() -> Unit)?) {
             )
         }
         com.squeeze.app.ui.components.Hairline()
+    }
+}
+
+/**
+ * The main navigation: four named tabs and Scan in the middle, always on screen.
+ *
+ * It replaces the orbit, which hid every section behind one button until it was tapped. Labels
+ * are in sp so they grow with the system text size, and may take a second line at the largest
+ * sizes rather than be cut or shrunk.
+ */
+@Composable
+private fun MainNavBar(active: Destination, onScan: () -> Unit, onSelect: (Destination) -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    val barShape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(barShape)
+                .background(if (dark) Brand.DarkCard else Brand.Card)
+                .border(1.dp, com.squeeze.app.ui.components.Ink.line, barShape)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val tabs = Destination.entries.filter { it.inBar }
+            tabs.forEachIndexed { index, destination ->
+                if (index == tabs.size / 2) ScanTab(onScan)
+                val selected = destination == active
+                val tint = if (selected) com.squeeze.app.ui.components.Ink.accent else com.squeeze.app.ui.components.Ink.mute
+                val interaction = remember { MutableInteractionSource() }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .pressScale(interaction)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) com.squeeze.app.ui.components.Ink.chip else Color.Transparent)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(destination) },
+                        )
+                        .semantics { this.selected = selected }
+                        .padding(vertical = 8.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    // The label beneath names the tab, so the icon is not read out as well.
+                    Icon(destination.lineIcon(), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                    Text(
+                        text = destination.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = tint,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Scan in the middle of the bar: filled blue, the one action the app starts from, and labelled. */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ScanTab(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .weight(1f)
+            .pressScale(interaction)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.IconBlueDeep))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(com.squeeze.app.ui.components.LineIcons.Scan, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            "Scan",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = com.squeeze.app.ui.components.Ink.text,
+            maxLines = 2,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
     }
 }
