@@ -1,6 +1,5 @@
 package com.squeeze.app.ui
 
-import com.squeeze.app.ui.components.OrbitOverlay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,6 +47,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -122,7 +123,9 @@ private enum class Destination(
     TODAY("today", "Today", Icons.Default.Home, inBar = false),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
     NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
-    INSIGHTS("insights", "Insights", Icons.AutoMirrored.Filled.ShowChart),
+    // Opened from the Body screen's tools, so the bar keeps four tabs and Scan: room for
+    // every label to grow with the system text size without being cut.
+    INSIGHTS("insights", "Insights", Icons.AutoMirrored.Filled.ShowChart, inBar = false),
     SETTINGS("settings", "You", Icons.Default.Person),
 }
 
@@ -235,15 +238,12 @@ fun SqueezeApp(
     val activeTab = Destination.entries.firstOrNull { destination ->
         backStackEntry?.destination?.hierarchy?.any { it.route == destination.route } == true
     }
-    // Anything that is not one of the Orbit's tabs is a screen inside one: it gets a back
-    // arrow and the whole height, and the Orbit steps aside.
+    // Anything that is not one of the bar's tabs is a screen inside one: it gets a back
+    // arrow and the whole height, and the bar steps aside.
     val tabRoutes = Destination.entries.filter { it.inBar }.map { it.route }.toSet()
     val isFullScreenTask = currentRoute != null && currentRoute !in tabRoutes
 
-    // The Orbit: tabs fan out of one orb; see OrbitNav.
-    var orbitOpen by remember { mutableStateOf(false) }
     val selectTab: (Destination) -> Unit = { destination ->
-        orbitOpen = false
         navController.navigate(destination.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -251,7 +251,6 @@ fun SqueezeApp(
         }
     }
     val openScan: () -> Unit = {
-        orbitOpen = false
         navController.navigate(ROUTE_SCAN)
     }
     val shownTab = activeTab ?: Destination.COMPOSITION
@@ -260,7 +259,7 @@ fun SqueezeApp(
     // seconds leaves. Back on any other tab goes to Today first, as navigation already does.
     var lastBack by remember { mutableStateOf(0L) }
     val exitContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route && !orbitOpen) {
+    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) {
             (exitContext as? android.app.Activity)?.finish()
@@ -334,12 +333,8 @@ fun SqueezeApp(
         bottomBar = {
             if (isFullScreenTask) return@Scaffold
 
-            com.squeeze.app.ui.components.OrbitDock(
-                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
-                currentIcon = shownTab.lineIcon(),
-                scanLabel = com.squeeze.app.i18n.tr("Scan"),
-                onScan = openScan,
-            )
+            // A visible bar: every section is one tap away and named, with Scan in the middle.
+            BrandNavBar(active = shownTab, onScan = openScan, onSelect = selectTab)
         },
     ) { padding ->
         // Navigating to the celebration screen and popping back to the dashboard, used after
@@ -459,6 +454,7 @@ fun SqueezeApp(
                             onFormCoach = { navController.navigate(ROUTE_FORM) },
                             onCompare = { navController.navigate(ROUTE_COMPARE) },
                             onAwards = { navController.navigate(ROUTE_ACHIEVEMENTS) },
+                            onInsights = { navController.navigate(Destination.INSIGHTS.route) },
                         ),
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,
@@ -830,33 +826,11 @@ fun SqueezeApp(
         }
     }
 
-    if (!isFullScreenTask) {
-        // Tap the orb: the tabs fan out. Tap it again: the scan.
-        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
-        run {
-            OrbitOverlay(
-                open = orbitOpen,
-                items = fan.map { d ->
-                    com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
-                },
-                currentIcon = shownTab.lineIcon(),
-                onToggle = {
-                    if (orbitOpen) {
-                        orbitOpen = false
-                        openScan()
-                    } else {
-                        orbitOpen = true
-                    }
-                },
-                onDismiss = { orbitOpen = false },
-            )
-        }
-    }
     }
     }
 }
 
-/** Each tab's line icon in the Orbit. */
+/** Each tab's line icon in the bar. */
 private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
     Destination.TODAY -> com.squeeze.app.ui.components.LineIcons.Today
     Destination.COMPOSITION -> com.squeeze.app.ui.components.LineIcons.Today
@@ -949,23 +923,28 @@ private fun BrandNavBar(active: Destination?, onScan: () -> Unit, onSelect: (Des
                             role = Role.Tab,
                             onClick = { onSelect(destination) },
                         )
+                        .semantics { this.selected = selected }
                         .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Icon(
-                        imageVector = destination.icon,
+                        imageVector = destination.lineIcon(),
                         // The label directly beneath already names the destination, so
                         // repeating it here would make a screen reader say it twice.
                         contentDescription = null,
                         tint = tint,
                         modifier = Modifier.size(22.dp).graphicsLayer { scaleX = lift; scaleY = lift },
                     )
+                    // In sp, so the label grows with the system text size. At the largest
+                    // sizes a long word may take a second line rather than be cut.
                     Text(
                         text = destination.label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = tint,
+                        maxLines = 2,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
