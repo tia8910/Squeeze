@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.unit.sp
@@ -170,68 +172,81 @@ fun SettingsScreen(
             )
         }
 
-        Row(Modifier.fillMaxWidth().entrance(2), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QuickTile(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", "Then and now", onOpenCompare, Modifier.weight(1f))
-            QuickTile(com.squeeze.app.ui.components.LineIcons.Award, "Awards", "Private to you", onOpenAchievements, Modifier.weight(1f))
-            QuickTile(com.squeeze.app.ui.components.LineIcons.Film, "Videos", "Video checks", onOpenVideos, Modifier.weight(1f))
-            QuickTile(com.squeeze.app.ui.components.LineIcons.Share, "Share", "Your card", onOpenShare, Modifier.weight(1f))
+        // Four shortcuts in one card: a steel icon and one word each, so nothing is cut short.
+        GroupCard {
+            Row(Modifier.fillMaxWidth().entrance(2).padding(vertical = 6.dp)) {
+                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", onOpenCompare, Modifier.weight(1f))
+                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Award, "Awards", onOpenAchievements, Modifier.weight(1f))
+                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Film, "Videos", onOpenVideos, Modifier.weight(1f))
+                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Share, "Share", onOpenShare, Modifier.weight(1f))
+            }
         }
 
-        // Everything else as tiles, two by two; each opens its own sheet.
-        Column(Modifier.entrance(3), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTile(
-                    com.squeeze.app.ui.components.LineIcons.Crown,
-                    "Squeeze Pro",
-                    when {
-                        pro.pro && !pro.debugUnlocked && pro.trialDaysLeft == null -> com.squeeze.app.i18n.tr("Member")
-                        pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft!!)
-                        else -> com.squeeze.app.i18n.tr("See what Pro adds")
-                    },
-                    onOpenPro,
-                    Modifier.weight(1f),
-                    gold = true,
-                    detailColor = com.squeeze.app.ui.components.Ink.gold,
-                )
-                YouTile(com.squeeze.app.ui.components.LineIcons.Clock, "Coach alarm", alarmLine, onOpenAlarm, Modifier.weight(1f))
+        Box(Modifier.entrance(3)) {
+            ProCard(
+                line = when {
+                    pro.pro && !pro.debugUnlocked && pro.trialDaysLeft == null -> com.squeeze.app.i18n.tr("Member")
+                    pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft!!)
+                    else -> com.squeeze.app.i18n.tr("See what Pro adds")
+                },
+                onClick = onOpenPro,
+            )
+        }
+
+        // Settings as grouped rows: what it is on the left, how it is set on the right.
+        Column(Modifier.entrance(4), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            GroupLabel("COACHING")
+            GroupCard {
+                Column {
+                    SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Clock, size = 36.dp) }, "Coach alarm", alarmLine, onOpenAlarm)
+                    RowDivider()
+                    // Sound: the gym sounds and how much the coach talks. Buttons stay silent.
+                    SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Mic, size = 36.dp) }, "Sound", soundTalk.label, { sheet = "sound" })
+                    RowDivider()
+                    SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bell, size = 36.dp) }, "Reminders", "Training, meals, water", { sheet = "remind" })
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTile(
-                    null,
-                    "Google",
-                    if (pro.pro) "Backup to your own Drive" else "Backup comes with Pro",
-                    { sheet = "google" },
-                    Modifier.weight(1f),
-                    top = {
-                        Box(Modifier.size(40.dp).clip(SqueezeShape.Chip).background(Color.White), contentAlignment = Alignment.Center) {
-                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(20.dp))
-                        }
-                    },
-                )
-                YouTile(
-                    com.squeeze.app.ui.components.LineIcons.Shield,
-                    "Privacy",
-                    if (blockScreenshots) "Screenshots blocked" else "Photos stay on this phone",
-                    { sheet = "privacy" },
-                    Modifier.weight(1f),
-                )
+            GroupLabel("YOUR DATA")
+            GroupCard {
+                Column {
+                    SettingRow(
+                        {
+                            Box(Modifier.size(36.dp).clip(SqueezeShape.Chip).background(Color.White).border(1.dp, Color(0x14081C45), SqueezeShape.Chip), contentAlignment = Alignment.Center) {
+                                androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(18.dp))
+                            }
+                        },
+                        "Google backup",
+                        if (pro.pro) "Your own Drive" else "With Pro",
+                        { sheet = "google" },
+                    )
+                    RowDivider()
+                    SettingRow(
+                        { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Shield, size = 36.dp) },
+                        "Privacy",
+                        if (blockScreenshots) "Screenshots blocked" else "On this phone",
+                        { sheet = "privacy" },
+                    )
+                }
             }
-            // Sound: the gym sounds and how much the coach talks. Buttons stay silent.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTile(com.squeeze.app.ui.components.LineIcons.Mic, "Sound", "Coach: ${soundTalk.label}", { sheet = "sound" }, Modifier.weight(1f))
-                YouTile(
-                    null,
-                    "Look",
-                    if (dark) "Dark" else "Light",
-                    { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) },
-                    Modifier.weight(1f),
-                    top = { SunMoonSwitch(dark) { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) } },
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YouTile(com.squeeze.app.ui.components.LineIcons.Bell, "Reminders", "Training, meals, water", { sheet = "remind" }, Modifier.weight(1f))
-                if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
-                    YouTile(com.squeeze.app.ui.components.LineIcons.Globe, "Language", if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English", { sheet = "lang" }, Modifier.weight(1f))
+            GroupLabel("APP")
+            GroupCard {
+                Column {
+                    SettingRow(
+                        { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Sun, size = 36.dp) },
+                        "Look",
+                        null,
+                        { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) },
+                        trailing = { SunMoonSwitch(dark) { onThemeModeChange(if (dark) ThemeMode.LIGHT else ThemeMode.DARK) } },
+                    )
+                    if (com.squeeze.app.i18n.Translator.ARABIC_AVAILABLE) {
+                        RowDivider()
+                        SettingRow(
+                            { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Globe, size = 36.dp) },
+                            "Language",
+                            if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English",
+                            { sheet = "lang" },
+                        )
+                    }
                 }
             }
         }
@@ -486,19 +501,113 @@ private fun Chip(text: String) {
     )
 }
 
+/** One shortcut in the shortcuts card: a steel icon over a single word. */
 @Composable
-private fun QuickTile(icon: ImageVector, title: String, detail: String, onClick: () -> Unit, modifier: Modifier) {
+private fun ShortcutCell(icon: ImageVector, title: String, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier
-            .clip(SqueezeShape.Panel)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(SqueezeShape.Tile)
             .clickable(onClick = onClick)
-            .padding(12.dp),
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        com.squeeze.app.ui.components.PremiumIcon(icon, size = 34.dp)
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
-        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 40.dp)
+        Text(
+            title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
     }
+}
+
+/**
+ * Squeeze Pro as a deep navy card with a gold hairline: the one place on this screen where
+ * gold appears, as it is kept for Pro. White text, so it reads on the dark ground.
+ */
+@Composable
+private fun ProCard(line: String, onClick: () -> Unit) {
+    val gold = Color(0xFFF5C55E)
+    val shape = SqueezeShape.Panel
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    0f to Color(0xFF0E2A63),
+                    0.55f to Color(0xFF081C45),
+                    1f to Color(0xFF050B18),
+                ),
+            )
+            .border(1.dp, Brush.linearGradient(listOf(gold.copy(alpha = 0.85f), gold.copy(alpha = 0.2f), gold.copy(alpha = 0.6f))), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 46.dp, gold = true)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = gold)
+            Text(line, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
+        }
+        com.squeeze.app.ui.components.Chevron(Color.White.copy(alpha = 0.7f))
+    }
+}
+
+/** A settings row: icon, name, the current setting on the right, then a chevron or a control. */
+@Composable
+private fun SettingRow(
+    icon: @Composable () -> Unit,
+    title: String,
+    value: String?,
+    onClick: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 14.dp).weight(1f),
+        )
+        if (value != null) {
+            Text(
+                value,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = 150.dp),
+            )
+        }
+        if (trailing != null) {
+            trailing()
+        } else {
+            Box(Modifier.padding(start = 6.dp)) { com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/** A hairline between rows, starting after the icon column. */
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        Modifier.padding(start = 64.dp),
+        thickness = 0.5.dp,
+        color = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line,
+    )
 }
 
 /** A row that opens a screen, with its premium icon tile. */
