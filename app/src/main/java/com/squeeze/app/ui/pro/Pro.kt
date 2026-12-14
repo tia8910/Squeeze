@@ -980,7 +980,8 @@ private fun PlanOfferContent(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onFreeScan).padding(vertical = 10.dp),
+                // 48dp tall: the free path is as easy to tap as the offer.
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onFreeScan).padding(vertical = 14.dp),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -988,7 +989,7 @@ private fun PlanOfferContent(
                     color = TermsGrey,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = viewModel::restore).padding(horizontal = 10.dp, vertical = 10.dp),
+                    modifier = Modifier.clickable(role = Role.Button, onClick = viewModel::restore).padding(horizontal = 12.dp, vertical = 14.dp),
                 )
             }
             HaveACode(viewModel::redeem)

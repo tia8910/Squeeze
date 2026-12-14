@@ -22,10 +22,15 @@ class InsightsViewModel @Inject constructor(private val coach: CoachRepository) 
     private val _teen = MutableStateFlow(false)
     val teen: StateFlow<Boolean> = _teen.asStateFlow()
 
+    /** False until the log has been read once (found or not), so the screen can wait for it. */
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     fun refresh() {
         viewModelScope.launch {
             _teen.value = runCatching { coach.isTeen() }.getOrDefault(false)
             _log.value = runCatching { coach.insightLog() }.getOrNull()
+            _loaded.value = true
         }
     }
 }
