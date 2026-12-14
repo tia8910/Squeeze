@@ -134,6 +134,7 @@ fun ScanScreen(
     onClose: () -> Unit = {},
     onTurnScan: ((Double?) -> Unit)? = null,
     onVideoCheck: ((Double?) -> Unit)? = null,
+    onManual: ((Double?) -> Unit)? = null,
     viewModel: ScanViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -192,6 +193,7 @@ fun ScanScreen(
             onConfirm = viewModel::confirmWeight,
             onTurnScan = onTurnScan,
             onVideoCheck = onVideoCheck,
+            onManual = onManual,
         )
 
         ScanStep.OPTIONAL_EXTRAS -> OptionalExtrasStep(
@@ -263,9 +265,13 @@ private fun WeightStep(
     onConfirm: (Double?) -> Unit,
     onTurnScan: ((Double?) -> Unit)? = null,
     onVideoCheck: ((Double?) -> Unit)? = null,
+    onManual: ((Double?) -> Unit)? = null,
 ) {
-    var weight by remember(knownWeightKg) {
-        mutableStateOf(knownWeightKg?.let { "%.1f".format(java.util.Locale.ENGLISH, it) }.orEmpty())
+    var weight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var touched by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // The last weight fills the field as soon as it is read, unless the person already typed.
+    LaunchedEffect(knownWeightKg) {
+        if (!touched && knownWeightKg != null) weight = "%.1f".format(java.util.Locale.ENGLISH, knownWeightKg)
     }
     // Which way to scan: 0 photos, 1 the 360 turn, 2 the coached video.
     var way by remember { mutableIntStateOf(0) }
@@ -279,6 +285,7 @@ private fun WeightStep(
     fun nudge(by: Double) {
         val now = weight.toCm() ?: knownWeightKg ?: heightCm?.let { 22.5 * (it / 100.0) * (it / 100.0) - by } ?: 75.0
         val next = kotlin.math.round((now + by) * 10.0) / 10.0
+        touched = true
         weight = "%.1f".format(java.util.Locale.ENGLISH, next.coerceIn(30.0, 300.0))
     }
 
@@ -315,7 +322,7 @@ private fun WeightStep(
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = weight,
-                            onValueChange = { t -> weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
+                            onValueChange = { t -> touched = true; weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
                             singleLine = true,
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                             textStyle = androidx.compose.ui.text.TextStyle(
@@ -369,9 +376,10 @@ private fun WeightStep(
             ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back · 30 s", card, line, selected = way == 0, badge = "FREE") { way = 0 }
             onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
             onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "Ten poses, one judges card", card, line, selected = way == 2, crown = true) { way = 2 } }
+            onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Notebook, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
 
             Text(
-                "Start the scan",
+                if (way == 3) "Enter measurements" else "Start the scan",
                 color = androidx.compose.ui.graphics.Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -381,10 +389,11 @@ private fun WeightStep(
                     .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
                     .background(com.squeeze.app.ui.theme.Brand.Blue)
                     .clickable {
-                        val kg = weight.toCm()
+                        val kg = weight.toCm() ?: knownWeightKg.takeIf { !touched }
                         when (way) {
                             1 -> onTurnScan?.invoke(kg) ?: onConfirm(kg)
                             2 -> onVideoCheck?.invoke(kg) ?: onConfirm(kg)
+                            3 -> onManual?.invoke(kg) ?: onConfirm(kg)
                             else -> onConfirm(kg)
                         }
                     }

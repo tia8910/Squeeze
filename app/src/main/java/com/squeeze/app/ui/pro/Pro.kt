@@ -180,21 +180,32 @@ private fun BillingNote(message: BillingMessage, color: Color, modifier: Modifie
  * words. Prices only ever come from Google Play, in the user's currency.
  */
 @Composable
-fun PaywallScreen(onClose: () -> Unit, goalLine: String? = null, viewModel: ProViewModel = hiltViewModel(), onOpen: (String) -> Unit = {}) {
+fun PaywallScreen(
+    onClose: () -> Unit,
+    goalLine: String? = null,
+    viewModel: ProViewModel = hiltViewModel(),
+    onOpen: (String) -> Unit = {},
+    /** A purchase just went through here; the app takes the new member home and welcomes them. */
+    onSubscribed: (() -> Unit)? = null,
+) {
     // Always the dark premium look, whatever the app theme: the one screen that is a showcase.
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PaywallContent(onClose, goalLine, viewModel, onOpen)
+        PaywallContent(onClose, goalLine, viewModel, onOpen, onSubscribed)
     }
 }
 
 @Composable
-private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel, onOpen: (String) -> Unit) {
+private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel, onOpen: (String) -> Unit, onSubscribed: (() -> Unit)?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Pro arriving while this screen is open is a purchase just made: welcome them in.
     val wasPro = remember { state.pro }
     if (state.pro && !wasPro && !state.debugUnlocked) {
-        ProWelcome(onStart = { onClose(); onOpen("form_coach") }, onDone = onClose)
+        if (onSubscribed != null) {
+            LaunchedEffect(Unit) { onSubscribed() }
+        } else {
+            ProWelcome(onStart = { onClose(); onOpen("form_coach") }, onDone = onClose)
+        }
         return
     }
     val plans by viewModel.plans.collectAsStateWithLifecycle()
@@ -823,10 +834,12 @@ fun PlanOfferScreen(
     onFreeScan: () -> Unit = onClose,
     onOpen: (String) -> Unit = { onClose() },
     teen: Boolean = false,
+    /** A purchase just went through here; the app takes the new member home and welcomes them. */
+    onSubscribed: (() -> Unit)? = null,
 ) {
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PlanOfferContent(goal, targetBodyFatPercent, targetEpochDay, onClose, viewModel, onFreeScan, onOpen, teen)
+        PlanOfferContent(goal, targetBodyFatPercent, targetEpochDay, onClose, viewModel, onFreeScan, onOpen, teen, onSubscribed)
     }
 }
 
@@ -840,6 +853,7 @@ private fun PlanOfferContent(
     onFreeScan: () -> Unit,
     onOpen: (String) -> Unit,
     teen: Boolean,
+    onSubscribed: (() -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plans by viewModel.plans.collectAsStateWithLifecycle()
@@ -851,7 +865,11 @@ private fun PlanOfferContent(
     // A purchase made here lands back on the dashboard, already unlocked.
     val wasPro = remember { state.pro }
     if (state.pro && !wasPro && !state.debugUnlocked) {
-        ProWelcome(onStart = { onOpen("form_coach") }, onDone = onClose)
+        if (onSubscribed != null) {
+            LaunchedEffect(Unit) { onSubscribed() }
+        } else {
+            ProWelcome(onStart = { onOpen("form_coach") }, onDone = onClose)
+        }
         return
     }
 
@@ -1011,6 +1029,19 @@ private val PRO_TOOLS = listOf(
 private fun rememberNick(): String? {
     val context = LocalContext.current
     return com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle().value
+}
+
+/**
+ * The welcome a new member sees over their home page, in the dark Pro look whatever the app
+ * theme. Back closes it like Done.
+ */
+@Composable
+fun ProWelcomeScreen(onStart: () -> Unit, onDone: () -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onDone)
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
+    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
+        ProWelcome(onStart = onStart, onDone = onDone)
+    }
 }
 
 /** Right after subscribing: the crown, everything that just opened, and where to start. */
