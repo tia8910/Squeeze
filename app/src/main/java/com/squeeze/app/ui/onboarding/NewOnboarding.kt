@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.onboarding
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -180,9 +181,9 @@ private fun Cta(text: String, enabled: Boolean, quiet: Boolean = false, onClick:
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SqueezeShape.Tile)
             .background(if (quiet) Card else Color(0xFF1768FF))
-            .border(1.dp, if (quiet) Line else Color(0xFF36A0FF), RoundedCornerShape(16.dp))
+            .border(1.dp, if (quiet) Line else Color(0xFF36A0FF), SqueezeShape.Tile)
             .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 17.dp),
@@ -305,7 +306,7 @@ private fun CoachSlide() {
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 64.dp).fillMaxWidth().fillMaxHeight(0.6f)
-                .clip(RoundedCornerShape(28.dp)).border(1.dp, Line, RoundedCornerShape(28.dp)),
+                .clip(SqueezeShape.Sheet).border(1.dp, Line, SqueezeShape.Sheet),
         ) {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(R.drawable.demo_back_squat_b),
@@ -334,8 +335,8 @@ private fun CoachSlide() {
                 }
             }
             Row(
-                Modifier.align(Alignment.BottomStart).padding(14.dp).clip(RoundedCornerShape(16.dp)).background(Night.copy(alpha = 0.9f))
-                    .border(1.dp, Color(0x803DDC97), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.align(Alignment.BottomStart).padding(14.dp).clip(SqueezeShape.Tile).background(Night.copy(alpha = 0.9f))
+                    .border(1.dp, Color(0x803DDC97), SqueezeShape.Tile).padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.Icon(LineIcons.Mic, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(18.dp))
@@ -365,7 +366,7 @@ private fun FeaturesSlide() {
         features.chunked(2).forEach { row ->
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (f, free) ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(10.dp)) {
+                    Column(Modifier.weight(1f).clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(f.first, contentDescription = null, tint = if (free) Color(0xFF3DDC97) else Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.weight(1f))
@@ -456,8 +457,8 @@ private fun StepTitle(text: String) {
 @Composable
 private fun PhotoChoice(photo: Int, title: String, detail: String?, on: Boolean, height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(height).clip(RoundedCornerShape(20.dp))
-            .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, RoundedCornerShape(20.dp))
+        modifier.height(height).clip(SqueezeShape.Panel)
+            .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, SqueezeShape.Panel)
             .clickable(onClick = onClick),
     ) {
         androidx.compose.foundation.Image(
@@ -505,7 +506,7 @@ private fun GoalStep(selected: GoalOption, teen: Boolean, onSelect: (GoalOption)
         }
     }
     Row(
-        Modifier.padding(top = 4.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x241768FF)).border(1.dp, Color(0x4D36A0FF), RoundedCornerShape(14.dp)).padding(12.dp),
+        Modifier.padding(top = 4.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0x241768FF)).border(1.dp, Color(0x4D36A0FF), SqueezeShape.Tile).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(LineIcons.Train, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
@@ -561,8 +562,8 @@ private fun BodyStep(
 @Composable
 private fun AgeNote(title: String, body: String) {
     Column(
-        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x241768FF))
-            .border(1.dp, Color(0x4D36A0FF), RoundedCornerShape(16.dp)).padding(12.dp),
+        Modifier.padding(top = 14.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0x241768FF))
+            .border(1.dp, Color(0x4D36A0FF), SqueezeShape.Tile).padding(12.dp),
     ) {
         Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(body, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
@@ -705,7 +706,7 @@ private fun WeekStep(days: Set<DayOfWeek>, onDays: (Set<DayOfWeek>) -> Unit, tim
     val voice = remember { com.squeeze.app.ui.scan.VoiceGuide(context) }
     DisposableEffect(Unit) { onDispose { voice.shutdown() } }
     Row(
-        Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp))
+        Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile)
             .clickable { voice.say("Go a little deeper.", force = true) }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -734,15 +735,15 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
             Column(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SqueezeShape.Panel)
                     .background(if (on) Color(0x261768FF) else Card)
-                    .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, RoundedCornerShape(18.dp))
+                    .border(if (on) 2.dp else 1.dp, if (on) Color(0xFF36A0FF) else Line, SqueezeShape.Panel)
                     .clickable { onThemeChange(mode) }
                     .padding(8.dp),
             ) {
                 // A real preview: the hero number in that look.
                 Column(
-                    Modifier.fillMaxWidth().height(100.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().height(100.dp).clip(SqueezeShape.Chip)
                         .background(if (lightLook) Color(0xFFF4F7FF) else Night).padding(10.dp),
                 ) {
                     androidx.compose.material3.Text("BODY FAT", color = if (lightLook) Color(0xFF4E5A72) else Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
@@ -760,7 +761,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
         }
     }
     com.squeeze.app.ui.components.Eyebrow("Safety", Modifier.padding(top = 22.dp, bottom = 10.dp), color = Muted)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(18.dp)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Card).border(1.dp, Line, SqueezeShape.Panel).padding(14.dp)) {
         Text("Back up to your Google Drive", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text("Automatic every day with Pro. Photos stay on this phone.", color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
         com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
@@ -773,7 +774,7 @@ private fun AccountStep(themeMode: com.squeeze.app.ui.theme.ThemeMode, onThemeCh
 private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (shown < 4) { delay(450); shown++ } }
-    Row(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(18.dp))) {
+    Row(Modifier.fillMaxWidth().height(120.dp).clip(SqueezeShape.Panel)) {
         listOf(R.drawable.pose_f_back_lat_spread, R.drawable.pose_m_back_double_biceps).forEach {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(it),
@@ -792,7 +793,7 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
         PlanRing(shown > 2, 1f, Color(0xFF7CC8FF), if (Translator.arabic) "مصري" else "EN", "", "Coach voice")
         PlanRing(shown > 3, 0.5f, Color(0xFF3DDC97), "30", "sec", "First scan")
     }
-    Row(Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(12.dp)) {
+    Row(Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(12.dp)) {
         DayOfWeek.entries.forEach { day ->
             val on = day in days
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -804,8 +805,8 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
         }
     }
     Row(
-        Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(Brush.horizontalGradient(listOf(Blue.copy(alpha = 0.16f), Card))).border(1.dp, Blue.copy(alpha = 0.45f), RoundedCornerShape(16.dp)).padding(14.dp),
+        Modifier.padding(top = 12.dp).fillMaxWidth().clip(SqueezeShape.Tile)
+            .background(Brush.horizontalGradient(listOf(Blue.copy(alpha = 0.16f), Card))).border(1.dp, Blue.copy(alpha = 0.45f), SqueezeShape.Tile).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(LineIcons.Scan, contentDescription = null, tint = Blue, modifier = Modifier.size(22.dp))
@@ -841,7 +842,7 @@ private fun LanguageSwitch() {
     val current = remember { if (Translator.arabic) AppLanguage.ARABIC else AppLanguage.ENGLISH }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Row(
-            Modifier.clip(RoundedCornerShape(99.dp)).background(Night.copy(alpha = 0.55f)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(99.dp)).padding(3.dp),
+            Modifier.clip(SqueezeShape.Pill).background(Night.copy(alpha = 0.55f)).border(1.dp, Color.White.copy(alpha = 0.18f), SqueezeShape.Pill).padding(3.dp),
         ) {
             listOf(AppLanguage.ENGLISH to "EN", AppLanguage.ARABIC to "عربي").forEach { (language, label) ->
                 val on = language == current
@@ -851,7 +852,7 @@ private fun LanguageSwitch() {
                     fontSize = 13.sp,
                     color = if (on) Color(0xFF0B1B3F) else Soft,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
+                        .clip(SqueezeShape.Pill)
                         .background(if (on) Color.White else Color.Transparent)
                         .clickable {
                             if (!on) {
@@ -877,9 +878,9 @@ private fun RestoreSheet(onDismiss: () -> Unit) {
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .clip(SqueezeShape.SheetTop)
                 .background(Card)
-                .border(1.dp, Line, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .border(1.dp, Line, SqueezeShape.SheetTop)
                 .clickable(enabled = false) {}
                 .navigationBarsPadding()
                 .padding(20.dp),
@@ -904,8 +905,8 @@ private fun LockChoice() {
     if (!com.squeeze.app.data.settings.SecuritySettings.canLock(context)) return
     var on by remember { mutableStateOf(com.squeeze.app.data.settings.SecuritySettings.lockEnabled(context)) }
     Row(
-        Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card)
-            .border(if (on) 2.dp else 1.dp, if (on) Blue else Line, RoundedCornerShape(20.dp))
+        Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Panel).background(Card)
+            .border(if (on) 2.dp else 1.dp, if (on) Blue else Line, SqueezeShape.Panel)
             .clickable {
                 on = !on
                 com.squeeze.app.data.settings.SecuritySettings.setLockEnabled(context, on)

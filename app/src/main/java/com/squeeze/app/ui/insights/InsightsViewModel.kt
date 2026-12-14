@@ -18,7 +18,14 @@ class InsightsViewModel @Inject constructor(private val coach: CoachRepository) 
     private val _log = MutableStateFlow<InsightLog?>(null)
     val log: StateFlow<InsightLog?> = _log.asStateFlow()
 
+    /** Ages 13 to 17: no body fat targets, forecasts or dates on this screen. */
+    private val _teen = MutableStateFlow(false)
+    val teen: StateFlow<Boolean> = _teen.asStateFlow()
+
     fun refresh() {
-        viewModelScope.launch { _log.value = runCatching { coach.insightLog() }.getOrNull() }
+        viewModelScope.launch {
+            _teen.value = runCatching { coach.isTeen() }.getOrDefault(false)
+            _log.value = runCatching { coach.insightLog() }.getOrNull()
+        }
     }
 }

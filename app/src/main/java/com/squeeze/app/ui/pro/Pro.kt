@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.pro
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -459,8 +460,8 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
         return
     }
     Column(
-        Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1426))
-            .border(1.dp, Color(0xFF233457), RoundedCornerShape(14.dp)).padding(12.dp),
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0xFF0B1426))
+            .border(1.dp, Color(0xFF233457), SqueezeShape.Tile).padding(12.dp),
     ) {
         Text("Have a code?", color = Color(0xFFA9BAD9), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -470,15 +471,15 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF36A0FF)),
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF))
-                    .border(1.dp, Color(0xFF36A0FF), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.weight(1f).clip(SqueezeShape.Chip).background(Color(0x0DFFFFFF))
+                    .border(1.dp, Color(0xFF36A0FF), SqueezeShape.Chip).padding(horizontal = 14.dp, vertical = 12.dp),
             )
             Text(
                 "Apply",
                 color = Color(0xFF050B18),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                modifier = Modifier.padding(start = 8.dp).clip(SqueezeShape.Chip).background(Color.White)
                     .clickable(enabled = code.isNotBlank()) {
                         if (onRedeem(code)) {
                             note = "Pro unlocked on this phone"
@@ -576,7 +577,7 @@ private fun PlanCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = SqueezeShape.Panel
     val dark = LocalIsDarkTheme.current
     Row(
         modifier
@@ -591,9 +592,9 @@ private fun PlanCard(
         Box(
             Modifier
                 .size(24.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(SqueezeShape.Pill)
                 .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-                .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(50)),
+                .border(2.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Pill),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
@@ -609,7 +610,7 @@ private fun PlanCard(
                         color = Color.White,
                         modifier = Modifier
                             .padding(start = 8.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.BlueDeep)))
                             .padding(horizontal = 8.dp, vertical = 3.dp),
                     )
@@ -647,7 +648,7 @@ fun ProLocked(title: String, detail: String, onUpgrade: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         // The coach on video, the feature's name over it.
-        Box(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(26.dp))) {
+        Box(Modifier.fillMaxWidth().height(300.dp).clip(SqueezeShape.Sheet)) {
             com.squeeze.app.ui.components.CoachClip(
                 com.squeeze.app.R.raw.coach_pose_front_flexed,
                 Modifier.fillMaxSize(),
@@ -698,9 +699,9 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             .background(Color(0xFF101A2C))
-            .border(1.dp, Color(0x73F5C55E), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x73F5C55E), SqueezeShape.Card)
             .clickable(onClick = onOpenPro),
     ) {
         Row(
@@ -712,7 +713,7 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
                 Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = Color(0xFFF5C55E))
                 Text(headline, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(16.dp))) {
+            Box(Modifier.size(56.dp).clip(SqueezeShape.Tile).border(1.5.dp, Color.White.copy(alpha = 0.35f), SqueezeShape.Tile)) {
                 com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_pose_front_flexed, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_front)
             }
         }
@@ -721,7 +722,7 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
             Box(
                 Modifier
                     .padding(start = 10.dp)
-                    .clip(RoundedCornerShape(999.dp))
+                    .clip(SqueezeShape.Pill)
                     .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.IconBlueDeep)))
                     .padding(horizontal = 14.dp, vertical = 9.dp),
             ) {
@@ -952,7 +953,7 @@ private fun PlanOfferContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(Brush.verticalGradient(listOf(Color(0xFFF7D27A), Color(0xFFE0A93A))))
                     .clickable(enabled = (offer != null && activity != null) || timedOut, role = Role.Button) {
                         when {
@@ -1037,7 +1038,7 @@ private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (icon, name) ->
                             Row(
-                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 11.dp),
+                                Modifier.weight(1f).clip(SqueezeShape.Tile).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), SqueezeShape.Tile).padding(horizontal = 12.dp, vertical = 11.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(icon, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp))
@@ -1054,7 +1055,7 @@ private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 24.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                modifier = Modifier.padding(top = 24.dp).fillMaxWidth().clip(SqueezeShape.Tile)
                     .background(Brush.verticalGradient(listOf(Color(0xFFF7D27A), Color(0xFFE0A93A)))).clickable(onClick = onStart).padding(vertical = 16.dp),
             )
             Text(
@@ -1082,9 +1083,9 @@ private fun ProMember(
     val gold = Color(0xFFF5C55E)
     val nick = rememberNick()
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(gold.copy(alpha = 0.22f), Color(0xE60E1A34))))
-            .border(1.dp, gold.copy(alpha = 0.55f), RoundedCornerShape(22.dp)).padding(18.dp),
+            .border(1.dp, gold.copy(alpha = 0.55f), SqueezeShape.Card).padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Color(0xFFF7D27A), Color(0xFFB7861F)))), contentAlignment = Alignment.Center) {
@@ -1109,10 +1110,10 @@ private fun ProMember(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (icon, name, route) ->
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), RoundedCornerShape(16.dp))
+                    Modifier.weight(1f).clip(SqueezeShape.Tile).background(Color(0xFF0B1426)).border(1.dp, Color(0xFF233457), SqueezeShape.Tile)
                         .clickable { onOpen(route) }.padding(12.dp),
                 ) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x331768FF)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(34.dp).clip(SqueezeShape.Chip).background(Color(0x331768FF)), contentAlignment = Alignment.Center) {
                         Icon(icon, contentDescription = null, tint = Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
                     }
                     Text(name, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
@@ -1191,9 +1192,9 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
         null
     }
     Column(
-        modifier.clip(RoundedCornerShape(16.dp))
+        modifier.clip(SqueezeShape.Tile)
             .background(if (selected) gold.copy(alpha = 0.10f) else Color(0xFF0B1426))
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) gold else Color(0xFF233457), RoundedCornerShape(16.dp))
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) gold else Color(0xFF233457), SqueezeShape.Tile)
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
@@ -1250,10 +1251,10 @@ private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onT
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)).padding(horizontal = 10.dp, vertical = 6.dp),
+                Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(7.dp).clip(RoundedCornerShape(99.dp)).background(Color(0xFFF5C55E)))
+                Box(Modifier.size(7.dp).clip(SqueezeShape.Pill).background(Color(0xFFF5C55E)))
                 Text("Your coach", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
             }
             Spacer(Modifier.weight(1f))
@@ -1322,8 +1323,8 @@ private fun CoachReel() {
             Box(
                 Modifier
                     .size(width = 140.dp, height = 200.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .border(if (i == playing) 1.5.dp else 1.dp, if (i == playing) Color(0xFFF5C55E) else Color(0x66F5C55E), RoundedCornerShape(20.dp))
+                    .clip(SqueezeShape.Panel)
+                    .border(if (i == playing) 1.5.dp else 1.dp, if (i == playing) Color(0xFFF5C55E) else Color(0x66F5C55E), SqueezeShape.Panel)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Play")) { playing = i },
             ) {
                 if (i == playing) {
@@ -1335,7 +1336,7 @@ private fun CoachReel() {
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
-                    Box(Modifier.align(Alignment.Center).size(40.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C07101F)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.align(Alignment.Center).size(40.dp).clip(SqueezeShape.Pill).background(Color(0x8C07101F)), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Text("▶", color = Color.White)
                     }
                 }

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.celebration
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.core.Animatable
@@ -248,7 +249,7 @@ private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onC
 @Composable
 private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
     val gold = Color(0xFFF5C55E)
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    val shape = com.squeeze.app.ui.components.SqueezeShape.Card
     Column(
         Modifier.fillMaxWidth().clip(shape)
             .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B2A6B), Color(0xFF081C45))))
@@ -283,7 +284,7 @@ private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
 /** The journey's next step as a card, so the main buttons stay progress and share. */
 @Composable
 private fun NextStepCard(title: String, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)
+    val shape = com.squeeze.app.ui.components.SqueezeShape.Card
     Row(
         Modifier
             .fillMaxWidth()

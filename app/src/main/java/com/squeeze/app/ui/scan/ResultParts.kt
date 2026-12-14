@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.scan
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,7 +110,7 @@ fun PhotoVeil(photo: android.graphics.Bitmap, modifier: Modifier = Modifier) {
     val blurWorks = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
     Box(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(Color(0xFF0B1A3E))
             .clickable(onClickLabel = com.squeeze.app.i18n.tr("Tap to view")) { if (shown) viewer.open = photo else shown = true },
         contentAlignment = Alignment.Center,
@@ -139,9 +140,9 @@ internal fun TipLine(tips: List<String>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(if (dark) Color(0x1AF97316) else Color(0xFFFFF7ED))
-            .border(1.dp, Color(0x40F97316), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x40F97316), SqueezeShape.Panel)
             .clickable(enabled = tips.size > 1, role = Role.Button) { open = !open }
             .padding(horizontal = 14.dp, vertical = 11.dp),
     ) {
@@ -190,8 +191,8 @@ internal fun NextPhotoTags(sites: List<String>) {
                 fontWeight = FontWeight.Bold,
                 color = muted,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .border(1.dp, muted.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .clip(SqueezeShape.Pill)
+                    .border(1.dp, muted.copy(alpha = 0.35f), SqueezeShape.Pill)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
@@ -205,9 +206,9 @@ internal fun FineTune(summary: String?, openAtStart: Boolean, content: @Composab
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(22.dp)),
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), SqueezeShape.Card),
     ) {
         Row(
             Modifier
@@ -241,8 +242,8 @@ internal fun SidePhotoChip(onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .border(1.dp, blue.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
+            .border(1.dp, blue.copy(alpha = 0.4f), SqueezeShape.Panel)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -266,9 +267,9 @@ private const val SCALE_MAX = 40.0
 @Composable
 internal fun SexMismatchCard(looksLike: com.squeeze.core.model.Sex) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel)
             .background(Color(0x1AF97316))
-            .border(1.dp, Color(0x66F97316), RoundedCornerShape(18.dp))
+            .border(1.dp, Color(0x66F97316), SqueezeShape.Panel)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -295,9 +296,9 @@ internal fun HowItReads(readings: List<Pair<String, BodyFatEstimate>>) {
     val total = weights.sum()
     val dark = LocalIsDarkTheme.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel)
             .background(if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card)
-            .border(1.dp, if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line, RoundedCornerShape(20.dp))
+            .border(1.dp, if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line, SqueezeShape.Panel)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -306,8 +307,8 @@ internal fun HowItReads(readings: List<Pair<String, BodyFatEstimate>>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.first, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))) {
-                        Box(Modifier.fillMaxWidth((w / total).toFloat()).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF1768FF), Color(0xFF36A0FF)))))
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).clip(SqueezeShape.Pill).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))) {
+                        Box(Modifier.fillMaxWidth((w / total).toFloat()).fillMaxHeight().clip(SqueezeShape.Pill).background(Brush.horizontalGradient(listOf(Color(0xFF1768FF), Color(0xFF36A0FF)))))
                     }
                 }
                 androidx.compose.material3.Text(

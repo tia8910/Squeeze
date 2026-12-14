@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.label
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +117,7 @@ fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 420.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(SqueezeShape.Panel)
                         .clickable { viewer.open = subject.bitmap },
                 )
 

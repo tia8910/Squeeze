@@ -17,6 +17,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,6 +39,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.backup.BackupManager
+import com.squeeze.app.data.backup.BackupPasswordNeeded
+import com.squeeze.app.data.backup.WrongBackupPassword
 import com.squeeze.app.data.backup.BackupStatus
 import com.squeeze.app.data.backup.DriveAccess
 import com.squeeze.app.data.backup.RemoteBackup
@@ -53,6 +62,12 @@ data class BackupUi(
     val localEntries: Int? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    /** A backup locked with a password, waiting for the user to type it. */
+    val locked: RemoteBackup? = null,
+    /** The last password typed did not open [locked]; nothing was changed. */
+    val wrongPassword: Boolean = false,
+    /** A short note after the backup password was set or turned off. */
+    val passwordNote: String? = null,
 )
 
 /** What to do once Drive access is granted. */
@@ -63,6 +78,7 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
 
     val status: StateFlow<BackupStatus> = backup.status
     val entitlement: StateFlow<com.squeeze.app.billing.EntitlementState> = backup.entitlement
+    val passwordSet: StateFlow<Boolean> = backup.passwordSet
 
     private val _ui = MutableStateFlow(BackupUi())
     val ui: StateFlow<BackupUi> = _ui.asStateFlow()
@@ -127,10 +143,64 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
         val found = _ui.value.found ?: return
         viewModelScope.launch {
             _ui.value = _ui.value.copy(found = null, busy = true)
-            runCatching { backup.restore(t, found) }
-                .onFailure { _ui.value = _ui.value.copy(error = it.message) }
+            try {
+                backup.restore(t, found)
+            } catch (e: BackupPasswordNeeded) {
+                _ui.value = _ui.value.copy(locked = found, wrongPassword = false)
+            } catch (e: Exception) {
+                _ui.value = _ui.value.copy(error = e.message)
+            }
             _ui.value = _ui.value.copy(busy = false)
         }
+    }
+
+    /** Tries the typed password on the locked backup. A wrong one changes nothing on the phone. */
+    fun restoreWithPassword(password: String) {
+        val t = token ?: return
+        val locked = _ui.value.locked ?: return
+        val chars = password.toCharArray()
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(busy = true, wrongPassword = false)
+            try {
+                backup.restore(t, locked, chars)
+                _ui.value = _ui.value.copy(locked = null)
+            } catch (e: WrongBackupPassword) {
+                _ui.value = _ui.value.copy(wrongPassword = true)
+            } catch (e: Exception) {
+                _ui.value = _ui.value.copy(locked = null, error = e.message)
+            } finally {
+                chars.fill(' ')
+            }
+            _ui.value = _ui.value.copy(busy = false)
+        }
+    }
+
+    /** Closes the password question. Nothing was restored or uploaded; it is asked again next time. */
+    fun cancelPassword() {
+        _ui.value = _ui.value.copy(locked = null, wrongPassword = false)
+    }
+
+    fun setPassword(password: String) {
+        val chars = password.toCharArray()
+        viewModelScope.launch {
+            _ui.value = _ui.value.copy(busy = true, passwordNote = null)
+            try {
+                backup.setPassword(chars)
+                _ui.value = _ui.value.copy(passwordNote = "Backup password set. Your next backup uses it.")
+                backup.backupAfterChange()
+            } catch (e: Exception) {
+                _ui.value = _ui.value.copy(error = "The backup password could not be saved. Try again.")
+            } finally {
+                chars.fill(' ')
+            }
+            _ui.value = _ui.value.copy(busy = false)
+        }
+    }
+
+    fun removePassword() {
+        backup.removePassword()
+        _ui.value = _ui.value.copy(passwordNote = "Backup password turned off.")
+        backup.backupAfterChange()
     }
 
     /**
@@ -230,6 +300,7 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (!compact && status.email != null) BackupPasswordSection(viewModel, ui)
         if (ui.busy || status.working) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -264,7 +335,169 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
             },
         )
     }
+
+    if (ui.locked != null) {
+        UnlockBackupDialog(ui, onRestore = viewModel::restoreWithPassword, onCancel = viewModel::cancelPassword)
+    }
 }
+
+/** The optional backup password: what it protects, and setting, changing or turning it off. */
+@Composable
+private fun BackupPasswordSection(viewModel: BackupViewModel, ui: BackupUi) {
+    val on by viewModel.passwordSet.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf(false) }
+    var confirmOff by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Backup password", style = MaterialTheme.typography.titleSmall)
+        Text(
+            if (on) {
+                "On. With a password, only you can open your backup. Keep it somewhere safe: without it the backup cannot be restored."
+            } else {
+                "Off. Your backup opens with your Google account, so a new phone signed in to it restores with no typing."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!on) {
+            Text(
+                "With a password, only you can open your backup.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.squeeze.app.ui.components.SecondaryButton(
+                if (on) "Change password" else "Set a backup password",
+                { editing = true },
+                Modifier.weight(1f),
+                enabled = !ui.busy,
+            )
+            if (on) TextButton(onClick = { confirmOff = true }, enabled = !ui.busy) { Text("Turn off") }
+        }
+        ui.passwordNote?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+
+    if (editing) {
+        SetPasswordDialog(
+            changing = on,
+            onSave = { password ->
+                editing = false
+                viewModel.setPassword(password)
+            },
+            onDismiss = { editing = false },
+        )
+    }
+    if (confirmOff) {
+        AlertDialog(
+            onDismissRequest = { confirmOff = false },
+            title = { Text("Turn off the backup password?") },
+            text = { Text("Your next backup opens with your Google account instead of a password.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmOff = false
+                    viewModel.removePassword()
+                }) { Text("Turn off") }
+            },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+@Composable
+private fun SetPasswordDialog(changing: Boolean, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    // Plain remember, not saveable: the password is not written into saved state.
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    val longEnough = first.length >= MIN_PASSWORD
+    val matches = first == second
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (changing) "Change backup password" else "Set a backup password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "With a password, only you can open your backup. If you forget it, the backup cannot be restored.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                PasswordField(first, { first = it }, "Password")
+                PasswordField(second, { second = it }, "Repeat password")
+                Text(
+                    when {
+                        first.isNotEmpty() && !longEnough -> "At least 8 characters."
+                        second.isNotEmpty() && !matches -> "The passwords do not match."
+                        else -> "At least 8 characters."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if ((first.isNotEmpty() && !longEnough) || (second.isNotEmpty() && !matches)) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(first) }, enabled = longEnough && matches) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun PasswordField(value: String, onChange: (String) -> Unit, label: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Asks for the password of a locked backup. A wrong one says so and changes nothing. */
+@Composable
+private fun UnlockBackupDialog(ui: BackupUi, onRestore: (String) -> Unit, onCancel: () -> Unit) {
+    var password by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Enter your backup password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This backup is locked with a password. Enter it to restore.", style = MaterialTheme.typography.bodySmall)
+                PasswordField(password, { password = it }, "Backup password")
+                if (ui.wrongPassword) {
+                    Text(
+                        "Wrong password. Nothing on this phone was changed.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                if (ui.busy) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("Unlocking…", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onRestore(password)
+                    password = ""
+                },
+                enabled = password.isNotEmpty() && !ui.busy,
+            ) { Text("Restore") }
+        },
+        dismissButton = { TextButton(onClick = onCancel, enabled = !ui.busy) { Text("Cancel") } },
+    )
+}
+
+private const val MIN_PASSWORD = 8
 
 private fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

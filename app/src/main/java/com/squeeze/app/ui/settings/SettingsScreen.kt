@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.settings
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -202,7 +203,7 @@ fun SettingsScreen(
                     { sheet = "google" },
                     Modifier.weight(1f),
                     top = {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color.White), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(40.dp).clip(SqueezeShape.Chip).background(Color.White), contentAlignment = Alignment.Center) {
                             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(20.dp))
                         }
                     },
@@ -417,7 +418,7 @@ private fun ProfileHero(
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(SqueezeShape.Sheet)
             .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99081C45), Color(0xE6081C45))))
             .padding(16.dp),
     ) {
@@ -449,7 +450,7 @@ private fun ProfileHero(
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 stats.forEach { (value, label) ->
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color(0x7307101F)).padding(vertical = 10.dp),
+                        Modifier.weight(1f).clip(SqueezeShape.Tile).background(Color(0x7307101F)).padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         androidx.compose.material3.Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = if (value.startsWith("−")) Color(0xFF34D399) else Color.White)
@@ -481,7 +482,7 @@ private fun Chip(text: String) {
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.ExtraBold,
         color = Color.White,
-        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = Modifier.clip(SqueezeShape.Pill).background(Color.White.copy(alpha = 0.1f)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
@@ -489,7 +490,7 @@ private fun Chip(text: String) {
 private fun QuickTile(icon: ImageVector, title: String, detail: String, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(12.dp),

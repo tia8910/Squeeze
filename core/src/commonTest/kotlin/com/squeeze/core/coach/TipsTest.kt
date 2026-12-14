@@ -35,7 +35,9 @@ class TipsTest {
     fun `the around-training meal moves with the training time`() {
         val day = MealBuilder.build(Macros(2500, 180, 280, 70))
         assertEquals("Around training", MealBuilder.order(day, TrainingTime.EARLY_MORNING).first().name)
-        assertEquals("Around training", MealBuilder.order(day, TrainingTime.NIGHT).last().name)
+        // Night: the light around-training meal before the session, dinner (recovery) after it.
+        val night = MealBuilder.order(day, TrainingTime.NIGHT).map { it.name }
+        assertEquals(listOf("Breakfast", "Lunch", "Around training", "Dinner"), night)
         assertEquals(day.map { it.name }, MealBuilder.order(day, null).map { it.name })
     }
 }

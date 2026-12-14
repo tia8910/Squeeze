@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.alarm
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -233,8 +234,8 @@ class AlarmRingActivity : ComponentActivity() {
                 )
                 Spacer(Modifier.weight(1f))
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0x9907101F))
-                        .border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(22.dp)).padding(16.dp),
+                    Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Color(0x9907101F))
+                        .border(1.dp, gold.copy(alpha = 0.5f), SqueezeShape.Card).padding(16.dp),
                 ) {
                     Text("YOUR COACH IS TALKING", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                     Text(
@@ -266,8 +267,8 @@ class AlarmRingActivity : ComponentActivity() {
         val gold = Color(0xFFF5C55E)
         val wakeLabel = com.squeeze.app.i18n.tr("Wake up")
         BoxWithConstraints(
-            modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(50)).background(Color(0x66FFFFFF).copy(alpha = 0.14f))
-                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(50))
+            modifier.fillMaxWidth().height(68.dp).clip(SqueezeShape.Pill).background(Color(0x66FFFFFF).copy(alpha = 0.14f))
+                .border(1.dp, Color(0x40FFFFFF), SqueezeShape.Pill)
                 // TalkBack and switch access wake with a double tap instead of the drag.
                 .semantics(mergeDescendants = true) {
                     role = Role.Button
@@ -304,7 +305,7 @@ class AlarmRingActivity : ComponentActivity() {
     @Composable
     private fun RingButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
         Box(
-            modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0x33FFFFFF))
+            modifier.heightIn(min = 52.dp).clip(SqueezeShape.Tile).background(Color(0x33FFFFFF))
                 .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.share
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -178,7 +179,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(CARD_W.toFloat() / CARD_H)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(SqueezeShape.Card)
                 .clickable { viewer.open = card }
                 .semantics { contentDescription = com.squeeze.app.i18n.tr("Preview of your progress card") },
         )
@@ -189,9 +190,9 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                 Box(
                     Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(SqueezeShape.Tile)
                         .background(Brush.linearGradient(listOf(Color(a), Color(c))))
-                        .border(3.dp, if (style == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(14.dp))
+                        .border(3.dp, if (style == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, SqueezeShape.Tile)
                         .clickable(onClickLabel = "Use style ${i + 1}") { style = i },
                 )
             }
@@ -201,9 +202,9 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -216,9 +217,9 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -231,9 +232,9 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

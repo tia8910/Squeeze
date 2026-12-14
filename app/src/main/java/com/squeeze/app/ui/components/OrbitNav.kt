@@ -214,7 +214,7 @@ fun BoxScope.OrbitOverlay(
                     val r = 146f
                     val x = (cos(rad) * r).toFloat()
                     val y = (-sin(rad) * r).toFloat()
-                    val shape = RoundedCornerShape(22.dp)
+                    val shape = SqueezeShape.Card
                     val on = item.selected || item.scan
                     Column(
                         Modifier

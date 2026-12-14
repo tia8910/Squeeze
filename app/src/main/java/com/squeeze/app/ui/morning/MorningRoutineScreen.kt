@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.morning
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -168,7 +169,7 @@ private fun Header(streak: Int) {
 @Composable
 private fun Pill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color(0x80050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
+        Modifier.clip(SqueezeShape.Pill).background(Color(0x80050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         androidx.compose.material3.Icon(icon, contentDescription = null, tint = com.squeeze.app.ui.theme.Brand.BlueLight, modifier = Modifier.size(14.dp))
@@ -211,7 +212,7 @@ private fun MoveRow(i: Int, move: Move, current: Int) {
         Box(
             Modifier
                 .size(24.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(SqueezeShape.Small)
                 .background(
                     when {
                         done -> Color(0xFF16A34A)
@@ -313,7 +314,7 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(SqueezeShape.Panel)
                 .background(if (segment.rest) Color(0xE6081C45) else Color(0xE61768FF))
                 .padding(13.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },

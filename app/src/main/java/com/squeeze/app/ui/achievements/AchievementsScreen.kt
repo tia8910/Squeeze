@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.achievements
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -134,7 +135,7 @@ fun AchievementsScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(SqueezeShape.Card)
                     .background(Gold)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -158,9 +159,9 @@ fun AchievementsScreen(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SqueezeShape.Panel)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(18.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Row(Modifier.fillMaxWidth()) {
@@ -172,14 +173,14 @@ fun AchievementsScreen(
                         .padding(top = 8.dp)
                         .fillMaxWidth()
                         .height(8.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth((a.progress.toFloat() / a.target).coerceIn(0.02f, 1f))
                             .height(8.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF)))),
                     )
                 }
@@ -223,9 +224,9 @@ private fun Badge(a: Achievement, modifier: Modifier) {
     Column(
         modifier
             .heightIn(min = 124.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SqueezeShape.Panel)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
             .padding(horizontal = 6.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -234,7 +235,7 @@ private fun Badge(a: Achievement, modifier: Modifier) {
             Medal(a.emoji, size = 50, shine = true, background = (if (dark) Color(0xFF1E3A8A) else Color(0xFFE8F0FF)))
         } else {
             Box(
-                Modifier.size(50.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                Modifier.size(50.dp).clip(SqueezeShape.Tile).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))

@@ -258,6 +258,17 @@ class CoachRepository @Inject constructor(
         val teen = isTeen(stored)
         val goal = safeGoal(profile.goal, teen)
         val cali = caliState(profile.trainingAge)
+        // Where the user is in the current training block, for deload and endurance easy weeks.
+        val today = LocalDate.now().toEpochDay()
+        val recentSets = workoutDao.since(today - BLOCK_LOOKBACK_DAYS)
+        val trainedDays = (recentSets.map { it.epochDay } + activityDao.since(today - BLOCK_LOOKBACK_DAYS).map { it.epochDay }).toSet()
+        val weekInBlock = com.squeeze.core.workout.Deload.blockStart(trainedDays, today)
+            ?.let { com.squeeze.core.workout.Deload.weekInBlock(it, today) }
+        val stalled = runCatching {
+            com.squeeze.core.workout.Deload.stalled(
+                com.squeeze.core.workout.ProgressAnalysis.progress(workoutDao.since(today - STALL_LOOKBACK_DAYS).map { DatedSet(it.epochDay, it.exerciseName, LoggedSet(it.weightKg, it.reps, it.rir)) }),
+            )
+        }.getOrDefault(false)
         val planned = HybridPlanner.plan(
             disciplines = chosen,
             daysPerWeek = stored.trainingDaysPerWeek ?: DEFAULT_TRAINING_DAYS,
@@ -269,6 +280,9 @@ class CoachRepository @Inject constructor(
             skill = cali.skill.takeIf { com.squeeze.core.workout.Discipline.CALISTHENICS in chosen },
             skillLevel = cali.skillLevel,
             teen = teen,
+            ageYears = LocalDate.now().year - stored.birthYear,
+            weekInBlock = weekInBlock,
+            stalled = stalled,
         )
         return onChosenWeekdays(planned)
     }
@@ -898,6 +912,10 @@ class CoachRepository @Inject constructor(
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
+
+        /** How far back the current training block and a stall are looked for. */
+        const val BLOCK_LOOKBACK_DAYS = 120L
+        const val STALL_LOOKBACK_DAYS = 42L
 
         const val HIDDEN = "hidden"
 

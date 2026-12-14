@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.tips
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,9 +77,9 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 
             // The question from the notification, then the tip itself.
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                Modifier.fillMaxWidth().clip(SqueezeShape.Sheet)
                     .background(Brush.linearGradient(listOf(Color(0xFF1452E0), Color(0xFF0E3FB8), Color(0xFF0B2A6B))))
-                    .border(1.dp, Edge.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
+                    .border(1.dp, Edge.copy(alpha = 0.55f), SqueezeShape.Sheet)
                     .padding(20.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -91,7 +92,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
 
             Text("WHAT IT DOES FOR YOU", color = Color(0xFF8DB3FF), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(22.dp)).padding(16.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Card).border(1.dp, Line, SqueezeShape.Card).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 tip.points.forEach { point ->
@@ -110,8 +111,8 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 tip.how,
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card)
-                    .border(1.dp, Edge.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Card)
+                    .border(1.dp, Edge.copy(alpha = 0.35f), SqueezeShape.Card).padding(16.dp),
             )
         }
 
@@ -131,7 +132,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Panel)
                         .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))))
                         .clickable { onOpen(target) }
                         .padding(vertical = 16.dp),
@@ -143,7 +144,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { day += 1 }.padding(vertical = 14.dp),
+                modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Panel).clickable { day += 1 }.padding(vertical = 14.dp),
             )
             Spacer(Modifier.height(2.dp))
         }

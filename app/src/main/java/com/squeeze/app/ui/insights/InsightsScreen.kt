@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.insights
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -98,6 +99,8 @@ fun InsightsScreen(
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
     val log by viewModel.log.collectAsStateWithLifecycle()
+    // A teen's Insights keep to training, food and habits: no body fat trend, target or date.
+    val teen by viewModel.teen.collectAsStateWithLifecycle()
     var span by rememberSaveable { mutableStateOf(Span.WEEK) }
     val today = LocalDate.now().toEpochDay()
     val input = InsightInput(
@@ -106,10 +109,10 @@ fun InsightsScreen(
         plannedPerWeek = log?.plannedPerWeek ?: 3,
         proteinByDay = log?.proteinByDay.orEmpty(),
         proteinTarget = log?.proteinTarget,
-        bodyFat = bodyFat.map { it.epochDay to it.level },
-        bodyFatPerWeek = bodyFat.lastOrNull()?.weeklyChange,
+        bodyFat = if (teen) emptyList() else bodyFat.map { it.epochDay to it.level },
+        bodyFatPerWeek = if (teen) null else bodyFat.lastOrNull()?.weeklyChange,
         lean = lean.map { it.epochDay to it.level },
-        targetBodyFat = targetBodyFat,
+        targetBodyFat = if (teen) null else targetBodyFat,
         lifts = log?.lifts.orEmpty(),
         climbs = log?.climbs.orEmpty(),
     )
@@ -122,7 +125,7 @@ fun InsightsScreen(
     ) {
         // Week, month, all time.
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(4.dp),
+            Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             listOf(Span.WEEK to "Week", Span.MONTH to "Month", Span.ALL to "All time").forEach { (s, label) ->
@@ -133,7 +136,7 @@ fun InsightsScreen(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.weight(1f).clip(SqueezeShape.Chip)
                         .background(if (on) Brush.linearGradient(listOf(BlueLight, Color(0xFF0757EA))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                         .clickable { span = s }.padding(vertical = 9.dp),
                 )
@@ -145,22 +148,23 @@ fun InsightsScreen(
         if (fresh) {
             StarterCard(
                 scanned = bodyFat.isNotEmpty(),
+                teen = teen,
                 onScan = onScan,
                 onTrain = onOpenTraining,
                 onFuel = onOpenFuel,
                 modifier = Modifier.entrance(0),
             )
         } else {
-            ScoreCard(report, span, Modifier.entrance(0))
+            ScoreCard(report, span, teen, Modifier.entrance(0))
         }
-        ForecastCard(Insights.forecast(input), bodyFat, onScan, onSetGoal, Modifier.entrance(1))
+        if (!teen) ForecastCard(Insights.forecast(input), bodyFat, onScan, onSetGoal, Modifier.entrance(1))
         FindingsCard(findings, onOpenTraining)
         StrengthCard(input)
         ConsistencyCard(input)
         BalanceCard(log?.balance.orEmpty(), pro, onOpenPro, onScan)
 
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sunk).clickable(onClick = onOpenBody).padding(14.dp),
+            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable(onClick = onOpenBody).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PremiumIcon(LineIcons.Scan, size = 36.dp)
@@ -180,15 +184,15 @@ fun InsightsScreen(
 
 /** The first week: three steps, each ticked once done, and each one tap away. */
 @Composable
-private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Unit, onFuel: () -> Unit, modifier: Modifier) {
+private fun StarterCard(scanned: Boolean, teen: Boolean, onScan: () -> Unit, onTrain: () -> Unit, onFuel: () -> Unit, modifier: Modifier) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0xFF0757EA), Color(0xFF081C45))))
-            .border(1.dp, Color(0x408DB3FF), RoundedCornerShape(22.dp)).padding(16.dp),
+            .border(1.dp, Color(0x408DB3FF), SqueezeShape.Card).padding(16.dp),
     ) {
         Text("YOUR FIRST WEEK", color = Gold, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
         Text(
-            "Three steps unlock your score, your forecast and what we notice.",
+            if (teen) "Three steps unlock your score and what we notice." else "Three steps unlock your score, your forecast and what we notice.",
             color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 21.sp, modifier = Modifier.padding(top = 6.dp),
         )
         listOf(
@@ -198,7 +202,7 @@ private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Uni
         ).forEach { (step, action) ->
             val (icon, title, done) = step
             Row(
-                Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x5907101F))
+                Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0x5907101F))
                     .clickable(enabled = !done, onClick = action).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -213,7 +217,7 @@ private fun StarterCard(scanned: Boolean, onScan: () -> Unit, onTrain: () -> Uni
 @Composable
 private fun SectionCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(22.dp)).padding(14.dp),
+        modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Card).border(1.dp, Line, SqueezeShape.Card).padding(14.dp),
     ) { content() }
 }
 
@@ -223,13 +227,13 @@ private fun Eyebrow(text: String, color: Color = Ice) {
 }
 
 @Composable
-private fun ScoreCard(report: com.squeeze.core.insights.Report, span: Span, modifier: Modifier) {
+private fun ScoreCard(report: com.squeeze.core.insights.Report, span: Span, teen: Boolean, modifier: Modifier) {
     val sweep = remember { Animatable(0f) }
     LaunchedEffect(report.score) { sweep.animateTo(report.score / 100f, tween(900)) }
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0xFF0757EA), Color(0xFF081C45))))
-            .border(1.dp, Color(0x408DB3FF), RoundedCornerShape(22.dp)).padding(14.dp),
+            .border(1.dp, Color(0x408DB3FF), SqueezeShape.Card).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(100.dp), contentAlignment = Alignment.Center) {
@@ -259,12 +263,14 @@ private fun ScoreCard(report: com.squeeze.core.insights.Report, span: Span, modi
             Metric("${report.sessions}/${report.sessionsPlanned}", "sessions", Modifier.weight(1f))
             Metric("${report.proteinDays}/${report.days}", "protein", Modifier.weight(1f))
             Metric("${report.loggedDays}/${report.days}", "meals logged", Modifier.weight(1f))
-            Metric(
-                report.bodyFatChange?.let { "%+.1f%%".format(it).replace("-", "−") } ?: "·",
-                "body fat",
-                Modifier.weight(1f),
-                color = report.bodyFatChange?.let { if (it <= 0) Green else Gold } ?: Color.White,
-            )
+            if (!teen) {
+                Metric(
+                    report.bodyFatChange?.let { "%+.1f%%".format(it).replace("-", "−") } ?: "·",
+                    "body fat",
+                    Modifier.weight(1f),
+                    color = report.bodyFatChange?.let { if (it <= 0) Green else Gold } ?: Color.White,
+                )
+            }
         }
     }
 }
@@ -272,7 +278,7 @@ private fun ScoreCard(report: com.squeeze.core.insights.Report, span: Span, modi
 @Composable
 private fun Metric(value: String, label: String, modifier: Modifier, color: Color = Color.White) {
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x7307101F)).padding(vertical = 8.dp, horizontal = 4.dp),
+        modifier.clip(SqueezeShape.Chip).background(Color(0x7307101F)).padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -320,7 +326,7 @@ private fun ForecastCard(forecast: Forecast?, bodyFat: List<TrendPoint>, onScan:
 private fun ActionChip(text: String, onClick: () -> Unit) {
     Text(
         text, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold,
-        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp))
+        modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill)
             .background(Brush.linearGradient(listOf(BlueLight, Color(0xFF0757EA))))
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     )
@@ -366,8 +372,8 @@ private fun FindingsCard(findings: List<Finding>, onOpenTraining: () -> Unit) {
         }
         findings.take(4).forEach { f ->
             Row(
-                Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sunk)
-                    .then(if (f.kind == FindingKind.MISSED_DAY) Modifier.border(1.dp, Gold.copy(alpha = 0.35f), RoundedCornerShape(18.dp)) else Modifier)
+                Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk)
+                    .then(if (f.kind == FindingKind.MISSED_DAY) Modifier.border(1.dp, Gold.copy(alpha = 0.35f), SqueezeShape.Panel) else Modifier)
                     .padding(12.dp),
             ) {
                 PremiumIcon(
@@ -443,7 +449,7 @@ private fun ConsistencyCard(input: InsightInput) {
                         grid.forEachIndexed { w, week ->
                             val streak = week[d] && grid.getOrNull(w - 1)?.getOrNull(d) == true && grid.getOrNull(w - 2)?.getOrNull(d) == true
                             Box(
-                                Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp)).background(
+                                Modifier.weight(1f).aspectRatio(1f).clip(SqueezeShape.Tiny).background(
                                     when {
                                         !week[d] -> Sunk
                                         streak -> Gold
@@ -483,9 +489,9 @@ private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> U
                 rows.sortedBy { it.score }.forEach { r ->
                     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(r.group.label, color = Ink, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.width(92.dp))
-                        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(99.dp)).background(Line)) {
+                        Box(Modifier.weight(1f).height(8.dp).clip(SqueezeShape.Pill).background(Line)) {
                             Box(
-                                Modifier.fillMaxWidth(r.score.toFloat().coerceIn(0.05f, 1f)).height(8.dp).clip(RoundedCornerShape(99.dp))
+                                Modifier.fillMaxWidth(r.score.toFloat().coerceIn(0.05f, 1f)).height(8.dp).clip(SqueezeShape.Pill)
                                     .background(if (r.score < 0.45) Color(0xFFF59E0B) else if (r.score < 0.7) BlueLight else Green),
                             )
                         }

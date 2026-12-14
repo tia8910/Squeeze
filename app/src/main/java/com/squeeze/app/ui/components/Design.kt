@@ -52,12 +52,17 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 /**
  * The brand sheet's shape and surface language, in one place.
  *
- * Radii are the design's literal values — 24 for cards, 16 for tiles and buttons, 15 for
- * notices and rows. They are close enough to look like rounding errors and are not: the
- * 1px difference between a 16 tile and a 15 row is what keeps a row from reading as a
- * tappable tile, and the values are kept distinct here for that reason.
+ * Radii are the design's literal values — 28 for sheets and heroes, 24 for cards, 20 for
+ * panels, 16 for tiles and buttons, 15 for notices and rows, 12 for chips, 8 for small
+ * marks and 4 for bars. 15 and 16 are close enough to look like rounding errors and are
+ * not: the 1px difference between a 16 tile and a 15 row is what keeps a row from reading
+ * as a tappable tile, and the values are kept distinct here for that reason.
+ *
+ * Every screen takes its corners from here; a new radius is a new token, not a literal.
  */
 object SqueezeShape {
+    /** Sheets, the top of a bottom sheet, and full width hero surfaces. */
+    val SheetRadius = 28.dp
     val CardRadius = 24.dp
     /** Panels and inner cards: plan cards, sheets inside a screen, hero sub cards. */
     val PanelRadius = 20.dp
@@ -65,6 +70,10 @@ object SqueezeShape {
     val RowRadius = 15.dp
     /** Chips, small buttons and segmented options. */
     val ChipRadius = 12.dp
+    /** Small marks: badges, swatches, thumbnails inside a row. */
+    val SmallRadius = 8.dp
+    /** Bars and tracks: progress bars, chart bars, thin indicators. */
+    val TinyRadius = 4.dp
     val CardPadding = 20.dp
 
     // The shared shapes, so screens stop inventing their own radii.
@@ -73,6 +82,11 @@ object SqueezeShape {
     val Tile = androidx.compose.foundation.shape.RoundedCornerShape(TileRadius)
     val RowShape = androidx.compose.foundation.shape.RoundedCornerShape(RowRadius)
     val Chip = androidx.compose.foundation.shape.RoundedCornerShape(ChipRadius)
+    val Small = androidx.compose.foundation.shape.RoundedCornerShape(SmallRadius)
+    val Tiny = androidx.compose.foundation.shape.RoundedCornerShape(TinyRadius)
+    val Sheet = androidx.compose.foundation.shape.RoundedCornerShape(SheetRadius)
+    /** A bottom sheet: rounded on top, square where it meets the screen's edge. */
+    val SheetTop = androidx.compose.foundation.shape.RoundedCornerShape(topStart = SheetRadius, topEnd = SheetRadius)
     val Pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
 }
 
@@ -105,7 +119,7 @@ fun BrandCard(
     contentPadding: Dp = SqueezeShape.CardPadding,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(SqueezeShape.CardRadius)
+    val shape = SqueezeShape.Card
 
     Column(
         modifier = modifier
@@ -141,7 +155,7 @@ fun StatTile(
     modifier: Modifier = Modifier,
     tinted: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(SqueezeShape.TileRadius)
+    val shape = SqueezeShape.Tile
 
     Column(
         modifier = modifier
@@ -192,7 +206,7 @@ fun NoticePill(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(SqueezeShape.RowRadius))
+            .clip(SqueezeShape.RowShape)
             .background(iceFill())
             .padding(12.dp),
         contentAlignment = Alignment.Center,
@@ -241,7 +255,7 @@ fun PrimaryButton(
         interactionSource = source,
         modifier = modifier.fillMaxWidth().height(54.dp).pressScale(source),
         enabled = enabled,
-        shape = RoundedCornerShape(SqueezeShape.TileRadius),
+        shape = SqueezeShape.Tile,
         contentPadding = PaddingValues(),
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
@@ -305,7 +319,7 @@ fun SecondaryButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().height(52.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(SqueezeShape.TileRadius),
+        shape = SqueezeShape.Tile,
         border = BorderStroke(
             width = 1.5.dp,
             color = if (LocalIsDarkTheme.current) {
@@ -339,7 +353,7 @@ fun BrandRow(
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(SqueezeShape.RowRadius)
+    val shape = SqueezeShape.RowShape
 
     Row(
         modifier = modifier
@@ -498,7 +512,7 @@ fun BandChip(label: String, modifier: Modifier = Modifier) {
         fontWeight = FontWeight.Bold,
         color = if (dark) Brand.DarkBlue else Brand.BlueDeep,
         modifier = modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(SqueezeShape.Pill)
             .background(iceFill())
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
@@ -544,7 +558,7 @@ fun HeroCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(SqueezeShape.CardRadius)
+    val shape = SqueezeShape.Card
     // The light drifts once across the card, slowly, then rests where it lands.
     val reduce = rememberReduceMotion()
     val glow = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (reduce) 0.5f else 0f) }
@@ -580,7 +594,7 @@ fun HeroButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier)
         onClick = onClick,
         interactionSource = source,
         modifier = modifier.fillMaxWidth().height(52.dp).pressScale(source),
-        shape = RoundedCornerShape(SqueezeShape.TileRadius),
+        shape = SqueezeShape.Tile,
         colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Brand.BlueDeep),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
@@ -599,7 +613,7 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val dark = LocalIsDarkTheme.current
-    val track = RoundedCornerShape(16.dp)
+    val track = SqueezeShape.Tile
     Row(
         modifier
             .fillMaxWidth()
@@ -621,7 +635,7 @@ fun SegmentedControl(
                     .weight(1f)
                     .height(40.dp)
                     .pressScale(source)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(SqueezeShape.Chip)
                     .background(fill)
                     .clickable(interactionSource = source, indication = null, role = androidx.compose.ui.semantics.Role.Tab) { onSelect(i) },
                 contentAlignment = Alignment.Center,
@@ -672,7 +686,7 @@ fun FilterChip(
         } else {
             null
         },
-        shape = RoundedCornerShape(12.dp),
+        shape = SqueezeShape.Chip,
         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primary,
             selectedLabelColor = MaterialTheme.colorScheme.onPrimary,

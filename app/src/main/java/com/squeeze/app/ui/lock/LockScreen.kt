@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.lock
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -161,9 +162,9 @@ fun LockScreen(onAuthenticate: () -> Unit, stage: LockStage = LockStage.IDLE) {
             Row(Modifier.fillMaxWidth().alpha(reveal.value), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(Color.White.copy(alpha = 0.08f))
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), SqueezeShape.Pill)
                         .padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -196,9 +197,9 @@ fun LockScreen(onAuthenticate: () -> Unit, stage: LockStage = LockStage.IDLE) {
                     Modifier
                         .offset(y = (-6 * float).dp)
                         .size(112.dp)
-                        .clip(RoundedCornerShape(34.dp))
+                        .clip(SqueezeShape.Sheet)
                         .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.04f))))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(34.dp)),
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), SqueezeShape.Sheet),
                     contentAlignment = Alignment.Center,
                 ) {
                     SqueezeMark(size = 72.dp, onDark = true)
@@ -292,7 +293,7 @@ private fun FingerprintButton(stage: LockStage, onClick: () -> Unit) {
                 Modifier
                     .offset(y = (30 * sweep).dp)
                     .size(width = 66.dp, height = 3.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(SqueezeShape.Tiny)
                     .background(Mint),
             )
             Canvas(Modifier.fillMaxSize().padding(4.dp).rotate(spin)) {
