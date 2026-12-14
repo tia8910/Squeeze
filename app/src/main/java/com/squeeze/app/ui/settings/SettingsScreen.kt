@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MusicNote
@@ -802,7 +803,7 @@ private fun AboutCard() {
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    com.squeeze.app.ui.components.PremiumIcon(androidx.compose.material.icons.Icons.Rounded.Email, size = 36.dp)
+                    com.squeeze.app.ui.components.PremiumIcon(Icons.Rounded.Email, size = 36.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         Text("Contact us", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         // The address shows as text too, in case no mail app opens.
