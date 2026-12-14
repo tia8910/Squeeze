@@ -235,6 +235,19 @@ fun SqueezeApp(
         runCatching { navController.navigate(route) { launchSingleTop = true } }
     }
     val openPro: () -> Unit = { go(ROUTE_PRO) }
+
+    // A purchase just made: the new member lands on their home page, now in the Pro look, and
+    // the welcome opens over it.
+    var proWelcome by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val onSubscribed: () -> Unit = {
+        runCatching {
+            navController.navigate(Destination.COMPOSITION.route) {
+                popUpTo(Destination.COMPOSITION.route) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+        proWelcome = true
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -682,6 +695,7 @@ fun SqueezeApp(
                             go(route)
                         },
                         teen = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear),
+                        onSubscribed = onSubscribed,
                     )
                 }
 
@@ -689,6 +703,7 @@ fun SqueezeApp(
                     val target = state.profile?.targetBodyFatPercent
                     val by = state.profile?.targetEpochDay
                     com.squeeze.app.ui.pro.PaywallScreen(
+                        onSubscribed = onSubscribed,
                         onOpen = { route -> go(route) },
                         onClose = { navController.popBackStack() },
                         goalLine = if (target != null && by != null && !teenProfile) {
@@ -911,6 +926,15 @@ fun SqueezeApp(
             },
         ),
     )
+    if (proWelcome) {
+        com.squeeze.app.ui.pro.ProWelcomeScreen(
+            onStart = {
+                proWelcome = false
+                go(ROUTE_FORM)
+            },
+            onDone = { proWelcome = false },
+        )
+    }
     }
     }
 }

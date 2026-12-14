@@ -156,6 +156,8 @@ fun CompositionScreen(
             daysSinceScan = daysSinceScan,
             actions = actions,
         )
+        // Members get their coach one tap away, in the Pro look.
+        if (pro) ProCoachRow(actions)
         RecoveryCheck()
         WeeklyStoryCard(actions.onStory)
         if (!pro && lapsedPro) {
@@ -519,6 +521,57 @@ private fun RecordTile(record: BodyRecord) {
         }
         Text(record.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (dark) Brand.DarkSub else Brand.Sub, maxLines = 1)
         Text(record.value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/**
+ * The member's home: the Pro tools they use most, on steel tiles under a gold hairline. Gold is
+ * Pro's colour, so it marks this row only.
+ */
+@Composable
+private fun ProCoachRow(actions: HomeActions) {
+    val gold = com.squeeze.app.ui.components.Ink.gold
+    val dark = LocalIsDarkTheme.current
+    Column(
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
+            .background(if (dark) androidx.compose.ui.graphics.Color(0xFF0B1426) else androidx.compose.ui.graphics.Color.White)
+            .border(1.dp, gold.copy(alpha = 0.45f), SqueezeShape.Card)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(14.dp))
+            androidx.compose.material3.Text(
+                com.squeeze.app.i18n.tr("YOUR PRO COACH"),
+                color = gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+                modifier = Modifier.padding(start = 6.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(
+                Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", actions.onFormCoach),
+                Triple(com.squeeze.app.ui.components.LineIcons.Train, "Your week", actions.onTrain),
+                Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals", actions.onFuel),
+                Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", actions.onVideoCheck),
+            ).forEach { (icon, label, open) ->
+                Column(
+                    Modifier.weight(1f).clip(SqueezeShape.Tile).clickable(onClick = open).padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
