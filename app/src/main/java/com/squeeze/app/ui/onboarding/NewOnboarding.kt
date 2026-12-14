@@ -158,7 +158,7 @@ fun NewOnboardingScreen(
                 Cta(
                     text = when (step) {
                         3 -> "Build my plan"
-                        STEPS -> "See my plan"
+                        STEPS -> "Start my first scan"
                         else -> "Continue"
                     },
                     enabled = ready,
