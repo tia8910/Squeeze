@@ -222,6 +222,11 @@ data class DayPlan(val name: String, val meals: List<Meal>) {
  * day's remaining fat is spread over the meals with a fat source. Vegetables are added at the
  * two main meals and not counted toward calories, but they are counted toward micronutrients,
  * where they do most of the work.
+ *
+ * **Night training.** On a night training day the around training meal is a light one before
+ * the session (less protein, some carbs, no added fat) and dinner after it is the recovery
+ * meal (the most protein and carbs, less fat), so there is no big meal right before training
+ * or bed.
  */
 object MealBuilder {
 
@@ -233,6 +238,15 @@ object MealBuilder {
         SlotShare(MealSlot.LUNCH, 0.25, 0.25, 0.30, true),
         SlotShare(MealSlot.AROUND_TRAINING, 0.25, 0.30, 0.0, false),
         SlotShare(MealSlot.DINNER, 0.25, 0.20, 0.35, true),
+    )
+
+    // Night training: a light meal before the session, then dinner as the recovery meal.
+    // The fat moves to breakfast and lunch, away from training and bed.
+    private val NIGHT_SHARES = listOf(
+        SlotShare(MealSlot.BREAKFAST, 0.25, 0.20, 0.40, false),
+        SlotShare(MealSlot.LUNCH, 0.25, 0.25, 0.45, true),
+        SlotShare(MealSlot.AROUND_TRAINING, 0.15, 0.25, 0.0, false),
+        SlotShare(MealSlot.DINNER, 0.35, 0.30, 0.15, true),
     )
 
     /** Carbs never fall below this share of their target to make room for fat. */
@@ -247,6 +261,9 @@ object MealBuilder {
         MealSlot.AROUND_TRAINING to listOf("Lean beef", "Banana"),
         MealSlot.DINNER to listOf("White fish (cod)", "Potatoes", "Olive oil"),
     )
+
+    /** The light meal before a night session: easy to digest, no red meat. */
+    private val NIGHT_PRE_DEFAULTS = listOf("Greek yogurt (0%)", "Banana")
 
     /** A single day, day 0 of the week. */
     fun build(day: Macros, favourites: Set<String> = emptySet()): List<Meal> = buildDay(day, favourites, 0)
@@ -268,20 +285,22 @@ object MealBuilder {
             ?: trainingDayIndices(trainingDays)
         return DAY_NAMES.mapIndexed { i, name ->
             val target = if (i in onDays) training else rest
-            DayPlan(name + if (i in onDays) " · training" else " · rest", order(buildDay(target, favourites, i), trainingTime))
+            val night = trainingTime == TrainingTime.NIGHT && i in onDays
+            DayPlan(name + if (i in onDays) " · training" else " · rest", order(buildDay(target, favourites, i, night), trainingTime))
         }
     }
 
     /**
      * Meals in the order they are eaten. An early session makes the around-training meal the
-     * first of the day and a night session the last; otherwise it sits between the meals
-     * either side of the session. The macros do not change — only when they are eaten.
+     * first of the day; otherwise it sits between the meals either side of the session. A
+     * night session has the light around-training meal before it and dinner, the recovery
+     * meal, after it. The macros do not change, only when they are eaten.
      */
     fun order(meals: List<Meal>, trainingTime: TrainingTime?): List<Meal> {
         val sequence = when (trainingTime) {
             TrainingTime.EARLY_MORNING -> listOf(MealSlot.AROUND_TRAINING, MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER)
             TrainingTime.MORNING -> listOf(MealSlot.BREAKFAST, MealSlot.AROUND_TRAINING, MealSlot.LUNCH, MealSlot.DINNER)
-            TrainingTime.NIGHT -> listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER, MealSlot.AROUND_TRAINING)
+            TrainingTime.NIGHT -> listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.AROUND_TRAINING, MealSlot.DINNER)
             TrainingTime.AFTERNOON, TrainingTime.EVENING, null -> return meals
         }.map { it.label }
         return meals.sortedBy { meal -> sequence.indexOf(meal.name).let { if (it < 0) sequence.size else it } }
@@ -299,25 +318,26 @@ object MealBuilder {
         else -> (0..6).toSet()
     }
 
-    private fun pick(slot: MealSlot, role: FoodRole, favourites: Set<String>, rotation: Int): Food? {
+    private fun pick(slot: MealSlot, role: FoodRole, favourites: Set<String>, rotation: Int, night: Boolean = false): Food? {
         val liked = FoodLibrary.everything.filter { it.name in favourites && it.role == role }
         val pool = liked.filter { slot in it.slots }.ifEmpty { liked }
         if (pool.isNotEmpty()) return pool[rotation % pool.size]
         // The around-training meal takes no added fat, and that is a choice, not a gap.
-        return DEFAULTS[slot].orEmpty()
+        val defaults = if (night && slot == MealSlot.AROUND_TRAINING) NIGHT_PRE_DEFAULTS else DEFAULTS[slot].orEmpty()
+        return defaults
             .mapNotNull(FoodLibrary::byName)
             .firstOrNull { it.role == role }
     }
 
-    private fun buildDay(day: Macros, favourites: Set<String>, dayIndex: Int): List<Meal> {
+    private fun buildDay(day: Macros, favourites: Set<String>, dayIndex: Int, night: Boolean = false): List<Meal> {
         data class Plan(val share: SlotShare, val protein: Food?, val carb: Food?, val fat: Food?, var p: Double, var c: Double)
 
-        val plans = SHARES.mapIndexed { slotIndex, share ->
+        val plans = (if (night) NIGHT_SHARES else SHARES).mapIndexed { slotIndex, share ->
             // Lunch and dinner offset by one so the same day gets two different mains.
             val rotation = dayIndex + if (share.slot == MealSlot.DINNER) 1 else 0
-            val protein = pick(share.slot, FoodRole.PROTEIN, favourites, rotation)
-            val carb = pick(share.slot, FoodRole.CARB, favourites, rotation + slotIndex)
-            val fat = if (share.fat > 0) pick(share.slot, FoodRole.FAT, favourites, rotation + slotIndex) else null
+            val protein = pick(share.slot, FoodRole.PROTEIN, favourites, rotation, night)
+            val carb = pick(share.slot, FoodRole.CARB, favourites, rotation + slotIndex, night)
+            val fat = if (share.fat > 0) pick(share.slot, FoodRole.FAT, favourites, rotation + slotIndex, night) else null
             val (p, c) = solve(day.proteinG * share.protein, day.carbsG * share.carbs, protein, carb)
             Plan(share, protein, carb, fat, p, c)
         }
