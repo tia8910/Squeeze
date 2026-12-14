@@ -47,6 +47,7 @@ object AppModule {
     @Provides fun provideMealLogDao(db: SqueezeDatabase): com.squeeze.app.data.db.MealLogDao = db.mealLogDao()
     @Provides fun providePhysiqueCheckDao(db: SqueezeDatabase): com.squeeze.app.data.db.PhysiqueCheckDao = db.physiqueCheckDao()
     @Provides fun provideActivityDao(db: SqueezeDatabase): ActivityDao = db.activityDao()
+    @Provides fun provideHealthLinkDao(db: SqueezeDatabase): com.squeeze.app.data.db.HealthLinkDao = db.healthLinkDao()
 
     @Provides
     fun provideDefinitionLabelDao(db: SqueezeDatabase): DefinitionLabelDao =

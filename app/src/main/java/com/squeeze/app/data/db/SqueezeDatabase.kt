@@ -20,8 +20,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
         ActivitySessionEntity::class,
         MealLogEntity::class,
         PhysiqueCheckEntity::class,
+        HealthLinkEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class SqueezeDatabase : RoomDatabase() {
@@ -34,6 +35,7 @@ abstract class SqueezeDatabase : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
     abstract fun mealLogDao(): MealLogDao
     abstract fun physiqueCheckDao(): PhysiqueCheckDao
+    abstract fun healthLinkDao(): HealthLinkDao
 }
 
 /**
@@ -215,6 +217,19 @@ object SqueezeDatabaseFactory {
         }
     }
 
+    /** Health Connect: the scale's own body fat on a measurement, and the sync ledger. */
+    private val MIGRATION_14_15 = object : Migration(14, 15) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE measurements ADD COLUMN scaleBodyFatPercent REAL")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `health_links` (" +
+                    "`key` TEXT NOT NULL, `kind` TEXT NOT NULL, `localId` INTEGER NOT NULL, `hash` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`key`))",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_health_links_kind` ON `health_links` (`kind`)")
+        }
+    }
+
     fun create(context: Context, keyManager: DatabaseKeyManager): SqueezeDatabase {
         System.loadLibrary("sqlcipher")
 
@@ -240,6 +255,7 @@ object SqueezeDatabaseFactory {
                 MIGRATION_11_12,
                 MIGRATION_12_13,
                 MIGRATION_13_14,
+                MIGRATION_14_15,
             )
             // No fallbackToDestructiveMigration: silently wiping a user's measurement
             // history on a schema change would destroy the one thing this app exists to

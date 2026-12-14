@@ -28,8 +28,14 @@ junit = "4.13.2"
 credentials = "1.5.0"
 googleId = "1.1.1"
 playServicesAuth = "21.3.0"
+# Health Connect: weight, body fat, workouts and meals shared with other health apps and devices.
+healthConnect = "1.1.0"
+# Runs the Health Connect sync in the background.
+work = "2.10.1"
 
 [libraries]
+androidx-health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
+androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

@@ -179,6 +179,16 @@ enum class EstimationMethod(
     REFERENCE_SCAN(1.5, 1.0, "Reference scan"),
 
     /**
+     * A bioimpedance smart scale, read from Health Connect.
+     *
+     * Its absolute error against a reference is wide, and it moves with hydration, so one
+     * morning's reading says little. Day to day on the same scale under the same conditions
+     * it is steady enough to carry a trend, which is why its repeatability is set well inside
+     * its error.
+     */
+    BIA_SCALE(4.5, 1.2, "Smart scale"),
+
+    /**
      * The user matching themselves against described appearance bands.
      *
      * Worth its place despite being the least precise method here, because it is the only

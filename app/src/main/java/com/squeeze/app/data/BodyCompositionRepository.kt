@@ -148,6 +148,20 @@ class BodyCompositionRepository @Inject constructor(
     }
 
     /**
+     * Each measurement's body fat as the Body tab shows it, by row id: its own estimate with
+     * the user's correction for that method applied. What Health Connect receives.
+     */
+    suspend fun bodyFatByRow(profile: Profile): Map<Long, Double> {
+        val measurements = measurementDao.since(EPOCH_DAY_ALL)
+        val calibration = fitCalibration(profile, measurements)
+        return measurements.mapNotNull { entity ->
+            val estimate = estimate(profile, entity) ?: return@mapNotNull null
+            val fitted = calibration[estimate.method] ?: PersonalCalibration.none()
+            entity.id to fitted.apply(estimate).percent
+        }.toMap()
+    }
+
+    /**
      * The figure [entity] would show on the Body tab once saved: its own estimate with the
      * user's correction for that method applied. Lets a result screen print exactly what the
      * record will carry.
@@ -199,6 +213,16 @@ class BodyCompositionRepository @Inject constructor(
                 percent = reference,
                 method = EstimationMethod.REFERENCE_SCAN,
                 standardErrorPercent = EstimationMethod.REFERENCE_SCAN.standardErrorPercent,
+            )
+        }
+
+        // A smart scale's own body fat, from Health Connect: a measured value with its own
+        // method, so it fuses with the others and gets its own personal calibration.
+        entity.scaleBodyFatPercent?.takeIf { it in 2.0..70.0 }?.let { scale ->
+            candidates += BodyFatEstimate(
+                percent = scale,
+                method = EstimationMethod.BIA_SCALE,
+                standardErrorPercent = EstimationMethod.BIA_SCALE.standardErrorPercent,
             )
         }
 
@@ -539,7 +563,8 @@ class BodyCompositionRepository @Inject constructor(
 
     /** Whether the row carries anything an equation can run on, ignoring the reference. */
     private fun MeasurementEntity.hasMeasurableInputs(): Boolean =
-        waistCm != null || chestMm != null || weightKg != null || shapeBodyFatPercent != null
+        waistCm != null || chestMm != null || weightKg != null || shapeBodyFatPercent != null ||
+            scaleBodyFatPercent != null
 
     suspend fun insert(entity: MeasurementEntity): Long = measurementDao.insert(entity)
 
