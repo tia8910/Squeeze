@@ -15,7 +15,11 @@ import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import android.util.Base64
 import com.squeeze.app.BuildConfig
+import com.squeeze.app.data.crypto.KeystoreSealer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +70,12 @@ sealed interface DriveAccess {
  * **What leaves the phone:** the JSON from [BackupCodec], numbers and settings with no
  * photographs, sealed by [BackupCrypto]. The backup that was in Drive before this phone first
  * wrote is kept as a second file.
+ *
+ * **Backup password (optional).** Without one, the key comes from the Google account, so a new
+ * phone signed in to the same account restores with no typing. With one, the backup is sealed
+ * with a key from the password and only someone who knows it can open the file. The password is
+ * not kept: the phone keeps only the derived key, wrapped by a Keystore key, so automatic
+ * backups can still run without asking.
  */
 @Singleton
 class BackupManager @Inject constructor(
@@ -78,6 +88,15 @@ class BackupManager @Inject constructor(
 
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val lock = Mutex()
+
+    /** Kept apart from [prefs] so signing out does not quietly drop the password protection. */
+    private val passwordPrefs = context.getSharedPreferences(PASSWORD_PREFS, Context.MODE_PRIVATE)
+    private val sealer = KeystoreSealer(PASSWORD_KEY_ALIAS)
+
+    private val _passwordSet = MutableStateFlow(passwordPrefs.contains(KEY_PW_KEY))
+
+    /** True when backups are sealed with the user's backup password. */
+    val passwordSet: StateFlow<Boolean> = _passwordSet.asStateFlow()
 
     private val _status = MutableStateFlow(
         BackupStatus(
@@ -234,7 +253,19 @@ class BackupManager @Inject constructor(
             if (existing != null && existing.modifiedMs != prefs.getLong(KEY_REMOTE_MODIFIED, -1L)) {
                 drive.keepAsPrevious(token, existing)
             }
-            val written = drive.upload(token, BackupCrypto.seal(codec.export(), sealIdentity()), existing?.id)
+            val plain = codec.export()
+            val sealed = if (passwordPrefs.contains(KEY_PW_KEY)) {
+                // A password was set: never fall back to the account key without it.
+                val key = storedPasswordKey() ?: throw IllegalStateException(PASSWORD_KEY_LOST)
+                try {
+                    BackupCrypto.sealWithPassword(plain, key)
+                } finally {
+                    key.key.fill(0)
+                }
+            } else {
+                BackupCrypto.seal(plain, sealIdentity())
+            }
+            val written = drive.upload(token, sealed, existing?.id)
             val now = System.currentTimeMillis()
             prefs.edit().putLong(KEY_LAST, now).putLong(KEY_REMOTE_MODIFIED, written ?: -1L).apply()
             _status.value = _status.value.copy(working = false, lastBackupMs = now, message = "Backed up to Google Drive")
@@ -246,21 +277,114 @@ class BackupManager @Inject constructor(
         }
     }
 
-    suspend fun restore(token: String, backup: RemoteBackup): Unit = lock.withLock {
+    /**
+     * Restores [backup] over this phone's data. A backup sealed with a password opens with the
+     * key this phone keeps when it fits, otherwise with [password]; with neither it throws
+     * [BackupPasswordNeeded], and a password that does not fit throws [WrongBackupPassword].
+     * Both are thrown before anything on the phone is changed.
+     */
+    suspend fun restore(token: String, backup: RemoteBackup, password: CharArray? = null): Unit = lock.withLock {
         _status.value = _status.value.copy(working = true, message = null)
         try {
             val text = drive.download(token, backup.id)
-            codec.restore(if (BackupCrypto.isSealed(text)) BackupCrypto.open(text, openIdentities()) else text)
+            var learned: PasswordKey? = null
+            val plain = when {
+                !BackupCrypto.isSealed(text) -> text
+                BackupCrypto.needsPassword(text) -> withContext(Dispatchers.Default) {
+                    val stored = storedPasswordKey()
+                    val withStored = try {
+                        BackupCrypto.openWithStoredKey(text, stored)
+                    } finally {
+                        stored?.key?.fill(0)
+                    }
+                    withStored ?: run {
+                        if (password == null) throw BackupPasswordNeeded()
+                        val (opened, key) = BackupCrypto.openWithPassword(text, password)
+                        learned = key
+                        opened
+                    }
+                }
+                else -> BackupCrypto.open(text, openIdentities())
+            }
+            codec.restore(plain)
+            // The backup was locked with a password: later backups from this phone use it too.
+            learned?.let { key ->
+                storePasswordKey(key)
+                key.key.fill(0)
+            }
             markDecided()
             _restores.value += 1
             // What was just restored is what Drive already holds.
             val now = System.currentTimeMillis()
             prefs.edit().putLong(KEY_LAST, now).putLong(KEY_REMOTE_MODIFIED, backup.modifiedMs ?: -1L).apply()
             _status.value = _status.value.copy(working = false, lastBackupMs = now, message = "Restored from Google Drive")
+        } catch (e: BackupPasswordNeeded) {
+            _status.value = _status.value.copy(working = false)
+            throw e
+        } catch (e: WrongBackupPassword) {
+            _status.value = _status.value.copy(working = false)
+            throw e
         } catch (e: Exception) {
             _status.value = _status.value.copy(working = false, message = "Restore didn't finish: ${e.message}")
             throw e
         }
+    }
+
+    // ── Backup password ──────────────────────────────────────────────────────────────────
+
+    /**
+     * Sets or changes the backup password. Derives the key (slow on purpose, off the main
+     * thread) and keeps only that key, wrapped by the Keystore. The caller clears [password].
+     */
+    suspend fun setPassword(password: CharArray) {
+        val key = withContext(Dispatchers.Default) { BackupCrypto.deriveNew(password) }
+        try {
+            storePasswordKey(key)
+        } finally {
+            key.key.fill(0)
+        }
+    }
+
+    /** Turns the backup password off: later backups open with the Google account again. */
+    fun removePassword() {
+        passwordPrefs.edit().clear().commit()
+        sealer.destroy()
+        _passwordSet.value = false
+    }
+
+    /**
+     * Backs up straight away after the password changed, so the copy in Drive matches what the
+     * screen says. Silent: does nothing when Drive access needs the user.
+     */
+    fun backupAfterChange() {
+        val s = _status.value
+        if (!s.configured || s.email == null || s.needsReconnect || !decided()) return
+        scope.launch {
+            when (val access = runCatching { authorize() }.getOrNull()) {
+                is DriveAccess.Granted -> backupNow(access.token)
+                is DriveAccess.NeedsConsent -> setReconnect(true)
+                null -> Unit
+            }
+        }
+    }
+
+    private fun storePasswordKey(key: PasswordKey) {
+        val wrapped = sealer.seal(key.key)
+        passwordPrefs.edit()
+            .putString(KEY_PW_KEY, Base64.encodeToString(wrapped, Base64.NO_WRAP))
+            .putString(KEY_PW_SALT, Base64.encodeToString(key.salt, Base64.NO_WRAP))
+            .putInt(KEY_PW_ITER, key.iterations)
+            .commit()
+        _passwordSet.value = true
+    }
+
+    /** The kept password key, or null when none is set or the Keystore can no longer open it. */
+    private fun storedPasswordKey(): PasswordKey? {
+        val wrapped = passwordPrefs.getString(KEY_PW_KEY, null) ?: return null
+        val salt = passwordPrefs.getString(KEY_PW_SALT, null) ?: return null
+        val iterations = passwordPrefs.getInt(KEY_PW_ITER, 0).takeIf { it > 0 } ?: return null
+        val key = runCatching { sealer.open(Base64.decode(wrapped, Base64.NO_WRAP)) }.getOrNull() ?: return null
+        return PasswordKey(key, Base64.decode(salt, Base64.NO_WRAP), iterations)
     }
 
     /** The identity the backup key is derived from: the account's email, else its id. */
@@ -314,6 +438,12 @@ class BackupManager @Inject constructor(
         const val ACCOUNT_FALLBACK = "squeeze-google-account"
         const val DRIVE_APPDATA = "https://www.googleapis.com/auth/drive.appdata"
         const val MIN_INTERVAL_MS = 60 * 60 * 1000L
+        const val PASSWORD_PREFS = "google_backup_password"
+        const val PASSWORD_KEY_ALIAS = "squeeze_backup_password_key"
+        const val KEY_PW_KEY = "wrapped_key"
+        const val KEY_PW_SALT = "salt"
+        const val KEY_PW_ITER = "iterations"
+        const val PASSWORD_KEY_LOST = "Set your backup password again to keep backing up."
         const val NOT_CONFIGURED = "Google sign-in isn't set up in this build yet (no web client ID)."
     }
 }
