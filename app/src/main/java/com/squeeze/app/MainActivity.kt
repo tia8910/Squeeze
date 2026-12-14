@@ -192,7 +192,10 @@ class MainActivity : FragmentActivity() {
             openRequest = savedInstanceState.getString(STATE_OPEN)
         }
 
+        // The animated logo plays on a cold start only, not after a rotation or process restore.
+        val coldStart = savedInstanceState == null
         setContent {
+            var showIntro by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(coldStart) }
             // Read here rather than inside SqueezeApp so the lock screen — which renders
             // before the main UI exists — already wears the user's chosen theme.
             val themeMode by uiSettings.themeMode.collectAsState()
@@ -286,6 +289,11 @@ class MainActivity : FragmentActivity() {
                             ) {
                                 LockScreen(onAuthenticate = ::promptForBiometric, stage = lockStage)
                             }
+                        }
+
+                        // The animated logo after Android's splash, over everything else.
+                        if (showIntro) {
+                            com.squeeze.app.ui.brand.LaunchIntro(onDone = { showIntro = false })
                         }
                     }
                 }

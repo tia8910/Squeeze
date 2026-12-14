@@ -9,6 +9,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@color/squeeze_night</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/squeeze_blue</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/squeeze_night</item>
     </style>
 </resources>
