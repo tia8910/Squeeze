@@ -196,7 +196,8 @@ fun TrainingScreen(
                     .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
             ) {
                 val creating = week == null
-                VioletButton(
+                PrimaryButton(
+                    enabled = !state.building,
                     text = when {
                         state.building -> "Building your week…"
                         creating -> "Create my week"
@@ -228,12 +229,16 @@ fun TrainingScreen(
     }
     var guide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     guide?.let { ExerciseGuide(it) { guide = null } }
+    // Today's session, still to do: its Start stays in reach at the foot of the screen.
+    val todaySession = week.days.getOrNull(todayIndex)?.sessions?.firstOrNull()?.takeIf { todayIndex !in state.doneDays }
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(bottom = if (todaySession != null) 88.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         nextStep?.let { com.squeeze.app.ui.components.NextStepBanner(it, onNextStep) }
@@ -317,6 +322,26 @@ fun TrainingScreen(
                 MesocycleView(state, viewModel)
             }
         }
+    }
+    todaySession?.let { session ->
+        // Sticky on every phone size: today's session is one tap away wherever the page is.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background),
+                    ),
+                )
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+        ) {
+            PrimaryButton(
+                text = "Start today's session",
+                onClick = { haptics.confirm(); startSession(session) },
+            )
+        }
+    }
     }
 }
 

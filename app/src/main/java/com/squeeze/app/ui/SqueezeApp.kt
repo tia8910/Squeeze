@@ -138,6 +138,12 @@ private enum class Destination(
  */
 private const val LABEL_ROUTE = "label"
 
+/** Screens behind Pro: opening one for the first time shows the plan offer once. */
+private val PRO_ROUTES = setOf(
+    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING,
+    ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK,
+)
+
 /** Taps closer together than this open one screen, not two. */
 private const val NAV_DEBOUNCE_MS = 600L
 
@@ -155,6 +161,10 @@ fun SqueezeApp(
     // the same setting as Profile › Appearance.
     val renderingDark = LocalIsDarkTheme.current
     val toggleTheme = { viewModel.setThemeMode(if (renderingDark) ThemeMode.LIGHT else ThemeMode.DARK) }
+
+    // Set when onboarding finishes: the first scan opens straight away, and the plan offer waits
+    // until that scan is saved (or until a Pro feature is first opened, for a user who skips it).
+    var firstScanPending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     if (!landingSeen) {
         val introSound by viewModel.introSound.collectAsStateWithLifecycle()
@@ -186,6 +196,7 @@ fun SqueezeApp(
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
             onComplete = { heightCm, birthYear, sex, goal, days, time ->
+                firstScanPending = true
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
@@ -382,12 +393,35 @@ fun SqueezeApp(
         // the true one.
         LaunchedEffect(currentRoute) { viewModel.refresh() }
 
-        // Once, right after onboarding: the plan built from their answers and the free week,
-        // with the free scan one tap away.
-        LaunchedEffect(isPro, paywallSeen) {
-            if (!isPro && !paywallSeen) {
+        // A workout left with Back is saved quietly by its log: said here, wherever Back lands.
+        LaunchedEffect(Unit) {
+            com.squeeze.app.ui.log.WorkoutLogEvents.quietlySaved.collect { saved ->
+                if (saved) {
+                    com.squeeze.app.ui.log.WorkoutLogEvents.quietlySaved.value = false
+                    notice.show("Workout saved")
+                }
+            }
+        }
+
+        // Right after onboarding: the first scan, before anything is offered.
+        LaunchedEffect(firstScanPending, backStackEntry != null) {
+            if (firstScanPending && backStackEntry != null) {
+                firstScanPending = false
+                runCatching { navController.navigate(ROUTE_SCAN) { launchSingleTop = true } }
+            }
+        }
+
+        // The plan offer, once and never to Pro: back on Body after the first scan is saved (the
+        // celebration returns there), or, for someone who skipped the scan, the first time they
+        // open a Pro feature.
+        val hasScan = state.measurements.isNotEmpty()
+        LaunchedEffect(isPro, paywallSeen, currentRoute, hasScan, firstScanPending) {
+            if (isPro || paywallSeen || firstScanPending) return@LaunchedEffect
+            val afterFirstScan = hasScan && currentRoute == Destination.COMPOSITION.route
+            val atProFeature = currentRoute != null && currentRoute in PRO_ROUTES
+            if (afterFirstScan || atProFeature) {
                 viewModel.markPaywallSeen()
-                navController.navigate(ROUTE_PLAN_OFFER)
+                runCatching { navController.navigate(ROUTE_PLAN_OFFER) { launchSingleTop = true } }
             }
         }
 
@@ -428,8 +462,13 @@ fun SqueezeApp(
                         onStartScan = { go(ROUTE_SCAN) },
                         onAddMeasurement = { go(ROUTE_ADD_MEASUREMENT) },
                         onDelete = { measurement ->
-                            viewModel.deleteMeasurement(measurement)
-                            notice.show("Check-in deleted")
+                            val marks = viewModel.deleteMeasurement(measurement)
+                            notice.show(
+                                "Check-in deleted",
+                                "Undo",
+                                onAction = { viewModel.undoDeleteMeasurement(measurement, marks) },
+                                onExpire = { viewModel.finishDelete(marks) },
+                            )
                         },
                         // Coach tips are Pro; the journey and the body numbers are for everyone.
                         summary = state.summary?.let { if (isPro) it else it.copy(tips = emptyList()) },
@@ -633,9 +672,10 @@ fun SqueezeApp(
                         targetBodyFatPercent = state.profile?.targetBodyFatPercent,
                         targetEpochDay = state.profile?.targetEpochDay,
                         onClose = { navController.popBackStack() },
+                        // Before any scan the free path is the scan; after one, it is back to the app.
                         onFreeScan = {
                             navController.popBackStack()
-                            go(ROUTE_SCAN)
+                            if (state.measurements.isEmpty()) go(ROUTE_SCAN)
                         },
                         onOpen = { route ->
                             navController.popBackStack()

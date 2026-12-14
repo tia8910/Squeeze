@@ -1730,7 +1730,6 @@
  "Take photo": "صوّر",
  "Take your first scan": "اعمل أول تحليل لجسمك",
  "Talking to Google…": "بنكلم Google…",
- "Tap again to delete today's photos": "دوس تاني عشان تمسح صور النهارده",
  "Tap for sound": "دوس للصوت",
  "Tape": "شريط",
  "Tape (Navy)": "شريط (Navy)",
@@ -2809,7 +2808,6 @@
  "Start a video check": "ابدأ فحص بالفيديو",
  "Start recording": "ابدأ التسجيل",
  "Symmetry and posture": "التماثل والوقفة",
- "Tap again to delete this check": "اضغط تاني عشان تمسح الفحص",
  "That is it, hold": "تمام، ثبت كده",
  "The clearest frame of each pose, picked from the video.": "أوضح لقطة من كل وضع، اتختارت من الفيديو.",
  "The coach leads six poses while your phone records. Body fat, every muscle, balance and posture in one report, with the video and photos kept in your records.": "الكوتش بيمشيك في ست أوضاع وموبايلك بيسجل. نسبة الدهون، كل عضلة، التوازن والوقفة في تقرير واحد، والفيديو والصور بيتحفظوا في سجلك.",
@@ -4797,5 +4795,13 @@
  "Session deleted": "اتمسحت الحصة",
  "Set removed": "اتشالت المجموعة",
  "Week updated": "الأسبوع اتحدّث",
- "Your week is ready": "أسبوعك جاهز"
+ "Your week is ready": "أسبوعك جاهز",
+ "Check deleted": "اتمسح الفحص",
+ "More tools": "أدوات أكتر",
+ "Start my first scan": "ابدأ أول سكان ليا",
+ "Start today's session": "ابدأ تمرين النهارده",
+ "Today's photos deleted": "اتمسحت صور النهارده",
+ "Video check, form coach, compare, awards, tape": "فحص الفيديو، مدرب الأداء، المقارنة، الجوايز، المقاسات",
+ "Waist, hips, more": "الوسط، الأرداف، وأكتر",
+ "Workout saved": "التمرين اتحفظ"
 }

@@ -99,6 +99,14 @@ internal object FinishMarks {
 internal fun isHold(name: String): Boolean =
     com.squeeze.core.workout.Calisthenics.find(name)?.hold == true || name.contains("hold", ignoreCase = true)
 
+/**
+ * A one-shot signal from the log to the app: true once a workout left with Back was saved
+ * quietly. The app shows "Workout saved" and sets it back to false.
+ */
+object WorkoutLogEvents {
+    val quietlySaved = MutableStateFlow(false)
+}
+
 /** One strength session of this week's plan, to log from: the day it is on and whether that is today. */
 data class PlanPick(val day: String, val today: Boolean, val session: com.squeeze.core.workout.PlannedSession)
 
@@ -451,6 +459,8 @@ class WorkoutLogViewModel @Inject constructor(
             val title = s.title
             val newest = s.todaysSets.maxOfOrNull { it.id } ?: 0L
             markFinished(newest)
+            // The screen the user lands on says so: the workout was not lost.
+            WorkoutLogEvents.quietlySaved.value = true
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
                 runCatching {
                     coach.logSession(Sport.STRENGTH, title, minutes, Intensity.MODERATE, null)

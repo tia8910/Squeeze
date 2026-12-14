@@ -68,6 +68,7 @@ class SqueezeViewModel @Inject constructor(
     private val coach: com.squeeze.app.data.CoachRepository,
     private val backup: com.squeeze.app.data.backup.BackupManager,
     entitlements: com.squeeze.app.billing.Entitlements,
+    private val deferred: com.squeeze.app.data.DeferredDeletes,
 ) : ViewModel() {
 
     /** Whether Pro is active; free users keep the body scan, history and trend. */
@@ -194,6 +195,8 @@ class SqueezeViewModel @Inject constructor(
     val state: StateFlow<SqueezeUiState> = _state.asStateFlow()
 
     init {
+        // Photos and videos whose delete was still waiting on Undo when the app last stopped.
+        deferred.sweep()
         refresh()
         // A restore from Google Drive replaces the database underneath this screen.
         viewModelScope.launch { backup.restores.collect { if (it > 0) refresh() } }
@@ -318,20 +321,39 @@ class SqueezeViewModel @Inject constructor(
      * waist typed as 850 instead of 85.0 — visibly bends the trend, and the fix should be
      * one tap away from where the damage shows.
      */
-    fun deleteMeasurement(measurement: MeasurementEntity) {
-        viewModelScope.launch {
+    /** The last check-in delete, so its Undo can wait for it. */
+    private var deleteJob: Job? = null
+
+    fun deleteMeasurement(measurement: MeasurementEntity): Set<String> {
+        // The photograph goes with the row, and its body read once nothing else was measured
+        // that day; both are held for the Undo window (see DeferredDeletes), then removed by
+        // [finishDelete], or on the next start if the app stops first.
+        val marks = buildSet {
+            measurement.photoId?.let { add(com.squeeze.app.data.DeferredDeletes.PHOTO_KEY + it) }
+            add(com.squeeze.app.data.DeferredDeletes.PHYSIQUE_KEY + measurement.epochDay)
+        }
+        deferred.hold(marks)
+        deleteJob = viewModelScope.launch {
             measurementDao.delete(measurement)
+            refresh()
+        }
+        return marks
+    }
 
-            // The photograph goes with the row. Leaving it would mean the user deleted a
-            // measurement and the most sensitive part of it quietly stayed on the device.
-            measurement.photoId?.let { photoStore.delete(it) }
-            // And its body read, once nothing else was measured that day, so the deleted scan
-            // stops steering the week's priorities and Fuel.
-            coach.deletePhysique(measurement.epochDay)
-
+    /** Undo for [deleteMeasurement]: the row comes back with its own id, photo and body read. */
+    fun undoDeleteMeasurement(measurement: MeasurementEntity, marks: Set<String>) {
+        deferred.release(marks)
+        val pending = deleteJob
+        viewModelScope.launch {
+            // The delete lands first, so the row put back is not removed after it.
+            pending?.join()
+            runCatching { measurementDao.insert(measurement) }
             refresh()
         }
     }
+
+    /** The Undo window closed: the held photo and body read go now. */
+    fun finishDelete(marks: Set<String>) = deferred.commit(marks)
 
     /** Decrypts a stored scan photograph for the detail view. */
     suspend fun loadPhoto(photoId: String): Bitmap? =

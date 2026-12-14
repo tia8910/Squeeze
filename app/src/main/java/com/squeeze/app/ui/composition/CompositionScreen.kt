@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.heightIn
 import com.squeeze.app.ui.components.Figure
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -161,7 +163,6 @@ fun CompositionScreen(
         }
 
         if (latest != null) {
-            ToolsList(actions)
             RecordsStrip(trend, leanMassTrend, measurements, teen = teen)
         }
 
@@ -232,13 +233,9 @@ fun CompositionScreen(
             muscle = leanMassTrend,
         )
 
-        // Scanning lives in the centre of the tab bar; tape measurements stay a quiet link.
-        androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth()) {
-            com.squeeze.app.ui.i18n.Text(
-                "Add tape measurements",
-                fontWeight = FontWeight.ExtraBold,
-            )
-        }
+        // Scanning lives in the centre of the tab bar and owns this screen; every other tool,
+        // tape measurements included, waits folded under one row.
+        MoreTools(actions, onAddMeasurement)
 
         // The full analysis lives inside each history entry rather than here. On the
         // dashboard it described whichever fields happened to be newest across different
@@ -396,14 +393,45 @@ private fun EditorialHero(
 
 /** Every coached tool in one quiet list, right under the numbers they work on. */
 @Composable
-private fun ToolsList(actions: HomeActions) {
+private fun MoreTools(actions: HomeActions, onAddMeasurement: () -> Unit) {
     val icons = com.squeeze.app.ui.components.LineIcons
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        com.squeeze.app.ui.components.Eyebrow("Your tools", Modifier.padding(bottom = 6.dp))
-        com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
-        com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
-        com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then and now", actions.onCompare)
-        com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
+        com.squeeze.app.ui.components.Hairline()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button) { open = !open }
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                com.squeeze.app.ui.components.Eyebrow("More tools")
+                com.squeeze.app.ui.i18n.Text(
+                    "Video check, form coach, compare, awards, tape",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = com.squeeze.app.ui.components.Ink.sub,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            com.squeeze.app.ui.components.Chevron(
+                com.squeeze.app.ui.components.Ink.mute,
+                18.dp,
+                androidx.compose.ui.Modifier.graphicsLayer { rotationZ = if (open) 270f else 90f },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = open) {
+            Column {
+                com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
+                com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
+                com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then and now", actions.onCompare)
+                com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
+                com.squeeze.app.ui.components.ToolRow(icons.Steps, "Add tape measurements", "Waist, hips, more", onAddMeasurement)
+            }
+        }
         com.squeeze.app.ui.components.Hairline()
     }
 }
