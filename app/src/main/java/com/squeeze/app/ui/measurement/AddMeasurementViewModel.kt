@@ -90,6 +90,17 @@ class AddMeasurementViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
+    init {
+        // Today's weight starts as the last one saved, or the one typed on the scan screen.
+        viewModelScope.launch {
+            val kg = com.squeeze.app.ui.turn.TurnScanHandoff.weightKg ?: measurementDao.latestWeightKg()
+            com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = null
+            if (kg != null && _form.value.weightKg.isEmpty()) {
+                _form.value = _form.value.copy(weightKg = "%.1f".format(java.util.Locale.ENGLISH, kg))
+            }
+        }
+    }
+
     fun update(transform: (MeasurementForm) -> MeasurementForm) {
         _form.value = transform(_form.value)
     }

@@ -810,6 +810,10 @@ fun SqueezeApp(
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
                             navController.navigate(ROUTE_VIDEO_CHECK) { popUpTo(ROUTE_SCAN) { inclusive = true } }
                         },
+                        onManual = { kg ->
+                            com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            navController.navigate(ROUTE_ADD_MEASUREMENT) { popUpTo(ROUTE_SCAN) { inclusive = true } }
+                        },
                     )
                 }
 
