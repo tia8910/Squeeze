@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.scan
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -74,7 +75,7 @@ fun PoseReference(step: ScanStep, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SqueezeShape.Panel)
             .background(if (dark) Brand.DarkSunken else Brand.Sunken)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -148,7 +149,7 @@ private fun PosePanel(step: ScanStep, modifier: Modifier = Modifier) {
         modifier = modifier
             .height(PANEL_HEIGHT)
             .aspectRatio(panel.width.toFloat() / panel.height.toFloat())
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(SqueezeShape.Chip),
     ) {
         drawImage(
             image = panel,
@@ -189,7 +190,7 @@ private fun PoseRule(number: String, title: String, detail: String) {
         Box(
             Modifier
                 .size(22.dp)
-                .clip(RoundedCornerShape(7.dp))
+                .clip(SqueezeShape.Small)
                 .background((if (dark) Brand.DarkBlue else Brand.Blue).copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.nutrition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -271,7 +272,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(SqueezeShape.Panel)
                 .background(amber.copy(alpha = 0.12f))
                 .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -322,7 +323,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
                         Modifier
                             .weight(1f)
                             .height(34.dp)
-                            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
+                            .clip(RoundedCornerShape(topStart = SqueezeShape.SmallRadius, topEnd = SqueezeShape.SmallRadius, bottomStart = SqueezeShape.ChipRadius, bottomEnd = SqueezeShape.ChipRadius))
                             .background(if (full) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(water, androidx.compose.ui.graphics.Color(0xFF0757EA))) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB), if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))))
                             .clickable { onSet(if (full && i == filled - 1) filled - 1 else i + 1) },
                     )
@@ -376,13 +377,13 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                 foods.forEach { item ->
                     val got = item.food in bought
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onToggle(item.food) }.padding(vertical = 7.dp),
+                        Modifier.fillMaxWidth().clip(SqueezeShape.Chip).clickable { onToggle(item.food) }.padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
+                            Modifier.size(22.dp).clip(SqueezeShape.Small)
                                 .background(if (got) com.squeeze.app.ui.theme.Brand.Success else androidx.compose.ui.graphics.Color.Transparent)
-                                .border(1.5.dp, if (got) com.squeeze.app.ui.theme.Brand.Success else MaterialTheme.colorScheme.outline, RoundedCornerShape(7.dp)),
+                                .border(1.5.dp, if (got) com.squeeze.app.ui.theme.Brand.Success else MaterialTheme.colorScheme.outline, SqueezeShape.Small),
                             contentAlignment = Alignment.Center,
                         ) { if (got) androidx.compose.material3.Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall) }
                         Text(
@@ -508,7 +509,7 @@ private fun MicroRow(coverage: MicroCoverage) {
             Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .clip(SqueezeShape.Tiny)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colour))
@@ -561,7 +562,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                     onValueChange = { query = it },
                     placeholder = { Text("e.g. Taameya, mango, halloumi") },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SqueezeShape.Tile,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { viewModel.findFood(query) }),
                     modifier = Modifier.weight(1f),
@@ -569,7 +570,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                 androidx.compose.material3.Button(
                     onClick = { viewModel.findFood(query) },
                     enabled = query.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SqueezeShape.Tile,
                 ) { Text("Find") }
             }
 
@@ -613,7 +614,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                             trailingIcon = {
                                 androidx.compose.material3.Text(
                                     "✕",
-                                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { viewModel.removeCustomFood(name) }.padding(4.dp),
+                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable { viewModel.removeCustomFood(name) }.padding(4.dp),
                                 )
                             },
                         )
@@ -629,7 +630,7 @@ private fun FoodResultRow(title: String, detail: String, action: String, onClick
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SqueezeShape.Tile)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -638,7 +639,7 @@ private fun FoodResultRow(title: String, detail: String, action: String, onClick
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        androidx.compose.material3.Button(onClick = onClick, shape = RoundedCornerShape(14.dp)) { Text(action) }
+        androidx.compose.material3.Button(onClick = onClick, shape = SqueezeShape.Tile) { Text(action) }
     }
 }
 
@@ -659,7 +660,7 @@ private fun LabelForm(
         Text("Not in the app yet. Add it from the label, per 100 g.", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
         androidx.compose.material3.OutlinedTextField(
             value = name, onValueChange = { name = it }, label = { Text("Name") },
-            singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+            singleLine = true, shape = SqueezeShape.Tile, modifier = Modifier.fillMaxWidth(),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FoodGroup.entries.forEach { g ->
@@ -677,7 +678,7 @@ private fun LabelForm(
                     onValueChange = { set(it.take(5)) },
                     label = { Text(label) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SqueezeShape.Tile,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                     modifier = Modifier.weight(1f),
                 )

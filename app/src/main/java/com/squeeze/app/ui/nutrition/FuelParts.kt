@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.nutrition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -67,7 +68,7 @@ private fun fuelLine() = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand
 internal fun FuelPills(goal: String, pace: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.clip(RoundedCornerShape(50)).background(Brand.Success.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 6.dp),
+            Modifier.clip(SqueezeShape.Pill).background(Brand.Success.copy(alpha = 0.14f)).padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(
@@ -89,7 +90,7 @@ internal fun FuelPills(goal: String, pace: String) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.ExtraBold,
             color = fuelMuted(),
-            modifier = Modifier.clip(RoundedCornerShape(50)).background(fuelCard()).border(1.dp, fuelLine(), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 6.dp),
+            modifier = Modifier.clip(SqueezeShape.Pill).background(fuelCard()).border(1.dp, fuelLine(), SqueezeShape.Pill).padding(horizontal = 11.dp, vertical = 6.dp),
         )
     }
 }
@@ -113,7 +114,7 @@ internal fun FuelHero(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(SqueezeShape.Sheet)
             .background(Brush.linearGradient(listOf(Color(0xFF0E4BD8), Brand.Navy)))
             .padding(18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -155,7 +156,7 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
     val goal = (waterLitres * 1000).toInt().coerceAtLeast(1000)
     Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x4D050B18)).padding(horizontal = 9.dp, vertical = 7.dp),
+            Modifier.clip(SqueezeShape.Chip).background(Color(0x4D050B18)).padding(horizontal = 9.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(
@@ -180,7 +181,7 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
             fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SqueezeShape.Chip)
                 .background(Color.White)
                 .semantics { contentDescription = "Add a glass of water" }
                 .clickable(onClick = onAdd)
@@ -195,9 +196,9 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             .background(fuelCard())
-            .border(1.dp, fuelLine(), RoundedCornerShape(22.dp))
+            .border(1.dp, fuelLine(), SqueezeShape.Card)
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -218,10 +219,10 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
                 }
                 Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fuelMuted())
                 Box(
-                    Modifier.padding(top = 6.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(50))
+                    Modifier.padding(top = 6.dp).fillMaxWidth().height(7.dp).clip(SqueezeShape.Pill)
                         .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
                 ) {
-                    Box(Modifier.fillMaxWidth(fill.coerceAtLeast(0.02f)).height(7.dp).clip(RoundedCornerShape(50)).background(colour))
+                    Box(Modifier.fillMaxWidth(fill.coerceAtLeast(0.02f)).height(7.dp).clip(SqueezeShape.Pill).background(colour))
                 }
             }
         }
@@ -240,9 +241,9 @@ internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: In
             Column(
                 Modifier
                     .width(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(if (on) MaterialTheme.colorScheme.onBackground else fuelCard())
-                    .border(1.dp, if (on) Color.Transparent else fuelLine(), RoundedCornerShape(16.dp))
+                    .border(1.dp, if (on) Color.Transparent else fuelLine(), SqueezeShape.Tile)
                     .clickable { onSelect(i) }
                     .padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -276,7 +277,7 @@ private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.Ima
 internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
     val training = meal.name == "Around training"
     val (icon, colours) = mealLook(meal.name)
-    val shape = RoundedCornerShape(22.dp)
+    val shape = SqueezeShape.Card
     Column(
         Modifier
             .fillMaxWidth()
@@ -297,7 +298,7 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(colours)),
+                Modifier.size(40.dp).clip(SqueezeShape.Chip).background(Brush.linearGradient(colours)),
                 contentAlignment = Alignment.Center,
             ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp)) }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -362,7 +363,7 @@ private fun MacroPill(text: String, colour: Color) {
         fontWeight = FontWeight.ExtraBold,
         color = colour,
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(50)).background(colour.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier = Modifier.clip(SqueezeShape.Pill).background(colour.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }
 
@@ -387,9 +388,9 @@ internal fun FoodPicker(
                 maxLines = 1,
                 color = if (on) MaterialTheme.colorScheme.background else fuelMuted(),
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(if (on) MaterialTheme.colorScheme.onBackground else fuelCard())
-                    .border(1.dp, if (on) Color.Transparent else fuelLine(), RoundedCornerShape(16.dp))
+                    .border(1.dp, if (on) Color.Transparent else fuelLine(), SqueezeShape.Tile)
                     .clickable { onGroup(g) }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             )
@@ -398,9 +399,9 @@ internal fun FoodPicker(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(SqueezeShape.Card)
             .background(fuelCard())
-            .border(1.dp, fuelLine(), RoundedCornerShape(24.dp))
+            .border(1.dp, fuelLine(), SqueezeShape.Card)
             .padding(16.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -412,9 +413,9 @@ internal fun FoodPicker(
                     fontWeight = FontWeight.Bold,
                     color = if (on) Brand.Success else fuelMuted(),
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(if (on) Brand.Success.copy(alpha = 0.16f) else Color.Transparent)
-                        .border(1.dp, if (on) Brand.Success.copy(alpha = 0.5f) else fuelLine(), RoundedCornerShape(50))
+                        .border(1.dp, if (on) Brand.Success.copy(alpha = 0.5f) else fuelLine(), SqueezeShape.Pill)
                         .clickable { onToggle(name) }
                         .padding(horizontal = 13.dp, vertical = 9.dp),
                 )
@@ -425,15 +426,15 @@ internal fun FoodPicker(
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).clickable(onClick = onToggleAll).padding(vertical = 4.dp),
+            modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill).clickable(onClick = onToggleAll).padding(vertical = 4.dp),
         )
     }
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(Brand.Success.copy(alpha = 0.1f))
-            .border(1.dp, Brand.Success.copy(alpha = 0.25f), RoundedCornerShape(18.dp))
+            .border(1.dp, Brand.Success.copy(alpha = 0.25f), SqueezeShape.Panel)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -453,9 +454,9 @@ internal fun FoodPicker(
 internal fun PlanTile(value: String, label: String, modifier: Modifier, accent: Color? = null) {
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SqueezeShape.Panel)
             .background(fuelCard())
-            .border(1.dp, fuelLine(), RoundedCornerShape(20.dp))
+            .border(1.dp, fuelLine(), SqueezeShape.Panel)
             .padding(13.dp),
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -472,9 +473,9 @@ internal fun ReasonList(lines: List<String>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             .background(fuelCard())
-            .border(1.dp, fuelLine(), RoundedCornerShape(22.dp))
+            .border(1.dp, fuelLine(), SqueezeShape.Card)
             .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         lines.forEachIndexed { i, line ->

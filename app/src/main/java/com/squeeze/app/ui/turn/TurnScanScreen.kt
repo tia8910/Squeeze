@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.turn
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
@@ -155,7 +156,7 @@ private fun DepthChip(on: Boolean, onClick: () -> Unit) {
         fontWeight = FontWeight.ExtraBold,
         fontSize = 11.5.sp,
         modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
+            .clip(SqueezeShape.Pill)
             .background(if (on) Green.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.08f))
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 6.dp),
@@ -221,7 +222,7 @@ private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> 
             fontWeight = FontWeight.ExtraBold,
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+            modifier = Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Panel).background(Color.White)
                 .clickable(onClick = onStart).padding(vertical = 15.dp),
         )
         Text("Your photo stays on your phone.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
@@ -236,7 +237,7 @@ private fun IntroRow(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Blue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(38.dp).clip(SqueezeShape.Chip).background(Blue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.padding(start = 12.dp)) {
@@ -315,7 +316,7 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
             fontWeight = FontWeight.ExtraBold,
             fontSize = 13.sp,
             modifier = Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(SqueezeShape.Tile)
                 .background(if (state.done) Color(0x4D22C55E) else Color(0x4736A0FF))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         )
@@ -373,7 +374,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
             color = Color(0xFF93C5FD),
             fontSize = 11.5.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(99.dp)).background(Blue.copy(alpha = 0.16f))
+            modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill).background(Blue.copy(alpha = 0.16f))
                 .padding(horizontal = 11.dp, vertical = 6.dp),
         )
 
@@ -383,23 +384,23 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 color = Color(0xFFFDBA74),
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Color(0x1AF97316)).border(1.dp, Color(0x40F97316), RoundedCornerShape(16.dp))
+                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().clip(SqueezeShape.Tile)
+                    .background(Color(0x1AF97316)).border(1.dp, Color(0x40F97316), SqueezeShape.Tile)
                     .padding(horizontal = 14.dp, vertical = 11.dp),
             )
         }
 
         if (state.shapes.isNotEmpty()) {
             Column(
-                Modifier.padding(top = 18.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
-                    .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(14.dp),
+                Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Card).background(Panel)
+                    .border(1.dp, Color.White.copy(alpha = 0.1f), SqueezeShape.Card).padding(14.dp),
             ) {
                 Text("YOUR SHAPE, ALL THE WAY ROUND", color = Color(0xFF7F8FB2), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(TurnScan.Level.NECK to "Neck", TurnScan.Level.WAIST to "Waist", TurnScan.Level.HIP to "Hips").forEach { (level, name) ->
                         val shape = state.shapes.firstOrNull { it.level == level }
                         Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 10.dp),
+                            Modifier.weight(1f).clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Canvas(Modifier.width(70.dp).height(46.dp)) {
@@ -436,7 +437,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 15.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(Color.White).clickable(onClick = onSave).padding(vertical = 15.dp),
+                modifier = Modifier.weight(1f).clip(SqueezeShape.Panel).background(Color.White).clickable(onClick = onSave).padding(vertical = 15.dp),
             )
             androidx.compose.material3.Text(
                 "↺",
@@ -444,7 +445,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 15.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.width(56.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(18.dp))
+                modifier = Modifier.width(56.dp).clip(SqueezeShape.Panel).border(1.dp, Color.White.copy(alpha = 0.2f), SqueezeShape.Panel)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Scan again"), onClick = onAgain).padding(vertical = 14.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Scan again") },
             )
@@ -454,7 +455,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
 
 @Composable
 private fun Tile(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(modifier.clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         androidx.compose.material3.Text(value, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
         Text(label, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
     }
@@ -475,7 +476,7 @@ private fun Failed(why: String, onAgain: () -> Unit) {
             fontWeight = FontWeight.ExtraBold,
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 22.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White)
+            modifier = Modifier.padding(top = 22.dp).fillMaxWidth().clip(SqueezeShape.Panel).background(Color.White)
                 .clickable(onClick = onAgain).padding(vertical = 15.dp),
         )
     }

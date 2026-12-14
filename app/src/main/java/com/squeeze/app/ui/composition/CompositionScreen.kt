@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.composition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.width
@@ -442,7 +443,7 @@ private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurem
 @Composable
 private fun RecordTile(record: BodyRecord) {
     val dark = LocalIsDarkTheme.current
-    val shape = RoundedCornerShape(20.dp)
+    val shape = SqueezeShape.Panel
     val glow = if (record.isNew) {
         val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "record")
         pulse.animateFloat(0.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1400), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow").value
@@ -471,7 +472,7 @@ private fun RecordTile(record: BodyRecord) {
         Box(
             Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .clip(SqueezeShape.Chip)
                 .background(
                     androidx.compose.ui.graphics.Brush.linearGradient(
                         if (record.isNew) {
@@ -523,7 +524,7 @@ private fun Greeting(pro: Boolean = false) {
             if (pro) {
                 val gold = com.squeeze.app.ui.components.Ink.gold
                 Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(gold.copy(alpha = 0.16f)).border(1.dp, gold.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    Modifier.clip(SqueezeShape.Pill).background(gold.copy(alpha = 0.16f)).border(1.dp, gold.copy(alpha = 0.5f), SqueezeShape.Pill).padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(13.dp))

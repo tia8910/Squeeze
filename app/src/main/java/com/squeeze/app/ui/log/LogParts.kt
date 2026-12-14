@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.log
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,7 +54,7 @@ private val Soft = Color(0xFFC9D6F0)
 /** The session's header: the coach on video, the title, a live clock and calories, sets done. */
 @Composable
 internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsDone: Int, setsPlanned: Int) {
-    Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(26.dp))) {
+    Box(Modifier.fillMaxWidth().height(180.dp).clip(SqueezeShape.Sheet)) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_pose_front_flexed,
             Modifier.fillMaxSize(),
@@ -103,7 +104,7 @@ private fun ClockPills(startedAt: Long, weightKg: Double) {
 @Composable
 private fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
+        Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(14.dp))
@@ -128,7 +129,7 @@ private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: and
 internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) {
     // Night blue in both themes, so the rest stands out from the white exercise cards.
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.Navy).padding(12.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Brand.Navy).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Ring(left.toFloat() / total.coerceAtLeast(1), 48.dp, 5.dp) {
@@ -147,7 +148,7 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
             )
         }
         Box(
-            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).clickable(onClick = onSkip).padding(horizontal = 12.dp),
+            Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable(onClick = onSkip).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text("Skip", color = Brand.BlueLight, fontWeight = FontWeight.ExtraBold)
@@ -220,7 +221,7 @@ internal fun ExerciseAccordion(
     val unit = if (hold) com.squeeze.app.i18n.tr("s") else ""
     // Teens leave reps in the tank on every set: the choices start at the teen minimum.
     val minRir = if (teen) com.squeeze.core.model.Teen.MIN_RIR else 0
-    val shape = RoundedCornerShape(24.dp)
+    val shape = SqueezeShape.Card
     Column(
         Modifier.fillMaxWidth().clip(shape).background(card)
             .border(if (open) 1.5.dp else 1.dp, if (open) Accent.copy(alpha = 0.7f) else line, shape),
@@ -265,7 +266,7 @@ internal fun ExerciseAccordion(
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, gold, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.clip(SqueezeShape.Pill).border(1.dp, gold, SqueezeShape.Pill).padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
@@ -274,7 +275,7 @@ internal fun ExerciseAccordion(
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The coach's call for this set.
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x241768FF)).padding(10.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0x241768FF)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(LineIcons.Bolt, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(16.dp))
@@ -312,7 +313,7 @@ internal fun ExerciseAccordion(
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.weight(1f).clip(SqueezeShape.Chip)
                             .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
                             .clickable { rir = r }.padding(vertical = 9.dp),
                     )
@@ -334,7 +335,7 @@ internal fun ExerciseAccordion(
                         modifier = Modifier.weight(1f),
                     )
                     Box(
-                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(50)).clickable { onDelete(s) }.padding(horizontal = 10.dp),
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable { onDelete(s) }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("Remove", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -354,7 +355,7 @@ private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: (
         // The value sits above its buttons, so two 48dp buttons and a long weight like 102.5
         // all fit in half the card's width.
         Column(
-            Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).padding(6.dp),
+            Modifier.padding(top = 6.dp).fillMaxWidth().clip(SqueezeShape.Panel).border(1.dp, line, SqueezeShape.Panel).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             androidx.compose.material3.Text(value, fontSize = 32.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())

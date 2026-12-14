@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.physique
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -317,7 +318,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                     "✕",
                     color = Color.White,
                     fontSize = 18.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClose).padding(8.dp),
+                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClick = onClose).padding(8.dp),
                 )
             }
             Text("Your physique, read live", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
@@ -332,7 +333,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(300.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .clip(SqueezeShape.Sheet)
                     .background(Color(0xFF0B1A3E)),
             ) {
                 com.squeeze.app.ui.components.CoachClip(
@@ -355,9 +356,9 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                         modifier = Modifier
                             .align(at)
                             .padding(horizontal = 14.dp, vertical = 40.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(SqueezeShape.Chip)
                             .background(Color(0x99050B18))
-                            .border(1.dp, line, RoundedCornerShape(12.dp))
+                            .border(1.dp, line, SqueezeShape.Chip)
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
@@ -377,7 +378,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                 com.squeeze.app.ui.components.LineIcons.Camera to "Four photos that take themselves, same every week",
             ).forEach { (icon, line1) ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(glass).border(1.dp, line, RoundedCornerShape(18.dp)).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(glass).border(1.dp, line, SqueezeShape.Panel).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     com.squeeze.app.ui.components.PremiumIcon(icon, size = 36.dp)
@@ -388,7 +389,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PhysiquePose.entries.forEach { pose ->
                     Box(
-                        Modifier.weight(1f).aspectRatio(0.66f).clip(RoundedCornerShape(16.dp)),
+                        Modifier.weight(1f).aspectRatio(0.66f).clip(SqueezeShape.Tile),
                         contentAlignment = Alignment.BottomCenter,
                     ) {
                         androidx.compose.foundation.Image(
@@ -411,7 +412,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
             }
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(glass).border(1.dp, line, RoundedCornerShape(20.dp)).padding(16.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(glass).border(1.dp, line, SqueezeShape.Panel).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("SET UP ONCE, SAME EVERY WEEK", color = Color(0xFF7F8FB2), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
@@ -423,7 +424,7 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SqueezeShape.Panel)
                     .background(Color.White)
                     .clickable(onClick = onStart)
                     .padding(vertical = 16.dp),
@@ -653,8 +654,8 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     .padding(end = 12.dp)
                     .width(84.dp)
                     .height(150.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(16.dp)),
+                    .clip(SqueezeShape.Tile)
+                    .border(1.dp, Color(0x40FFFFFF), SqueezeShape.Tile),
                 poster = pose.coachPoster(),
             )
         } else {
@@ -676,7 +677,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x99050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
+                    modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x99050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -685,7 +686,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(Color(0x99050B18))
                         .clickable { front = !front }
                         .padding(horizontal = 11.dp, vertical = 7.dp),
@@ -694,7 +695,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                 PhysiquePose.entries.forEachIndexed { i, _ ->
                     Box(
-                        Modifier.width(30.dp).height(6.dp).clip(RoundedCornerShape(50)).background(
+                        Modifier.width(30.dp).height(6.dp).clip(SqueezeShape.Pill).background(
                             when {
                                 i < index -> Color(0xFF4ADE80)
                                 i == index -> Color.White
@@ -734,7 +735,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                 modifier = Modifier
                     .padding(top = 12.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SqueezeShape.Panel)
                     .background(if (m?.ok == true) Color(0xE016A34A) else Color(0xEBD97706))
                     .padding(12.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -761,9 +762,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(if (on) Color.White else Color(0x99050B18))
-                            .border(1.dp, if (on) Color.Transparent else Color(0x33FFFFFF), RoundedCornerShape(50))
+                            .border(1.dp, if (on) Color.Transparent else Color(0x33FFFFFF), SqueezeShape.Pill)
                             .clickable { flexed = isFlex }
                             .padding(horizontal = 13.dp, vertical = 7.dp),
                     )
@@ -823,10 +824,10 @@ private fun LiveReadCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             // Glass, not a wall: the body stays visible behind the read.
             .background(Color(0x590E1628))
-            .border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0x1FFFFFFF), SqueezeShape.Card)
             .padding(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -874,8 +875,8 @@ private fun LiveReadCard(
                 val fill by androidx.compose.animation.core.animateFloatAsState((score ?: 0.0).toFloat(), tween(600), label = "live")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
                     Text(group.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(84.dp))
-                    Box(Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(50)).background(Color(0x1AFFFFFF))) {
-                        Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(colour))
+                    Box(Modifier.weight(1f).height(7.dp).clip(SqueezeShape.Pill).background(Color(0x1AFFFFFF))) {
+                        Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(SqueezeShape.Pill).background(colour))
                     }
                     androidx.compose.material3.Text(
                         score?.let { "$value" } ?: "…",
@@ -902,7 +903,7 @@ private fun LiveReadCard(
 private fun LiveTile(value: String, label: String, colour: Color, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SqueezeShape.Tile)
             .background(Color(0x1FFFFFFF))
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
@@ -925,7 +926,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(SqueezeShape.Card)
                 .background(Brush.linearGradient(listOf(Color(0xFF2F8CFF), Color(0xFF0E4BD8), Color(0xFF081C45))))
                 .padding(18.dp),
         ) {
@@ -953,9 +954,9 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
                         fontSize = 13.sp,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Pill)
                             .clickable { comparing = value }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                     )
@@ -984,9 +985,9 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(SqueezeShape.Tile)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -1010,7 +1011,7 @@ private fun PhotoTile(photo: Bitmap?, label: String, modifier: Modifier = Modifi
     Box(
         modifier
             .aspectRatio(0.75f)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SqueezeShape.Tile)
             .background(Color(0xFF0B1A3E))
             .then(if (photo != null) Modifier.clickable { viewer.open = photo } else Modifier),
         contentAlignment = Alignment.BottomCenter,

@@ -190,7 +190,7 @@ fun InkChip(text: String, color: Color = Ink.accent, fill: Color = Ink.chip, mod
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         modifier = modifier
-            .background(fill, androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .background(fill, androidx.compose.foundation.shape.SqueezeShape.Pill)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }

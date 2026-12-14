@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.training
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -62,9 +63,9 @@ private val BlueAction = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0x
 @Composable
 internal fun CoachLine(text: String) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0x381768FF), Card)))
-            .border(1.dp, Line, RoundedCornerShape(22.dp)).padding(14.dp),
+            .border(1.dp, Line, SqueezeShape.Card).padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Bulb, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
@@ -92,8 +93,8 @@ private enum class PathTab { PULL, PUSH, LEGS, CORE, SKILLS }
 internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpen: (String) -> Unit) {
     var tab by remember { mutableStateOf(PathTab.PULL) }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card)
-            .border(1.dp, Line, RoundedCornerShape(22.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Card)
+            .border(1.dp, Line, SqueezeShape.Card).padding(14.dp),
     ) {
         Text("YOUR SKILL PATH", color = Ice, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
         Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -112,7 +113,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                    modifier = Modifier.weight(1f).clip(SqueezeShape.Chip)
                         .background(if (on) Color(0xFF1768FF) else Sunk)
                         .clickable { tab = t }.padding(vertical = 8.dp),
                 )
@@ -135,9 +136,9 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                         color = if (on) Color.White else Ink,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.clip(RoundedCornerShape(99.dp))
+                        modifier = Modifier.clip(SqueezeShape.Pill)
                             .background(if (on) BlueAction else Brush.linearGradient(listOf(Sunk, Sunk)))
-                            .border(if (on) 1.5.dp else 0.dp, if (on) Accent.copy(alpha = 0.8f) else Color.Transparent, RoundedCornerShape(99.dp))
+                            .border(if (on) 1.5.dp else 0.dp, if (on) Accent.copy(alpha = 0.8f) else Color.Transparent, SqueezeShape.Pill)
                             .clickable { onPickSkill(s.id) }.padding(horizontal = 11.dp, vertical = 6.dp),
                     )
                 }
@@ -156,7 +157,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                     else -> 2
                 }
                 Column(
-                    Modifier.width(100.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.width(100.dp).clip(SqueezeShape.Tile)
                         .background(
                             when (state) {
                                 0 -> Brush.linearGradient(listOf(Color(0x1A34D399), Color(0x1A34D399)))
@@ -167,7 +168,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                         .border(
                             if (state == 1) 1.5.dp else 1.dp,
                             when (state) { 0 -> Color(0x5934D399); 1 -> Accent; else -> Line },
-                            RoundedCornerShape(16.dp),
+                            SqueezeShape.Tile,
                         )
                         .clickable { onOpen(step.name) }
                         .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -206,7 +207,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
 
 @Composable
 private fun Fact(label: String, value: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(14.dp)).background(Sunk).padding(horizontal = 10.dp, vertical = 9.dp)) {
+    Column(modifier.clip(SqueezeShape.Tile).background(Sunk).padding(horizontal = 10.dp, vertical = 9.dp)) {
         Text(label, color = Soft, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
         Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 3.dp))
     }
@@ -249,7 +250,7 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x5907101F), Color.Transparent, Color(0xF207101F)))))
                 Text(
                     "▶ Guide video", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(99.dp))
+                    modifier = Modifier.align(Alignment.TopStart).padding(14.dp).clip(SqueezeShape.Pill)
                         .background(Color(0xD91768FF)).padding(horizontal = 11.dp, vertical = 6.dp),
                 )
                 androidx.compose.material3.Text(
@@ -294,6 +295,6 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
 private fun Swap(text: String, modifier: Modifier, onClick: () -> Unit) {
     androidx.compose.material3.Text(
         text, color = Color(0xFFC9D6F0), fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 2,
-        modifier = modifier.clip(RoundedCornerShape(16.dp)).background(Sunk).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
+        modifier = modifier.clip(SqueezeShape.Tile).background(Sunk).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 8.dp),
     )
 }

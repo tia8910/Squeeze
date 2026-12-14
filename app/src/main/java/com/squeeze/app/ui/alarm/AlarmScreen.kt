@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.alarm
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -171,9 +172,9 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
     ) {
         // Time and days on the brand card.
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            Modifier.fillMaxWidth().clip(SqueezeShape.Sheet)
                 .background(Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B2A6B), Color(0xFF081C45))))
-                .border(1.dp, Accent.copy(alpha = 0.6f), RoundedCornerShape(26.dp)).padding(16.dp),
+                .border(1.dp, Accent.copy(alpha = 0.6f), SqueezeShape.Sheet).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -196,7 +197,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                         fontSize = 56.sp,
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                        modifier = Modifier.weight(1f).clip(SqueezeShape.Tile)
                             .clickable(onClickLabel = setTimeLabel, role = Role.Button) { picking = true },
                     )
                     Round("+", com.squeeze.app.i18n.tr("5 minutes later")) { change(s.copy(minutes = (s.minutes + 5) % 1440)) }
@@ -221,7 +222,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     val day = i + 1
                     val on = day in s.days
                     Box(
-                        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+                        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(SqueezeShape.Card)
                             .background(if (on) Accent else Color(0x6607101F))
                             .toggleable(value = on, role = Role.Checkbox) {
                                 change(s.copy(days = if (on) s.days - day else s.days + day))
@@ -253,8 +254,8 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
 
         if (s.enabled && (!canNotify || !canFullScreen)) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(card)
-                    .border(1.5.dp, Accent, RoundedCornerShape(18.dp)).padding(14.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(card)
+                    .border(1.5.dp, Accent, SqueezeShape.Panel).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text("Your alarm can't ring yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
@@ -279,9 +280,9 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         AlarmVoice.entries.forEach { v ->
             val on = s.voice == v
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel)
                     .background(if (on) Brush.linearGradient(listOf(Color(0x591768FF), card)) else Brush.linearGradient(listOf(card, card)))
-                    .border(if (on) 1.5.dp else 1.dp, if (on) Accent else line, RoundedCornerShape(20.dp))
+                    .border(if (on) 1.5.dp else 1.dp, if (on) Accent else line, SqueezeShape.Panel)
                     .clickable { change(s.copy(voice = v)) }.padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -309,7 +310,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).border(1.dp, line, RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
             OptionRow("Then morning activation", "Five coached minutes start on their own", s.morningRoutine) { change(s.copy(morningRoutine = it)) }
             OptionRow("Gentle rise", "Starts soft, full volume in 30 seconds", s.gentleRise) { change(s.copy(gentleRise = it)) }
             OptionRow("Snooze 5 min", "Once only", s.snooze) { change(s.copy(snooze = it)) }
@@ -320,7 +321,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 "Allow alarms for Squeeze.fit and your coach wakes you on time.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
+                modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Tile).clickable {
                     if (Build.VERSION.SDK_INT >= 31) {
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:" + context.packageName)))
@@ -368,7 +369,7 @@ private fun Round(symbol: String, description: String, onClick: () -> Unit) {
 @Composable
 private fun PermissionRow(text: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(SqueezeShape.Tile)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

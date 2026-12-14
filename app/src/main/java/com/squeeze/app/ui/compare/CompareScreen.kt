@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.compare
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -139,9 +140,9 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(SqueezeShape.Card)
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(22.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Card)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -173,7 +174,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             Modifier
                 .fillMaxWidth()
                 .height(440.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(SqueezeShape.Card)
                 .background(Color(0xFF0B1B3F))
                 .pointerInput(split, state.beforePhoto, state.afterPhoto) {
                     // Tap a side to see that photo full size.
@@ -247,7 +248,7 @@ private fun Tag(text: String, modifier: Modifier) {
         fontWeight = FontWeight.ExtraBold,
         modifier = modifier
             .padding(12.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SqueezeShape.Small)
             .background(Color.Black.copy(alpha = 0.4f))
             .padding(horizontal = 8.dp, vertical = 4.dp),
     )
@@ -267,9 +268,9 @@ private fun Delta(label: String, before: Double?, after: Double?, unit: String, 
     }
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(SqueezeShape.Tile)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

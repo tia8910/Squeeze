@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.scan
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -377,7 +378,7 @@ private fun WeightStep(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
+                    .clip(androidx.compose.foundation.shape.SqueezeShape.Panel)
                     .background(com.squeeze.app.ui.theme.Brand.Blue)
                     .clickable {
                         val kg = weight.toCm()
@@ -1021,7 +1022,7 @@ private fun CaptureStep(
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(Color.Black.copy(alpha = 0.45f))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -1087,18 +1088,18 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
                 color = if (down) green else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background((if (down) green else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.clip(SqueezeShape.Pill).background((if (down) green else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }
         if (!teen && previous.isNotEmpty() && percent < previous.minOf { it.second }) {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+                Modifier.fillMaxWidth().clip(SqueezeShape.Card)
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2A1F06), card)))
-                    .border(1.5.dp, gold, RoundedCornerShape(22.dp)).padding(14.dp),
+                    .border(1.5.dp, gold, SqueezeShape.Card).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(13.dp))
+                    Modifier.size(40.dp).clip(SqueezeShape.Chip)
                         .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(gold, Color(0xFF9C6B12)))),
                     contentAlignment = Alignment.Center,
                 ) { Icon(com.squeeze.app.ui.components.LineIcons.Award, contentDescription = null, tint = Color(0xFF1A1408), modifier = Modifier.size(20.dp)) }
@@ -1113,7 +1114,7 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
             val lean = weightKg - fat
             val ffmi = heightCm?.let { lean / ((it / 100.0) * (it / 100.0)) }
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).border(1.dp, line, RoundedCornerShape(20.dp)).padding(vertical = 12.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(card).border(1.dp, line, SqueezeShape.Panel).padding(vertical = 12.dp),
             ) {
                 ResultFigure("⁦%.1f kg⁩".format(lean), "lean mass", Modifier.weight(1f))
                 ResultFigure("⁦%.1f kg⁩".format(fat), "fat mass", Modifier.weight(1f))
@@ -1151,7 +1152,7 @@ private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { i ->
                     Box(
-                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50))
+                        Modifier.weight(1f).height(4.dp).clip(SqueezeShape.Pill)
                             .background(if (i <= index) gold else Color.White.copy(alpha = 0.22f)),
                     )
                 }
@@ -1163,13 +1164,13 @@ private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 12.dp, vertical = 7.dp),
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             // The coach doing this pose, small, so the user copies it from across the room.
             Box(
-                Modifier.size(width = 84.dp, height = 112.dp).clip(RoundedCornerShape(18.dp))
-                    .border(1.5.dp, if (holding) gold else gold.copy(alpha = 0.6f), RoundedCornerShape(18.dp)),
+                Modifier.size(width = 84.dp, height = 112.dp).clip(SqueezeShape.Panel)
+                    .border(1.5.dp, if (holding) gold else gold.copy(alpha = 0.6f), SqueezeShape.Panel),
             ) {
                 com.squeeze.app.ui.components.CoachClip(clip, Modifier.fillMaxSize(), poster = poster)
             }
@@ -1187,8 +1188,8 @@ private fun PoseCue(step: ScanStep, holding: Boolean) {
         else -> "Face the camera, arms a hand away"
     }
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0x9907101F))
-            .border(1.dp, if (holding) gold else Color(0x29FFFFFF), RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Color(0x9907101F))
+            .border(1.dp, if (holding) gold else Color(0x29FFFFFF), SqueezeShape.Panel).padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(if (holding) "HOLD" else "POSE", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
         Text(cue, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
@@ -1216,7 +1217,7 @@ private fun StepCard(step: ScanStep) {
                     Box(
                         Modifier
                             .size(width = if (i + 1 == number) 22.dp else 8.dp, height = 8.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(
                                 if (i + 1 <= number) MaterialTheme.colorScheme.primary
                                 else MaterialTheme.colorScheme.outline,
@@ -1346,7 +1347,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
         Button(
             onClick = onRetake,
             modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
         ) { Text("Retake", fontWeight = FontWeight.ExtraBold) }
     }
 }
@@ -1604,14 +1605,14 @@ private fun ResultStep(
             // Off while the scan is being written, so a second tap cannot store it twice.
             enabled = !state.saving && !state.saved,
             modifier = Modifier.weight(1f).height(54.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
         ) {
             Text("Save", fontWeight = FontWeight.ExtraBold)
         }
         OutlinedButton(
             onClick = onRetake,
             modifier = Modifier.height(54.dp),
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
+            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
         ) {
             androidx.compose.material3.Text(
                 "↺",
@@ -1724,7 +1725,7 @@ private fun OptionalExtrasStep(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF16A34A).copy(alpha = 0.14f)),
+                Modifier.size(44.dp).clip(SqueezeShape.Tile).background(Color(0xFF16A34A).copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
@@ -1760,7 +1761,7 @@ private fun OptionalExtrasStep(
                         Modifier
                             .weight(1f)
                             .height(8.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(if (i < level) color else MaterialTheme.colorScheme.outline),
                     )
                 }
@@ -1817,9 +1818,9 @@ private fun OptionalExtrasStep(
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Box(
-            Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.outline),
+            Modifier.fillMaxWidth().height(4.dp).clip(SqueezeShape.Pill).background(MaterialTheme.colorScheme.outline),
         ) {
-            Box(Modifier.fillMaxWidth(countdown).height(4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary))
+            Box(Modifier.fillMaxWidth(countdown).height(4.dp).clip(SqueezeShape.Pill).background(MaterialTheme.colorScheme.primary))
         }
         PrimaryButton(text = "Show my report now", onClick = onMeasureNow, modifier = Modifier.fillMaxWidth())
         if (!hasSide) {
@@ -1839,7 +1840,7 @@ private fun ExtraOption(
     onClick: () -> Unit,
 ) {
     val primary = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(20.dp)
+    val shape = SqueezeShape.Panel
     Row(
         Modifier
             .fillMaxWidth()
@@ -1852,7 +1853,7 @@ private fun ExtraOption(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(width = 44.dp, height = 56.dp).clip(RoundedCornerShape(12.dp))
+            Modifier.size(width = 44.dp, height = 56.dp).clip(SqueezeShape.Chip)
                 .background(primary.copy(alpha = if (highlighted) 0.12f else 0.06f)),
             contentAlignment = Alignment.Center,
         ) {
@@ -1868,7 +1869,7 @@ private fun ExtraOption(
             fontWeight = FontWeight.Bold,
             color = if (highlighted) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(SqueezeShape.Small)
                 .background(if (highlighted) primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )

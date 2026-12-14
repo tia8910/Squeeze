@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.composition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,7 @@ fun RecordSummary(
     val muted = if (dark) Brand.DarkMuted else Brand.Muted
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))) {
+        Column(Modifier.fillMaxWidth().clip(SqueezeShape.Panel)) {
             if (figures.isNotEmpty()) HeadlineStrip(figures)
 
             reference?.let {
@@ -202,7 +203,7 @@ private fun FindingsBlock(findings: List<BodyFinding>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SqueezeShape.Panel)
             .background(if (dark) Brand.DarkSunken else Brand.Sunken)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -237,7 +238,7 @@ private fun FindingGroup(heading: String, findings: List<BodyFinding>, accent: C
                     Modifier
                         .width(3.dp)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(SqueezeShape.Tiny)
                         .background(accent.copy(alpha = 0.55f)),
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

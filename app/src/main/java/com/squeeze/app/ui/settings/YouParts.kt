@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.settings
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -125,8 +126,8 @@ internal fun Passport(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
-                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.16f))) {
-                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(50)).background(Brush.horizontalGradient(listOf(Color(0xFF7CC8FF), Blue))))
+                    Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(SqueezeShape.Pill).background(Color.White.copy(alpha = 0.16f))) {
+                        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).height(6.dp).clip(SqueezeShape.Pill).background(Brush.horizontalGradient(listOf(Color(0xFF7CC8FF), Blue))))
                     }
                     Text(levelLine, color = Soft, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 5.dp))
                 }
@@ -152,9 +153,9 @@ internal fun Passport(
 private fun PassportStat(label: String, value: String, onClick: () -> Unit, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(Color(0x6107101F))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), SqueezeShape.Panel)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -199,7 +200,7 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Tile)
                     .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))))
                     .clickable { onDone(value) }.padding(vertical = 14.dp),
             )
@@ -226,9 +227,9 @@ internal fun SexSheet(current: Sex?, onPick: (Sex) -> Unit, onDismiss: () -> Uni
             listOf(Sex.MALE to "Man", Sex.FEMALE to "Woman").forEach { (s, label) ->
                 val on = current == s
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    Modifier.fillMaxWidth().clip(SqueezeShape.Tile)
                         .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(sunk, sunk)))
-                        .border(1.5.dp, if (on) Blue else line, RoundedCornerShape(16.dp))
+                        .border(1.5.dp, if (on) Blue else line, SqueezeShape.Tile)
                         .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(s) }
                         .padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -286,7 +287,7 @@ internal fun GoalTrack(
                     color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
+                    modifier = Modifier.weight(1f).clip(SqueezeShape.Pill)
                         .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
                         .clickable(role = androidx.compose.ui.semantics.Role.Tab) { onGoal(g) }.padding(vertical = 12.dp),
                 )
@@ -375,7 +376,7 @@ internal fun YouTile(
 internal fun SunMoonSwitch(dark: Boolean, onToggle: () -> Unit) {
     val x by androidx.compose.animation.core.animateDpAsState(if (dark) 4.dp else 42.dp, label = "knob")
     Box(
-        Modifier.width(76.dp).height(38.dp).clip(RoundedCornerShape(50))
+        Modifier.width(76.dp).height(38.dp).clip(SqueezeShape.Pill)
             .background(if (dark) Brush.horizontalGradient(listOf(Color(0xFF0B2A6B), Color(0xFF1768FF))) else Brush.horizontalGradient(listOf(Color(0xFFDCEBFF), Color(0xFF8DB3FF))))
             .toggleable(value = dark, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = { onToggle() })
             .semantics { contentDescription = com.squeeze.app.i18n.tr("Dark look") },
