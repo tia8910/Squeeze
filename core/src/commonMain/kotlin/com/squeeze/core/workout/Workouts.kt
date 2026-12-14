@@ -1,6 +1,7 @@
 package com.squeeze.core.workout
 
 import com.squeeze.core.model.Goal
+import com.squeeze.core.model.OlderAdult
 import com.squeeze.core.model.Teen
 import com.squeeze.core.model.TrainingAge
 import kotlin.math.roundToInt
@@ -72,6 +73,7 @@ data class LoggedSet(val weightKg: Double, val reps: Int, val rir: Int? = null)
  * @param restSeconds between sets; longer for heavy compounds, where it is strength that
  *   recovers slowly, not breath
  * @param hold the move is a hold: [reps] are seconds, and the screens say "s", not "reps"
+ * @param warmupSets light ramp up sets before the working sets; planned for older adults
  */
 data class Prescription(
     val sets: Int,
@@ -79,6 +81,7 @@ data class Prescription(
     val rir: Int,
     val restSeconds: Int,
     val hold: Boolean = false,
+    val warmupSets: Int = 0,
 ) {
     /** The range as people read it: "8 to 12 reps", or "20 to 40 s" for a hold. */
     val rangeText: String
@@ -92,10 +95,19 @@ data class Prescription(
     val unit: String get() = if (hold) "s" else "reps"
 
     val summary: String
-        get() = if (hold) {
-            "$sets × ${reps.first} to ${reps.last} s holds · rest ${formatRest(restSeconds)}"
-        } else {
-            "$sets × ${reps.first} to ${reps.last} reps · leave $rir in the tank · rest ${formatRest(restSeconds)}"
+        get() = (
+            if (hold) {
+                "$sets × ${reps.first} to ${reps.last} s holds · rest ${formatRest(restSeconds)}"
+            } else {
+                "$sets × ${reps.first} to ${reps.last} reps · leave $rir in the tank · rest ${formatRest(restSeconds)}"
+            }
+            ) + warmupText
+
+    private val warmupText: String
+        get() = when {
+            warmupSets <= 0 -> ""
+            warmupSets == 1 -> " · 1 warm-up set first"
+            else -> " · $warmupSets warm-up sets first"
         }
 
     private fun formatRest(seconds: Int) = if (seconds % 60 == 0) "${seconds / 60} min" else "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')} min"
@@ -125,6 +137,9 @@ object Coaching {
     /**
      * @param teen the teen program: no sets to failure (at least [Teen.MIN_RIR] in the tank),
      *   one set fewer to start at the low end of the volume, and no heavy low-rep work.
+     * @param ageYears the user's age, from the birth year. From [OlderAdult.OLDER_AGE]: longer
+     *   rests, warm up sets, fewer sets at most and no one to three rep max work; more so from
+     *   [OlderAdult.SENIOR_AGE]. Null keeps the adult prescription.
      */
     fun prescribe(
         goal: Goal,
@@ -132,6 +147,7 @@ object Coaching {
         compound: Boolean,
         weakPoint: Boolean,
         teen: Boolean = false,
+        ageYears: Int? = null,
     ): Prescription {
         val base = when (if (teen) Teen.safeGoal(goal) else goal) {
             Goal.STRENGTH -> if (compound) Prescription(4, 3..6, 2, 180) else Prescription(3, 8..10, 2, 90)
@@ -150,7 +166,7 @@ object Coaching {
         // exactly where it is needed.
         val sets = (base.sets + experience + if (weakPoint) 1 else 0).coerceIn(2, 6)
         val adult = base.copy(sets = sets, rir = (base.rir + if (trainingAge == TrainingAge.NOVICE) 1 else 0))
-        if (!teen) return adult
+        if (!teen) return older(adult, OlderAdult.band(ageYears), compound)
         // Teens: technique and strength without grinding. Reps start at 6, every set ends
         // with two or three in the tank, and volume starts a set lower.
         val reps = if (adult.reps.first < 6) 6..maxOf(adult.reps.last, 10) else adult.reps
@@ -159,6 +175,24 @@ object Coaching {
             reps = reps,
             rir = adult.rir.coerceIn(Teen.MIN_RIR, Teen.MIN_RIR + 1),
             restSeconds = adult.restSeconds.coerceAtMost(150),
+        )
+    }
+
+    /**
+     * Older adults: reps start at five (six from 65), rests are 30 seconds longer on compounds
+     * (60 from 65), at most four sets (three from 65), two warm up sets before a compound
+     * (three from 65) and one before an isolation, and from 65 two reps always stay in the tank.
+     */
+    private fun older(p: Prescription, band: Int, compound: Boolean): Prescription {
+        if (band <= 0) return p
+        val minReps = OlderAdult.minReps(band)
+        val reps = if (p.reps.first < minReps) minReps..maxOf(p.reps.last, minReps + 3) else p.reps
+        return p.copy(
+            sets = p.sets.coerceAtMost(if (band >= 2) 3 else 4),
+            reps = reps,
+            rir = if (band >= 2) maxOf(p.rir, 2) else p.rir,
+            restSeconds = p.restSeconds + band * (if (compound) 30 else 15),
+            warmupSets = if (compound) band + 1 else 1,
         )
     }
 
