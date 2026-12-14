@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.composition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -159,7 +160,7 @@ private fun BandTag(band: ReferenceBand) {
 
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SqueezeShape.Small)
             .background(colour.copy(alpha = 0.14f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
@@ -184,7 +185,7 @@ private fun ConfidenceTag(confidence: Confidence) {
 
     Box(
         Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SqueezeShape.Small)
             .background(colour.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {

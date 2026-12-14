@@ -430,6 +430,9 @@ class MainActivity : FragmentActivity() {
         // Picks up promo codes redeemed in the Play Store, pending purchases that settled, and
         // subscriptions that lapsed or were refunded while the app was away.
         billing.start()
+        // A stopwatch or interval session that was running when the app was stopped carries
+        // on: its service starts again while the app is in front, where that is allowed.
+        runCatching { com.squeeze.app.timer.WorkoutTimer.restore(this) }
     }
 
     override fun onStop() {

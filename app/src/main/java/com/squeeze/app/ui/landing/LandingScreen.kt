@@ -284,7 +284,7 @@ private fun LandingContent(
 
 @Composable
 private fun SoundButton(audible: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = SqueezeShape.Tile
     Row(
         Modifier
             .padding(end = 4.dp)
@@ -317,7 +317,7 @@ private fun SoundButton(audible: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun Pill(icon: ImageVector, label: String) {
-    val shape = RoundedCornerShape(999.dp)
+    val shape = SqueezeShape.Pill
     Row(
         Modifier
             .clip(shape)

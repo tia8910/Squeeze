@@ -35,6 +35,16 @@
          when the wake screen cannot open. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The stopwatch and interval timer keep running with the screen off or the app closed:
+         a "health" foreground service, the type for a workout in progress, with an ongoing
+         notification showing the time. Android 14+ asks a health service for one body or
+         motion sensor permission; HIGH_SAMPLING_RATE_SENSORS is the one granted at install,
+         with no prompt. WAKE_LOCK keeps the bells and the coach on time while the screen is
+         off, held only while a session runs; VIBRATE buzzes each round change. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -125,6 +135,13 @@
             android:exported="false"
             android:directBootAware="true"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- A running stopwatch or interval session. mediaPlayback stands in where a phone
+             refuses health, since the coach and the bells play throughout. -->
+        <service
+            android:name=".timer.WorkoutTimerService"
+            android:exported="false"
+            android:foregroundServiceType="health|mediaPlayback" />
 
         <receiver
             android:name=".notify.CoachAlarmReceiver"

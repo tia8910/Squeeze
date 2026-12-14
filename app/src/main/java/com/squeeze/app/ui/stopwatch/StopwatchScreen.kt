@@ -1,8 +1,6 @@
 package com.squeeze.app.ui.stopwatch
 
 import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.SystemClock
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
@@ -26,13 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -65,131 +61,25 @@ import com.squeeze.app.ui.components.Ink
 import com.squeeze.app.ui.components.InkChip
 import com.squeeze.app.ui.components.KeepScreenOn
 import com.squeeze.app.ui.i18n.Text
-import com.squeeze.app.ui.scan.CoachLines
-import com.squeeze.app.ui.scan.VoiceGuide
-import kotlin.random.Random
+import com.squeeze.app.timer.INTERVAL_PRESETS
+import com.squeeze.app.timer.IntervalPlan
+import com.squeeze.app.timer.LEAD_IN_MS
+import com.squeeze.app.timer.PhaseKind
+import com.squeeze.app.timer.TimerMode
+import com.squeeze.app.timer.WorkoutTimer
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.Outfit
 import kotlin.math.cos
 import kotlin.math.sin
 
 /*
- * A stopwatch with laps, and an interval timer with work and rest rounds, both coached: the
- * coach speaks at the start, every minute, on a lap or a new best lap, at each work and rest,
- * on the last round and at the end. Short tones mark every change and the last three seconds
- * of each phase, with a tap of the phone to match, so the screen can stay face down.
+ * A stopwatch with laps, and an interval timer with work and rest rounds, both coached. The
+ * session runs in [WorkoutTimerService], so it keeps time, talks and rings with the screen off
+ * or the app closed; this screen shows [WorkoutTimer.state] and sends the taps.
  *
  * The coach's lines come from CoachLines, picked by the moment and fresh each time; each has a
  * recording (design/voice/lines.json, ids sw_ and iv_) and the text on screen is the same line.
  */
-
-private const val LINE_PAUSE = "Quick break. Come back stronger."
-private const val LINE_COUNT = "Five, four, three, two, one!"
-
-/** The shortest time between the start of one coach line and a cheer. */
-private const val CHEER_GAP_MS = 4_500L
-
-/** How often the coach cheers: every ten seconds on Hype, every twenty on Normal, never on Quiet. */
-private const val HYPE_CHEER_MS = 10_000L
-private const val NORMAL_CHEER_MS = 20_000L
-
-/** The get ready before the first round: long enough for the coach to count down from five. */
-private const val LEAD_IN_MS = 4_500L
-
-private enum class Mode { STOPWATCH, INTERVALS }
-
-private enum class Kind { READY, WORK, REST, DONE }
-
-/** Where an interval session is at one moment. */
-private data class Phase(val kind: Kind, val round: Int, val index: Int, val lengthMs: Long, val leftMs: Long)
-
-/** Work, rest and rounds for an interval session. */
-private data class Plan(val workS: Int, val restS: Int, val rounds: Int) {
-    val totalMs: Long get() = LEAD_IN_MS + rounds * workS * 1000L + (rounds - 1) * restS * 1000L
-
-    fun phaseAt(ms: Long): Phase {
-        if (ms < LEAD_IN_MS) return Phase(Kind.READY, 1, 0, LEAD_IN_MS, LEAD_IN_MS - ms)
-        var t = ms - LEAD_IN_MS
-        var index = 1
-        for (r in 1..rounds) {
-            val work = workS * 1000L
-            if (t < work) return Phase(Kind.WORK, r, index, work, work - t)
-            t -= work
-            index++
-            if (r == rounds) break
-            val rest = restS * 1000L
-            if (rest > 0) {
-                if (t < rest) return Phase(Kind.REST, r, index, rest, rest - t)
-                t -= rest
-            }
-            index++
-        }
-        return Phase(Kind.DONE, rounds, Int.MAX_VALUE, 1, 0)
-    }
-}
-
-private val PRESETS = listOf("Tabata" to Plan(20, 10, 8), "HIIT" to Plan(40, 20, 8), "Circuit" to Plan(60, 30, 6))
-
-/** Keeps a plan across a rotation. */
-private val PlanSaver = androidx.compose.runtime.saveable.listSaver<Plan, Int>(
-    save = { listOf(it.workS, it.restS, it.rounds) },
-    restore = { Plan(it[0], it[1], it[2]) },
-)
-
-/** Keeps the laps across a rotation. */
-private val LapsSaver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<Long>, Long>(
-    save = { it.toList() },
-    restore = { mutableStateListOf<Long>().apply { addAll(it) } },
-)
-
-/** Short tones that cut through gym noise, on the media volume. */
-private class Beeper(context: Context) {
-    private val tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
-
-    // The watch's tick and tock: short, quiet clicks from a sound pool, so one plays every second
-    // without a delay and the coach's voice stays clear over them.
-    private val pool = runCatching {
-        android.media.SoundPool.Builder()
-            .setMaxStreams(2)
-            .setAudioAttributes(
-                android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build(),
-            )
-            .build()
-    }.getOrNull()
-    private val tickId = pool?.load(context, com.squeeze.app.R.raw.sw_tick, 1) ?: 0
-    private val tockId = pool?.load(context, com.squeeze.app.R.raw.sw_tock, 1) ?: 0
-
-    /** Tick on even seconds, tock on odd ones, like a real watch. */
-    fun tick(second: Long) {
-        val id = if (second % 2L == 0L) tickId else tockId
-        if (!gymOn()) return
-        if (id != 0) runCatching { pool?.play(id, 0.45f, 0.45f, 0, 0, 1f) }
-    }
-
-    fun start() = play(ToneGenerator.TONE_PROP_BEEP2, 220)
-    fun pip() = play(ToneGenerator.TONE_PROP_BEEP, 120)
-    fun lap() = play(ToneGenerator.TONE_PROP_ACK, 160)
-    fun change() = play(ToneGenerator.TONE_DTMF_D, 420)
-    fun finish() = play(ToneGenerator.TONE_CDMA_CONFIRM, 700)
-    private fun play(type: Int, ms: Int) {
-        if (!gymOn()) return
-        runCatching { tone?.startTone(type, ms) }
-    }
-
-    /** The Gym sounds switch in Settings and the phone's silent mode cover the watch's tones too. */
-    private fun gymOn(): Boolean =
-        com.squeeze.app.audio.SoundPrefs.gymSounds(appContext) && com.squeeze.app.audio.SoundPrefs.mayPlay(appContext)
-    private val appContext = context.applicationContext
-    fun release() {
-        runCatching { tone?.release() }
-        runCatching { pool?.release() }
-    }
-}
-
-private fun prefs(context: Context) = context.getSharedPreferences("squeeze_stopwatch", Context.MODE_PRIVATE)
 
 /** 83456 ms as "01:23" with ".45" apart, and hours in front when there are any. */
 private fun clock(ms: Long): Pair<String, String> {
@@ -210,92 +100,53 @@ private fun countdown(ms: Long): String {
     return "${s / 60}:${if (sec < 10) "0$sec" else "$sec"}"
 }
 
+/** The activity behind a composition's context, to tell a rotation from leaving. */
+private fun Context.activity(): android.app.Activity? {
+    var c: Context? = this
+    while (c is android.content.ContextWrapper) {
+        if (c is android.app.Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
 @Composable
 fun StopwatchScreen() {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val voice = remember { VoiceGuide(context) }
-    val beep = remember { Beeper(context) }
+
+    // The saved session, read before the first frame so a running watch shows its time at once.
+    remember { WorkoutTimer.load(context) }
+    val s by WorkoutTimer.state.collectAsState()
+    LaunchedEffect(Unit) { WorkoutTimer.restore(context) }
     DisposableEffect(Unit) {
         onDispose {
-            voice.shutdown()
-            beep.release()
+            // A finished interval session is cleared on the way out, not on a rotation.
+            if (context.activity()?.isChangingConfigurations != true) WorkoutTimer.clearFinished(context)
         }
     }
 
-    val store = remember { prefs(context) }
-    var voiceOn by rememberSaveable { mutableStateOf(store.getBoolean("voice", true)) }
-    var soundOn by rememberSaveable { mutableStateOf(store.getBoolean("sound", true)) }
-    var mode by rememberSaveable { mutableStateOf(Mode.STOPWATCH) }
-    var plan by rememberSaveable(stateSaver = PlanSaver) {
-        mutableStateOf(Plan(store.getInt("work", 40), store.getInt("rest", 20), store.getInt("rounds", 8)))
+    // The display follows the phone's clock, a frame at a time while the session runs.
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(s.running) {
+        now = SystemClock.elapsedRealtime()
+        while (s.running) {
+            withFrameMillis { }
+            now = SystemClock.elapsedRealtime()
+        }
     }
 
-    // Time is counted from the phone's clock, so it stays right if the screen sleeps, and the
-    // run is kept across a rotation.
-    var running by rememberSaveable { mutableStateOf(false) }
-    var banked by rememberSaveable { mutableLongStateOf(0L) }
-    var since by rememberSaveable { mutableLongStateOf(0L) }
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    val laps = rememberSaveable(saver = LapsSaver) { mutableStateListOf<Long>() }
-    var line by rememberSaveable { mutableStateOf("") }
-    var pushes by rememberSaveable { mutableIntStateOf(0) }
-    // When the coach last spoke, so a cheer never talks over a line that just started.
-    var spokeAt by remember { mutableLongStateOf(0L) }
-    // When the coach last cheered, for the Normal and Hype rhythm.
-    var cheeredAt by remember { mutableLongStateOf(0L) }
     // Asks before a back press loses a run.
     var confirmLeave by remember { mutableStateOf(false) }
-    // Picks each line fresh for the moment, remembering what was said across sessions.
-    val lines = remember { CoachLines.Picker(context) }
-
-    fun elapsed() = banked + if (running) now - since else 0L
-
-    /**
-     * The coach's line: always shown on screen, and spoken when the voice is on, the phone may
-     * play (silent mode keeps him to earbuds) and the Coach voice level allows it. On Quiet he
-     * speaks only for a new best and the end of a rest, as Settings says.
-     */
-    fun coach(text: String, quietToo: Boolean = false) {
-        line = text
-        spokeAt = SystemClock.elapsedRealtime()
-        val quiet = com.squeeze.app.audio.SoundPrefs.talk(context) == com.squeeze.app.audio.CoachTalk.QUIET
-        if (voiceOn && (quietToo || !quiet) && com.squeeze.app.audio.SoundPrefs.mayPlay(context)) voice.say(text, force = true)
-    }
-
-    /**
-     * A short word from the coach, fitted to how long you have gone: settling in for the first
-     * minute, cheering after, and digging for grit past three minutes. Every ten seconds on
-     * Hype, every twenty on Normal, none on Quiet.
-     */
-    fun cheer() {
-        val every = when (com.squeeze.app.audio.SoundPrefs.talk(context)) {
-            com.squeeze.app.audio.CoachTalk.HYPE -> HYPE_CHEER_MS
-            com.squeeze.app.audio.CoachTalk.NORMAL -> NORMAL_CHEER_MS
-            com.squeeze.app.audio.CoachTalk.QUIET -> return
-        }
-        val nowMs = SystemClock.elapsedRealtime()
-        if (nowMs - spokeAt < CHEER_GAP_MS || nowMs - cheeredAt < every - 500) return
-        cheeredAt = nowMs
-        val t = elapsed()
-        val moment = when {
-            t < 60_000 -> CoachLines.Moment.EARLY
-            t >= 180_000 && Random.nextBoolean() -> CoachLines.Moment.LATE
-            else -> CoachLines.Moment.CHEER
-        }
-        coach(lines.pick(moment))
-    }
 
     fun buzz(strong: Boolean = false) {
         haptics.performHapticFeedback(if (strong) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
     }
 
-    fun sound(play: (Beeper) -> Unit) { if (soundOn) play(beep) }
-
     // Once the user chose to end, the handler steps aside and the back press goes through.
     var leaving by remember { mutableStateOf(false) }
-    BackHandler(enabled = (running || banked > 0L) && !leaving) { confirmLeave = true }
+    BackHandler(enabled = s.started && !s.finished && !leaving) { confirmLeave = true }
     LaunchedEffect(leaving) { if (leaving) backDispatcher?.onBackPressed() }
     if (confirmLeave) {
         androidx.compose.material3.AlertDialog(
@@ -305,8 +156,7 @@ fun StopwatchScreen() {
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     confirmLeave = false
-                    running = false
-                    voice.stop()
+                    WorkoutTimer.reset(context)
                     leaving = true
                 }) { Text("End session") }
             },
@@ -316,140 +166,14 @@ fun StopwatchScreen() {
         )
     }
 
-    fun start() {
-        since = SystemClock.elapsedRealtime()
-        now = since
-        running = true
-        buzz(true)
-        if (mode == Mode.STOPWATCH) {
-            coach(lines.pick(if (banked == 0L) CoachLines.Moment.START else CoachLines.Moment.RESUME))
-        } else if (banked == 0L) {
-            coach(LINE_COUNT)
-            store.edit().putInt("work", plan.workS).putInt("rest", plan.restS).putInt("rounds", plan.rounds).apply()
-        }
-    }
+    if (s.running) KeepScreenOn()
 
-    fun pause() {
-        banked = elapsed()
-        running = false
-        buzz()
-        // A pause is the one quiet moment: the words show, the coach lets you breathe.
-        line = LINE_PAUSE
-    }
-
-    fun reset() {
-        running = false
-        banked = 0L
-        laps.clear()
-        pushes = 0
-        line = ""
-        voice.stop()
-        buzz()
-    }
-
-    fun lap() {
-        val t = elapsed()
-        val lapMs = t - laps.sum()
-        laps.add(lapMs)
-        // A tap: a buzz, no tone.
-        buzz()
-        val best = laps.size >= 2 && lapMs < laps.dropLast(1).min()
-        coach(lines.pick(if (best) CoachLines.Moment.BEST else CoachLines.Moment.LAP), quietToo = best)
-    }
-
-    if (running) KeepScreenOn()
-
-    // The clock: one tick a frame, and the coach and tones fire on what changed since the last.
-    LaunchedEffect(running, mode) {
-        if (!running) return@LaunchedEffect
-        now = SystemClock.elapsedRealtime()
-        var lastMinute = elapsed() / 60_000
-        var lastPhase = if (mode == Mode.INTERVALS) plan.phaseAt(elapsed()).index else -1
-        var lastSecond = -1L
-        var lastTick = elapsed() / 1000
-        var lastTen = elapsed() / 10_000
-        while (running) {
-            // A frame when the screen shows; with the screen off or the app behind, a short wait
-            // instead, so the bells, the rounds and the coach keep time.
-            kotlinx.coroutines.withTimeoutOrNull(120L) { withFrameMillis { } }
-            now = SystemClock.elapsedRealtime()
-            val t = elapsed()
-            // The watch ticks every second it runs.
-            val whole = t / 1000
-            if (whole != lastTick) {
-                lastTick = whole
-                sound { it.tick(whole) }
-            }
-            val ten = t / 10_000
-            val tenDue = ten != lastTen
-            if (tenDue) lastTen = ten
-            if (mode == Mode.STOPWATCH) {
-                val minute = t / 60_000
-                if (minute > lastMinute) {
-                    // On the minute: a longer push in place of the ten second word.
-                    lastMinute = minute
-                    sound { it.pip() }
-                    // The first ten minutes are called out; after that, a longer push.
-                    coach(CoachLines.minute(minute) ?: lines.pick(CoachLines.Moment.PUSH))
-                    pushes++
-                } else if (tenDue) {
-                    cheer()
-                }
-                continue
-            }
-            val p = plan.phaseAt(t)
-            if (p.index != lastPhase) {
-                lastPhase = p.index
-                lastSecond = -1L
-                when (p.kind) {
-                    Kind.WORK -> {
-                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
-                        buzz(true)
-                        val halfway = plan.rounds >= 4 && p.round == plan.rounds / 2 + 1
-                        coach(
-                            quietToo = p.round > 1 && plan.restS > 0,
-                            text = lines.pick(
-                                when {
-                                    p.round == plan.rounds && plan.rounds > 1 -> CoachLines.Moment.LAST
-                                    p.round == plan.rounds - 1 && plan.rounds >= 3 -> CoachLines.Moment.ALMOST
-                                    halfway -> CoachLines.Moment.HALF
-                                    else -> CoachLines.Moment.WORK
-                                },
-                            ),
-                        )
-                    }
-                    Kind.REST -> {
-                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
-                        buzz(true)
-                        coach(lines.pick(CoachLines.Moment.REST))
-                    }
-                    Kind.DONE -> {
-                        banked = plan.totalMs
-                        running = false
-                        if (soundOn) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL_THREE)
-                        buzz(true)
-                        coach(lines.pick(CoachLines.Moment.DONE))
-                    }
-                    Kind.READY -> Unit
-                }
-            }
-            // Every ten seconds of work, a word from the coach, unless the round is about to end.
-            if (tenDue && p.kind == Kind.WORK && p.index == lastPhase && p.leftMs > 4_000) cheer()
-            // The last three seconds of every phase: a pip each. On the get ready the coach is
-            // already counting down out loud, so the pips only stand in when his voice is off.
-            val second = (p.leftMs + 999) / 1000
-            val counting = p.kind == Kind.READY && voiceOn
-            if (p.kind != Kind.DONE && !counting && second in 1..3 && second != lastSecond) {
-                lastSecond = second
-                sound { it.pip() }
-                buzz()
-            }
-        }
-    }
-
-    val t = elapsed()
-    val phase = if (mode == Mode.INTERVALS && (running || banked > 0)) plan.phaseAt(t) else null
-    val resting = phase?.kind == Kind.REST
+    val mode = s.mode
+    val plan = s.plan
+    val laps = s.laps
+    val t = s.elapsed(now)
+    val phase = s.phase(now)
+    val resting = phase?.kind == PhaseKind.REST
     val ringColor by animateColorAsState(if (resting) Ink.good else Ink.accent, label = "ring")
 
     Column(
@@ -457,11 +181,11 @@ fun StopwatchScreen() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
-        ModeTabs(mode, enabled = !running && banked == 0L) { mode = it }
+        ModeTabs(mode, enabled = !s.started) { WorkoutTimer.setMode(context, it) }
 
         // The dial: a watch bezel of sixty ticks, the ring filling with the minute or the phase.
         val progress = when {
-            phase != null -> if (phase.kind == Kind.DONE) 1f else 1f - phase.leftMs.toFloat() / phase.lengthMs
+            phase != null -> if (phase.kind == PhaseKind.DONE) 1f else 1f - phase.leftMs.toFloat() / phase.lengthMs
             else -> (t % 60_000) / 60_000f
         }
         Box(
@@ -471,26 +195,26 @@ fun StopwatchScreen() {
             Dial(progress, ringColor, Modifier.fillMaxWidth(0.92f).aspectRatio(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val label = when (phase?.kind) {
-                    Kind.READY -> "Get ready"
-                    Kind.WORK -> "Work · round ${phase.round} of ${plan.rounds}"
-                    Kind.REST -> "Rest · round ${phase.round} of ${plan.rounds}"
-                    Kind.DONE -> "Done"
-                    null -> if (mode == Mode.STOPWATCH) "Elapsed" else "Total ${countdown(plan.totalMs - LEAD_IN_MS)}"
+                    PhaseKind.READY -> "Get ready"
+                    PhaseKind.WORK -> "Work · round ${phase.round} of ${plan.rounds}"
+                    PhaseKind.REST -> "Rest · round ${phase.round} of ${plan.rounds}"
+                    PhaseKind.DONE -> "Done"
+                    null -> if (mode == TimerMode.STOPWATCH) "Elapsed" else "Total ${countdown(plan.totalMs - LEAD_IN_MS)}"
                 }
                 Eyebrow(label, color = if (resting) Ink.good else Ink.accent)
-                if (phase != null && phase.kind != Kind.DONE) {
+                if (phase != null && phase.kind != PhaseKind.DONE) {
                     BigTime(countdown(phase.leftMs), "")
-                } else if (mode == Mode.INTERVALS && phase == null) {
+                } else if (mode == TimerMode.INTERVALS && phase == null) {
                     BigTime(countdown(plan.workS * 1000L), "")
                 } else {
-                    val (main, cents) = clock(if (phase?.kind == Kind.DONE) plan.totalMs - LEAD_IN_MS else t)
+                    val (main, cents) = clock(if (phase?.kind == PhaseKind.DONE) plan.totalMs - LEAD_IN_MS else t)
                     BigTime(main, cents)
                 }
-                if (mode == Mode.STOPWATCH && laps.isNotEmpty()) {
+                if (mode == TimerMode.STOPWATCH && laps.isNotEmpty()) {
                     val (lm, lc) = clock(t - laps.sum())
                     Row(Modifier.padding(top = 2.dp)) {
                         Text("Lap ${laps.size + 1}", color = Ink.sub, fontSize = 13.sp)
-                        Text("⁦$lm$lc⁩", color = Ink.sub, fontSize = 13.sp, fontFamily = Outfit, modifier = Modifier.padding(start = 8.dp))
+                        Text("\u2066$lm$lc\u2069", color = Ink.sub, fontSize = 13.sp, fontFamily = Outfit, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
@@ -498,8 +222,8 @@ fun StopwatchScreen() {
 
         // What the coach just said, so it reads with the sound off too.
         Text(
-            line.ifEmpty { if (mode == Mode.STOPWATCH) "Tap start. I'll keep you moving." else "Set your rounds, then tap start." },
-            color = if (line.isEmpty()) Ink.mute else Ink.text,
+            s.line.ifEmpty { if (mode == TimerMode.STOPWATCH) "Tap start. I'll keep you moving." else "Set your rounds, then tap start." },
+            color = if (s.line.isEmpty()) Ink.mute else Ink.text,
             fontSize = 16.sp,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
@@ -510,38 +234,42 @@ fun StopwatchScreen() {
         )
 
         Controls(
-            running = running,
-            started = banked > 0L || running,
-            finished = phase?.kind == Kind.DONE,
-            secondLabel = if (mode == Mode.STOPWATCH && running) "Lap" else "Reset",
-            onMain = { if (running) pause() else if (phase?.kind == Kind.DONE) { reset(); start() } else start() },
-            onSecond = { if (mode == Mode.STOPWATCH && running) lap() else reset() },
+            running = s.running,
+            started = s.started,
+            finished = phase?.kind == PhaseKind.DONE,
+            secondLabel = if (mode == TimerMode.STOPWATCH && s.running) "Lap" else "Reset",
+            onMain = {
+                if (s.running) {
+                    buzz()
+                    WorkoutTimer.pause(context)
+                } else {
+                    buzz(true)
+                    WorkoutTimer.start(context)
+                }
+            },
+            onSecond = {
+                buzz()
+                if (mode == TimerMode.STOPWATCH && s.running) WorkoutTimer.lap(context) else WorkoutTimer.reset(context)
+            },
         )
 
-        if (mode == Mode.STOPWATCH) {
+        if (mode == TimerMode.STOPWATCH) {
             Laps(laps)
-        } else if (!running && banked == 0L) {
-            PlanEditor(plan) { plan = it }
+        } else if (!s.started) {
+            PlanEditor(plan) { WorkoutTimer.setPlan(context, it) }
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Toggle("Coach voice", voiceOn) {
-                voiceOn = it
-                if (!it) voice.stop()
-                store.edit().putBoolean("voice", it).apply()
-            }
-            Toggle("Sounds", soundOn) {
-                soundOn = it
-                store.edit().putBoolean("sound", it).apply()
-            }
+            Toggle("Coach voice", s.voiceOn) { WorkoutTimer.setVoice(context, it) }
+            Toggle("Sounds", s.soundOn) { WorkoutTimer.setSound(context, it) }
         }
     }
 }
 
 @Composable
-private fun ModeTabs(mode: Mode, enabled: Boolean, onPick: (Mode) -> Unit) {
+private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-        listOf(Mode.STOPWATCH to "Stopwatch", Mode.INTERVALS to "Intervals").forEach { (m, name) ->
+        listOf(TimerMode.STOPWATCH to "Stopwatch", TimerMode.INTERVALS to "Intervals").forEach { (m, name) ->
             val on = m == mode
             Column(
                 Modifier
@@ -711,11 +439,11 @@ private fun Laps(laps: List<Long>) {
 }
 
 @Composable
-private fun PlanEditor(plan: Plan, onChange: (Plan) -> Unit) {
+private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
     Column(Modifier.padding(top = 26.dp)) {
         Eyebrow("Quick start", Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PRESETS.forEach { (name, p) ->
+            INTERVAL_PRESETS.forEach { (name, p) ->
                 val on = p == plan
                 Row(
                     Modifier

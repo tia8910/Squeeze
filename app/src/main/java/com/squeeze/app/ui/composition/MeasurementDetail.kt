@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.composition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.animation.core.animateFloatAsState
@@ -237,7 +238,7 @@ private fun HeroCard(bodyFatPercent: Double?, band: String?, photo: Bitmap?, pho
             val frame = Modifier.padding(start = 12.dp).height(150.dp).width(104.dp)
             when {
                 photo != null -> com.squeeze.app.ui.scan.PhotoVeil(photo, frame)
-                photoLoading -> Box(frame.clip(RoundedCornerShape(18.dp)).background(Color(0xFF0B1A3E)), contentAlignment = Alignment.Center) {
+                photoLoading -> Box(frame.clip(SqueezeShape.Panel).background(Color(0xFF0B1A3E)), contentAlignment = Alignment.Center) {
                     com.squeeze.app.ui.components.OrbitLoader()
                 }
             }
@@ -287,7 +288,7 @@ private fun PartsRow(title: String, parts: List<String>, accent: Color) {
                     fontWeight = FontWeight.Bold,
                     color = accent,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
+                        .clip(SqueezeShape.Pill)
                         .background(accent.copy(alpha = 0.14f))
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.form
 
+import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.core.text.latinDigits
 
 import android.Manifest
@@ -248,9 +249,9 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
                     Modifier
                         .weight(1f)
                         .heightIn(min = 104.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(SqueezeShape.Panel)
                         .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
-                        .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+                        .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
                         .clickable { onPick(ex) }
                         .padding(10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -258,7 +259,7 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
                 ) {
                     CoachPhoto(
                         coachFor(ex),
-                        Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(14.dp)),
+                        Modifier.fillMaxWidth().height(96.dp).clip(SqueezeShape.Tile),
                     )
                     Text(ex.label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
                     Text(if (ex.sideOn) "Side on" else "Facing", style = MaterialTheme.typography.labelSmall, color = muted)
@@ -269,9 +270,9 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(SqueezeShape.Panel)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -439,7 +440,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                         color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x99050B18)).padding(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp).clip(SqueezeShape.Pill).background(Color(0x99050B18)).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
             }
@@ -454,7 +455,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x99050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
+                modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x99050B18)).padding(horizontal = 11.dp, vertical = 7.dp),
             )
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             Text(
@@ -463,7 +464,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .clip(SqueezeShape.Pill)
                     .background(Color(0x99050B18))
                     .clickable { front = !front }
                     .padding(horizontal = 11.dp, vertical = 7.dp),
@@ -485,7 +486,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                     .align(Alignment.TopCenter)
                     .padding(top = 190.dp, start = 16.dp, end = 16.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(SqueezeShape.Panel)
                     .background(if (good) Color(0xD916A34A) else Color(0xE6D97706))
                     .padding(14.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
@@ -505,8 +506,8 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                 Text("FORM SCORE", color = Color(0xFF8DB3FF), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 Text("$score%", color = Color.White, fontWeight = FontWeight.ExtraBold)
             }
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50)).background(Color(0x24FFFFFF))) {
-                Box(Modifier.fillMaxWidth(score / 100f).height(10.dp).clip(RoundedCornerShape(50)).background(Color(0xFF4ADE80)))
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(10.dp).clip(SqueezeShape.Pill).background(Color(0x24FFFFFF))) {
+                Box(Modifier.fillMaxWidth(score / 100f).height(10.dp).clip(SqueezeShape.Pill).background(Color(0xFF4ADE80)))
             }
             if (update?.visible == false) {
                 Text("Step back so your whole body is in the picture.", color = Color(0xFFF8B84A), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
@@ -539,7 +540,7 @@ private fun DoneStep(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
+                .clip(SqueezeShape.Card)
                 .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.Navy)))
                 .padding(18.dp),
         ) {
@@ -568,7 +569,7 @@ private fun DoneStep(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 results.forEach { r ->
                     Box(
-                        Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
+                        Modifier.weight(1f).height(34.dp).clip(SqueezeShape.Small)
                             .background(if (r.clean) Color(0xFF16A34A) else Color(0xFFF59E0B)),
                         contentAlignment = Alignment.BottomCenter,
                     ) { Text("${r.number}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
@@ -582,9 +583,9 @@ private fun DoneStep(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(SqueezeShape.Tile)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
                 .padding(14.dp),
         )
 

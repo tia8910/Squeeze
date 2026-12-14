@@ -230,7 +230,7 @@ fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier) {
                 Modifier
                     .height(7.dp)
                     .width(width)
-                    .clip(RoundedCornerShape(50))
+                    .clip(SqueezeShape.Pill)
                     .background(if (i == current) MaterialTheme.colorScheme.primary else if (dark) Brand.DarkLine else Brand.Line),
             )
         }
@@ -335,7 +335,7 @@ fun ThemeToggle(onToggle: () -> Unit, modifier: Modifier = Modifier) {
         interactionSource = source,
         modifier = modifier
             .pressScale(source)
-            .clip(RoundedCornerShape(50))
+            .clip(SqueezeShape.Pill)
             .background(if (dark) Brand.DarkCard.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.85f)),
     ) {
         androidx.compose.material3.Icon(

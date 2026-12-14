@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.machine
 
+import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.core.text.latinDigits
 
 import android.Manifest
@@ -151,9 +152,9 @@ fun MachineScanScreen(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(SqueezeShape.Card)
                         .background(Color(0xFF0E1628))
-                        .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(22.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), SqueezeShape.Card)
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -176,7 +177,7 @@ fun MachineScanScreen(
                             color = Color.White,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(SqueezeShape.Tile)
                                 .background(Brush.horizontalGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep)))
                                 .clickable { viewModel.confirm(guess.first) }
                                 .padding(vertical = 13.dp),
@@ -188,7 +189,7 @@ fun MachineScanScreen(
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(SqueezeShape.Tile)
                                 .background(Color.White.copy(alpha = 0.1f))
                                 .clickable(onClick = shoot)
                                 .padding(vertical = 13.dp, horizontal = 18.dp),
@@ -221,9 +222,9 @@ fun MachineScanScreen(
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(SqueezeShape.Tile)
                                 .background(if (on) com.squeeze.app.ui.theme.Brand.Blue else Color.White.copy(alpha = 0.08f))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), SqueezeShape.Tile)
                                 .clickable { viewModel.confirm(guide) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                         )
@@ -258,9 +259,9 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
         Modifier
             .fillMaxWidth()
             .height(380.dp)
-            .clip(RoundedCornerShape(30.dp))
+            .clip(SqueezeShape.Sheet)
             .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Navy, com.squeeze.app.ui.theme.Brand.DarkGround)))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(30.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), SqueezeShape.Sheet)
             .clickable { if (photo != null) viewer.open = photo else onClick() },
     ) {
         if (photo != null) {
@@ -302,7 +303,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 18.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(SqueezeShape.Pill)
                 .background(Color(0x99050B18))
                 .padding(horizontal = 14.dp, vertical = 7.dp),
         )
@@ -314,7 +315,7 @@ private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
     Box(
         Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SqueezeShape.Tile)
             .background(Color.White.copy(alpha = 0.1f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -327,9 +328,9 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(SqueezeShape.Sheet)
             .background(Color(0xFF0E1628))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), SqueezeShape.Sheet)
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -348,7 +349,7 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFFB9D3FF),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x291768FF)).padding(horizontal = 9.dp, vertical = 5.dp),
+                    modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x291768FF)).padding(horizontal = 9.dp, vertical = 5.dp),
                 )
             }
         }
@@ -370,7 +371,7 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
         guide.steps.forEachIndexed { i, step ->
             Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(22.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x3336A0FF)),
+                    Modifier.size(22.dp).clip(SqueezeShape.Small).background(Color(0x3336A0FF)),
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Text("${i + 1}", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF8DB3FF)) }
                 Text(step, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(start = 10.dp))
@@ -382,7 +383,7 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 color = Color(0xFF8DB3FF),
-                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { mistakes = !mistakes }.padding(vertical = 4.dp),
+                modifier = Modifier.clip(SqueezeShape.Pill).clickable { mistakes = !mistakes }.padding(vertical = 4.dp),
             )
             if (mistakes) guide.mistakes.forEach { Text("✗ $it", style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB4B4)) }
         }
@@ -392,7 +393,7 @@ private fun GuideCard(guide: MachineGuide, state: MachineScanUiState, confidence
 @Composable
 private fun MachineStat(value: String, label: String, modifier: Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.07f)).padding(10.dp),
+        modifier.clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.07f)).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         androidx.compose.runtime.CompositionLocalProvider(

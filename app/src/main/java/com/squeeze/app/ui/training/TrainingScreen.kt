@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.training
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -228,7 +229,7 @@ fun TrainingScreen(
 
         // The coach flexing behind the chosen day, in the golden hour look. One player for the
         // screen: only the card over it changes with the day, so a tap does not restart the video.
-        Box(Modifier.entrance(1).fillMaxWidth().clip(RoundedCornerShape(26.dp))) {
+        Box(Modifier.entrance(1).fillMaxWidth().clip(SqueezeShape.Sheet)) {
             com.squeeze.app.ui.theme.VideoBackdrop(
                 com.squeeze.app.R.raw.coach_pose_front_flexed,
                 Modifier.matchParentSize(),

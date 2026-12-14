@@ -201,10 +201,13 @@ fun SqueezeApp(
         return
     }
 
-    // The goal date, for the countdown notification. A date only.
+    // Ages 13 to 17: no body fat or weight targets, and no dates to reach them by, anywhere.
+    val teenProfile = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear)
+
+    // The goal date, for the countdown notification. A date only, and none for a teen.
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    androidx.compose.runtime.LaunchedEffect(state.profile?.targetEpochDay) {
-        com.squeeze.app.notify.Reminders.noteGoalDay(appContext, state.profile?.targetEpochDay)
+    androidx.compose.runtime.LaunchedEffect(state.profile?.targetEpochDay, teenProfile) {
+        com.squeeze.app.notify.Reminders.noteGoalDay(appContext, state.profile?.targetEpochDay?.takeIf { !teenProfile })
     }
 
     val navController = rememberNavController()
@@ -235,6 +238,7 @@ fun SqueezeApp(
             "story" -> ROUTE_STORY
             "pro" -> ROUTE_PRO
             "scan" -> ROUTE_SCAN
+            "stopwatch" -> ROUTE_STOPWATCH
             "train" -> Destination.TRAINING.route
             "fuel" -> Destination.NUTRITION.route
             "insights" -> Destination.INSIGHTS.route
@@ -639,7 +643,7 @@ fun SqueezeApp(
                     com.squeeze.app.ui.pro.PaywallScreen(
                         onOpen = { route -> go(route) },
                         onClose = { navController.popBackStack() },
-                        goalLine = if (target != null && by != null) {
+                        goalLine = if (target != null && by != null && !teenProfile) {
                             "Your road to %.0f%% body fat by %s".format(
                                 target,
                                 LocalDate.ofEpochDay(by).format(
@@ -689,7 +693,7 @@ fun SqueezeApp(
                             state.summary?.let { add("${it.sessionsDone}" to "sessions this week") }
                             add("${state.measurements.size}" to "check-ins")
                             val trend = state.bodyFatTrend
-                            if (trend.size >= 2) {
+                            if (trend.size >= 2 && !teenProfile) {
                                 add("%+.1f%%".format(trend.last().level - trend.first().level).replace("-", "−") to "body fat since start")
                             }
                         },
@@ -788,7 +792,7 @@ fun SqueezeApp(
                     val measurements = state.measurements
 
                     CelebrationScreen(
-                        targetBodyFat = state.profile?.targetBodyFatPercent,
+                        targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
                         bodyFatPercent = state.bodyFatTrend.lastOrNull()?.level,
                         entries = measurements.size,
                         daysTracked = if (measurements.isEmpty()) {

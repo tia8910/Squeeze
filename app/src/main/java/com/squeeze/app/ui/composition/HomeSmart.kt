@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.composition
 
+import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -91,7 +92,7 @@ internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
         now.hour in 10..19 -> Pick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", actions.onTrain)
         else -> Pick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", actions.onFuel)
     }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = SqueezeShape.Card
     Row(
         Modifier.fillMaxWidth().clip(shape)
             // Starts deep enough that white and ice text read at AA.
@@ -120,7 +121,7 @@ internal fun RecoveryCheck() {
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(card).border(1.dp, line, RoundedCornerShape(22.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -147,7 +148,7 @@ internal fun RecoveryCheck() {
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50))
+                    modifier = Modifier.weight(1f).clip(SqueezeShape.Pill)
                         .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
                         .clickable {
                             ReadinessStore.save(context, r)
@@ -166,9 +167,9 @@ internal fun WeeklyStoryCard(onOpen: () -> Unit) {
     val day = LocalDate.now().dayOfWeek
     if (day != DayOfWeek.SUNDAY && day != DayOfWeek.MONDAY) return
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0xFF0E3FB8), Color(0xFF081C45))))
-            .border(1.dp, Color(0xFF36A0FF).copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+            .border(1.dp, Color(0xFF36A0FF).copy(alpha = 0.6f), SqueezeShape.Card)
             .clickable(onClick = onOpen)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -193,9 +194,9 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
     var hidden by remember { mutableStateOf(prefs.getBoolean("winback_hidden", false)) }
     if (hidden) return
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF081C45))))
-            .border(1.dp, Gold.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
+            .border(1.dp, Gold.copy(alpha = 0.6f), SqueezeShape.Card)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -231,7 +232,7 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
             color = Color(0xFF0B1B3F),
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).clickable(onClick = onPro).padding(vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(SqueezeShape.Tile).background(Color.White).clickable(onClick = onPro).padding(vertical = 12.dp),
         )
     }
 }

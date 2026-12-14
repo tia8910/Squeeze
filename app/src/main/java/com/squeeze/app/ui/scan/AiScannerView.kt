@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.scan
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -172,7 +173,7 @@ private fun ScannedPhoto(scanner: AiScanner) {
         Box(
             Modifier
                 .aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(SqueezeShape.Tile)
                 .background(Color.Black),
         ) {
             Image(
@@ -503,14 +504,14 @@ private fun WeightBar(label: String, weight: Float, strongest: Boolean) {
             Modifier
                 .weight(1f)
                 .height(8.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(SqueezeShape.Tiny)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)),
         ) {
             Box(
                 Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(grown)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(SqueezeShape.Tiny)
                     .background(
                         if (strongest) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
@@ -638,7 +639,7 @@ private fun StatusTag(text: String, color: Color) {
         color = color,
         maxLines = 1,
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(SqueezeShape.Small)
             .background(color.copy(alpha = 0.14f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
@@ -688,7 +689,7 @@ private fun BodyMapCard(report: PhysiqueReport) {
 @Composable
 private fun LegendRow(color: Color, title: String, detail: String, muted: Color) {
     Row(verticalAlignment = Alignment.Top) {
-        Box(Modifier.padding(top = 4.dp).size(10.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.padding(top = 4.dp).size(10.dp).clip(SqueezeShape.Tiny).background(color))
         Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
         Text(detail, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(start = 8.dp))
     }
@@ -731,14 +732,14 @@ fun PhysiqueCard(
                             Modifier
                                 .weight(1f)
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(50))
+                                .clip(SqueezeShape.Pill)
                                 .background(track),
                         ) {
                             Box(
                                 Modifier
                                     .fillMaxWidth(sweep.coerceIn(0.02f, 1f))
                                     .height(8.dp)
-                                    .clip(RoundedCornerShape(50))
+                                    .clip(SqueezeShape.Pill)
                                     .background(tone.color),
                             )
                         }
@@ -775,7 +776,7 @@ fun PhysiqueCard(
                             Modifier
                                 .weight(1f)
                                 .height(8.dp)
-                                .clip(RoundedCornerShape(50))
+                                .clip(SqueezeShape.Pill)
                                 .background(track),
                         )
                         Box(Modifier.width(34.dp))
@@ -803,7 +804,7 @@ fun PhysiqueCard(
             com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                 Row {
                     Box(
-                        Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(FocusAmber),
+                        Modifier.size(30.dp).clip(SqueezeShape.Chip).background(FocusAmber),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("${index + 1}", fontWeight = FontWeight.ExtraBold, color = Color(0xFF07101F))
@@ -823,7 +824,7 @@ fun PhysiqueCard(
             report.strengths.forEach { group ->
                 Row(verticalAlignment = Alignment.Top) {
                     Box(
-                        Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF16A34A).copy(alpha = 0.16f)),
+                        Modifier.size(24.dp).clip(SqueezeShape.Small).background(Color(0xFF16A34A).copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)

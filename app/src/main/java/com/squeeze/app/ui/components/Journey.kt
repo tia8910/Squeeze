@@ -102,7 +102,7 @@ fun JourneyCard(
                             fontWeight = FontWeight.Bold,
                             color = if (step.done || step.id == next.id) Color.White else Color.White.copy(alpha = 0.6f),
                             modifier = Modifier
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                .clip(androidx.compose.foundation.shape.SqueezeShape.Pill)
                                 .background(Color.White.copy(alpha = if (step.id == next.id) 0.22f else 0.1f))
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                         )
@@ -209,7 +209,7 @@ private fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
+            .clip(androidx.compose.foundation.shape.SqueezeShape.Chip)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -230,7 +230,7 @@ private fun TipCarousel(tips: List<String>, modifier: Modifier = Modifier) {
             index = (index + 1) % tips.size
         }
     }
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    val shape = androidx.compose.foundation.shape.SqueezeShape.Panel
     Row(
         modifier
             .fillMaxWidth()
@@ -243,7 +243,7 @@ private fun TipCarousel(tips: List<String>, modifier: Modifier = Modifier) {
         Box(
             Modifier
                 .size(30.dp)
-                .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                .clip(androidx.compose.foundation.shape.SqueezeShape.Chip)
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.story
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +215,7 @@ fun WeeklyStoryScreen(
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                            modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Panel)
                                 .background(Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF))))
                                 .clickable(onClick = onShare).padding(vertical = 15.dp),
                         )
@@ -227,7 +228,7 @@ fun WeeklyStoryScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(5) { i ->
                     Box(
-                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(50))
+                        Modifier.weight(1f).height(4.dp).clip(SqueezeShape.Pill)
                             .background(if (i <= pager.currentPage) Accent else Color.White.copy(alpha = 0.22f)),
                     )
                 }
@@ -235,7 +236,7 @@ fun WeeklyStoryScreen(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(50)).background(Color(0x6607101F)).clickable(onClick = onClose),
+                    Modifier.size(40.dp).clip(SqueezeShape.Pill).background(Color(0x6607101F)).clickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Text("✕", color = Color.White, fontSize = 18.sp) }
             }
@@ -247,7 +248,7 @@ fun WeeklyStoryScreen(
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 24.dp).clip(RoundedCornerShape(18.dp))
+                    .padding(horizontal = 28.dp, vertical = 24.dp).clip(SqueezeShape.Panel)
                     .background(Color.White.copy(alpha = 0.14f))
                     .clickable { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
                     .padding(vertical = 14.dp),

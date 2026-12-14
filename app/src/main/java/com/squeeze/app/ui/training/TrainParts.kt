@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.training
 
+import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -138,7 +139,7 @@ internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit
                     Column(
                         Modifier
                             .weight(1f)
-                            .choice(d in selected, RoundedCornerShape(18.dp)) { onToggle(d) }
+                            .choice(d in selected, SqueezeShape.Panel) { onToggle(d) }
                             .padding(vertical = 10.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -203,7 +204,7 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
-                    .choice(a == age, RoundedCornerShape(18.dp)) { onPick(a) }
+                    .choice(a == age, SqueezeShape.Panel) { onPick(a) }
                     .padding(12.dp),
             ) {
                 Row(Modifier.height(18.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -212,7 +213,7 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
                             Modifier
                                 .width(6.dp)
                                 .height(h.dp)
-                                .clip(RoundedCornerShape(3.dp))
+                                .clip(SqueezeShape.Tiny)
                                 .background(MaterialTheme.colorScheme.onBackground.copy(alpha = if (b <= i) 1f else 0.2f)),
                         )
                     }
@@ -254,9 +255,9 @@ internal fun TimePicker(time: com.squeeze.core.coach.TrainingTime?, onPick: (com
             Column(
                 Modifier
                     .width(92.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SqueezeShape.Tile)
                     .background(if (on) MaterialTheme.colorScheme.onBackground else cardFill())
-                    .border(1.dp, if (on) Color.Transparent else cardLine(), RoundedCornerShape(16.dp))
+                    .border(1.dp, if (on) Color.Transparent else cardLine(), SqueezeShape.Tile)
                     .clickable { onPick(t) }
                     .padding(vertical = 12.dp, horizontal = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -292,7 +293,7 @@ internal fun VioletButton(text: String, onClick: () -> Unit, modifier: Modifier 
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(SqueezeShape.Panel)
             .background(Brush.horizontalGradient(listOf(TrainViolet, TrainVioletDeep)))
             .clickable(onClick = onClick)
             .padding(vertical = 17.dp),
@@ -331,7 +332,7 @@ internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> 
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onEdit).padding(8.dp),
+            modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClick = onEdit).padding(8.dp),
         )
     }
 }
@@ -345,7 +346,7 @@ internal fun DayCards(week: HybridWeek, selected: Int, todayIndex: Int, doneDays
     ) {
         week.days.forEach { day ->
             val on = day.index == selected
-            val shape = RoundedCornerShape(20.dp)
+            val shape = SqueezeShape.Panel
             val lift by animateFloatAsState(if (on) 1.06f else 1f, label = "dayLift")
             Column(
                 Modifier
@@ -399,7 +400,7 @@ internal fun DayHero(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(SqueezeShape.Sheet)
             // Over the coach's video the white title sits on a night scrim at the top, so it
             // reads over the brightest frame.
             .background(
@@ -441,7 +442,7 @@ internal fun DayHero(
                     Modifier
                         .padding(top = 14.dp)
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(SqueezeShape.Panel)
                         .background(Color(0x59050B18))
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                 ) {
@@ -452,7 +453,7 @@ internal fun DayHero(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
-                                Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.12f)),
+                                Modifier.size(28.dp).clip(SqueezeShape.Chip).background(Color.White.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
                             ) { androidx.compose.material3.Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White) }
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -467,7 +468,7 @@ internal fun DayHero(
                                             color = Color.White,
                                             modifier = Modifier
                                                 .padding(start = 6.dp)
-                                                .clip(RoundedCornerShape(50))
+                                                .clip(SqueezeShape.Pill)
                                                 .background(Brand.Blue)
                                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                                         )
@@ -497,7 +498,7 @@ internal fun DayHero(
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(SqueezeShape.Tile)
                         .background(Color.White)
                         .clickable { onStart(ses) }
                         .padding(vertical = 13.dp),
@@ -505,7 +506,7 @@ internal fun DayHero(
                 ) { Text("Start session", color = Color(0xFF0B1B3F), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge) }
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(SqueezeShape.Tile)
                         .background(Color.White.copy(alpha = 0.14f))
                         .clickable(onClick = onLog)
                         .padding(vertical = 13.dp, horizontal = 18.dp),
@@ -522,9 +523,9 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(SqueezeShape.Card)
             .background(cardFill())
-            .border(1.dp, cardLine(), RoundedCornerShape(22.dp))
+            .border(1.dp, cardLine(), SqueezeShape.Card)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -545,14 +546,14 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
                     Modifier
                         .weight(1f)
                         .height(8.dp)
-                        .clip(RoundedCornerShape(50))
+                        .clip(SqueezeShape.Pill)
                         .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
                 ) {
                     Box(
                         Modifier
                             .fillMaxWidth(frac)
                             .height(8.dp)
-                            .clip(RoundedCornerShape(50))
+                            .clip(SqueezeShape.Pill)
                             .background(
                                 when {
                                     full -> Brush.horizontalGradient(listOf(Brand.Success, Brand.Success))
@@ -580,14 +581,14 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
 internal fun ToolTile(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, colors: List<Color>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(SqueezeShape.Panel)
             .background(Brush.linearGradient(colors))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), SqueezeShape.Panel)
             .clickable(onClick = onClick)
             .padding(14.dp),
     ) {
         androidx.compose.foundation.layout.Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
+            Modifier.size(38.dp).clip(SqueezeShape.Chip).background(Color.White.copy(alpha = 0.14f)).border(1.dp, Color.White.copy(alpha = 0.18f), SqueezeShape.Chip),
             contentAlignment = Alignment.Center,
         ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)) }
         Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
