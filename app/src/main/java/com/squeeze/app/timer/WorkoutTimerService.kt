@@ -330,7 +330,7 @@ class WorkoutTimerService : Service() {
     /**
      * A short word from the coach, fitted to how long you have gone: settling in for the first
      * minute, cheering after, and digging for grit past three minutes. Every ten seconds on
-     * Hype, every twenty on Normal, none on Quiet.
+     * Hype and Normal, none on Quiet.
      */
     private fun cheer(t: Long) {
         val every = when (SoundPrefs.talk(this)) {
@@ -487,9 +487,9 @@ class WorkoutTimerService : Service() {
         /** The shortest time between the start of one coach line and a cheer. */
         private const val CHEER_GAP_MS = 4_500L
 
-        /** How often the coach cheers: every ten seconds on Hype, every twenty on Normal, never on Quiet. */
+        /** How often the coach cheers: every ten seconds on Hype and Normal, never on Quiet. */
         private const val HYPE_CHEER_MS = 10_000L
-        private const val NORMAL_CHEER_MS = 20_000L
+        private const val NORMAL_CHEER_MS = 10_000L
 
         /** How long the service stays after the intervals end, so the last line is heard. */
         private const val DONE_LINGER_MS = 8_000L
@@ -539,7 +539,7 @@ private class Beeper(context: Context) {
     fun tick(second: Long) {
         val id = if (second % 2L == 0L) tickId else tockId
         if (!gymOn()) return
-        if (id != 0) runCatching { pool?.play(id, 0.45f, 0.45f, 0, 0, 1f) }
+        if (id != 0) runCatching { pool?.play(id, 0.6f, 0.6f, 0, 0, 1f) }
     }
 
     fun pip() = play(ToneGenerator.TONE_PROP_BEEP, 120)
