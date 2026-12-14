@@ -86,9 +86,10 @@ internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
     val now = LocalTime.now()
     val scanDue = daysSinceScan == null || daysSinceScan >= 7
     data class Pick(val icon: ImageVector, val kicker: String, val title: String, val line: String, val action: () -> Unit)
+    // A scan that is due comes first: it is what every other number here is built from.
     val pick = when {
-        now.hour in 5..9 -> Pick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", actions.onMorning)
         scanDue -> Pick(LineIcons.Scan, "BODY ANALYSIS DUE", "See what changed this week", "Same spot and light, one minute", actions.onScan)
+        now.hour in 5..9 -> Pick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", actions.onMorning)
         now.hour in 10..19 -> Pick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", actions.onTrain)
         else -> Pick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", actions.onFuel)
     }
