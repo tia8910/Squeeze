@@ -620,8 +620,16 @@ class WorkoutLogViewModel @Inject constructor(
         }
     }
 
+    /** Deletes and their Undo run one after another, so an Undo never lands before its delete. */
+    private val edits = kotlinx.coroutines.sync.Mutex()
+
     fun deleteSet(set: LoggedSetEntity) {
-        viewModelScope.launch { coach.deleteSet(set); refresh() }
+        viewModelScope.launch { edits.withLock { coach.deleteSet(set) }; refresh() }
+    }
+
+    /** Undo for [deleteSet]: the set comes back as it was. */
+    fun restoreSet(set: LoggedSetEntity) {
+        viewModelScope.launch { edits.withLock { coach.restoreSet(set) }; refresh() }
     }
 
     /** Ends the rest early. */
@@ -675,7 +683,12 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     fun deleteSession(session: ActivitySessionEntity) {
-        viewModelScope.launch { coach.deleteSession(session); refresh() }
+        viewModelScope.launch { edits.withLock { coach.deleteSession(session) }; refresh() }
+    }
+
+    /** Undo for [deleteSession]. */
+    fun restoreSession(session: ActivitySessionEntity) {
+        viewModelScope.launch { edits.withLock { coach.restoreSession(session) }; refresh() }
     }
 
     private suspend fun refresh() {

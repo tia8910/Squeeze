@@ -94,7 +94,10 @@ fun NutritionScreen(
     ) {
         val context = state.context
         when {
-            state.loading -> Unit
+            // A quiet loader, not a blank page, while today's plan is read.
+            state.loading -> Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {
+                com.squeeze.app.ui.components.OrbitLoader()
+            }
             context == null -> NeedsScan(onScan)
             else -> {
                 val plan = context.plan
@@ -166,6 +169,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val training = trainingDays.getOrElse(selected) { "training" in dayPlan.name }
     val eaten = if (isToday) state.eaten else emptyList()
     val target = dayPlan.macros
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
 
     Box(Modifier.entrance(0)) {
         FuelHero(
@@ -175,7 +179,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             isToday = isToday,
             waterLitres = plan.waterLitres,
             waterMl = state.waterMl,
-            onAddWater = viewModel::addGlass,
+            onAddWater = { haptics.tick(); viewModel.addGlass() },
         )
     }
     Box(Modifier.entrance(1)) {
@@ -200,6 +204,16 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
                 proteinLeft > 0 -> "%d g of protein left today. %s covers a good part of it.".format(proteinLeft, next.name)
                 else -> "Protein is done for today. Keep %s light and easy.".format(next.name)
             },
+        )
+    }
+    if (isToday) {
+        // Said before the meals, where the tap happens.
+        Text(
+            "Tap a meal when you've eaten it.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
     // Times follow the day's training: a meal before the session and one after it.
@@ -238,7 +252,11 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
                     )
                 }
                 Box(Modifier.weight(1f)) {
-                    FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) { viewModel.toggleEaten(meal) }
+                    FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) {
+                        // A firm buzz for a meal ticked, a light one for a tick taken back.
+                        if (meal.name in ticked) haptics.tick() else haptics.confirm()
+                        viewModel.toggleEaten(meal)
+                    }
                 }
             }
         }
@@ -246,15 +264,6 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     if (isToday) {
         // No sound: a tap on a button stays silent.
         WaterCard(plan.waterLitres, state.waterMl / 250) { glasses -> viewModel.setWater(glasses) }
-    }
-    if (isToday) {
-        Text(
-            "Tap a meal when you've eaten it.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
     }
 
     if (plan.adjustmentKcal != 0 && !context.teen) {
@@ -301,6 +310,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
     val total = com.squeeze.core.nutrition.FuelDay.glasses(litres)
     val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
     val water = androidx.compose.ui.graphics.Color(0xFF36A0FF)
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = water, modifier = Modifier.weight(1f))
@@ -322,10 +332,16 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
                     Box(
                         Modifier
                             .weight(1f)
-                            .height(34.dp)
+                            // 48dp: a glass is an easy tap with a wet hand.
+                            .height(48.dp)
                             .clip(RoundedCornerShape(topStart = SqueezeShape.SmallRadius, topEnd = SqueezeShape.SmallRadius, bottomStart = SqueezeShape.ChipRadius, bottomEnd = SqueezeShape.ChipRadius))
                             .background(if (full) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(water, androidx.compose.ui.graphics.Color(0xFF0757EA))) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB), if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))))
-                            .clickable { onSet(if (full && i == filled - 1) filled - 1 else i + 1) },
+                            .clickable {
+                                val next = if (full && i == filled - 1) filled - 1 else i + 1
+                                // The glass that finishes the day's water gets the firm buzz.
+                                if (next >= total && filled < total) haptics.confirm() else haptics.tick()
+                                onSet(next)
+                            },
                     )
                 }
             }

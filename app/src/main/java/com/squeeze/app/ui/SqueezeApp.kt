@@ -298,7 +298,12 @@ fun SqueezeApp(
                 .putBoolean("female_coach", sex == com.squeeze.core.model.Sex.FEMALE).apply()
         }
     }
-    androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE)) {
+    // The one confirmation surface for every screen: saves, deletes and their Undo.
+    val notice = remember { com.squeeze.app.ui.components.NoticeState() }
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE),
+        com.squeeze.app.ui.components.LocalNotice provides notice,
+    ) {
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -422,7 +427,10 @@ fun SqueezeApp(
                         onEditGoal = { go(Destination.SETTINGS.route) },
                         onStartScan = { go(ROUTE_SCAN) },
                         onAddMeasurement = { go(ROUTE_ADD_MEASUREMENT) },
-                        onDelete = viewModel::deleteMeasurement,
+                        onDelete = { measurement ->
+                            viewModel.deleteMeasurement(measurement)
+                            notice.show("Check-in deleted")
+                        },
                         // Coach tips are Pro; the journey and the body numbers are for everyone.
                         summary = state.summary?.let { if (isPro) it else it.copy(tips = emptyList()) },
                         physiqueFor = viewModel::physiqueFor,
@@ -852,6 +860,17 @@ fun SqueezeApp(
             )
         }
     }
+    // Above the Orbit's dock on a tab, above the log's Finish bar, at the bottom edge elsewhere.
+    com.squeeze.app.ui.components.NoticeHost(
+        notice,
+        Modifier.align(Alignment.BottomCenter).padding(
+            bottom = when {
+                !isFullScreenTask -> 88.dp
+                currentRoute == ROUTE_LOG -> 84.dp
+                else -> 0.dp
+            },
+        ),
+    )
     }
     }
 }

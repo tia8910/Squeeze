@@ -451,6 +451,11 @@ class CoachRepository @Inject constructor(
 
     suspend fun deleteSet(set: LoggedSetEntity) = workoutDao.delete(set)
 
+    /** Puts back a set just removed (Undo), with its own id and day; as a new row if the id was taken. */
+    suspend fun restoreSet(set: LoggedSetEntity) {
+        runCatching { workoutDao.insert(set) }.onFailure { workoutDao.insert(set.copy(id = 0)) }
+    }
+
     /** Every logged set, for progress and summaries. */
     private suspend fun allSets(): List<DatedSet> = workoutDao.since(Long.MIN_VALUE)
         .map { DatedSet(it.epochDay, it.exerciseName, LoggedSet(it.weightKg, it.reps, it.rir)) }
@@ -634,6 +639,11 @@ class CoachRepository @Inject constructor(
         activityDao.since(LocalDate.now().toEpochDay() - days)
 
     suspend fun deleteSession(session: ActivitySessionEntity) = activityDao.delete(session)
+
+    /** Puts back a session just deleted (Undo), with its own id and day; as a new row if the id was taken. */
+    suspend fun restoreSession(session: ActivitySessionEntity) {
+        runCatching { activityDao.insert(session) }.onFailure { activityDao.insert(session.copy(id = 0)) }
+    }
 
     /**
      * Sets done this week per muscle group against what the week plans, weak points marked —
