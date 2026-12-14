@@ -4001,7 +4001,6 @@
  "Plan for your body": "خطة على مقاس جسمك",
  "Point your camera. He counts, checks depth and tells you out loud what to fix.": "وجّه الكاميرا. بيعد ويشوف العمق ويقولك بصوته تصلح إيه.",
  "Scan, train, eat and check your shape, with the coach beside you.": "حلّل واتمرن وكُل وشوف شكلك، والكوتش جنبك.",
- "Start my first scan": "ابدأ أول تحليل",
  "Tell me about your body": "قولي عن جسمك",
  "Tempo": "السرعة",
  "Ten stage poses": "عشر بوزات مسرح",
@@ -4792,5 +4791,11 @@
  "Step-ups": "Step-ups",
  "Week {0} of {1} in this block. Week {2} is a lighter deload week.": "الأسبوع {0} من {1} في المرحلة دي. الأسبوع {2} أسبوع تخفيف أخف.",
  "odd: 12 wall balls · even: 10 box step-ups": "الفردي: 12 وول بول · الزوجي: 10 طلوع على البوكس",
- "{0} rounds · 30 s work / 30 s rest · 2 min between rounds": "{0} جولات · 30 ث شغل / 30 ث راحة · دقيقتين بين الجولات"
+ "{0} rounds · 30 s work / 30 s rest · 2 min between rounds": "{0} جولات · 30 ث شغل / 30 ث راحة · دقيقتين بين الجولات",
+ "Building your week…": "بنجهّز أسبوعك…",
+ "Check-in deleted": "اتمسح القياس",
+ "Session deleted": "اتمسحت الحصة",
+ "Set removed": "اتشالت المجموعة",
+ "Week updated": "الأسبوع اتحدّث",
+ "Your week is ready": "أسبوعك جاهز"
 }
