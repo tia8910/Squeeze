@@ -287,22 +287,6 @@ internal fun TimePicker(time: com.squeeze.core.coach.TrainingTime?, onPick: (com
     }
 }
 
-/** The big violet button at the foot of setup. */
-@Composable
-internal fun VioletButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(SqueezeShape.Panel)
-            .background(Brush.horizontalGradient(listOf(TrainViolet, TrainVioletDeep)))
-            .clickable(onClick = onClick)
-            .padding(vertical = 17.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleSmall)
-    }
-}
-
 /** Sessions done this week as a ring, the week's name and an edit link beside it. */
 @Composable
 internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> Unit) {

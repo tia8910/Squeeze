@@ -78,6 +78,7 @@ data class RecordsUi(
 class VideoRecordsViewModel @Inject constructor(
     private val store: VideoCheckStore,
     private val photos: ScanPhotoStore,
+    private val deferred: com.squeeze.app.data.DeferredDeletes,
 ) : ViewModel() {
     private val _state = MutableStateFlow(RecordsUi())
     val state: StateFlow<RecordsUi> = _state.asStateFlow()
@@ -93,7 +94,9 @@ class VideoRecordsViewModel @Inject constructor(
         viewModelScope.launch {
             val (records, thumbs) = withContext(Dispatchers.IO) {
                 runCatching { store.sealPlainVideos() }
-                val list = store.list()
+                // A check waiting on Undo after its delete stays out of the list.
+                val hidden = deferred.hiddenVideos(deferred.held.value)
+                val list = store.list().filter { it.id !in hidden }
                 list to list.mapNotNull { r -> r.photos[VideoCheck.Step.FRONT.name]?.let(photos::load)?.let { r.id to it } }.toMap()
             }
             _state.value = _state.value.copy(records = records, thumbs = thumbs, keep = store.keep)
@@ -141,13 +144,26 @@ class VideoRecordsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Deletes a check: it leaves the list now, and its video and photos are held for the Undo
+     * window (see DeferredDeletes), then go in [finishDelete], or on the next start.
+     */
     fun delete(record: VideoCheckRecord) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { store.delete(record.id) }
-            close()
-            load()
-        }
+        deferred.hold(setOf(mark(record)))
+        close()
+        _state.value = _state.value.copy(records = _state.value.records.filter { it.id != record.id })
     }
+
+    /** Undo for [delete]. */
+    fun undoDelete(record: VideoCheckRecord) {
+        deferred.release(setOf(mark(record)))
+        load()
+    }
+
+    /** The Undo window closed: the video and photos go now. */
+    fun finishDelete(record: VideoCheckRecord) = deferred.commit(setOf(mark(record)))
+
+    private fun mark(record: VideoCheckRecord) = com.squeeze.app.data.DeferredDeletes.VIDEO_KEY + record.id
 }
 
 /**
@@ -162,7 +178,16 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
     Box(Modifier.fillMaxSize().background(Ink)) {
         val open = state.open
         if (open != null) {
-            RecordDetail(open, state.openPhotos, state.openVideo, onBack = viewModel::close, onDelete = { viewModel.delete(open) })
+            val notice = com.squeeze.app.ui.components.LocalNotice.current
+            RecordDetail(open, state.openPhotos, state.openVideo, onBack = viewModel::close, onDelete = {
+                viewModel.delete(open)
+                notice.show(
+                    "Check deleted",
+                    "Undo",
+                    onAction = { viewModel.undoDelete(open) },
+                    onExpire = { viewModel.finishDelete(open) },
+                )
+            })
         } else {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
@@ -258,7 +283,6 @@ private fun RecordDetail(
     onBack: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var confirm by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(top = 56.dp, start = 16.dp, end = 16.dp, bottom = 20.dp),
@@ -276,14 +300,14 @@ private fun RecordDetail(
         PhysiqueAnalysis.report(r.scores, goal, bodyFatPercent = r.bodyFat, measuredFromPhoto = true, symmetry = r.symmetry)
             ?.let { PhysiqueCard(it, posture = r.posture) }
         Text(
-            if (confirm) "Tap again to delete this check" else "Delete this check",
+            "Delete this check",
             color = Color(0xFFF87171),
             fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
                 .border(1.dp, Color(0x40F87171), RoundedCornerShape(18.dp))
-                .clickable { if (confirm) onDelete() else confirm = true }.padding(vertical = 13.dp),
+                .clickable(onClick = onDelete).padding(vertical = 13.dp),
         )
     }
 }

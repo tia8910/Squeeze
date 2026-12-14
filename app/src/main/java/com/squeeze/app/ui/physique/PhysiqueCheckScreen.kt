@@ -129,6 +129,7 @@ class PhysiqueCheckViewModel @Inject constructor(
     private val clip: com.squeeze.app.scan.ClipAppearance,
     private val coach: com.squeeze.app.data.CoachRepository,
     private val profiles: com.squeeze.app.data.db.ProfileDao,
+    private val deferred: com.squeeze.app.data.DeferredDeletes,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PhysiqueState())
@@ -223,17 +224,47 @@ class PhysiqueCheckViewModel @Inject constructor(
         }
     }
 
-    /** Deletes today's check, photos and all. */
+    /** Today's rows taken out by [deleteToday], kept for its Undo. */
+    private var removed: List<PhysiqueCheckEntity> = emptyList()
+    private var removedMarks: Set<String> = emptySet()
+
+    /**
+     * Deletes today's check: the rows go now, the encrypted photos are held for the Undo window
+     * (see DeferredDeletes) and go in [finishDelete], or on the next start if the app stops first.
+     */
     fun deleteToday() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                checks.forDay(today).forEach {
-                    photos.delete(it.photoId)
-                    checks.remove(it.epochDay, it.pose)
-                }
-            }
+            val rows = withContext(Dispatchers.IO) { checks.forDay(today) }
+            val marks = rows.map { com.squeeze.app.data.DeferredDeletes.PHOTO_KEY + it.photoId }.toSet()
+            deferred.hold(marks)
+            withContext(Dispatchers.IO) { rows.forEach { checks.remove(it.epochDay, it.pose) } }
+            removed = rows
+            removedMarks = marks
             _state.value = _state.value.copy(today = emptyMap())
         }
+    }
+
+    /** Undo for [deleteToday]: the rows come back and the photos with them. */
+    fun undoDelete() {
+        val rows = removed
+        val marks = removedMarks
+        removed = emptyList()
+        removedMarks = emptySet()
+        deferred.release(marks)
+        // Outside the screen's scope: an Undo tapped after leaving still puts the rows back, so
+        // no photo is left on disk without its row.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            rows.forEach { row -> runCatching { checks.insert(row) } }
+            withContext(Dispatchers.Main) { load() }
+        }
+    }
+
+    /** The Undo window closed: the held photos go now. */
+    fun finishDelete() {
+        val marks = removedMarks
+        removed = emptyList()
+        removedMarks = emptySet()
+        if (marks.isNotEmpty()) deferred.commit(marks)
     }
 
     private fun decode(rows: List<PhysiqueCheckEntity>): Map<PhysiquePose, Bitmap> =
@@ -271,10 +302,19 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
         )
         Stage.DONE -> {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val notice = com.squeeze.app.ui.components.LocalNotice.current
             DoneStep(
                 state = state,
                 onRetake = { stage = Stage.LIVE },
-                onDelete = viewModel::deleteToday,
+                onDelete = {
+                    viewModel.deleteToday()
+                    notice.show(
+                        "Today's photos deleted",
+                        "Undo",
+                        onAction = viewModel::undoDelete,
+                        onExpire = viewModel::finishDelete,
+                    )
+                },
                 onDone = onDone,
             )
         }
@@ -918,7 +958,6 @@ private fun LiveTile(value: String, label: String, colour: Color, modifier: Modi
 private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var comparing by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
     val format = remember { DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
 
     Column(
@@ -1000,8 +1039,9 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         PrimaryButton(text = "Done", onClick = onDone)
         OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) { Text("Retake") }
         if (state.today.isNotEmpty()) {
-            TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (confirmDelete) "Tap again to delete today's photos" else "Delete today's photos", color = MaterialTheme.colorScheme.error)
+            // One tap: Undo in the notice brings them back.
+            TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
+                Text("Delete today's photos", color = MaterialTheme.colorScheme.error)
             }
         }
     }
