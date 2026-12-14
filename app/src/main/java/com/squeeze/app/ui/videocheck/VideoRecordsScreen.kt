@@ -82,9 +82,17 @@ class VideoRecordsViewModel @Inject constructor(
     private val _state = MutableStateFlow(RecordsUi())
     val state: StateFlow<RecordsUi> = _state.asStateFlow()
 
+    /** The decrypted copy being played, deleted when the record closes or the screen goes. */
+    private var playing: File? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) { runCatching { store.sweepPlayback() } }
+    }
+
     fun load() {
         viewModelScope.launch {
             val (records, thumbs) = withContext(Dispatchers.IO) {
+                runCatching { store.sealPlainVideos() }
                 val list = store.list()
                 list to list.mapNotNull { r -> r.photos[VideoCheck.Step.FRONT.name]?.let(photos::load)?.let { r.id to it } }.toMap()
             }
@@ -97,12 +105,33 @@ class VideoRecordsViewModel @Inject constructor(
             val shots = withContext(Dispatchers.IO) {
                 VideoCheck.steps.mapNotNull { step -> record.photos[step.name]?.let(photos::load)?.let { step to it } }
             }
-            _state.value = _state.value.copy(open = record, openPhotos = shots, openVideo = store.video(record.id))
+            _state.value = _state.value.copy(open = record, openPhotos = shots, openVideo = null)
+            if (record.hasVideo) {
+                val file = withContext(Dispatchers.IO) { runCatching { store.playable(record.id) }.getOrNull() }
+                if (_state.value.open?.id == record.id) {
+                    release()
+                    playing = file
+                    _state.value = _state.value.copy(openVideo = file)
+                } else {
+                    store.releasePlayable(file)
+                }
+            }
         }
     }
 
     fun close() {
+        release()
         _state.value = _state.value.copy(open = null, openPhotos = emptyList(), openVideo = null)
+    }
+
+    private fun release() {
+        val file = playing
+        playing = null
+        runCatching { store.releasePlayable(file) }
+    }
+
+    override fun onCleared() {
+        release()
     }
 
     fun setKeep(keep: Int?) {

@@ -128,7 +128,13 @@ class VideoCheckViewModel @Inject constructor(
 
     init {
         // A recording cut off by the app closing left a folder with no report: remove it.
-        viewModelScope.launch(Dispatchers.IO) { runCatching { store.sweepOrphans() } }
+        // Decrypted playback copies left by a closed app are removed, and plain videos from
+        // older versions are sealed.
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { store.sweepOrphans() }
+            runCatching { store.sweepPlayback() }
+            runCatching { store.sealPlainVideos() }
+        }
         viewModelScope.launch {
             profileDao.get()?.let { p ->
                 heightCm = p.heightCm

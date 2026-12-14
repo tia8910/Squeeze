@@ -319,9 +319,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(Blue.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Text(state.step.icon, fontSize = 26.sp, color = Color.White)
-                }
+                com.squeeze.app.ui.components.PremiumIcon(PoseIcons.of(state.step), size = 54.dp)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("Pose %d of %d".format(VideoCheck.steps.indexOf(state.step) + 1, VideoCheck.steps.size), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     Text(state.step.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
