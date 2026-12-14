@@ -1,6 +1,7 @@
 package com.squeeze.app.data.videocheck
 
 import android.content.Context
+import com.squeeze.app.data.crypto.ChunkedFileCipher
 import com.squeeze.app.data.photo.ScanPhotoStore
 import com.squeeze.core.physique.VideoCheck
 import com.squeeze.core.scan.BodySide
@@ -38,9 +39,16 @@ data class VideoCheckRecord(
 /**
  * Coached video checks on this phone: each in its own folder in the app's private storage, with
  * the video, and a small report. The report (body fat, scores, posture) is encrypted with the
- * photo key, and the photos go through [ScanPhotoStore] like every other photo. The video stays
- * in private storage, out of the gallery and out of every backup; a recording that never became
- * a check (the app was closed mid-recording) is swept by [sweepOrphans].
+ * photo key, and the photos go through [ScanPhotoStore] like every other photo.
+ *
+ * The video is encrypted at rest too, once the check is saved: [ChunkedFileCipher] streams it
+ * through AES-GCM in chunks under a per-file key, and that key is wrapped by the photo store's
+ * hardware-backed Keystore key. To play one, [playable] decrypts it into a temporary file in the
+ * app's no-backup folder; the screen deletes it when it closes, and [sweepPlayback] removes any
+ * left behind. Plain recordings from older versions are sealed by [sealPlainVideos].
+ *
+ * The video stays in private storage, out of the gallery and out of every backup; a recording
+ * that never became a check (the app was closed mid-recording) is swept by [sweepOrphans].
  *
  * Videos are the heavy part. Only the newest few are kept (see [VideoCheck.videosToDrop]); an
  * older check keeps its photos and report.
@@ -60,7 +68,72 @@ class VideoCheckStore @Inject constructor(
     /** Where the recording of check [id] is written. */
     fun videoFile(id: String): File = File(File(root, id).apply { mkdirs() }, VIDEO)
 
-    fun video(id: String): File? = File(File(root, id), VIDEO).takeIf { it.exists() && it.length() > 0 }
+    /** The stored video of check [id], sealed or (until it is sealed) plain; null when none. */
+    fun video(id: String): File? = File(File(root, id), VIDEO_ENCRYPTED).takeIf { it.exists() && it.length() > 0 }
+        ?: File(File(root, id), VIDEO).takeIf { it.exists() && it.length() > 0 }
+
+    private val playRoot: File get() = File(context.noBackupFilesDir, PLAY_DIRECTORY).apply { mkdirs() }
+
+    /**
+     * Encrypts the plain recording of check [id] and removes the plain file. Streams through a
+     * small buffer, so the size of the video does not matter. Call off the main thread.
+     *
+     * @return true when the check now has a sealed video (or had one already)
+     */
+    @Synchronized
+    fun sealVideo(id: String): Boolean {
+        val dir = File(root, id)
+        val plain = File(dir, VIDEO)
+        val sealed = File(dir, VIDEO_ENCRYPTED)
+        if (!plain.exists() || plain.length() == 0L) {
+            plain.delete()
+            return sealed.exists()
+        }
+        return runCatching {
+            ChunkedFileCipher.encryptFile(plain, sealed, wrapKey = { photos.encrypt(it) })
+            plain.delete()
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Seals every plain video kept by an older version. Only folders that already hold a report
+     * are touched, so a recording in progress is left alone. Call off the main thread.
+     */
+    fun sealPlainVideos() {
+        root.listFiles().orEmpty().forEach { dir ->
+            val hasReport = File(dir, REPORT_ENCRYPTED).exists() || File(dir, REPORT).exists()
+            if (dir.isDirectory && hasReport && File(dir, VIDEO).exists()) sealVideo(dir.name)
+        }
+    }
+
+    /**
+     * Decrypts the video of check [id] into a temporary file for playback, or null when there is
+     * none or it cannot be opened. The caller deletes the file with [releasePlayable] when the
+     * player closes. Call off the main thread.
+     */
+    fun playable(id: String): File? {
+        if (File(File(root, id), VIDEO).exists()) sealVideo(id)
+        val sealed = File(File(root, id), VIDEO_ENCRYPTED).takeIf { it.exists() && it.length() > 0 } ?: return null
+        val out = File(playRoot, "${UUID.randomUUID()}.mp4")
+        return runCatching {
+            ChunkedFileCipher.decryptFile(sealed, out, unwrapKey = { photos.decrypt(it) })
+            out
+        }.getOrElse {
+            out.delete()
+            null
+        }
+    }
+
+    /** Deletes a file handed out by [playable]. */
+    fun releasePlayable(file: File?) {
+        if (file != null && file.parentFile == playRoot) file.delete()
+    }
+
+    /** Removes every decrypted playback file left behind (the app was closed mid-playback). */
+    fun sweepPlayback() {
+        File(context.noBackupFilesDir, PLAY_DIRECTORY).listFiles().orEmpty().forEach { it.delete() }
+    }
 
     /** How many videos to keep; null keeps all. */
     var keep: Int?
@@ -72,6 +145,9 @@ class VideoCheckStore @Inject constructor(
 
     fun save(record: VideoCheckRecord) {
         val dir = File(root, record.id).apply { mkdirs() }
+        // The video is sealed before the report is written. Should that fail (a full disk), the
+        // report still saves and [sealPlainVideos] tries again the next time checks are opened.
+        sealVideo(record.id)
         writeReport(dir, record.toJson().toString())
         prune()
     }
@@ -135,7 +211,10 @@ class VideoCheckStore @Inject constructor(
 
     private fun prune() {
         val withVideo = list().filter { video(it.id) != null }.map { it.id to it.recordedAt }
-        VideoCheck.videosToDrop(withVideo, keep).forEach { id -> File(File(root, id), VIDEO).delete() }
+        VideoCheck.videosToDrop(withVideo, keep).forEach { id ->
+            File(File(root, id), VIDEO).delete()
+            File(File(root, id), VIDEO_ENCRYPTED).delete()
+        }
     }
 
     private fun read(id: String, text: String): VideoCheckRecord? = runCatching {
@@ -187,7 +266,10 @@ class VideoCheckStore @Inject constructor(
 
     private companion object {
         const val DIRECTORY = "video_checks"
+        /** The plain recording, written by the camera and sealed when the check is saved. */
         const val VIDEO = "video.mp4"
+        const val VIDEO_ENCRYPTED = "video.bin"
+        const val PLAY_DIRECTORY = "video_play"
         /** The old plain report, read once and replaced by [REPORT_ENCRYPTED]. */
         const val REPORT = "check.json"
         const val REPORT_ENCRYPTED = "check.bin"
