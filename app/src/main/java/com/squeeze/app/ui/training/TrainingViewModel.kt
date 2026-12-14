@@ -66,6 +66,10 @@ data class TrainingUiState(
     val doneDays: Set<Int> = emptySet(),
     /** Calisthenics ladders and the chosen skill, from the log. */
     val cali: com.squeeze.app.data.CaliState? = null,
+    /** False until the stored week has been read once, so setup does not flash before the week. */
+    val loaded: Boolean = false,
+    /** True from the tap on Create or Save until the new week is read back. */
+    val building: Boolean = false,
 )
 
 /**
@@ -147,23 +151,34 @@ class TrainingViewModel @Inject constructor(
      * Saves the choices and builds the week across every chosen sport. Saved first, because
      * the nutrition plan, the log and the dashboard all read them from the profile.
      */
-    fun createWeek() {
+    fun createWeek(onReady: () -> Unit = {}) {
+        if (_state.value.building) return
+        _state.update { it.copy(building = true) }
         viewModelScope.launch {
-            val current = _state.value
-            val chosen = current.disciplines.ifEmpty { setOf(Discipline.GYM) }
-            // The goal is set in You: saved as it is stored now, never as Train last read it.
-            coach.saveTrainingChoices(storedGoal() ?: current.goal, current.trainingAge, current.daysPerWeek)
-            coach.saveDisciplines(chosen)
-            // The week, the log and the calories are built with this equipment from now on.
-            coach.saveEquipment(current.equipment)
-            _state.update { it.copy(disciplines = chosen) }
-            refreshWeek()
+            try {
+                val current = _state.value
+                val chosen = current.disciplines.ifEmpty { setOf(Discipline.GYM) }
+                // The goal is set in You: saved as it is stored now, never as Train last read it.
+                coach.saveTrainingChoices(storedGoal() ?: current.goal, current.trainingAge, current.daysPerWeek)
+                coach.saveDisciplines(chosen)
+                // The week, the log and the calories are built with this equipment from now on.
+                coach.saveEquipment(current.equipment)
+                _state.update { it.copy(disciplines = chosen) }
+                loadWeek()
+            } finally {
+                _state.update { it.copy(building = false) }
+            }
+            onReady()
         }
     }
 
     /** Re-reads the week and this week's logged volume, e.g. after returning from the log. */
     fun refreshWeek() {
-        viewModelScope.launch {
+        viewModelScope.launch { loadWeek() }
+    }
+
+    private suspend fun loadWeek() {
+        run {
             val week = coach.week()
             val cali = runCatching { coach.caliState() }.getOrNull()
             val weight = measurementDao.latestWeightKg() ?: 75.0
@@ -183,6 +198,7 @@ class TrainingViewModel @Inject constructor(
                     volume = volume,
                     plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
                     goal = goal ?: it.goal,
+                    loaded = true,
                 )
             }
         }

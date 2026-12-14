@@ -75,7 +75,14 @@ fun ProgressScreen(onLog: () -> Unit, viewModel: ProgressViewModel = hiltViewMod
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (state.loading) return@Column
+        if (state.loading) {
+            // A quiet loader, not a blank page, while every lift is read.
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().padding(top = 96.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) { com.squeeze.app.ui.components.OrbitLoader() }
+            return@Column
+        }
         state.today?.let { WorkoutSummaryCard(it) }
 
         if (state.exercises.isEmpty()) {

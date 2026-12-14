@@ -102,13 +102,20 @@ fun NewOnboardingScreen(
     themeMode: com.squeeze.app.ui.theme.ThemeMode = com.squeeze.app.ui.theme.ThemeMode.DARK,
     onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit = {},
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var option by remember { mutableStateOf(GoalOption.BUILD_MUSCLE) }
-    var sex by remember { mutableStateOf<Sex?>(null) }
-    var height by remember { mutableStateOf(175f) }
-    var birthYear by remember { mutableStateOf(1995f) }
-    var time by remember { mutableStateOf<TrainingTime?>(TrainingTime.EVENING) }
-    val days = remember { mutableStateOf(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) }
+    // Saved across a process death: a user who leaves mid-onboarding comes back to the same step
+    // with the same answers, not to the welcome video.
+    var step by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var option by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(GoalOption.BUILD_MUSCLE) }
+    var sex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Sex?>(null) }
+    var height by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(175f) }
+    var birthYear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1995f) }
+    var time by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<TrainingTime?>(TrainingTime.EVENING) }
+    val days = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.MutableState<Set<DayOfWeek>>, Int>(
+            save = { state -> state.value.map { it.value } },
+            restore = { saved -> mutableStateOf(saved.map { DayOfWeek.of(it) }.toSet()) },
+        ),
+    ) { mutableStateOf(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) }
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     androidx.activity.compose.BackHandler(enabled = step > 0) { step-- }
     val context = LocalContext.current
@@ -151,7 +158,7 @@ fun NewOnboardingScreen(
                 Cta(
                     text = when (step) {
                         3 -> "Build my plan"
-                        STEPS -> "Start my first scan"
+                        STEPS -> "See my plan"
                         else -> "Continue"
                     },
                     enabled = ready,

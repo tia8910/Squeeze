@@ -512,6 +512,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         listenFrom = SystemClock.elapsedRealtime() + 3500
     }
 
+    val shutterView = androidx.compose.ui.platform.LocalView.current
     fun takePhoto() {
         val current = pose
         val mirror = front
@@ -529,6 +530,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     ContextCompat.getMainExecutor(context).execute {
                         // One shutter, for a photo that was actually taken.
                         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
+                        com.squeeze.app.ui.components.Haptics.confirm(shutterView)
                         onCaptured(current, upright)
                     }
                 }

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -101,6 +103,7 @@ fun InsightsScreen(
     val log by viewModel.log.collectAsStateWithLifecycle()
     // A teen's Insights keep to training, food and habits: no body fat trend, target or date.
     val teen by viewModel.teen.collectAsStateWithLifecycle()
+    val loaded by viewModel.loaded.collectAsStateWithLifecycle()
     var span by rememberSaveable { mutableStateOf(Span.WEEK) }
     val today = LocalDate.now().toEpochDay()
     val input = InsightInput(
@@ -136,16 +139,22 @@ fun InsightsScreen(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(SqueezeShape.Chip)
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(SqueezeShape.Chip)
                         .background(if (on) Brush.linearGradient(listOf(BlueLight, Color(0xFF0757EA))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                        .clickable { span = s }.padding(vertical = 9.dp),
+                        .clickable(role = androidx.compose.ui.semantics.Role.Tab) { span = s }
+                        .wrapContentHeight(Alignment.CenterVertically),
                 )
             }
         }
 
         // A new user has nothing to read yet: show the three things that fill this screen in.
+        // Not before the log is read, or every returning user would see it flash first.
         val fresh = input.trainedDays.isEmpty() && input.proteinByDay.isEmpty() && bodyFat.size < 2
-        if (fresh) {
+        if (!loaded) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 72.dp), contentAlignment = Alignment.Center) {
+                com.squeeze.app.ui.components.OrbitLoader()
+            }
+        } else if (fresh) {
             StarterCard(
                 scanned = bodyFat.isNotEmpty(),
                 teen = teen,

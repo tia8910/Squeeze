@@ -100,8 +100,9 @@ fun WorkoutLogScreen(
 
         if (state.recent.isNotEmpty()) {
             Text("Last two weeks", style = MaterialTheme.typography.titleSmall)
-            // Delete asks for a second tap on the same row.
-            var confirmId by remember { mutableStateOf<Long?>(null) }
+            // Delete is one tap, with Undo in the notice that follows.
+            val notice = com.squeeze.app.ui.components.LocalNotice.current
+            val haptics = com.squeeze.app.ui.components.rememberHaptics()
             val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
             state.recent.forEach { session ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,21 +112,14 @@ fun WorkoutLogScreen(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    val confirming = confirmId == session.id
                     TextButton(
                         onClick = {
-                            if (confirming) {
-                                confirmId = null
-                                viewModel.deleteSession(session)
-                            } else {
-                                confirmId = session.id
-                            }
+                            haptics.reject()
+                            viewModel.deleteSession(session)
+                            notice.show("Session deleted", "Undo", onAction = { viewModel.restoreSession(session) })
                         },
                     ) {
-                        Text(
-                            if (confirming) "Tap again to delete" else "Delete",
-                            color = if (confirming) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified,
-                        )
+                        Text("Delete")
                     }
                 }
             }
@@ -142,6 +136,7 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
     // The same minutes Finish will save: from the sets logged here, capped. Read each second.
     val minutes = remember(seconds, state.todaysSets.size, state.minutes) { viewModel.finishMinutes() }
     val kcal = com.squeeze.core.workout.ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, minutes, state.weightKg)
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
     Column(
         modifier.fillMaxWidth()
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)))
@@ -162,7 +157,7 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
                     },
                 )
-                .clickable(enabled = ready) { viewModel.finishStrength() }
+                .clickable(enabled = ready, role = androidx.compose.ui.semantics.Role.Button) { haptics.confirm(); viewModel.finishStrength() }
                 .padding(vertical = 16.dp),
         )
     }
@@ -203,6 +198,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     // After each logged set the card that still has work opens again.
     androidx.compose.runtime.LaunchedEffect(state.todaysSets.size) { chosen = null }
     val open = chosen ?: firstOpen
+    val notice = com.squeeze.app.ui.components.LocalNotice.current
     state.exercises.forEachIndexed { i, exercise ->
         ExerciseAccordion(
             index = i,
@@ -212,7 +208,10 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
             teen = state.teen,
             onToggle = { chosen = if (open == i) -1 else i },
             onLog = { kg, reps, rir -> viewModel.logSet(exercise, kg, reps, rir) },
-            onDelete = viewModel::deleteSet,
+            onDelete = { set ->
+                viewModel.deleteSet(set)
+                notice.show("Set removed", "Undo", onAction = { viewModel.restoreSet(set) })
+            },
         )
     }
 
@@ -364,7 +363,8 @@ private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
         "About ${state.estimatedKcal} kcal above rest at ${fmt(state.weightKg)} kg.",
         style = MaterialTheme.typography.bodyMedium,
     )
-    com.squeeze.app.ui.components.PrimaryButton("Save session", viewModel::saveSport, enabled = !state.finishing && state.message == null)
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    com.squeeze.app.ui.components.PrimaryButton("Save session", { haptics.confirm(); viewModel.saveSport() }, enabled = !state.finishing && state.message == null)
 }
 
 @Composable

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -222,6 +224,7 @@ internal fun ExerciseAccordion(
     // Teens leave reps in the tank on every set: the choices start at the teen minimum.
     val minRir = if (teen) com.squeeze.core.model.Teen.MIN_RIR else 0
     val shape = SqueezeShape.Card
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
     Column(
         Modifier.fillMaxWidth().clip(shape).background(card)
             .border(if (open) 1.5.dp else 1.dp, if (open) Accent.copy(alpha = 0.7f) else line, shape),
@@ -300,8 +303,8 @@ internal fun ExerciseAccordion(
             val step = Coaching.increment(exercise.compound, exercise.lowerBody)
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { kg = (kg - step).coerceAtLeast(0.0) }, { kg += step })
-                    Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { reps = (reps - repStep).coerceAtLeast(1) }, { reps += repStep })
+                    if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { haptics.tick(); kg = (kg - step).coerceAtLeast(0.0) }, { haptics.tick(); kg += step })
+                    Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { haptics.tick(); reps = (reps - repStep).coerceAtLeast(1) }, { haptics.tick(); reps += repStep })
                 }
             }
             Text("REPS LEFT IN THE TANK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -313,15 +316,18 @@ internal fun ExerciseAccordion(
                         fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.Center,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f).clip(SqueezeShape.Chip)
+                        // 48dp tall: an easy target mid-workout, the number centred in it.
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(SqueezeShape.Chip)
                             .background(if (on) Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))) else Brush.linearGradient(listOf(line.copy(alpha = 0.5f), line.copy(alpha = 0.5f))))
-                            .clickable { rir = r }.padding(vertical = 9.dp),
+                            .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { if (rir != r) haptics.tick(); rir = r }
+                            .wrapContentHeight(Alignment.CenterVertically),
                     )
                 }
             }
             com.squeeze.app.ui.components.PrimaryButton(
                 text = if (finished) com.squeeze.app.i18n.tr("Log an extra set") else com.squeeze.app.i18n.tr("Log set {0}").replace("{0}", "⁦${todays.size + 1}/${p.sets}⁩"),
-                onClick = { onLog(if (hold) 0.0 else kg, reps, rir) },
+                // A firm buzz: the set is in, without looking at the screen.
+                onClick = { haptics.confirm(); onLog(if (hold) 0.0 else kg, reps, rir) },
             )
             todays.forEachIndexed { i, s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -335,7 +341,7 @@ internal fun ExerciseAccordion(
                         modifier = Modifier.weight(1f),
                     )
                     Box(
-                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable { onDelete(s) }.padding(horizontal = 10.dp),
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable { haptics.reject(); onDelete(s) }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text("Remove", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
