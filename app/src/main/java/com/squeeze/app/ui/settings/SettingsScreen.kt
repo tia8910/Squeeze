@@ -50,8 +50,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.squeeze.app.BuildConfig
-import com.squeeze.app.ui.brand.SqueezeMark
 import com.squeeze.app.ui.components.BrandCard
 import com.squeeze.app.ui.components.SegmentedControl
 import com.squeeze.app.ui.components.entrance
@@ -785,41 +783,49 @@ private fun openNotificationSettings(context: android.content.Context) {
 
 @Composable
 private fun AboutCard() {
-    BrandCard(Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SqueezeMark(size = 28.dp)
-            Text(
-                text = "Squeeze.fit ${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.titleSmall,
-            )
-        }
-        Text(
-            text = "Build ${BuildConfig.VERSION_CODE} · Goes online only for Google Drive backup, after you sign in.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        com.squeeze.app.ui.pro.LegalLinks(color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Questions and support: the address shows as text too, in case no mail app opens.
-        val mailContext = androidx.compose.ui.platform.LocalContext.current
-        Text(
-            text = "Contact us: $CONTACT_EMAIL",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .clickable {
-                    runCatching {
-                        mailContext.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$CONTACT_EMAIL")),
-                        )
+    // Support, in the same rows as the settings above. The version stays out of sight.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupLabel("SUPPORT")
+        GroupCard {
+            Column {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:$CONTACT_EMAIL")),
+                                )
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    com.squeeze.app.ui.components.PremiumIcon(androidx.compose.material.icons.Icons.Rounded.Email, size = 36.dp)
+                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                        Text("Contact us", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        // The address shows as text too, in case no mail app opens.
+                        androidx.compose.material3.Text(CONTACT_EMAIL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }
+                    com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                .padding(vertical = 8.dp),
-        )
+                RowDivider()
+                SettingRow(
+                    { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Lock, size = 36.dp) },
+                    "Privacy policy",
+                    null,
+                    { com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.PRIVACY_URL) },
+                )
+                RowDivider()
+                SettingRow(
+                    { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Notebook, size = 36.dp) },
+                    "Terms",
+                    null,
+                    { com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.TERMS_URL) },
+                )
+            }
+        }
     }
 }
 
