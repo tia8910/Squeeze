@@ -89,6 +89,16 @@ fun TrainingScreen(
 
     var editing by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val week = state.week
+    val notice = com.squeeze.app.ui.components.LocalNotice.current
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
+
+    // Until the stored week is read: a quiet loader, not the setup a returning user already did.
+    if (!state.loaded && !state.profileMissing) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            com.squeeze.app.ui.components.OrbitLoader()
+        }
+        return
+    }
 
     if (state.profileMissing) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -185,9 +195,23 @@ fun TrainingScreen(
                     )
                     .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
             ) {
+                val creating = week == null
                 VioletButton(
-                    text = if (week == null) "Create my week" else "Save changes",
-                    onClick = { viewModel.createWeek(); editing = false },
+                    text = when {
+                        state.building -> "Building your week…"
+                        creating -> "Create my week"
+                        else -> "Save changes"
+                    },
+                    onClick = {
+                        if (!state.building) {
+                            haptics.confirm()
+                            // The setup stays, with the button saying so, until the week is back.
+                            viewModel.createWeek(onReady = {
+                                editing = false
+                                notice.show(if (creating) "Your week is ready" else "Week updated")
+                            })
+                        }
+                    },
                 )
             }
         }

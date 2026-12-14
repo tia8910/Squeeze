@@ -576,6 +576,8 @@ private fun CaptureStep(
     // of the three, so one breath or twist cannot move them. Side and back stay single.
     val burst = if (step == ScanStep.FRONT) 3 else 1
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    // The photo landing is felt as well as heard: a firm buzz with the shutter.
+    val shutterView = androidx.compose.ui.platform.LocalView.current
 
     fun shoot() {
         captureFailed = false
@@ -604,6 +606,7 @@ private fun CaptureStep(
                             if (bitmap != null) {
                                 if (shots.isEmpty()) {
                                     com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
+                                    com.squeeze.app.ui.components.Haptics.confirm(shutterView)
                                 }
                                 shots += bitmap
                             }
