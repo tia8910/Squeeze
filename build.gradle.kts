@@ -25,12 +25,11 @@ plugins {
  * policy for the whole build. CI runners ship both tools, and nothing an Android developer
  * builds touches either — only the JS distribution tasks do, and those are the lab's.
  */
-plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin> {
-    extensions.getByType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootExtension>()
-        .download = false
-}
-
-plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
-    extensions.getByType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootExtension>()
-        .download = false
+allprojects {
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+        extensions.findByType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec>()?.download?.set(false)
+    }
+    plugins.withType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnPlugin> {
+        extensions.findByType<org.jetbrains.kotlin.gradle.targets.js.yarn.YarnRootEnvSpec>()?.download?.set(false)
+    }
 }
