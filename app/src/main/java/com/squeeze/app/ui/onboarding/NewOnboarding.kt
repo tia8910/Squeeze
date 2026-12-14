@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -126,7 +127,7 @@ fun NewOnboardingScreen(
     LaunchedEffect(teen) { if (teen) option = com.squeeze.app.ui.settings.TeenUi.safe(option) }
 
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-      androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides (sex == Sex.FEMALE)) {
+      androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides false) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Night, Night)))) {
             if (step == 0) {
                 Welcome(onBegin = { step = 1 })
@@ -205,9 +206,12 @@ private fun Cta(text: String, enabled: Boolean, quiet: Boolean = false, onClick:
 private fun Welcome(onBegin: () -> Unit) {
     var restore by remember { mutableStateOf(false) }
     val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 3 })
-    LaunchedEffect(pager.currentPage) {
+    // Advance only from a settled page. Keyed on currentPage, the effect restarted halfway
+    // through each slide (currentPage flips at the midpoint), cancelled its own animation and
+    // left the pager frozen between two slides.
+    LaunchedEffect(pager.settledPage) {
         delay(5200)
-        pager.animateScrollToPage((pager.currentPage + 1) % 3)
+        if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % 3)
     }
     Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
@@ -278,9 +282,13 @@ private fun ScanSlide() {
         Column(Modifier.statusBarsPadding().padding(start = 18.dp, top = 64.dp)) {
             LiveBadge()
         }
-        ReadChip("Shoulders", "Strong", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 230.dp))
-        ReadChip("Lean mass", "64.2 kg", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 330.dp))
-        ReadChip("Body fat", "14.8%", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 430.dp), strong = true)
+        // Placed by share of the screen, so the chips stay on the photo above the headline on
+        // short phones too.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            ReadChip("Shoulders", "Strong", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = maxHeight * 0.26f))
+            ReadChip("Lean mass", "64.2 kg", Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = maxHeight * 0.38f))
+            ReadChip("Body fat", "14.8%", Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = maxHeight * 0.50f), strong = true)
+        }
     }
 }
 
@@ -369,11 +377,12 @@ private fun FeaturesSlide() {
         Triple(LineIcons.Camera, "Machine scan", "Learn any machine") to false,
         Triple(LineIcons.Sun, "Morning", "Five coached minutes") to false,
     )
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 64.dp)) {
-        features.chunked(2).forEach { row ->
-            Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Three across and compact, so all eleven fit above the headline even on short phones.
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp)) {
+        features.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { (f, free) ->
-                    Column(Modifier.weight(1f).clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(10.dp)) {
+                    Column(Modifier.weight(1f).clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(horizontal = 9.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Icon(f.first, contentDescription = null, tint = if (free) Color(0xFF3DDC97) else Color(0xFF7CC8FF), modifier = Modifier.size(18.dp))
                             Spacer(Modifier.weight(1f))
@@ -385,10 +394,11 @@ private fun FeaturesSlide() {
                                 letterSpacing = 1.sp,
                             )
                         }
-                        Text(f.second, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp), maxLines = 1)
-                        Text(f.third, color = Soft, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        Text(f.second, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 5.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                // A short last row keeps the same tile width as the rows above it.
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -489,10 +499,11 @@ private fun PhotoChoice(photo: Int, title: String, detail: String?, on: Boolean,
 }
 
 private fun GoalOption.photo() = when (this) {
-    GoalOption.LOSE_FAT -> R.drawable.pose_f_front_double_biceps
+    // Onboarding shows the male coach only.
+    GoalOption.LOSE_FAT -> R.drawable.pose_m_front_lat_spread
     GoalOption.BUILD_MUSCLE -> R.drawable.pose_m_front_double_biceps
     GoalOption.RECOMP -> R.drawable.pose_m_side_chest
-    else -> R.drawable.pose_f_front
+    else -> R.drawable.pose_m_back_double_biceps
 }
 
 private fun GoalOption.week() = when (this) {
@@ -782,7 +793,7 @@ private fun PlanStep(option: GoalOption, days: Set<DayOfWeek>) {
     var shown by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (shown < 4) { delay(450); shown++ } }
     Row(Modifier.fillMaxWidth().height(120.dp).clip(SqueezeShape.Panel)) {
-        listOf(R.drawable.pose_f_back_lat_spread, R.drawable.pose_m_back_double_biceps).forEach {
+        listOf(R.drawable.pose_m_back_lat_spread, R.drawable.pose_m_back_double_biceps).forEach {
             androidx.compose.foundation.Image(
                 androidx.compose.ui.res.painterResource(it),
                 contentDescription = null,
