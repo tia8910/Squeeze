@@ -76,6 +76,35 @@ data class MeasurementEntity(
      * those fall back to.
      */
     val shapeStandardErrorPercent: Double? = null,
+    /**
+     * Body fat a bioimpedance smart scale reported, read from Health Connect.
+     *
+     * Its own column rather than the reference field: a scale is not a lab measurement and
+     * must not anchor the personal calibration. Null on every row the app measured itself.
+     */
+    val scaleBodyFatPercent: Double? = null,
+)
+
+/**
+ * One Health Connect record the app has seen or written, and the local row it stands for.
+ *
+ * Imports are keyed by the record's Health Connect id so an edit or a delete in another app
+ * reaches the right row, and a record is never imported twice. Exports are keyed by the
+ * client id the app gave the record, so a local change updates it in place and a local
+ * delete removes it.
+ *
+ * @param key "in:<health connect id>" for an import, "out:<client record id>" for an export
+ * @param kind what the local row is: "measurement", "activity", "sets", "meal", "height"
+ * @param localId the local row's id; for exports whose source is a day, the epoch day
+ * @param hash for an export, a hash of what was written, so an unchanged row is not
+ *   written again and a changed one is
+ */
+@Entity(tableName = "health_links", indices = [Index("kind")])
+data class HealthLinkEntity(
+    @PrimaryKey val key: String,
+    val kind: String,
+    val localId: Long,
+    val hash: Long = 0,
 )
 
 /**

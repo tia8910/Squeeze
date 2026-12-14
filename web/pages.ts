@@ -434,6 +434,20 @@ export function privacyPage(): string {
       whether the check succeeded, and receives no biometric data.
     </p>
 
+    <h2>Health Connect (optional)</h2>
+    <p>
+      If you connect Health Connect, Android's on-phone hub for health data, you choose on
+      Android's own screen which of these the app may use. You can change or remove each one at
+      any time in the app under You, Health apps, or in Health Connect.
+    </p>
+    <ul>
+      <li><strong>Read:</strong> weight and body fat (for example from a smart scale), exercise sessions with their distance and active calories (for example from a watch), and steps. They are saved in the app as measurements and workouts, used for your trends and plans, and shown to you.</li>
+      <li><strong>Write:</strong> the weight, body fat, lean mass and height you record, your strength days and logged sessions, and the meals you tick, so your other health apps can use them.</li>
+      <li>This data moves between the app and Health Connect on your phone only. It is not sent to us or to anyone else, and it is not used for advertising.</li>
+      <li>If you allow it, the app reads Health Connect in the background about once an hour, so readings from your scale or watch arrive without opening the app.</li>
+      <li>Disconnect in the app to stop syncing and hand back every permission. What other apps can see of the data written to Health Connect is decided by your Health Connect settings.</li>
+    </ul>
+
     <h2>Google sign in and Drive backup (optional)</h2>
     <p>You can sign in with your Google account to back up your data. If you do:</p>
     <ul>
@@ -460,7 +474,8 @@ export function privacyPage(): string {
     <h2>What leaves your phone</h2>
     <p>
       Only the Drive backup, when you turn it on, and the purchase, rating and update requests
-      that go to Google Play. Without a Google sign in, nothing else leaves the phone.
+      that go to Google Play. Without a Google sign in, nothing else leaves the phone. Health
+      Connect, when you connect it, is on your phone too.
     </p>
 
     <h2>What we do not do</h2>

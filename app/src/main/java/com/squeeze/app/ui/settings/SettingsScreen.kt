@@ -209,6 +209,13 @@ fun SettingsScreen(
             GroupCard {
                 Column {
                     SettingRow(
+                        { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 36.dp) },
+                        "Health apps",
+                        healthRowValue(),
+                        { sheet = "health" },
+                    )
+                    RowDivider()
+                    SettingRow(
                         {
                             Box(Modifier.size(36.dp).clip(SqueezeShape.Chip).background(Color.White).border(1.dp, Color(0x14081C45), SqueezeShape.Chip), contentAlignment = Alignment.Center) {
                                 androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.squeeze.app.R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -285,6 +292,7 @@ fun SettingsScreen(
             )
         }
         "remind" -> TileSheet({ sheet = null }) { ReminderCard() }
+        "health" -> TileSheet({ sheet = null }) { HealthSheetContent() }
         "google" -> TileSheet({ sheet = null }) {
             BrandCard(Modifier.fillMaxWidth()) {
                 if (pro.pro) {

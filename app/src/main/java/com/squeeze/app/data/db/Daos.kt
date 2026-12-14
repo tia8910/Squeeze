@@ -42,6 +42,15 @@ interface MeasurementDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(measurement: MeasurementEntity): Long
 
+    @Query("SELECT * FROM measurements WHERE id = :id")
+    suspend fun byId(id: Long): MeasurementEntity?
+
+    @Query("DELETE FROM measurements WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @androidx.room.Update
+    suspend fun update(measurement: MeasurementEntity)
+
     @Delete
     suspend fun delete(measurement: MeasurementEntity)
 
@@ -205,6 +214,15 @@ interface ActivityDao {
     @Delete
     suspend fun delete(session: ActivitySessionEntity)
 
+    @Query("SELECT * FROM activity_sessions WHERE id = :id")
+    suspend fun byId(id: Long): ActivitySessionEntity?
+
+    @Query("DELETE FROM activity_sessions WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @androidx.room.Update
+    suspend fun update(session: ActivitySessionEntity)
+
     @Query("DELETE FROM activity_sessions")
     suspend fun deleteAll()
 }
@@ -246,4 +264,27 @@ interface PhysiqueCheckDao {
 
     @Query("DELETE FROM physique_checks WHERE epochDay = :epochDay AND pose = :pose")
     suspend fun remove(epochDay: Long, pose: String)
+}
+
+/** The ledger of what was imported from and written to Health Connect; see HealthLinkEntity. */
+@Dao
+interface HealthLinkDao {
+
+    @Query("SELECT * FROM health_links WHERE `key` = :key")
+    suspend fun get(key: String): HealthLinkEntity?
+
+    @Query("SELECT * FROM health_links WHERE `key` LIKE 'out:%'")
+    suspend fun exports(): List<HealthLinkEntity>
+
+    @Query("SELECT * FROM health_links WHERE `key` LIKE 'in:%' AND kind = :kind")
+    suspend fun imports(kind: String): List<HealthLinkEntity>
+
+    @Upsert
+    suspend fun put(link: HealthLinkEntity)
+
+    @Query("DELETE FROM health_links WHERE `key` = :key")
+    suspend fun remove(key: String)
+
+    @Query("DELETE FROM health_links")
+    suspend fun deleteAll()
 }

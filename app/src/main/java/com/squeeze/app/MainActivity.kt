@@ -310,6 +310,8 @@ class MainActivity : FragmentActivity() {
      */
     override fun onStart() {
         super.onStart()
+        // Health Connect: catch up on what the scale or watch wrote while the app was closed.
+        healthSync()?.let { if (it.enabled) com.squeeze.app.health.HealthSyncWorker.now(this) }
         // Resets the comeback countdown; a date only, nothing about what was done.
         com.squeeze.app.notify.Reminders.noteOpen(this)
 
@@ -443,6 +445,11 @@ class MainActivity : FragmentActivity() {
         runCatching { com.squeeze.app.timer.WorkoutTimer.restore(this) }
     }
 
+    /** The app's Health Connect sync, or null if it cannot be reached yet. */
+    private fun healthSync(): com.squeeze.app.health.HealthSync? = runCatching {
+        dagger.hilt.android.EntryPointAccessors.fromApplication(applicationContext, com.squeeze.app.health.HealthSyncEntryPoint::class.java).healthSync()
+    }.getOrNull()
+
     override fun onStop() {
         super.onStop()
         // Leaving the app is when the home screen is about to be seen: bring the widgets up to
@@ -453,6 +460,9 @@ class MainActivity : FragmentActivity() {
         // Leaving the app is the natural moment to back up: whatever was logged is done.
         // A no-op unless the user signed in with Google, and at most hourly.
         backupManager.backupIfDue()
+
+        // And to share it: a fresh scan or workout reaches Health Connect a few seconds later.
+        healthSync()?.let { if (it.enabled) com.squeeze.app.health.HealthSyncWorker.now(this, delaySeconds = 10) }
 
         // Cover the UI the moment the app leaves the foreground, so handing someone the
         // phone does not hand them the measurement history, and so the recents thumbnail

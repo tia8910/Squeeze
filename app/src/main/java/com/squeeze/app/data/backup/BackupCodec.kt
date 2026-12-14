@@ -88,6 +88,7 @@ class BackupCodec @Inject constructor(
             // The old phone's meals would otherwise mix with the restored history.
             db.mealLogDao().deleteAll()
             db.profileDao().deleteAll()
+            db.healthLinkDao().deleteAll()
             measurements.forEach { db.measurementDao().insert(it) }
             sets.forEach { db.workoutDao().insert(it) }
             sessions.forEach { db.activityDao().insert(it) }
@@ -214,6 +215,7 @@ private fun MeasurementEntity.toJson() = JSONObject()
     .n("suprailiacMm", suprailiacMm).n("referenceBodyFatPercent", referenceBodyFatPercent).n("note", note)
     .n("visualBodyFatPercent", visualBodyFatPercent).n("shapeBodyFatPercent", shapeBodyFatPercent)
     .n("abdominalBodyFatPercent", abdominalBodyFatPercent).n("shapeStandardErrorPercent", shapeStandardErrorPercent)
+    .n("scaleBodyFatPercent", scaleBodyFatPercent)
 
 private fun JSONObject.toMeasurement() = MeasurementEntity(
     id = getLong("id"), epochDay = getLong("epochDay"), source = getString("source"),
@@ -224,6 +226,7 @@ private fun JSONObject.toMeasurement() = MeasurementEntity(
     photoId = null,
     visualBodyFatPercent = d("visualBodyFatPercent"), shapeBodyFatPercent = d("shapeBodyFatPercent"),
     abdominalBodyFatPercent = d("abdominalBodyFatPercent"), shapeStandardErrorPercent = d("shapeStandardErrorPercent"),
+    scaleBodyFatPercent = d("scaleBodyFatPercent"),
 )
 
 private fun LoggedSetEntity.toJson() = JSONObject()
