@@ -154,7 +154,7 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
             color = if (ready) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.SqueezeShape.Panel)
+            modifier = Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
                 .background(
                     if (ready) {
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep))
@@ -241,7 +241,7 @@ private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel)
                 val ink = if (on) androidx.compose.ui.graphics.Color.White else com.squeeze.app.ui.components.Ink.text
                 Column(
                     Modifier
-                        .clip(androidx.compose.foundation.shape.SqueezeShape.Tile)
+                        .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
                         .background(if (on) com.squeeze.app.ui.theme.Brand.Blue else com.squeeze.app.ui.components.Ink.chip)
                         .clickable(enabled = !on) { viewModel.startPlanned(pick.session) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),

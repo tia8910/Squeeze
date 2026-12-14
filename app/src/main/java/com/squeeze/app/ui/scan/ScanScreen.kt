@@ -378,7 +378,7 @@ private fun WeightStep(
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.SqueezeShape.Panel)
+                    .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
                     .background(com.squeeze.app.ui.theme.Brand.Blue)
                     .clickable {
                         val kg = weight.toCm()
@@ -1347,7 +1347,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
         Button(
             onClick = onRetake,
             modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
+            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
         ) { Text("Retake", fontWeight = FontWeight.ExtraBold) }
     }
 }
@@ -1605,14 +1605,14 @@ private fun ResultStep(
             // Off while the scan is being written, so a second tap cannot store it twice.
             enabled = !state.saving && !state.saved,
             modifier = Modifier.weight(1f).height(54.dp),
-            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
+            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
         ) {
             Text("Save", fontWeight = FontWeight.ExtraBold)
         }
         OutlinedButton(
             onClick = onRetake,
             modifier = Modifier.height(54.dp),
-            shape = androidx.compose.foundation.shape.SqueezeShape.Panel,
+            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
         ) {
             androidx.compose.material3.Text(
                 "↺",
