@@ -165,6 +165,9 @@ class WorkoutLogViewModel @Inject constructor(
     /** The teen program: every set leaves at least Teen.MIN_RIR reps in the tank. */
     private var teen = false
 
+    /** The user's age from their birth year, for the older adult rules; null when unknown. */
+    private var ageYears: Int? = null
+
     /**
      * The best set of each exercise before today, from the whole history: estimated max under
      * load, and the most reps at bodyweight. A new best is measured against these, not against
@@ -219,6 +222,7 @@ class WorkoutLogViewModel @Inject constructor(
             profileDao.get()?.let { p ->
                 goal = runCatching { Goal.valueOf(p.goal) }.getOrDefault(Goal.HYPERTROPHY)
                 age = runCatching { TrainingAge.valueOf(p.trainingAge) }.getOrDefault(TrainingAge.INTERMEDIATE)
+                ageYears = java.time.LocalDate.now().year - p.birthYear
             }
             weak = coach.aiWeakTrainingGroups(goal).toSet()
             lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
@@ -516,7 +520,7 @@ class WorkoutLogViewModel @Inject constructor(
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
         val lowerBody = group in LOWER
-        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen)
+        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
         val last = coach.lastSession(name)

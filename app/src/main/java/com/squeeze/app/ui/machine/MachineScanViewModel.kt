@@ -121,7 +121,7 @@ class MachineScanViewModel @Inject constructor(
             val goal = profile?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() } ?: Goal.HYPERTROPHY
             val age = profile?.let { runCatching { TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: TrainingAge.INTERMEDIATE
             val weak = exercise.group in coach.aiWeakTrainingGroups(goal)
-            val prescription = Coaching.prescribe(goal, age, exercise.compound, weak, teen = coach.isTeen())
+            val prescription = Coaching.prescribe(goal, age, exercise.compound, weak, teen = coach.isTeen(), ageYears = profile?.birthYear?.let { java.time.LocalDate.now().year - it })
             val last = coach.lastSession(exercise.name)
             _state.value = _state.value.copy(
                 exercise = exercise,

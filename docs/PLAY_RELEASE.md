@@ -120,6 +120,20 @@ covers it if Play asks.
 
 **Financial features / Government / News:** No.
 
+### Foreground service: workout timer
+
+`WorkoutTimerService` runs the stopwatch and interval timer the user starts. Declare it in
+Play Console › App content › Foreground service permissions with type **Health** (Media playback
+is the fallback the code uses when the phone refuses Health). Paste:
+
+> WorkoutTimerService runs the stopwatch and interval timer the user starts. It keeps the workout
+> clock, round bells and coach cues on time with the screen off, shows an ongoing notification with
+> the time and Pause/Stop, and stops when the user stops the session or the intervals end.
+
+Attach a short video: start intervals, lock the phone, show the notification and a round bell.
+The service adds the `FOREGROUND_SERVICE_HEALTH`, `HIGH_SAMPLING_RATE_SENSORS` (granted at install,
+no prompt), `WAKE_LOCK` and `VIBRATE` permissions.
+
 ### Data safety
 
 | Question | Answer |
