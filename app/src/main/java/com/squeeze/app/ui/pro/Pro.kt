@@ -329,7 +329,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 PlanCard(
                     title = "Yearly",
                     price = yearIntro ?: yearly.price,
-                    was = yearIntro?.let { yearly.price } ?: yearly.wasPrice,
+                    was = yearIntro?.let { yearly.price },
                     per = "a year",
                     note = if (yearIntro != null) {
                         introNote(yearly)
@@ -337,8 +337,8 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                         com.squeeze.app.i18n.tr("about {0} a month").replace("{0}", "⁦${perMonth(yearly)}⁩")
                     },
                     badge = when {
-                        yearIntro == null && yearly.wasPrice != null ->
-                            com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${com.squeeze.app.billing.Sale.PERCENT_OFF}⁩")
+                        yearIntro != null && yearly.limitedTime ->
+                            com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${introSaving(yearly)}⁩")
                         yearIntro != null ->
                             com.squeeze.app.i18n.tr("Intro offer") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${introSaving(yearly)}⁩")
                         saving != null ->
@@ -355,13 +355,16 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 PlanCard(
                     title = "Monthly",
                     price = monthIntro ?: monthly.price,
-                    was = monthIntro?.let { monthly.price } ?: monthly.wasPrice,
+                    was = monthIntro?.let { monthly.price },
                     per = "a month",
                     note = if (monthIntro != null) introNote(monthly) else "cancel anytime",
-                    badge = monthIntro?.let { com.squeeze.app.i18n.tr("Intro offer") }
-                        ?: monthly.wasPrice?.let {
-                            com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${com.squeeze.app.billing.Sale.PERCENT_OFF}⁩")
-                        },
+                    badge = monthIntro?.let {
+                        if (monthly.limitedTime) {
+                            com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${introSaving(monthly)}⁩")
+                        } else {
+                            com.squeeze.app.i18n.tr("Intro offer")
+                        }
+                    },
                     selected = selected == monthly,
                     onClick = { chosen = Products.MONTHLY },
                     modifier = Modifier.entrance(3),
@@ -936,10 +939,11 @@ private fun PlanOfferContent(
                         Text("Body scan, 360 scan, trend and coach alarm stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
-                if (plans.any { it.wasPrice != null }) {
+                val sale = plans.firstOrNull { it.limitedTime && it.introPrice != null }
+                if (sale != null) {
                     // The limited time sale, above the two plans.
                     Text(
-                        com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${com.squeeze.app.billing.Sale.PERCENT_OFF}⁩"),
+                        com.squeeze.app.i18n.tr("Limited time") + " · " + com.squeeze.app.i18n.tr("Save {0}%").replace("{0}", "⁦${introSaving(sale)}⁩"),
                         color = Color(0xFF1A1205),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold,
@@ -1237,7 +1241,8 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
         1 -> "Monthly"
         else -> com.squeeze.app.i18n.tr("{0} months").replace("{0}", "⁦${plan.periodMonths}⁩")
     }
-    val monthly = if (plan.periodMonths > 1 && plan.priceCurrencyCode.isNotEmpty()) {
+    // The monthly figure is worked out from the regular price, so it waits while an intro runs.
+    val monthly = if (plan.introPrice == null && plan.periodMonths > 1 && plan.priceCurrencyCode.isNotEmpty()) {
         runCatching { perMonth(plan) }.getOrNull()
     } else {
         null
@@ -1250,7 +1255,9 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
             .padding(14.dp),
     ) {
         Text(name, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        plan.wasPrice?.let { was ->
+        // An intro price shows with Play's regular price crossed out above it.
+        plan.introPrice?.let { _ ->
+            val was = plan.price
             androidx.compose.material3.Text(
                 "⁦$was⁩",
                 color = Color(0xFF9FB0D3),
@@ -1259,7 +1266,7 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        androidx.compose.material3.Text("⁦${plan.price}⁩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = if (plan.wasPrice != null) 0.dp else 4.dp))
+        androidx.compose.material3.Text("⁦${plan.introPrice ?: plan.price}⁩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = if (plan.introPrice != null) 0.dp else 4.dp))
         Text(
             monthly?.let { "⁦$it⁩ " + com.squeeze.app.i18n.tr("a month") } ?: if (plan.periodMonths == 1) "a month" else "",
             color = Color(0xFFD3DDF2),
