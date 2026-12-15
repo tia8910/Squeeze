@@ -170,6 +170,7 @@ fun CompositionScreen(
             TodayCard(summary)
             WeeklyStoryCard(actions.onStory)
         }
+        ConnectDevicesCard()
         if (!pro && lapsedPro) {
             WinBackCard(trend.takeIf { it.size >= 2 && !teen }?.let { it.last().level - it.first().level }, actions.onPro)
         }

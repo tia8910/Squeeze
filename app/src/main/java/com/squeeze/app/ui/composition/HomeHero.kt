@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -263,5 +264,40 @@ private fun TodayRing(value: String, label: String, fraction: Float) {
             androidx.compose.material3.Text(value, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         androidx.compose.material3.Text(label, color = Ink.mute, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * Until Health Connect is on, the way to bring in a watch, a smart scale and steps, opening the
+ * same Health apps sheet as the You tab. Hidden once connected and on phones without it.
+ */
+@Composable
+internal fun ConnectDevicesCard() {
+    val context = LocalContext.current
+    val health = remember {
+        runCatching {
+            dagger.hilt.android.EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                com.squeeze.app.health.HealthSyncEntryPoint::class.java,
+            ).healthSync()
+        }.getOrNull()
+    } ?: return
+    val status by health.status.collectAsState()
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (open) {
+        com.squeeze.app.ui.settings.TileSheet({ open = false }) { com.squeeze.app.ui.settings.HealthSheetContent() }
+    }
+    if (status.connected) return
+    if (remember { health.availability() } == com.squeeze.app.health.HealthAvailability.UNSUPPORTED) return
+    Row(
+        Modifier.homeCard().clickable { open = true }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 46.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Connect your devices", color = Ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Watch, smart scale and steps through Health Connect", color = Ink.mute, fontSize = 13.sp, lineHeight = 17.sp)
+        }
+        com.squeeze.app.ui.components.Chevron(Ink.mute)
     }
 }
