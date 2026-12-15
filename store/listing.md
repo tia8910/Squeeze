@@ -86,4 +86,4 @@ that the free trial is set on the Play offer and the Pro list matches the build.
 | Feature graphic (1024 × 500) | feature-1024x500.png |
 | Phone screenshots (8, 1080 × 1920) | screenshot-1.png … screenshot-8.png |
 
-Regenerate with `python3 store/src/build.py`.
+Regenerate with `python3 store/src/shots.py` (screenshots) and `python3 store/src/brand.py` (icon and feature graphic).
