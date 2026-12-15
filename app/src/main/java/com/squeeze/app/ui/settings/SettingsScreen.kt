@@ -363,8 +363,8 @@ fun SettingsScreen(
                     Text(
                         when (soundTalk) {
                             com.squeeze.app.audio.CoachTalk.QUIET -> "A new best, the end of a rest and the end of the plan."
-                            com.squeeze.app.audio.CoachTalk.NORMAL -> "Also the last set of an exercise, every second set, the minutes and laps."
-                            com.squeeze.app.audio.CoachTalk.HYPE -> "A word on every set, the ten second call, and a cheer every ten seconds on the stopwatch."
+                            com.squeeze.app.audio.CoachTalk.NORMAL -> "Also the last set of an exercise, every second set, the minutes, laps and a cheer every ten seconds on the stopwatch."
+                            com.squeeze.app.audio.CoachTalk.HYPE -> "Also a word on every set and the ten second call."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

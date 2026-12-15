@@ -552,8 +552,11 @@ internal object CoachLines {
         }
     }
 
-    /** Lines said only on Hype: the ten second call and the stopwatch's cheer every ten seconds. */
-    private val hypeOnly = setOf(Moment.CHEER, Moment.EARLY, Moment.LATE, Moment.LOG_REST_TEN)
+    /**
+     * Lines said only on Hype: the log's ten second call. The stopwatch's cheer every ten
+     * seconds is said from Normal up, so it matches the line on screen.
+     */
+    private val hypeOnly = setOf(Moment.LOG_REST_TEN)
 
     /**
      * Lines said even on Quiet: a new best, the end of a rest (the log's rest timer, or an
