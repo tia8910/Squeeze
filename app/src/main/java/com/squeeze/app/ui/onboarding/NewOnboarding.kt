@@ -109,6 +109,8 @@ fun NewOnboardingScreen(
     var option by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(GoalOption.BUILD_MUSCLE) }
     var sex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Sex?>(null) }
     var height by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(175f) }
+    // Today's weight: kept so the first scan opens with it and the plans start from it.
+    var weight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(75f) }
     var birthYear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1995f) }
     var time by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<TrainingTime?>(TrainingTime.EVENING) }
     val days = androidx.compose.runtime.saveable.rememberSaveable(
@@ -144,7 +146,7 @@ fun NewOnboardingScreen(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
                         when (s) {
                             1 -> GoalStep(option, teen) { option = it }
-                            2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung)
+                            2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung, weight = weight, onWeight = { weight = it })
                             3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
                             4 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value)
@@ -169,6 +171,7 @@ fun NewOnboardingScreen(
                     } else {
                         // The days themselves, not only how many, so the week trains on them.
                         com.squeeze.app.ui.settings.TrainingDays.save(context, days.value)
+                        com.squeeze.app.data.settings.WeightMemory.remember(context, weight.toDouble())
                         onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time)
                     }
                 }
@@ -542,6 +545,8 @@ private fun BodyStep(
     onYear: (Float) -> Unit,
     teen: Boolean = false,
     tooYoung: Boolean = false,
+    weight: Float = 75f,
+    onWeight: (Float) -> Unit = {},
 ) {
     StepTitle("Tell me about your body")
     NicknameField()
@@ -550,6 +555,7 @@ private fun BodyStep(
         PhotoChoice(R.drawable.pose_f_front, "Woman", null, sex == Sex.FEMALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.FEMALE) }
     }
     NumberPicker("Height", height, "cm", 120f..230f, onHeight, Modifier.padding(top = 20.dp))
+    NumberPicker("Weight", weight, "kg", 30f..250f, onWeight, Modifier.padding(top = 14.dp))
     NumberPicker(
         "Born",
         year,

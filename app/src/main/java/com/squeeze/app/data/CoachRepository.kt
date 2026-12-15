@@ -499,7 +499,8 @@ class CoachRepository @Inject constructor(
     suspend fun trendWeightKg(): Double? {
         val profile = profileDao.get()?.toDomain()
         val trend = profile?.let { runCatching { composition.snapshot(it).weightTrend.lastOrNull()?.level }.getOrNull() }
-        return trend ?: measurementDao.latestWeightKg()
+        // Before the first weigh-in, the weight given during setup.
+        return trend ?: measurementDao.latestWeightKg() ?: com.squeeze.app.data.settings.WeightMemory.recall(context)
     }
 
     /** The smoothed body fat trend, oldest first; empty without a profile. */
