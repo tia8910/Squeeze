@@ -203,6 +203,26 @@ class HealthSync @Inject constructor(
         !failed
     }
 
+    /**
+     * The most recent weight in Health Connect from any app or scale, for prefilling a weight
+     * field before a sync has brought it in. Null when not connected or not allowed.
+     */
+    suspend fun latestWeightKg(): Double? {
+        if (!enabled) return null
+        val client = client() ?: return null
+        return runCatching {
+            if (read<WeightRecord>() !in client.permissionController.getGrantedPermissions()) return null
+            client.readRecords(
+                ReadRecordsRequest(
+                    recordType = WeightRecord::class,
+                    timeRangeFilter = TimeRangeFilter.after(Instant.now().minusSeconds(IMPORT_DAYS * DAY_SECONDS)),
+                    ascendingOrder = false,
+                    pageSize = 1,
+                ),
+            ).records.firstOrNull()?.weight?.inKilograms
+        }.getOrNull()
+    }
+
     // ---- In ---------------------------------------------------------------------------------
 
     /** Weight and body fat written by scales and other apps, via the change log. */

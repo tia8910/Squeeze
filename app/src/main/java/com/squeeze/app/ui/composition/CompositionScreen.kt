@@ -152,14 +152,20 @@ fun CompositionScreen(
 
         // The one thing worth doing now, then the morning check, the week's story and, for a
         // lapsed member, the way back.
-        SmartNowCard(
-            daysSinceScan = daysSinceScan,
-            actions = actions,
-        )
+        // Before the first reading the journey card below is the one thing to do, so these
+        // wait: three cards all asking for the same scan read as noise, not guidance.
+        if (latest != null) {
+            SmartNowCard(
+                daysSinceScan = daysSinceScan,
+                actions = actions,
+            )
+        }
         // Members get their coach one tap away, in the Pro look.
         if (pro) ProCoachRow(actions)
-        RecoveryCheck()
-        WeeklyStoryCard(actions.onStory)
+        if (latest != null) {
+            RecoveryCheck()
+            WeeklyStoryCard(actions.onStory)
+        }
         if (!pro && lapsedPro) {
             WinBackCard(trend.takeIf { it.size >= 2 && !teen }?.let { it.last().level - it.first().level }, actions.onPro)
         }

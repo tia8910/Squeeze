@@ -48,8 +48,11 @@ data class PlanOption(
     val introMonths: Int = 0,
     /** ISO 4217 code of [price], such as "EGP", for formatting other amounts in it. */
     val priceCurrencyCode: String = "",
-    /** The regular price while the limited time [Sale] runs, shown crossed out; null otherwise. */
-    val wasPrice: String? = null,
+    /**
+     * True when the offer is tagged as a limited time sale in Play (a tag containing "limited"
+     * or "sale"), so its intro price is labelled that way. Both prices still come from Play.
+     */
+    val limitedTime: Boolean = false,
 )
 
 /** What a purchase or a restore came to, for a short line on the Pro screen. */
@@ -283,7 +286,7 @@ class BillingManager @Inject constructor(
                     introMicros = intro?.priceAmountMicros ?: 0,
                     introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
                     priceCurrencyCode = recurring.priceCurrencyCode,
-                    wasPrice = if (Sale.active()) Sale.regularPrice(recurring.priceAmountMicros, recurring.priceCurrencyCode) else null,
+                    limitedTime = intro != null && chosen.offerTags.any { it.contains("limited", true) || it.contains("sale", true) },
                 )
             }
             .sortedByDescending { it.periodMonths }

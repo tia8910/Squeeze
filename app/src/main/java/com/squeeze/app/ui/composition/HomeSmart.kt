@@ -88,6 +88,7 @@ internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
     data class Pick(val icon: ImageVector, val kicker: String, val title: String, val line: String, val action: () -> Unit)
     // A scan that is due comes first: it is what every other number here is built from.
     val pick = when {
+        daysSinceScan == null -> Pick(LineIcons.Scan, "YOUR FIRST SCAN", "Your body fat in one minute", "One photo and your weight", actions.onScan)
         scanDue -> Pick(LineIcons.Scan, "BODY ANALYSIS DUE", "See what changed this week", "Same spot and light, one minute", actions.onScan)
         now.hour in 5..9 -> Pick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", actions.onMorning)
         now.hour in 10..19 -> Pick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", actions.onTrain)
@@ -129,7 +130,7 @@ internal fun RecoveryCheck() {
             PremiumIcon(LineIcons.Moon, size = 34.dp)
             Text(
                 when (answer) {
-                    null -> "How do you feel this morning?"
+                    null -> if (LocalTime.now().hour < 12) "How do you feel this morning?" else "How do you feel today?"
                     Readiness.TIRED -> "Recovery day. One set fewer, a lighter load."
                     Readiness.OKAY -> "A normal day. Train as planned."
                     Readiness.GREAT -> "Feeling strong. Good day to chase a record."

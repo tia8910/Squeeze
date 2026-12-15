@@ -804,14 +804,17 @@ fun SqueezeApp(
                         onClose = { navController.popBackStack() },
                         onTurnScan = { kg ->
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            com.squeeze.app.data.settings.WeightMemory.remember(appContext, kg)
                             navController.navigate(ROUTE_TURN_SCAN) { popUpTo(ROUTE_SCAN) { inclusive = true } }
                         },
                         onVideoCheck = { kg ->
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            com.squeeze.app.data.settings.WeightMemory.remember(appContext, kg)
                             navController.navigate(ROUTE_VIDEO_CHECK) { popUpTo(ROUTE_SCAN) { inclusive = true } }
                         },
                         onManual = { kg ->
                             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = kg
+                            com.squeeze.app.data.settings.WeightMemory.remember(appContext, kg)
                             navController.navigate(ROUTE_ADD_MEASUREMENT) { popUpTo(ROUTE_SCAN) { inclusive = true } }
                         },
                     )

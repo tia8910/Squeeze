@@ -82,6 +82,7 @@ data class MeasurementForm(
 @HiltViewModel
 class AddMeasurementViewModel @Inject constructor(
     private val measurementDao: MeasurementDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
     private val _form = MutableStateFlow(MeasurementForm())
@@ -94,6 +95,7 @@ class AddMeasurementViewModel @Inject constructor(
         // Today's weight starts as the last one saved, or the one typed on the scan screen.
         viewModelScope.launch {
             val kg = com.squeeze.app.ui.turn.TurnScanHandoff.weightKg ?: measurementDao.latestWeightKg()
+                ?: com.squeeze.app.data.settings.WeightMemory.recall(context)
             com.squeeze.app.ui.turn.TurnScanHandoff.weightKg = null
             if (kg != null && _form.value.weightKg.isEmpty()) {
                 _form.value = _form.value.copy(weightKg = "%.1f".format(java.util.Locale.ENGLISH, kg))
@@ -110,7 +112,9 @@ class AddMeasurementViewModel @Inject constructor(
         if (!form.hasAnything) return
 
         viewModelScope.launch {
-            measurementDao.insert(form.toEntity(LocalDate.now().toEpochDay()))
+            val entity = form.toEntity(LocalDate.now().toEpochDay())
+            com.squeeze.app.data.settings.WeightMemory.remember(context, entity.weightKg)
+            measurementDao.insert(entity)
             _saved.value = true
         }
     }
