@@ -120,11 +120,10 @@ internal fun RecoveryCheck() {
     var answer by remember { mutableStateOf(ReadinessStore.today(context)) }
     if (LocalTime.now().hour !in 4..13 && answer == null) return
     val dark = LocalIsDarkTheme.current
-    val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
     Column(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.homeCard().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PremiumIcon(LineIcons.Moon, size = 34.dp)
@@ -156,7 +155,7 @@ internal fun RecoveryCheck() {
                             ReadinessStore.save(context, r)
                             answer = r
                         }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 13.dp),
                 )
             }
         }

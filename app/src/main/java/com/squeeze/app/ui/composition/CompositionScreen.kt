@@ -119,8 +119,10 @@ fun CompositionScreen(
     /** True when this user had Pro and it has ended. */
     lapsedPro: Boolean = false,
 ) {
+    Box(modifier.fillMaxSize()) {
+    HomeGlow()
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
@@ -137,15 +139,16 @@ fun CompositionScreen(
 
         // The number first: where the body is, then the one thing worth doing now.
         if (latest != null) {
-            EditorialHero(
+            HomeHero(
                 latest = latest,
-                calibration = calibration,
-                leanMassKg = leanMassTrend.lastOrNull()?.level,
+                startLevel = trend.first().level,
+                target = profile?.targetBodyFatPercent,
+                daysLeft = goalProgress?.daysRemaining,
                 weightKg = weightTrend.lastOrNull()?.level ?: latestWeight(measurements),
-                // Tape only: a waist estimated from a photo is never shown in centimetres.
-                waistCm = measurements.filter { it.waistCm != null && !it.source.startsWith("PHOTO") }.maxByOrNull { it.epochDay }?.waistCm,
-                profile = profile,
+                leanKg = leanMassTrend.lastOrNull()?.level,
                 daysSinceScan = daysSinceScan,
+                calibration = calibration,
+                teen = teen,
                 onScan = onStartScan,
             )
         }
@@ -164,6 +167,7 @@ fun CompositionScreen(
         if (pro) ProCoachRow(actions)
         if (latest != null) {
             RecoveryCheck()
+            TodayCard(summary)
             WeeklyStoryCard(actions.onStory)
         }
         if (!pro && lapsedPro) {
@@ -253,6 +257,7 @@ fun CompositionScreen(
 
         repeatability?.let { RepeatabilityCard(it) }
     }
+    }
 }
 
 /**
@@ -324,77 +329,6 @@ private fun FilteredTrend(
             // Said rather than left blank. An empty space where a chart belongs reads as a
             // broken feature; naming what is missing turns it into an instruction.
             InfoCard("One more reading and your line appears.")
-        }
-    }
-}
-
-/**
- * The editorial hero: the number giant and thin, where it sits on the ruler, the four figures
- * that explain it, and when it was last read with the way to read it again.
- */
-@Composable
-private fun EditorialHero(
-    latest: TrendPoint,
-    calibration: PersonalCalibration,
-    leanMassKg: Double?,
-    weightKg: Double?,
-    waistCm: Double?,
-    profile: Profile?,
-    daysSinceScan: Long?,
-    onScan: () -> Unit,
-) {
-    val ink = com.squeeze.app.ui.components.Ink
-    Column(Modifier.fillMaxWidth().entrance(0)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.components.Eyebrow("Body fat · today", Modifier.weight(1f))
-            val down = latest.weeklyChange < 0
-            if (latest.isChangeSignificant) {
-                com.squeeze.app.ui.components.Eyebrow(
-                    "%s ⁦%.1f⁩ %s".format(if (down) "▼" else "▲", abs(latest.weeklyChange), com.squeeze.app.i18n.tr("this week")),
-                    // Up is shown quietly, not in gold: gold is for records only.
-                    color = if (down) ink.good else ink.mute,
-            )
-            } else {
-                com.squeeze.app.ui.components.Eyebrow("Holding steady", color = ink.mute)
-            }
-        }
-        com.squeeze.app.ui.components.ThinNumber("%.1f".format(latest.level), "%", Modifier.padding(top = 4.dp), size = 112.dp)
-        com.squeeze.app.ui.components.BodyFatRuler(
-            percent = latest.level,
-            female = profile?.sex == com.squeeze.core.model.Sex.FEMALE,
-            modifier = Modifier.padding(top = 14.dp),
-        )
-        com.squeeze.app.ui.components.Hairline(Modifier.padding(top = 20.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-            Figure("Lean", leanMassKg?.let { "%.1f".format(it) } ?: "·", "kg")
-            Figure("Fat", weightKg?.let { "%.1f".format(it * latest.level / 100.0) } ?: "·", "kg")
-            Figure(
-                "FFMI",
-                leanMassKg?.let { lean -> profile?.heightCm?.takeIf { it > 0 }?.let { h -> "%.1f".format(lean / ((h / 100.0) * (h / 100.0))) } } ?: "·",
-            )
-            // Only a tape waist; with none, the figure is left out rather than shown empty.
-            waistCm?.let { Figure("Waist", "%.0f".format(it), "cm") }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            val when_ = when (daysSinceScan) {
-                null -> com.squeeze.app.i18n.tr("No photo scan yet")
-                0L -> com.squeeze.app.i18n.tr("Last scan today")
-                1L -> com.squeeze.app.i18n.tr("Last scan yesterday")
-                else -> com.squeeze.app.i18n.tr("Last scan") + " · ⁦$daysSinceScan⁩ " + com.squeeze.app.i18n.tr("days ago")
-            }
-            Text(
-                if (calibration.isActive) when_ + " · " + com.squeeze.app.i18n.tr("Tuned to your body.") else when_,
-                color = ink.sub,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "Scan again ›",
-                color = ink.accent,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.clickable(onClick = onScan).padding(vertical = 6.dp, horizontal = 2.dp),
-            )
         }
     }
 }
@@ -537,12 +471,9 @@ private fun RecordTile(record: BodyRecord) {
 @Composable
 private fun ProCoachRow(actions: HomeActions) {
     val gold = com.squeeze.app.ui.components.Ink.gold
-    val dark = LocalIsDarkTheme.current
     Column(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
-            .background(if (dark) androidx.compose.ui.graphics.Color(0xFF0B1426) else androidx.compose.ui.graphics.Color.White)
-            .border(1.dp, gold.copy(alpha = 0.45f), SqueezeShape.Card)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.homeCard(gold = true)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(14.dp))
@@ -592,11 +523,12 @@ private fun Greeting(pro: Boolean = false) {
     }
     val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale()))
     Column(Modifier.padding(top = 6.dp).entrance(0)) {
-        Text(
-            date,
-            style = MaterialTheme.typography.bodySmall,
+        androidx.compose.material3.Text(
+            if (com.squeeze.app.ui.theme.LocalArabic.current) date else date.uppercase(),
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
+            letterSpacing = 1.6.sp,
+            color = com.squeeze.app.ui.components.Ink.mute,
         )
         val context = androidx.compose.ui.platform.LocalContext.current
         val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsState()
@@ -604,18 +536,20 @@ private fun Greeting(pro: Boolean = false) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 com.squeeze.app.i18n.tr(hello) + (nick?.let { (if (arabic) " يا " else ", ") + it } ?: ""),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp,
                 color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(top = 2.dp),
             )
             if (pro) {
                 val gold = com.squeeze.app.ui.components.Ink.gold
                 Row(
-                    Modifier.clip(SqueezeShape.Pill).background(gold.copy(alpha = 0.16f)).border(1.dp, gold.copy(alpha = 0.5f), SqueezeShape.Pill).padding(horizontal = 10.dp, vertical = 5.dp),
+                    Modifier.clip(SqueezeShape.Pill).border(1.dp, gold, SqueezeShape.Pill).padding(horizontal = 14.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(13.dp))
-                    androidx.compose.material3.Text("PRO", color = gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp, modifier = Modifier.padding(start = 5.dp))
+                    androidx.compose.material3.Text("PRO", color = gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }
