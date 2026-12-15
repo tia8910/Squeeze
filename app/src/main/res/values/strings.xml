@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Squeeze.fit</string>
+    <!-- Under the home screen icon: short enough to fit on one line on any launcher. -->
+    <string name="launcher_name">Squeeze</string>
 
     <string name="lock_title">Unlock Squeeze</string>
     <string name="lock_subtitle">Your measurements are stored encrypted on this device.</string>
