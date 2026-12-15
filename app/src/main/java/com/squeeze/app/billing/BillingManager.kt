@@ -48,6 +48,8 @@ data class PlanOption(
     val introMonths: Int = 0,
     /** ISO 4217 code of [price], such as "EGP", for formatting other amounts in it. */
     val priceCurrencyCode: String = "",
+    /** The regular price while the limited time [Sale] runs, shown crossed out; null otherwise. */
+    val wasPrice: String? = null,
 )
 
 /** What a purchase or a restore came to, for a short line on the Pro screen. */
@@ -281,6 +283,7 @@ class BillingManager @Inject constructor(
                     introMicros = intro?.priceAmountMicros ?: 0,
                     introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
                     priceCurrencyCode = recurring.priceCurrencyCode,
+                    wasPrice = if (Sale.active()) Sale.regularPrice(recurring.priceAmountMicros, recurring.priceCurrencyCode) else null,
                 )
             }
             .sortedByDescending { it.periodMonths }
