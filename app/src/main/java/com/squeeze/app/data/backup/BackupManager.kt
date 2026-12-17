@@ -186,11 +186,21 @@ class BackupManager @Inject constructor(
         else -> "Google sign in failed (code $code). Try again in a moment."
     }
 
-    /** The token from Google's consent screen, or null if the user declined. */
+    /**
+     * The token from Google's consent screen, or null if the user declined. When Google itself
+     * refused (an app it does not recognise, no connection), throws with the reason and its code,
+     * so the screen says what went wrong instead of asking to allow Drive again.
+     */
     fun onConsentResult(data: Intent?): String? {
         if (data == null) return null
-        val result = runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data) }
-            .getOrNull() ?: return null
+        val result = try {
+            Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
+        } catch (e: com.google.android.gms.common.api.ApiException) {
+            if (e.statusCode == com.google.android.gms.common.api.CommonStatusCodes.CANCELED || e.statusCode == 12501) return null
+            throw IllegalStateException(explain(e.statusCode))
+        } catch (e: Exception) {
+            return null
+        }
         val token = result.accessToken ?: return null
         if (!grantsDrive(result)) return null
         remember(result)

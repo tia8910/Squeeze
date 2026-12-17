@@ -113,7 +113,12 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
     }
 
     fun onConsent(data: android.content.Intent?) {
-        val granted = backup.onConsentResult(data)
+        val granted = try {
+            backup.onConsentResult(data)
+        } catch (e: Exception) {
+            _ui.value = _ui.value.copy(busy = false, error = e.message ?: "Couldn't reach Google")
+            return
+        }
         if (granted == null) {
             _ui.value = _ui.value.copy(busy = false, error = "Allow Google Drive to turn on backup.")
             return
