@@ -346,29 +346,35 @@ S6 = (
     '</div>' + dial("FUEL", "fork")
 )
 
-# 7 COACH VOICE: the stopwatch with the coach cheering
-def chip(t):
-    return ('<div style="flex:1;border:1.5px solid #1768FF;border-radius:99px;padding:10px 14px;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">'
-            f'<span style="width:7px;height:7px;border-radius:50%;background:#1768FF"></span><span style="flex:1">{t}</span><span style="color:#1768FF">On</span></div>')
+# 7 MORNING ACTIVATION: the routine running, the coach showing the move
+CATCOW = (ROOT / "app/src/main/res/drawable-nodpi/demo_cat_cow_a.webp").as_uri()
+
+
+def mstep(n, t, now=False, done=False):
+    bg = "#16A34A" if done else ("#1768FF" if now else "rgba(255,255,255,.12)")
+    col = "#fff" if (now or done) else "#8FA6D1"
+    mark = "&#10003;" if done else str(n)
+    return (f'<div class="row" style="gap:10px;padding:4px 0"><div style="width:22px;height:22px;border-radius:7px;background:{bg};'
+            f'display:grid;place-items:center;font-size:11px;font-weight:800;color:#fff">{mark}</div>'
+            f'<div style="font-size:12.5px;color:{col};font-weight:{800 if now else 500}">{t}</div></div>')
 
 
 S7 = (
-    status() + '<div class="pad">'
-    '<div class="hi" style="margin-top:6px">Stopwatch</div>'
-    '<div class="row" style="gap:22px;margin-top:10px;border-bottom:1px solid #E3E9F3;padding-bottom:8px">'
-    '<span style="font-weight:700;border-bottom:3px solid #1768FF;padding-bottom:6px">Stopwatch</span><span class="s" style="font-size:14px">Intervals</span></div>'
-    '<div style="display:flex;justify-content:center;margin-top:26px">'
-    + ring(.46, 250, 4, '<div style="text-align:center"><div class="eb" style="color:#1768FF">ELAPSED</div>'
-           '<div style="font-size:52px;font-weight:300;letter-spacing:-1px">00:27<span style="font-size:22px;color:#1768FF">.70</span></div></div>')
-    + '</div>'
-    '<div class="card row" style="gap:12px;margin-top:22px;background:#E6EFFF;border-color:#CFE0FF">'
-    f'<div class="steel" style="width:40px;height:40px;border-radius:12px">{ico(I["bolt"], 17)}</div>'
-    '<div style="flex:1"><div class="eb" style="color:#1768FF">YOUR COACH</div>'
-    '<div style="font-size:15px;font-weight:700;color:#0B2A6B">"Strong pace. Ten more seconds, stay with me!"</div></div></div>'
-    '<div class="row" style="justify-content:center;gap:26px;margin-top:20px">'
-    '<div style="width:68px;height:68px;border-radius:50%;border:1.5px solid #9AA6B8;display:grid;place-items:center;font-weight:600">Lap</div>'
-    '<div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1768FF,#36A0FF);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px">Pause</div></div>'
-    '<div class="row" style="gap:10px;margin-top:20px">' + chip("Coach voice") + chip("Sounds") + '</div>'
+    status(True)
+    + '<div style="position:absolute;right:-90px;top:40px;width:300px;height:300px;border-radius:50%;background:radial-gradient(closest-side,rgba(54,160,255,.35),transparent)"></div>'
+    '<div class="pad" style="position:relative">'
+    '<div style="display:inline-flex;align-items:center;gap:6px;background:rgba(5,11,24,.6);border-radius:99px;padding:6px 11px;margin-top:6px;font-size:11px;font-weight:800">'
+    f'{ico(I["bolt"], 12, "#36A0FF")}MORNING ACTIVATION · 5 MIN</div>'
+    '<div style="font-size:12px;color:#C9D6F0;margin-top:12px">Step 1 of 5</div>'
+    '<div style="font-size:24px;font-weight:800;margin-top:2px">Cat cow</div>'
+    f'<div style="margin-top:10px;height:190px;border-radius:20px;background:url({CATCOW}) center/cover"></div>'
+    '<div style="margin-top:10px;background:#1768FF;border-radius:18px;padding:11px;text-align:center;font-size:13px;font-weight:800;line-height:1.35">'
+    '&ldquo;Breathe in, arch your back and look up. Breathe out, round your back.&rdquo;</div>'
+    '<div class="row" style="gap:14px;margin-top:12px;align-items:center">'
+    + ring(.55, 92, 6, '<div style="font-size:28px;font-weight:200">22</div><div style="font-size:10px;color:#C9D6F0">seconds</div>',
+           color="#36A0FF", track="rgba(255,255,255,.12)")
+    + '<div style="flex:1">' + mstep(1, "Cat cow · 8 slow reps", now=True) + mstep(2, "Core draw-in")
+    + mstep(3, "Hip opener") + mstep(4, "Deep squat hold") + mstep(5, "Plank") + '</div></div>'
     '</div>'
 )
 
@@ -416,8 +422,8 @@ SHOTS = [
      phone(S2, 420, 680, 1.55, rot=6, z=1) + phone(S5, 70, 600, 1.7, rot=-3, z=2)),
     (head("NUTRITION", "Meals from<br>foods you like", "Calories and macros timed around training"),
      phone(S6, 170, 560, 1.9)),
-    (head("COACH VOICE", "A coach in<br>your ear", "A cheer every ten seconds, Quiet to Hype"),
-     phone(S7, 170, 560, 1.9, rot=3)),
+    (head("MORNING ACTIVATION", "Five minutes<br>to wake up", "Your coach shows every move and talks you through"),
+     phone(S7, 170, 560, 1.9, rot=3, dark=True)),
     (head("PRIVATE BY DESIGN", 'Stays on<br>your phone', 'Encrypted, no ads. <span class="gold">7 day free trial</span>'),
      phone(S8, 170, 560, 1.9, dark=True)),
 ]

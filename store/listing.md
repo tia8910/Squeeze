@@ -48,7 +48,12 @@ A COACH IN YOUR EAR
 • A coach voice that calls your next exercise and your rest
 • Choose Quiet, Normal or Hype
 • Stopwatch with laps and a cheer every ten seconds, plus interval timer
-• Coach alarm, morning activation and a daily tip
+• Coach alarm that wakes you with your coach's voice, and a daily tip
+
+MORNING ACTIVATION
+• Five coached minutes to wake your body up: cat cow, core draw-in, hip opener, deep squat and plank
+• Your coach shows every move and talks you through it, so the phone can stay on the floor
+• A streak that counts your mornings in a row
 
 PRIVATE BY DESIGN
 • Photos and videos are read on your phone and stay on your phone, even in airplane mode
