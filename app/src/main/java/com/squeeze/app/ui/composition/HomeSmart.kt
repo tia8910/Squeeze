@@ -54,6 +54,8 @@ data class HomeActions(
     val onFormCoach: () -> Unit = {},
     val onCompare: () -> Unit = {},
     val onAwards: () -> Unit = {},
+    /** The signed in account icon on the home: opens the You tab. */
+    val onAccount: () -> Unit = {},
 )
 
 /** How the user feels this morning, asked once a day. Train reads it to lighten the session. */

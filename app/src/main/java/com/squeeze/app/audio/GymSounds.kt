@@ -54,13 +54,13 @@ enum class GymSound(val res: Int) {
     /** A scan photo is taken: the shutter. */
     SHUTTER(R.raw.sfx_shutter),
 
-    /** The navigation dial opens its fan: a steel dial turning. */
+    /** The navigation dial opens its fan: a deep damped thock. */
     NAV_OPEN(R.raw.nav_open),
 
-    /** A section is picked on the dial: a knob snapping into its notch. */
+    /** A section is picked on the dial: a short deep thock. */
     NAV_SELECT(R.raw.nav_select),
 
-    /** The fan closes without a pick: the dial turning back. */
+    /** The fan closes without a pick: a soft damped release. */
     NAV_CLOSE(R.raw.nav_close),
 }
 

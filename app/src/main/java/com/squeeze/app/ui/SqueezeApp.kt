@@ -506,6 +506,7 @@ fun SqueezeApp(
                             onFormCoach = { go(ROUTE_FORM) },
                             onCompare = { go(ROUTE_COMPARE) },
                             onAwards = { go(ROUTE_ACHIEVEMENTS) },
+                            onAccount = { goToTab(Destination.SETTINGS) },
                         ),
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,

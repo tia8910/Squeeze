@@ -135,7 +135,7 @@ fun CompositionScreen(
         val teen = isTeenAge(profile?.birthYear)
         val daysSinceScan = measurements.filter { it.source.startsWith("PHOTO") }.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it }
 
-        Greeting(pro)
+        Greeting(pro, actions.onAccount)
 
         // The number first: where the body is, then the one thing worth doing now.
         if (latest != null) {
@@ -514,7 +514,7 @@ private fun ProCoachRow(actions: HomeActions) {
 
 /** "Good evening" and today's date — the dashboard greets before it reports. */
 @Composable
-private fun Greeting(pro: Boolean = false) {
+private fun Greeting(pro: Boolean = false, onAccount: () -> Unit = {}) {
     val now = java.time.LocalDateTime.now()
     val hello = when (now.hour) {
         in 5..11 -> "Good morning"
@@ -551,6 +551,19 @@ private fun Greeting(pro: Boolean = false) {
                     Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(13.dp))
                     androidx.compose.material3.Text("PRO", color = gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, modifier = Modifier.padding(start = 6.dp))
                 }
+            }
+            // The signed in Google account, top right: its picture or initial; opens You.
+            val backup: com.squeeze.app.ui.backup.BackupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            val account by backup.status.collectAsState()
+            if (account.email != null) {
+                com.squeeze.app.ui.backup.AccountAvatar(
+                    account,
+                    size = 40.dp,
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .clip(CircleShape)
+                        .clickable(onClickLabel = com.squeeze.app.i18n.tr("Account"), onClick = onAccount),
+                )
             }
         }
     }
