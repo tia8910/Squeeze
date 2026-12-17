@@ -47,6 +47,8 @@ data class BackupStatus(
     val working: Boolean = false,
     val message: String? = null,
     val needsReconnect: Boolean = false,
+    /** The Google account's picture, saved on the phone at sign in, or null to show an initial. */
+    val photoPath: String? = null,
 )
 
 /** The outcome of asking for Drive access. */
@@ -105,8 +107,32 @@ class BackupManager @Inject constructor(
             name = prefs.getString(KEY_NAME, null),
             lastBackupMs = prefs.getLong(KEY_LAST, 0L).takeIf { it > 0 },
             needsReconnect = prefs.getBoolean(KEY_RECONNECT, false),
+            photoPath = photoFile().takeIf { it.exists() }?.path,
         ),
     )
+
+    private fun photoFile() = java.io.File(context.filesDir, "account_photo.jpg")
+
+    /** Saves the account picture once, small, so the account icon shows it without asking again. */
+    private fun savePhoto(url: String) {
+        scope.launch(Dispatchers.IO) {
+            val sized = if (url.contains("googleusercontent.com")) url.substringBefore("=") + "=s192-c" else url
+            val ok = runCatching {
+                val conn = java.net.URL(sized).openConnection() as java.net.HttpURLConnection
+                conn.connectTimeout = 8000
+                conn.readTimeout = 8000
+                try {
+                    if (conn.responseCode != 200) return@runCatching false
+                    val tmp = java.io.File(context.filesDir, "account_photo.part")
+                    conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                    tmp.renameTo(photoFile())
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrDefault(false)
+            if (ok) _status.value = _status.value.copy(photoPath = photoFile().path)
+        }
+    }
     val status: StateFlow<BackupStatus> = _status.asStateFlow()
 
     /** Pro backs up automatically; everyone else backs up with "Back up now". */
@@ -174,6 +200,7 @@ class BackupManager @Inject constructor(
             .apply { account?.id?.let { putString(KEY_ACCOUNT_ID, it) } }
             .apply()
         _status.value = _status.value.copy(email = email, name = name, message = null)
+        account?.photoUrl?.toString()?.let(::savePhoto)
     }
 
     /** Google's error codes, in words someone can act on. */
@@ -211,6 +238,7 @@ class BackupManager @Inject constructor(
     suspend fun signOut() {
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
         prefs.edit().clear().apply()
+        runCatching { photoFile().delete() }
         _status.value = BackupStatus(configured = _status.value.configured)
     }
 

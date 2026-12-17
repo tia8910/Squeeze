@@ -7,7 +7,14 @@ import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -68,6 +75,8 @@ data class BackupUi(
     val wrongPassword: Boolean = false,
     /** A short note after the backup password was set or turned off. */
     val passwordNote: String? = null,
+    /** Just signed in: show the confirmation with the account. */
+    val signedIn: Boolean = false,
 )
 
 /** What to do once Drive access is granted. */
@@ -108,6 +117,10 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
         }
     }
 
+    fun signedInSeen() {
+        _ui.value = _ui.value.copy(signedIn = false)
+    }
+
     fun consentLaunched() {
         _ui.value = _ui.value.copy(consent = null)
     }
@@ -128,6 +141,7 @@ class BackupViewModel @Inject constructor(private val backup: BackupManager) : V
 
     private suspend fun proceed(granted: String) {
         token = granted
+        if (then == Then.CHECK) _ui.value = _ui.value.copy(signedIn = true)
         try {
             // Both paths ask first when a backup in Drive has not been restored or turned
             // down yet: nothing is uploaded over it before the user has chosen.
@@ -315,6 +329,10 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
         (ui.error ?: status.message)?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = if (ui.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         }
+    }
+
+    if (ui.signedIn && ui.found == null && !ui.busy && status.email != null) {
+        SignedInDialog(status, onDone = viewModel::signedInSeen)
     }
 
     ui.found?.let { found ->
@@ -508,4 +526,85 @@ private fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+
+/** The confirmation after signing in: the account, and where the backup goes. */
+@Composable
+private fun SignedInDialog(status: com.squeeze.app.data.backup.BackupStatus, onDone: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDone) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(com.squeeze.app.ui.components.SqueezeShape.Card)
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(contentAlignment = Alignment.BottomEnd) {
+                AccountAvatar(status, size = 84.dp)
+                Box(
+                    Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(androidx.compose.ui.graphics.Color(0xFF1768FF)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Default.Check,
+                        contentDescription = null,
+                        tint = androidx.compose.ui.graphics.Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text("You're signed in", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            status.name?.let {
+                androidx.compose.material3.Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            }
+            status.email?.takeIf { '@' in it }?.let {
+                androidx.compose.material3.Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "Your numbers back up to your own Google Drive. Photos stay on this phone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            com.squeeze.app.ui.components.PrimaryButton(text = "Done", onClick = onDone, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/**
+ * The signed in Google account as a round icon: its picture when one was saved, else the first
+ * letter of the name on the brand blue, inside a thin blue ring.
+ */
+@Composable
+fun AccountAvatar(status: com.squeeze.app.data.backup.BackupStatus, size: androidx.compose.ui.unit.Dp = 36.dp, modifier: Modifier = Modifier) {
+    val bitmap = androidx.compose.runtime.remember(status.photoPath) {
+        status.photoPath?.let { path -> runCatching { android.graphics.BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
+    }
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Box(
+        modifier
+            .size(size)
+            .clip(shape)
+            .border(1.5.dp, androidx.compose.ui.graphics.Color(0xFF36A0FF), shape)
+            .padding(2.dp)
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF1768FF), androidx.compose.ui.graphics.Color(0xFF081C45)))),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(bitmap, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            val letter = (status.name ?: status.email)?.trim()?.firstOrNull()?.uppercaseChar()?.toString() ?: "G"
+            androidx.compose.material3.Text(
+                letter,
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = (size.value * 0.42f).sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            )
+        }
+    }
 }
