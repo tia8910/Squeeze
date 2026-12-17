@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -550,7 +551,7 @@ private fun SignedInDialog(status: com.squeeze.app.data.backup.BackupStatus, onD
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Default.Check,
+                        androidx.compose.material.icons.Icons.Rounded.Check,
                         contentDescription = null,
                         tint = androidx.compose.ui.graphics.Color.White,
                         modifier = Modifier.size(18.dp),
