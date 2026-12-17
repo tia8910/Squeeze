@@ -68,10 +68,10 @@ enum class GymSound(val res: Int) {
  * Plays the app's gym sounds.
  *
  * Sounds belong to moments, not to buttons: a set logged, rest over, a new best. Taps and
- * switches stay silent; the one exception is the navigation dial, which turns and clicks. On the speaker the sounds follow the phone: on silent or vibrate nothing
- * plays, and otherwise they use the notification-style sound channel, so they sit over music
- * instead of stopping it. With earbuds or headphones in only you hear them, so they play on
- * the media channel, which silent mode leaves alone, at the volume you hear your music.
+ * switches stay silent; the one exception is the navigation dial, which turns and clicks,
+ * quietly. Every sound plays on the media channel, so the phone's volume buttons set how loud
+ * it is, and it mixes over music instead of stopping it. On the speaker, silent or vibrate
+ * mode plays nothing; with earbuds in only you hear them, so they still play.
  *
  * Every sound is loaded once into a sound pool when first asked for, so the next play starts
  * at once; one that is still loading the first time is skipped rather than played late.
@@ -79,6 +79,9 @@ enum class GymSound(val res: Int) {
 object GymSounds {
 
     private const val VOLUME = 0.85f
+
+    /** The navigation dial is a quiet touch, well under the gym moments. */
+    private const val NAV_VOLUME = 0.35f
 
     /** One loaded set of sounds, on one audio channel. */
     private class Bank(val pool: SoundPool, val ids: Map<GymSound, Int>, val ready: MutableSet<Int>)
@@ -95,7 +98,9 @@ object GymSounds {
                 .setMaxStreams(3)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(if (inEars) AudioAttributes.USAGE_MEDIA else AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                        // The media channel in both cases, so the phone's volume buttons set how
+                        // loud the sounds are; silent mode is still respected through mayPlay.
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build(),
                 )
@@ -123,11 +128,12 @@ object GymSounds {
      * out loud: the ringer is on, or earbuds are in (see [SoundPrefs.mayPlay]).
      */
     fun play(context: Context, sound: GymSound, delayMs: Long = 0L) {
+        val level = if (sound.name.startsWith("NAV_")) NAV_VOLUME else VOLUME
         if (!SoundPrefs.gymSounds(context) || !SoundPrefs.mayPlay(context)) return
         val bank = bank(context, SoundPrefs.earbuds(context)) ?: return
         val id = bank.ids[sound] ?: return
         val go = Runnable {
-            if (synchronized(this) { id in bank.ready }) runCatching { bank.pool.play(id, VOLUME, VOLUME, 1, 0, 1f) }
+            if (synchronized(this) { id in bank.ready }) runCatching { bank.pool.play(id, level, level, 1, 0, 1f) }
         }
         if (delayMs > 0) main.postDelayed(go, delayMs) else go.run()
     }
