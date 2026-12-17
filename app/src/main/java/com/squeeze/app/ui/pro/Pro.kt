@@ -813,7 +813,8 @@ private fun perMonth(plan: PlanOption): String {
     return format.format(amount)
 }
 
-private fun openSubscriptions(context: Context) {
+/** Google Play's page for this subscription: payment method, plan changes and cancelling. */
+internal fun openSubscriptions(context: Context) {
     val uri = Uri.parse("https://play.google.com/store/account/subscriptions?sku=${Products.PRO_SUBSCRIPTION}&package=${context.packageName}")
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

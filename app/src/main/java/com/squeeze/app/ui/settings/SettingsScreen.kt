@@ -192,6 +192,12 @@ fun SettingsScreen(
             )
         }
 
+        // A subscriber manages the plan, billing and cancelling here; Google Play does the work.
+        val subscriber = pro.pro && !pro.debugUnlocked && pro.plan == com.squeeze.app.billing.Products.PRO_SUBSCRIPTION
+        if (subscriber) {
+            ProAccountSection(pro)
+        }
+
         // Settings as grouped rows: what it is on the left, how it is set on the right.
         Column(Modifier.entrance(4), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GroupLabel("COACHING")
@@ -922,5 +928,62 @@ private fun NicknameSheet(onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) { Text("Save") }
         }
+    }
+}
+
+
+/**
+ * Pro account and billing, for a subscriber: the plan, whether it renews, payment through Google
+ * Play, and cancelling. Cancelling asks first, then opens Google Play, which handles it; Pro
+ * stays on until the end of the period already paid for.
+ */
+@Composable
+private fun ProAccountSection(pro: com.squeeze.app.billing.EntitlementState) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var confirm by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val plan = when (pro.basePlan) {
+        com.squeeze.app.billing.Products.YEARLY -> com.squeeze.app.i18n.tr("Yearly")
+        com.squeeze.app.billing.Products.MONTHLY -> com.squeeze.app.i18n.tr("Monthly")
+        else -> com.squeeze.app.i18n.tr("Squeeze Pro")
+    }
+    val planLine = pro.trialDaysLeft?.let { plan + " · " + trialLine(it) } ?: plan
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        GroupLabel("PRO ACCOUNT AND BILLING")
+        GroupCard {
+            Column {
+                SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 36.dp, gold = true) }, "Plan", planLine, { com.squeeze.app.ui.pro.openSubscriptions(context) })
+                RowDivider()
+                SettingRow(
+                    { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Calendar, size = 36.dp) },
+                    "Renewal",
+                    com.squeeze.app.i18n.tr(if (pro.autoRenewing) "Renews automatically" else "Ends, not renewing"),
+                    { com.squeeze.app.ui.pro.openSubscriptions(context) },
+                )
+                RowDivider()
+                SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Shield, size = 36.dp) }, "Payment and billing", "Google Play", { com.squeeze.app.ui.pro.openSubscriptions(context) })
+                RowDivider()
+                if (pro.autoRenewing) {
+                    SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Lock, size = 36.dp) }, "Unsubscribe", null, { confirm = true })
+                } else {
+                    SettingRow({ com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Check, size = 36.dp) }, "Resubscribe", "Google Play", { com.squeeze.app.ui.pro.openSubscriptions(context) })
+                }
+            }
+        }
+    }
+    if (confirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Unsubscribe from Pro?") },
+            text = { Text("Google Play handles the cancellation. Pro stays on until the end of the period you paid for, and your data stays on your phone.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirm = false
+                    com.squeeze.app.ui.pro.openSubscriptions(context)
+                }) { Text("Continue to Google Play") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirm = false }) { Text("Keep Pro") }
+            },
+        )
     }
 }
