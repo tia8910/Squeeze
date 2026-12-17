@@ -354,9 +354,11 @@ object NutritionPlanner {
 
         // Carbohydrate follows training: more on the days it is burned, less on the rest, the
         // same weekly total.
+        // Rest days keep 80% of the average and training days take the rest of the week's
+        // carbohydrate, so a rest day is never left without carbs however many days are trained.
         val (trainingCarbs, restCarbs) = if (days in 1..6) {
-            val onDays = carbs * 1.2
-            onDays to max(0.0, (carbs * 7 - onDays * days) / (7 - days))
+            val offDays = carbs * 0.8
+            max(carbs, (carbs * 7 - offDays * (7 - days)) / days) to offDays
         } else {
             carbs to carbs
         }
@@ -377,7 +379,9 @@ object NutritionPlanner {
 
         // The week's meals, from the user's favourite foods, and the micronutrients they
         // supply on an average day of it.
-        val flags = input.trainingDays?.takeIf { it.size == 7 && logged == null }
+        // The week's own days stay the training days even once logged sessions set the burn,
+        // so the meals, the home card and the Fuel tab agree on which day trains.
+        val flags = input.trainingDays?.takeIf { it.size == 7 }
         val week = MealBuilder.week(trainingDay, restDay, days, input.favouriteFoods, input.trainingTime, flags)
         val meals = week.firstOrNull { "training" in it.name }?.meals ?: week.first().meals
         val microTargets = MicroTargets.targets(input.sex, input.ageYears, days, calories, teen)
@@ -439,8 +443,9 @@ object NutritionPlanner {
         // target under a healthy weight or body fat is planned at the healthy floor instead.
         val weeks = input.daysToDeadline?.takeIf { it >= 7 }?.let { it / 7.0 }
         val safeBf = input.targetBodyFatPercent?.let { GoalPlanner.safeTarget(it, input.sex) }
-        val rawGoalWeight = input.targetWeightKg
-            ?: safeBf?.let { t -> leanMass?.let { it / (1 - t / 100.0) } }
+        // With both targets set, body fat leads: it is the goal the home card and its date show.
+        val rawGoalWeight = safeBf?.let { t -> leanMass?.let { it / (1 - t / 100.0) } }
+            ?: input.targetWeightKg
         val goalWeight = rawGoalWeight?.let { max(it, minWeight) }
         if ((rawGoalWeight != null && rawGoalWeight < minWeight) ||
             (safeBf != null && input.targetBodyFatPercent != null && safeBf != input.targetBodyFatPercent)

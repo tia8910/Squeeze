@@ -165,7 +165,11 @@ fun SettingsScreen(
                 current = currentBodyFatPercent,
                 targetEpochDay = targetEpochDay,
                 onGoal = { onGoalChange(it, targetBodyFatPercent, targetWeightKg, targetEpochDay) },
-                onTarget = { onGoalChange(goal, it, targetWeightKg, targetEpochDay) },
+                // The slider sets body fat alone, so an older target weight cannot outvote it,
+                // and a target with no date yet gets twelve weeks so it is kept.
+                onTarget = {
+                    onGoalChange(goal, it, null, targetEpochDay ?: java.time.LocalDate.now().plusWeeks(12).toEpochDay())
+                },
                 onMore = { sheet = "goal" },
                 teen = teen,
             )

@@ -50,6 +50,15 @@ class NutritionPlannerTest {
     }
 
     @Test
+    fun `a rest day keeps its carbohydrate even with six training days`() {
+        val plan = NutritionPlanner.plan(base.copy(trainingDaysPerWeek = 6))
+        assertTrue(plan.restDay.carbsG >= plan.average.carbsG * 0.75, "rest ${plan.restDay.carbsG} vs average ${plan.average.carbsG}")
+        assertTrue(plan.restDay.calories >= plan.average.calories * 0.8, "rest ${plan.restDay.calories} kcal")
+        val weekly = plan.trainingDay.carbsG * 6 + plan.restDay.carbsG
+        assertTrue(abs(weekly - plan.average.carbsG * 7) <= 7)
+    }
+
+    @Test
     fun `training days carry more carbohydrate and the week averages out`() {
         val plan = NutritionPlanner.plan(base)
         assertTrue(plan.trainingDay.carbsG > plan.restDay.carbsG)

@@ -99,7 +99,7 @@ private const val STEPS = 5
  */
 @Composable
 fun NewOnboardingScreen(
-    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?) -> Unit,
+    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?, target: OnboardingTarget?) -> Unit,
     themeMode: com.squeeze.app.ui.theme.ThemeMode = com.squeeze.app.ui.theme.ThemeMode.DARK,
     onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit = {},
 ) {
@@ -113,6 +113,10 @@ fun NewOnboardingScreen(
     var weight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(75f) }
     var birthYear by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1995f) }
     var time by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<TrainingTime?>(TrainingTime.EVENING) }
+    // The target: null until the user moves it, so it follows today's weight and the goal.
+    var targetWeight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Float?>(null) }
+    var targetFat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Float?>(null) }
+    var targetWeeks by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(12) }
     val days = androidx.compose.runtime.saveable.rememberSaveable(
         saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.MutableState<Set<DayOfWeek>>, Int>(
             save = { state -> state.value.map { it.value } },
@@ -146,7 +150,20 @@ fun NewOnboardingScreen(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
                         when (s) {
                             1 -> GoalStep(option, teen) { option = it }
-                            2 -> BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung, weight = weight, onWeight = { weight = it })
+                            2 -> {
+                                BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung, weight = weight, onWeight = { weight = it })
+                                // Ages 13 to 17 get no body fat or weight target and no date.
+                                if (!teen && !tooYoung) {
+                                    TargetSection(
+                                        weight = targetWeight ?: suggestedWeight(option, weight),
+                                        onWeight = { targetWeight = it },
+                                        fat = targetFat ?: suggestedFat(option, sex),
+                                        onFat = { targetFat = it },
+                                        weeks = targetWeeks,
+                                        onWeeks = { targetWeeks = it },
+                                    )
+                                }
+                            }
                             3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
                             4 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value)
@@ -172,7 +189,16 @@ fun NewOnboardingScreen(
                         // The days themselves, not only how many, so the week trains on them.
                         com.squeeze.app.ui.settings.TrainingDays.save(context, days.value)
                         com.squeeze.app.data.settings.WeightMemory.remember(context, weight.toDouble())
-                        onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time)
+                        val target = if (teen) {
+                            null
+                        } else {
+                            OnboardingTarget(
+                                bodyFatPercent = (targetFat ?: suggestedFat(option, sex)).toDouble(),
+                                weightKg = (targetWeight ?: suggestedWeight(option, weight)).toDouble(),
+                                epochDay = LocalDate.now().plusWeeks(targetWeeks.toLong()).toEpochDay(),
+                            )
+                        }
+                        onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time, target)
                     }
                 }
             }
@@ -580,6 +606,71 @@ private fun BodyStep(
         androidx.compose.material3.Icon(LineIcons.Lock, contentDescription = null, tint = Blue, modifier = Modifier.size(14.dp))
         Text("Your details stay on this phone", color = Soft, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
     }
+}
+
+/** The goal's numbers, asked once in onboarding and editable later in You. */
+data class OnboardingTarget(val bodyFatPercent: Double, val weightKg: Double, val epochDay: Long)
+
+/** A starting target from today's weight: down for fat loss, up for muscle, level for a recomp. */
+private fun suggestedWeight(option: GoalOption, weight: Float): Float = kotlin.math.round(
+    when (option) {
+        GoalOption.LOSE_FAT -> weight * 0.93f
+        GoalOption.BUILD_MUSCLE -> weight * 1.04f
+        GoalOption.RECOMP -> weight
+        GoalOption.REACH_WEIGHT -> weight * 0.95f
+    },
+).coerceIn(30f, 250f)
+
+private fun suggestedFat(option: GoalOption, sex: Sex?): Float {
+    val woman = sex == Sex.FEMALE
+    return when (option) {
+        GoalOption.LOSE_FAT, GoalOption.RECOMP -> if (woman) 24f else 15f
+        else -> if (woman) 26f else 17f
+    }
+}
+
+/** Target weight, target body fat and how many weeks to get there. */
+@Composable
+private fun TargetSection(
+    weight: Float,
+    onWeight: (Float) -> Unit,
+    fat: Float,
+    onFat: (Float) -> Unit,
+    weeks: Int,
+    onWeeks: (Int) -> Unit,
+) {
+    Text(
+        "Your target",
+        color = Color.White,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(top = 28.dp),
+    )
+    NumberPicker("Target weight", weight, "kg", 30f..250f, onWeight, Modifier.padding(top = 14.dp))
+    NumberPicker("Target body fat", fat, "%", 5f..45f, onFat, Modifier.padding(top = 14.dp))
+    com.squeeze.app.ui.components.Eyebrow("By when", Modifier.padding(top = 14.dp), color = Muted)
+    Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.squeeze.app.ui.settings.HORIZONS.forEach { w ->
+            val on = w == weeks
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                    .background(if (on) Action else Brush.linearGradient(listOf(Card, Card)))
+                    .border(1.dp, if (on) Blue else Line, CircleShape)
+                    .clickable { onWeeks(w) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$w " + Translator.tr("weeks"), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+    }
+    val date = LocalDate.now().plusWeeks(weeks.toLong())
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy", Translator.formatLocale()))
+    Text(
+        Translator.tr("That is") + " " + date,
+        color = Soft,
+        style = MaterialTheme.typography.bodySmall,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 /** A short note under the year of birth: the teen program, or the minimum age. */
