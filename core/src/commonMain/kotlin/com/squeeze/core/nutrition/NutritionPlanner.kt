@@ -354,9 +354,11 @@ object NutritionPlanner {
 
         // Carbohydrate follows training: more on the days it is burned, less on the rest, the
         // same weekly total.
+        // Rest days keep 80% of the average and training days take the rest of the week's
+        // carbohydrate, so a rest day is never left without carbs however many days are trained.
         val (trainingCarbs, restCarbs) = if (days in 1..6) {
-            val onDays = carbs * 1.2
-            onDays to max(0.0, (carbs * 7 - onDays * days) / (7 - days))
+            val offDays = carbs * 0.8
+            max(carbs, (carbs * 7 - offDays * (7 - days)) / days) to offDays
         } else {
             carbs to carbs
         }

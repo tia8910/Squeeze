@@ -129,7 +129,14 @@ class CoachRepository @Inject constructor(
         val goal = planGoal()
         val report = latestReport(goal)
         val nutrition = nutritionPlan()
-        val trainingToday = todaysSessions(week).isNotEmpty()
+        // The same rule as the Fuel tab: the programme's sessions when there is one, otherwise
+        // the meal plan's own training and rest days, so both screens show the same targets.
+        val todayIndex = LocalDate.now().dayOfWeek.value - 1
+        val trainingToday = if (week != null) {
+            todaysSessions(week).isNotEmpty()
+        } else {
+            nutrition?.plan?.week?.getOrNull(todayIndex)?.let { "training" in it.name } ?: false
+        }
         val tips = CoachTips.today(
             TipContext(
                 goal = goal,
@@ -155,8 +162,7 @@ class CoachRepository @Inject constructor(
             strengths = report?.strengths?.map { it.label }.orEmpty(),
             weakPoints = report?.weaknesses?.map { it.label }.orEmpty(),
             fuelToday = nutrition?.plan?.let { plan ->
-                val training = todaysSessions(week).isNotEmpty()
-                val m = if (training) plan.trainingDay else plan.restDay
+                val m = if (trainingToday) plan.trainingDay else plan.restDay
                 "%,d kcal · %d g protein · %d g carbs · %d g fat".format(m.calories, m.proteinG, m.carbsG, m.fatG)
             },
             microGaps = nutrition?.plan?.micros?.filter { it.short }?.map { it.nutrient.label }.orEmpty(),

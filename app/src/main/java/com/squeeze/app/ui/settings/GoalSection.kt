@@ -31,7 +31,7 @@ import com.squeeze.core.model.Goal
 import java.time.LocalDate
 
 /** Preset horizons, in weeks. */
-private val HORIZONS = listOf(8, 12, 16, 24)
+internal val HORIZONS = listOf(8, 12, 16, 24)
 
 /**
  * The goals the app can actually judge, and what each one needs to be judged against.
@@ -121,8 +121,10 @@ fun GoalSection(
     // The teen program offers growth or maintenance only, with no body fat or weight loss target.
     val offered = if (teen) TeenUi.options else GoalOption.entries
     var option by remember(goal, teen) { mutableStateOf(GoalOption.of(goal).let { if (teen) TeenUi.safe(it) else it }) }
-    val askFat = option.wantsBodyFat && !teen
-    val askWeight = option.wantsWeight && !(teen && option == GoalOption.RECOMP)
+    // Both targets for every adult goal, the same as onboarding asks them. A teen gets neither
+    // a body fat target nor a weight to lose.
+    val askFat = !teen
+    val askWeight = !teen || (option.wantsWeight && option != GoalOption.RECOMP)
     var fatText by remember(targetBodyFatPercent) {
         mutableStateOf(targetBodyFatPercent?.let { "%.0f".format(it) } ?: "")
     }
@@ -144,9 +146,9 @@ fun GoalSection(
     val fatValid = fat != null && fat in 3.0..60.0
     val weightValid = weight != null && weight in 30.0..300.0
 
-    // Every field the chosen goal asks for has to be filled. Saving a recomp with only a
-    // weight would store a goal the progress card then cannot report half of.
-    val valid = (!askFat || fatValid) && (!askWeight || weightValid)
+    // At least one target, and nothing typed that cannot be read.
+    val valid = ((askFat && fatValid) || (askWeight && weightValid)) &&
+        (fatText.isBlank() || fatValid) && (weightText.isBlank() || weightValid)
     val deadline = today.plusWeeks(weeks.toLong())
     val hasGoal = targetBodyFatPercent != null || targetWeightKg != null
 
@@ -249,8 +251,8 @@ fun GoalSection(
                     if (valid) {
                         onGoalChange(
                             option.goal,
-                            fat.takeIf { askFat },
-                            weight.takeIf { askWeight },
+                            fat.takeIf { askFat && fatValid },
+                            weight.takeIf { askWeight && weightValid },
                             deadline.toEpochDay(),
                         )
                         justSaved = true
