@@ -192,7 +192,8 @@ internal fun HomeHero(
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             HeroFigure("Weight", weightKg, Modifier.weight(1f))
             Box(Modifier.width(1.dp).height(34.dp).background(Ink.line))
-            HeroFigure("Lean", leanKg, Modifier.weight(1f).padding(start = 14.dp))
+            // Lean and fat from the same weight and body fat, so the three figures add up.
+            HeroFigure("Lean", weightKg?.let { it * (1 - latest.level / 100.0) } ?: leanKg, Modifier.weight(1f).padding(start = 14.dp))
             Box(Modifier.width(1.dp).height(34.dp).background(Ink.line))
             HeroFigure("Fat", weightKg?.let { it * latest.level / 100.0 }, Modifier.weight(1f).padding(start = 14.dp))
         }

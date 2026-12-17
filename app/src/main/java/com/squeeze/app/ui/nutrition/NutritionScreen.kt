@@ -454,7 +454,8 @@ private fun DetailsTab(
     ShoppingCard(context, bought, onToggleBought)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f))
-        PlanTile("%,d".format(plan.trainingDay.calories), "Daily target", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
+        PlanTile("%,d".format(plan.trainingDay.calories), "Training day", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
+        PlanTile("%,d".format(plan.restDay.calories), "Rest day", Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f))

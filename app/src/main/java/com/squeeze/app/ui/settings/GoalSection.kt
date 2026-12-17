@@ -124,7 +124,7 @@ fun GoalSection(
     // Both targets for every adult goal, the same as onboarding asks them. A teen gets neither
     // a body fat target nor a weight to lose.
     val askFat = !teen
-    val askWeight = !teen || (option.wantsWeight && option != GoalOption.RECOMP)
+    val askWeight = !teen
     var fatText by remember(targetBodyFatPercent) {
         mutableStateOf(targetBodyFatPercent?.let { "%.0f".format(it) } ?: "")
     }

@@ -124,7 +124,8 @@ class CoachRepository @Inject constructor(
     suspend fun dashboard(): DashboardSummary {
         val week = week()
         val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
-        val sessionsDone = activityDao.since(monday).size
+        // Days trained this week against training days planned, the same count as Train shows.
+        val sessionsDone = activityDao.since(monday).map { it.epochDay }.distinct().size
         val setsDone = workoutDao.since(monday).size
         val goal = planGoal()
         val report = latestReport(goal)
@@ -132,11 +133,10 @@ class CoachRepository @Inject constructor(
         // The same rule as the Fuel tab: the programme's sessions when there is one, otherwise
         // the meal plan's own training and rest days, so both screens show the same targets.
         val todayIndex = LocalDate.now().dayOfWeek.value - 1
-        val trainingToday = if (week != null) {
-            todaysSessions(week).isNotEmpty()
-        } else {
-            nutrition?.plan?.week?.getOrNull(todayIndex)?.let { "training" in it.name } ?: false
-        }
+        val trainingToday = nutrition?.trainingDays?.getOrNull(todayIndex)
+            ?: week?.let { todaysSessions(it).isNotEmpty() }
+            ?: nutrition?.plan?.week?.getOrNull(todayIndex)?.let { "training" in it.name }
+            ?: false
         val tips = CoachTips.today(
             TipContext(
                 goal = goal,
@@ -157,7 +157,7 @@ class CoachRepository @Inject constructor(
                     ?: "Rest day. Recovery is part of the plan"
             },
             sessionsDone = sessionsDone,
-            sessionsPlanned = week?.days?.sumOf { it.sessions.size },
+            sessionsPlanned = week?.days?.count { it.sessions.isNotEmpty() },
             setsDone = setsDone,
             strengths = report?.strengths?.map { it.label }.orEmpty(),
             weakPoints = report?.weaknesses?.map { it.label }.orEmpty(),
@@ -853,6 +853,9 @@ class CoachRepository @Inject constructor(
         val logged = recentSessions(14)
         val week = week()
 
+        val chosenDays = com.squeeze.app.ui.settings.TrainingDays.load(context)
+        val dayFlags = week?.days?.map { it.sessions.isNotEmpty() }
+            ?: chosenDays.takeIf { it.isNotEmpty() }?.let { c -> (1..7).map { java.time.DayOfWeek.of(it) in c } }
         val input = NutritionInputs(
             sex = profile.sex,
             ageYears = LocalDate.now().year - profile.birthYear,
@@ -880,8 +883,9 @@ class CoachRepository @Inject constructor(
                 w.days.flatMap { it.sessions }.groupingBy { it.discipline.label }.eachCount()
                     .entries.joinToString { (d, n) -> "$d ×$n" }
             },
-            // Meals follow the planned week's training days, Monday first.
-            trainingDays = week?.days?.map { it.sessions.isNotEmpty() },
+            // Meals follow the planned week's training days, Monday first, or the weekdays
+            // picked in onboarding before there is a programme.
+            trainingDays = dayFlags,
         )
         return NutritionContext(
             plan = NutritionPlanner.plan(input, teen = teen),
@@ -891,7 +895,7 @@ class CoachRepository @Inject constructor(
             trainingDaysFromProgramme = input.trainingDaysFromProgramme,
             hasPhysique = physiqueDao.latest() != null,
             teen = teen,
-            trainingDays = week?.days?.map { it.sessions.isNotEmpty() },
+            trainingDays = dayFlags,
         )
     }
 
