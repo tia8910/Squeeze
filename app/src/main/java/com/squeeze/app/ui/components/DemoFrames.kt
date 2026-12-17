@@ -131,6 +131,7 @@ object DemoFrames {
         "rotational medicine-ball throws" to (R.drawable.demo_rotational_medicine_ball_throws_a to R.drawable.demo_rotational_medicine_ball_throws_b),
         "plank" to (R.drawable.demo_plank_a to null),
         // Morning activation moves, from the closest existing poses.
+        "cat cow" to (R.drawable.demo_cat_cow_a to R.drawable.demo_cat_cow_b),
         "core draw-in" to (R.drawable.demo_lunge_a to null),
         "hip opener" to (R.drawable.demo_lunge_b to null),
         "deep squat hold" to (R.drawable.demo_squat_b to null),
