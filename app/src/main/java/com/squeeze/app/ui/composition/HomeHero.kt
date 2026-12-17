@@ -15,10 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -216,36 +211,19 @@ private fun HeroFigure(label: String, kg: Double?, modifier: Modifier) {
 }
 
 /**
- * Today at a glance: steps from Health Connect and this week's sessions as rings, and the
- * day's food target. Shown only when at least one of them is known.
+ * Today at a glance: this week's sessions as a ring and the day's food target. Shown only when
+ * at least one of them is known.
  */
 @Composable
 internal fun TodayCard(summary: com.squeeze.app.data.DashboardSummary?) {
-    val context = LocalContext.current
-    val health = remember {
-        runCatching {
-            dagger.hilt.android.EntryPointAccessors.fromApplication(
-                context.applicationContext,
-                com.squeeze.app.health.HealthSyncEntryPoint::class.java,
-            ).healthSync()
-        }.getOrNull()
-    }
-    val status = health?.status?.collectAsState()?.value
-    val steps = status?.stepsToday?.takeIf { status.connected }
     val planned = summary?.sessionsPlanned?.takeIf { it > 0 }
     val kcal = summary?.fuel?.calories?.takeIf { it > 0 }
     val done = summary?.sessionsDone ?: 0
-    if (steps == null && planned == null && kcal == null) return
+    if (planned == null && kcal == null) return
 
     Column(Modifier.homeCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Today", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (steps != null) Text("From Health Connect", color = Ink.mute, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
+        Text("Today", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            if (steps != null) {
-                TodayRing("%,d".format(steps), tr("Steps"), steps / 10_000f)
-            }
             if (planned != null) {
                 TodayRing("⁦$done/$planned⁩", tr("Sessions"), done / planned.toFloat())
             }
@@ -264,40 +242,5 @@ private fun TodayRing(value: String, label: String, fraction: Float) {
             androidx.compose.material3.Text(value, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         androidx.compose.material3.Text(label, color = Ink.mute, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
-/**
- * Until Health Connect is on, the way to bring in a watch, a smart scale and steps, opening the
- * same Health apps sheet as the You tab. Hidden once connected and on phones without it.
- */
-@Composable
-internal fun ConnectDevicesCard() {
-    val context = LocalContext.current
-    val health = remember {
-        runCatching {
-            dagger.hilt.android.EntryPointAccessors.fromApplication(
-                context.applicationContext,
-                com.squeeze.app.health.HealthSyncEntryPoint::class.java,
-            ).healthSync()
-        }.getOrNull()
-    } ?: return
-    val status by health.status.collectAsState()
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    if (open) {
-        com.squeeze.app.ui.settings.TileSheet({ open = false }) { com.squeeze.app.ui.settings.HealthSheetContent() }
-    }
-    if (status.connected) return
-    if (remember { health.availability() } == com.squeeze.app.health.HealthAvailability.UNSUPPORTED) return
-    Row(
-        Modifier.homeCard().clickable { open = true }.padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 46.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("Connect your devices", color = Ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text("Watch, smart scale and steps through Health Connect", color = Ink.mute, fontSize = 13.sp, lineHeight = 17.sp)
-        }
-        com.squeeze.app.ui.components.Chevron(Ink.mute)
     }
 }

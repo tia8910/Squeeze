@@ -406,13 +406,9 @@ class ScanViewModel @Inject constructor(
         // already in the field. Most people's weight does not move between scans, so the
         // common case becomes one tap rather than one typing task.
         viewModelScope.launch {
-            // The last saved weight; else the last one typed anywhere; else Health Connect's.
+            // The last saved weight; else the last one typed anywhere.
             val known = measurementDao.latestWeightKg()
                 ?: com.squeeze.app.data.settings.WeightMemory.recall(context)
-                ?: runCatching {
-                    dagger.hilt.android.EntryPointAccessors.fromApplication(context, com.squeeze.app.health.HealthSyncEntryPoint::class.java)
-                        .healthSync().latestWeightKg()
-                }.getOrNull()
             val height = profileDao.get()?.heightCm
             _state.value = _state.value.copy(knownWeightKg = known, enteredWeightKg = known, profileHeightCm = height)
         }

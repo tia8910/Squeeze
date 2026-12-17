@@ -284,7 +284,13 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
         )
         Text(move.name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
 
-        if (move.vacuum) {
+        if (com.squeeze.app.ui.components.DemoFrames.forName(move.name) != null) {
+            // The coach showing the move, on a loop.
+            com.squeeze.app.ui.components.ExerciseDemo(
+                move.name,
+                Modifier.fillMaxWidth().height(240.dp).clip(SqueezeShape.Panel),
+            )
+        } else if (move.vacuum) {
             // The coach side on, with a ring at the waist that tightens while the belly is held in.
             val holding = !segment.rest
             val squeeze by animateFloatAsState(if (holding) 0.62f else 1f, tween(1200), label = "waist")

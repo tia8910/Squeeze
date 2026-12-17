@@ -285,7 +285,10 @@ fun SqueezeApp(
 
     // The Orbit: tabs fan out of one orb; see OrbitNav.
     var orbitOpen by remember { mutableStateOf(false) }
+    val navContext = androidx.compose.ui.platform.LocalContext.current
+    val navSound: (com.squeeze.app.audio.GymSound) -> Unit = { com.squeeze.app.audio.GymSounds.play(navContext, it) }
     val selectTab: (Destination) -> Unit = { destination ->
+        if (orbitOpen) navSound(com.squeeze.app.audio.GymSound.NAV_SELECT)
         orbitOpen = false
         lastNavAt = android.os.SystemClock.elapsedRealtime()
         navController.navigate(destination.route) {
@@ -912,13 +915,18 @@ fun SqueezeApp(
                 currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
                 onToggle = {
                     if (orbitOpen) {
+                        navSound(com.squeeze.app.audio.GymSound.NAV_SELECT)
                         orbitOpen = false
                         openScan()
                     } else {
+                        navSound(com.squeeze.app.audio.GymSound.NAV_OPEN)
                         orbitOpen = true
                     }
                 },
-                onDismiss = { orbitOpen = false },
+                onDismiss = {
+                    if (orbitOpen) navSound(com.squeeze.app.audio.GymSound.NAV_CLOSE)
+                    orbitOpen = false
+                },
             )
         }
     }

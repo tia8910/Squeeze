@@ -53,13 +53,22 @@ enum class GymSound(val res: Int) {
 
     /** A scan photo is taken: the shutter. */
     SHUTTER(R.raw.sfx_shutter),
+
+    /** The navigation dial opens its fan: a steel dial turning. */
+    NAV_OPEN(R.raw.nav_open),
+
+    /** A section is picked on the dial: a knob snapping into its notch. */
+    NAV_SELECT(R.raw.nav_select),
+
+    /** The fan closes without a pick: the dial turning back. */
+    NAV_CLOSE(R.raw.nav_close),
 }
 
 /**
  * Plays the app's gym sounds.
  *
  * Sounds belong to moments, not to buttons: a set logged, rest over, a new best. Taps and
- * switches stay silent. On the speaker the sounds follow the phone: on silent or vibrate nothing
+ * switches stay silent; the one exception is the navigation dial, which turns and clicks. On the speaker the sounds follow the phone: on silent or vibrate nothing
  * plays, and otherwise they use the notification-style sound channel, so they sit over music
  * instead of stopping it. With earbuds or headphones in only you hear them, so they play on
  * the media channel, which silent mode leaves alone, at the volume you hear your music.

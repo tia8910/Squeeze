@@ -130,6 +130,11 @@ object DemoFrames {
         "skater jumps" to (R.drawable.demo_skater_jumps_a to R.drawable.demo_skater_jumps_b),
         "rotational medicine-ball throws" to (R.drawable.demo_rotational_medicine_ball_throws_a to R.drawable.demo_rotational_medicine_ball_throws_b),
         "plank" to (R.drawable.demo_plank_a to null),
+        // Morning activation moves, from the closest existing poses.
+        "cat cow" to (R.drawable.demo_cat_cow_a to R.drawable.demo_cat_cow_b),
+        "core draw-in" to (R.drawable.demo_lunge_a to null),
+        "hip opener" to (R.drawable.demo_lunge_b to null),
+        "deep squat hold" to (R.drawable.demo_squat_b to null),
         "side plank" to (R.drawable.demo_side_plank_a to null),
         "copenhagen plank" to (R.drawable.demo_copenhagen_plank_a to null),
         "wall plank" to (R.drawable.demo_wall_plank_a to null),
