@@ -179,10 +179,9 @@ def today_rings():
         return (f'<div style="display:flex;flex-direction:column;align-items:center;gap:5px">'
                 + ring(f, 68, 5, f'<div style="font-size:14px;font-weight:600">{v}</div>') +
                 f'<div class="s" style="font-weight:600">{l}</div></div>')
-    return ('<div class="card"><div class="row" style="justify-content:space-between"><span class="t">Today</span>'
-            '<span class="s" style="font-weight:600">From Health Connect</span></div>'
+    return ('<div class="card"><div class="row" style="justify-content:space-between"><span class="t">Today</span></div>'
             '<div class="row" style="justify-content:space-around;margin-top:12px">'
-            + tr("8,420", "Steps", .84) + tr("3/5", "Sessions", .6) + tr("2,150", "kcal target", 1) + '</div></div>')
+            + tr("3/5", "Sessions", .6) + tr("2,150", "kcal target", 1) + '</div></div>')
 
 
 # 1 SCAN: dark camera screen with a silhouette and guide frame
@@ -347,36 +346,30 @@ S6 = (
     '</div>' + dial("FUEL", "fork")
 )
 
-# 7 HEALTH CONNECT
-def src(icon, name, line, on=True, last=False):
-    sw = ('<div style="width:40px;height:24px;border-radius:12px;background:#1768FF;position:relative"><div style="position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff"></div></div>'
-          if on else '<div style="width:40px;height:24px;border-radius:12px;background:#D5DCE6;position:relative"><div style="position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff"></div></div>')
-    return (f'<div class="row" style="gap:12px;padding:12px 0;{"" if last else "border-bottom:1px solid #EEF2F9"}">'
-            f'<div class="steel" style="width:40px;height:40px;border-radius:12px">{ico(I[icon], 17)}</div>'
-            f'<div style="flex:1"><div style="font-size:14px;font-weight:700">{name}</div><div class="s">{line}</div></div>{sw}</div>')
+# 7 COACH VOICE: the stopwatch with the coach cheering
+def chip(t):
+    return ('<div style="flex:1;border:1.5px solid #1768FF;border-radius:99px;padding:10px 14px;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600">'
+            f'<span style="width:7px;height:7px;border-radius:50%;background:#1768FF"></span><span style="flex:1">{t}</span><span style="color:#1768FF">On</span></div>')
 
 
 S7 = (
     status() + '<div class="pad">'
-    '<div class="eb" style="margin-top:6px">HEALTH APPS</div><div class="hi">Connected</div>'
-    '<div class="card" style="background:linear-gradient(135deg,#1452E0,#0B2A6B);border:none;color:#fff">'
-    f'<div class="row" style="gap:12px"><div class="steel" style="width:46px;height:46px">{ico(I["sync"], 20)}</div>'
-    '<div style="flex:1"><div style="font-size:17px;font-weight:700">Health Connect</div>'
-    '<div style="font-size:12.5px;color:#D6E4FF">Synced 2 minutes ago · both ways</div></div></div>'
-    '<div class="row" style="gap:8px;margin-top:14px">'
-    '<div style="flex:1;background:rgba(255,255,255,.1);border-radius:14px;padding:10px"><div class="eb" style="color:#B9D3FF">IN</div><div style="font-size:16px;font-weight:700">24 records</div></div>'
-    '<div style="flex:1;background:rgba(255,255,255,.1);border-radius:14px;padding:10px"><div class="eb" style="color:#B9D3FF">OUT</div><div style="font-size:16px;font-weight:700">18 records</div></div></div></div>'
-    '<div class="card"><div class="row" style="justify-content:space-between"><span class="t">Smart scale</span><span class="s">Today 7:02</span></div>'
-    '<div class="row" style="gap:18px;margin-top:10px">'
-    '<div><div class="eb">WEIGHT</div><div style="font-size:24px;font-weight:600">75.0<span style="font-size:12px;color:#6B7A99"> kg</span></div></div>'
-    '<div><div class="eb">BODY FAT</div><div style="font-size:24px;font-weight:600">13.8<span style="font-size:12px;color:#6B7A99">%</span></div></div>'
-    '<div><div class="eb">STEPS</div><div style="font-size:24px;font-weight:600">8,420</div></div></div></div>'
-    '<div class="card" style="padding:4px 16px">'
-    + src("scale", "Weight and body fat", "From your smart scale")
-    + src("watch", "Workouts", "From your watch")
-    + src("steps", "Steps", "Shown on your home")
-    + src("fork", "Meals", "Sent as nutrition", last=True)
-    + '</div></div>' + dial("YOU", "heart")
+    '<div class="hi" style="margin-top:6px">Stopwatch</div>'
+    '<div class="row" style="gap:22px;margin-top:10px;border-bottom:1px solid #E3E9F3;padding-bottom:8px">'
+    '<span style="font-weight:700;border-bottom:3px solid #1768FF;padding-bottom:6px">Stopwatch</span><span class="s" style="font-size:14px">Intervals</span></div>'
+    '<div style="display:flex;justify-content:center;margin-top:26px">'
+    + ring(.46, 250, 4, '<div style="text-align:center"><div class="eb" style="color:#1768FF">ELAPSED</div>'
+           '<div style="font-size:52px;font-weight:300;letter-spacing:-1px">00:27<span style="font-size:22px;color:#1768FF">.70</span></div></div>')
+    + '</div>'
+    '<div class="card row" style="gap:12px;margin-top:22px;background:#E6EFFF;border-color:#CFE0FF">'
+    f'<div class="steel" style="width:40px;height:40px;border-radius:12px">{ico(I["bolt"], 17)}</div>'
+    '<div style="flex:1"><div class="eb" style="color:#1768FF">YOUR COACH</div>'
+    '<div style="font-size:15px;font-weight:700;color:#0B2A6B">"Strong pace. Ten more seconds, stay with me!"</div></div></div>'
+    '<div class="row" style="justify-content:center;gap:26px;margin-top:20px">'
+    '<div style="width:68px;height:68px;border-radius:50%;border:1.5px solid #9AA6B8;display:grid;place-items:center;font-weight:600">Lap</div>'
+    '<div style="width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#1768FF,#36A0FF);color:#fff;display:grid;place-items:center;font-weight:700;font-size:18px">Pause</div></div>'
+    '<div class="row" style="gap:10px;margin-top:20px">' + chip("Coach voice") + chip("Sounds") + '</div>'
+    '</div>'
 )
 
 # 8 PRIVACY AND PRO (dark screen)
@@ -423,7 +416,7 @@ SHOTS = [
      phone(S2, 420, 680, 1.55, rot=6, z=1) + phone(S5, 70, 600, 1.7, rot=-3, z=2)),
     (head("NUTRITION", "Meals from<br>foods you like", "Calories and macros timed around training"),
      phone(S6, 170, 560, 1.9)),
-    (head("HEALTH CONNECT", "Your watch and<br>scale, in sync", "Weight, body fat, steps and workouts"),
+    (head("COACH VOICE", "A coach in<br>your ear", "A cheer every ten seconds, Quiet to Hype"),
      phone(S7, 170, 560, 1.9, rot=3)),
     (head("PRIVATE BY DESIGN", 'Stays on<br>your phone', 'Encrypted, no ads. <span class="gold">7 day free trial</span>'),
      phone(S8, 170, 560, 1.9, dark=True)),

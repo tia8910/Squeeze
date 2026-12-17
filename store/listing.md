@@ -50,11 +50,6 @@ A COACH IN YOUR EAR
 • Stopwatch with laps and a cheer every ten seconds, plus interval timer
 • Coach alarm, morning activation and a daily tip
 
-HEALTH CONNECT
-• Two way sync with your watch, smart scale and other health apps
-• Weight and body fat from your scale join your trend
-• Workouts from your watch and today's steps on your home screen
-
 PRIVATE BY DESIGN
 • Photos and videos are read on your phone and stay on your phone, even in airplane mode
 • No account needed

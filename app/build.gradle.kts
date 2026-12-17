@@ -270,7 +270,6 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.play.services.auth)
 
-    implementation(libs.androidx.health.connect)
     implementation(libs.androidx.work.runtime)
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)

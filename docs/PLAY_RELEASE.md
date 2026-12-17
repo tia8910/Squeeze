@@ -88,25 +88,9 @@ failure); under 13 cannot use the app. Not designed for children, so the app is 
 Families program. Answer "No" to "Could your store listing unintentionally appeal to
 children?".
 
-**Health apps declaration:** Health & Fitness, *Fitness* and *Nutrition*; not a medical
-device; the app uses Health Connect (below).
-
-**Health Connect (Policy › App content › Health apps, and the Health Connect permissions
-form):** declare each permission with this use. All are optional; the user picks them on
-Android's screen from You › Health apps.
-
-| Permission | Use |
-| --- | --- |
-| READ_WEIGHT, READ_BODY_FAT | Smart scale readings become measurements in the body fat and weight trends. |
-| WRITE_WEIGHT, WRITE_BODY_FAT, WRITE_LEAN_BODY_MASS, WRITE_HEIGHT | The user's own measurements are shared with their other health apps. |
-| READ_EXERCISE, READ_DISTANCE, READ_ACTIVE_CALORIES_BURNED | Workouts from a watch are added to the training log and the calorie plan. |
-| WRITE_EXERCISE | Strength days and logged sessions are shared with other health apps. |
-| READ_STEPS | Today's steps are shown on the Health apps screen. |
-| WRITE_NUTRITION | Ticked meals are shared with other health apps. |
-| READ_HEALTH_DATA_IN_BACKGROUND | Scale and watch data arrive hourly without opening the app. |
-
-The privacy policy section "Health Connect (optional)" covers this; its URL is the one Health
-Connect opens from the app's rationale screen.
+**Health apps declaration:** Health & Fitness, *Activity and fitness* and *Nutrition and
+weight management*; not a medical device. The app does not use Health Connect (it was removed
+after a minimum scope review), so the Health Connect permissions form is not needed.
 
 **Full screen intent (Policy › App content › Full screen intent):** the app declares
 `USE_FULL_SCREEN_INTENT` for the **coach alarm**, an alarm clock the user sets in You › Coach
