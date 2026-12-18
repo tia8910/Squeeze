@@ -1371,7 +1371,7 @@ private val PRO_AREAS = listOf(
             "A week built on your body" to "Your scan finds weak points, and the week trains them first. Gym, running, yoga or a mix, on the days you picked.",
             "Every set coached" to "The weight and reps for each set are ready. A rest timer, and the coach talks you through it every 10 seconds.",
             "Next weight, worked out" to "Each lift moves up when you earn it, and backs off when you need it.",
-            "Skill paths" to "Step by step to a pull up, handstand, muscle up and more, one level at a time.",
+            "Every sport, its own plan" to "Gym, calisthenics, running, cycling, swimming, combat, team and racket sports, each coached the way that sport trains.",
             "Training log and recap" to "Every set saved, with a recap after each workout.",
         ),
     ),
@@ -1388,7 +1388,7 @@ private val PRO_AREAS = listOf(
     ProArea(
         com.squeeze.app.ui.components.LineIcons.Camera, "Camera coach", "Your camera sees it, the coach says it", "Camera coach",
         listOf(
-            "Live form coach" to "Squat, push up and curl. Prop your phone up and train: your camera counts every rep and the coach tells you out loud how to fix your form.",
+            "Live form coach" to "Squats, presses, pull ups, rows, curls, planks, burpees and more, plus any move in your plan. Prop your phone up and train: your camera counts every rep or times your hold, and the coach tells you out loud how to fix your form.",
             "Physique check" to "Pose in front of the camera for a live read of each muscle, with symmetry and posture.",
             "Video check" to "The coach leads you through ten poses and builds one report from your video.",
             "Machine scan" to "Point your camera at a gym machine to see how to set it up and use it.",

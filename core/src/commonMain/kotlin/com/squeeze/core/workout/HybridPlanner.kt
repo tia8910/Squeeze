@@ -8,7 +8,6 @@ import com.squeeze.core.program.Equipment
 import com.squeeze.core.program.ExerciseLibrary
 import com.squeeze.core.program.MuscleGroup
 import com.squeeze.core.program.SplitPlanner
-import kotlin.math.roundToInt
 
 /** What a discipline does for the body, which decides how the week is shared out. */
 enum class DisciplineKind { STRENGTH, ENDURANCE, CONDITIONING, MOBILITY, SKILL }
@@ -101,8 +100,13 @@ data class HybridWeek(
  * the user plays is kept at its practice sessions. More sports than days, and the lightest ones
  * (Pilates, yoga) become short add-ons after another session rather than being dropped.
  *
- * **Spacing.** Strength sessions are spread across the week so the same muscles get a day
- * between them, and the hardest endurance session never lands the day after legs.
+ * **Spacing.** Sessions are laid on the user's own weekdays when given, by [WeekScheduler]:
+ * strength sessions spread so the same muscles get a day between them, hard runs, rides and
+ * games off the day after legs, hard days apart, and the long session on the weekend.
+ *
+ * **Hard days.** A novice gets two hard sessions a week, an intermediate three and an advanced
+ * athlete four (one fewer from 50). Club practices count first; conditioning past the budget
+ * runs at a steady pace and endurance keeps to easy work, so about 80% of it stays easy.
  *
  * **Content.** Gym days reuse the programme's split and exercise library; calisthenics picks
  * each movement's progression by experience; endurance sessions progress from easy to
@@ -119,6 +123,10 @@ data class HybridWeek(
  *
  * **Blocks.** Given the week of the training block, the last week of each block is a deload
  * (see [Deload]) and endurance volume grows about 10% a week with an easy week every fourth.
+ * Through a block, gym volume grows about 8% a week when building muscle, and in its second
+ * half every lift and bodyweight move comes one rep closer to failure (never under the floor
+ * for teens, novices and from 65). Endurance quality sessions alternate tempo and intervals and
+ * grow; conditioning adds a round.
  */
 object HybridPlanner {
 
@@ -144,12 +152,21 @@ object HybridPlanner {
         weekInBlock: Int? = null,
         /** The lifts have stalled (see [Deload.stalled]): the deload comes early, from week 3 of a block. */
         stalled: Boolean = false,
+        /**
+         * The weekdays the user trains on, Monday 0. Used when there is one per training day, so
+         * the spacing rules see the real gaps; otherwise the planner spreads the days itself.
+         */
+        trainingWeekdays: Collection<Int>? = null,
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
         val endurance = disciplines.any { it.kind == DisciplineKind.ENDURANCE }
         val deload = Deload.isDeloadWeek(weekInBlock, trainingAge, endurance, stalled)
-        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload)
+        val interval = Deload.interval(trainingAge, endurance)
+        val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
+        // The second half of a block's building weeks: one rep closer to failure, a round more.
+        val late = !deload && weekInBlock != null && pos > 1 && pos - 1 >= (interval - 1) / 2
+        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         // At most six days: one day a week stays free to recover.
         val days = daysPerWeek.coerceIn(1, 6)
@@ -160,11 +177,22 @@ object HybridPlanner {
         notes += "${if (teen) teenLabel(goal) else goalLabel(goal)} across ${chosen.joinToString { it.label }} on $days days: " +
             counts.entries.joinToString { (d, n) -> "${d.label} ×$n" } + "."
 
+        // ── The hard day budget ──────────────────────────────────────────────────────────
+        val budget = hardBudget(trainingAge, band)
+        val wants = counts.mapValues { (d, n) ->
+            when (d.kind) {
+                DisciplineKind.CONDITIONING -> n
+                DisciplineKind.ENDURANCE -> SportSessions.qualityWanted(n, trainingAge)
+                else -> 0
+            }
+        }
+        val allowed = hardAllowance(counts, wants, budget)
+
         // ── Build each discipline's sessions ─────────────────────────────────────────────
         val strengthSessions = mutableListOf<PlannedSession>()
         val otherSessions = mutableListOf<PlannedSession>()
         counts.forEach { (discipline, n) ->
-            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment, cali)
+            val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment, cali, chosen, allowed[discipline] ?: 0)
             if (discipline.kind == DisciplineKind.STRENGTH) strengthSessions += sessions else otherSessions += sessions
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
@@ -182,26 +210,57 @@ object HybridPlanner {
         }
         if (deload) {
             notes += if (strengthSessions.isNotEmpty()) {
-                "Deload week: about half the sets and 2 more reps in the tank on every lift. Full training returns next week."
+                "Lighter week: about half the sets and 2 more reps in the tank on every lift. Full training returns next week."
             } else {
                 "Easy week: shorter sessions at an easier pace. Full training returns next week."
             }
         } else if (weekInBlock != null) {
-            val n = Deload.interval(trainingAge, endurance)
-            notes += "Week ${Deload.position(weekInBlock, n)} of $n in this block. Week $n is a lighter deload week."
+            notes += "Week $pos of $interval in this block. Week $interval is a lighter week."
             if (endurance) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
+            if (strengthSessions.isNotEmpty()) {
+                val more = volumeGrowth(goal, cali) > 1.0
+                when {
+                    more && late -> notes += "Strength this week: a few more sets than week 1, and 1 fewer rep in the tank."
+                    more -> notes += "Strength this week: a few more sets than week 1, same reps in the tank."
+                    late -> notes += "Strength this week: 1 fewer rep in the tank than week 1, same sets."
+                }
+            }
+        }
+        if (!deload && endurance) {
+            val hardEndurance = counts.keys.filter { it.kind == DisciplineKind.ENDURANCE }.sumOf { allowed[it] ?: 0 }
+            notes += if (hardEndurance == 0) {
+                "Every endurance session this week is easy."
+            } else {
+                "Most of your endurance time stays easy, about 80%. Hard endurance sessions this week: $hardEndurance."
+            }
+        }
+        if (!deload && wants.any { (d, w) -> w > (allowed[d] ?: 0) && d.kind == DisciplineKind.CONDITIONING }) {
+            notes += "Hard days are capped at $budget a week for your level. The rest run at a steady pace."
+        }
+        if (counts.any { (d, n) -> d.kind == DisciplineKind.SKILL && n > SportSessions.HARD_PRACTICES }) {
+            notes += "From your third practice in a week, sessions are technique at an easier effort."
+        }
+        if (Discipline.CLIMBING in counts && !SportSessions.hangboardReady(trainingAge, cali)) {
+            notes += if (teen) {
+                "No hangboard for teens: fingers are still growing, and climbing trains them well."
+            } else if (trainingAge == TrainingAge.NOVICE) {
+                "Hangboard work waits until you have climbed for about a year. Climbing itself trains your fingers for now."
+            } else {
+                "No hangboard: climbing on varied holds trains your fingers with less strain on the tendons."
+            }
         }
 
         // ── Lay them out ─────────────────────────────────────────────────────────────────
-        val slots = WeekLayout.days(days).sorted()
+        val chosenDays = trainingWeekdays?.filter { it in 0..6 }?.distinct()
+        val slots = (if (chosenDays != null && chosenDays.size == days) chosenDays.toSet() else WeekLayout.days(days)).sorted()
         val total = strengthSessions.size + otherSessions.size
         val mainSessions: List<PlannedSession>
         val extra: List<PlannedSession>
         if (total > days) {
-            // More sessions than days: the lightest become add-ons.
-            // By index, not by value: two identical easy runs are two sessions.
+            // More sessions than days: the lightest become add-ons, mobility first, then the
+            // easiest. By index, not by value: two identical easy runs are two sessions.
             val lightest = otherSessions.indices
-                .sortedBy { if (otherSessions[it].discipline.kind == DisciplineKind.MOBILITY) 0 else 1 }
+                .sortedBy { if (otherSessions[it].discipline.kind == DisciplineKind.MOBILITY) -1 else otherSessions[it].intensity.ordinal }
                 .take(total - days)
                 .toSet()
             extra = lightest.map { shortVersion(otherSessions[it]) }
@@ -216,10 +275,14 @@ object HybridPlanner {
         val ordered = interleave(
             mainSessions.filter { it.discipline.kind == DisciplineKind.STRENGTH },
             mainSessions.filter { it.discipline.kind != DisciplineKind.STRENGTH },
-        ).let(::keepIntervalsOffLegDay)
+        )
 
         val byDay = mutableMapOf<Int, MutableList<PlannedSession>>()
-        ordered.forEachIndexed { i, s -> byDay.getOrPut(slots[i % slots.size]) { mutableListOf() } += s }
+        if (ordered.size <= slots.size) {
+            WeekScheduler.assign(ordered, slots).forEach { (d, s) -> byDay[d] = mutableListOf(s) }
+        } else {
+            ordered.forEachIndexed { i, s -> byDay.getOrPut(slots[i % slots.size]) { mutableListOf() } += s }
+        }
         // Add-ons go on the days that are not already carrying the hardest work.
         extra.forEachIndexed { i, s ->
             val target = slots.sortedBy { day -> byDay[day]?.count { it.intensity == Intensity.HARD } ?: 0 }[i % slots.size]
@@ -229,8 +292,13 @@ object HybridPlanner {
         if (strengthSessions.size >= 2) {
             notes += "Strength sessions are spread out so each muscle gets at least a day to recover."
         }
-        if (ordered.any { it.title.startsWith("Intervals") } && ordered.any { it.title.contains("Legs") || it.title.contains("Lower") }) {
-            notes += "Interval sessions are kept off the day after legs, when your legs are least ready for them."
+        if (ordered.any(WeekScheduler::legDay) && ordered.any { WeekScheduler.legLoad(it) >= 6 }) {
+            val firsts = byDay.mapValues { it.value.first() }
+            notes += if (WeekScheduler.legClashes(firsts) == 0) {
+                "Hard runs, rides and games stay off the day after leg day."
+            } else {
+                "Your days sit close together, so one hard session follows leg day. Take it easier if your legs feel heavy."
+            }
         }
 
         return HybridWeek(
@@ -238,6 +306,72 @@ object HybridPlanner {
             days = DAY_NAMES.mapIndexed { i, name -> PlannedDay(i, name, byDay[i].orEmpty()) },
             notes = notes,
         )
+    }
+
+    /** Hard sessions a week for the experience: 2, 3 or 4, one fewer from 50, at least 2. */
+    fun hardBudget(trainingAge: TrainingAge, band: Int = 0): Int = (
+        when (trainingAge) {
+            TrainingAge.NOVICE -> 2
+            TrainingAge.INTERMEDIATE -> 3
+            TrainingAge.ADVANCED -> 4
+        } - if (band > 0) 1 else 0
+        ).coerceAtLeast(2)
+
+    /**
+     * How many hard sessions each sport may have. The skill sports' practices come off the
+     * budget first (that is the user's sport, at the club's times); then each conditioning
+     * sport gets one, then each endurance sport its quality session, and so on in turns.
+     */
+    private fun hardAllowance(counts: Map<Discipline, Int>, wants: Map<Discipline, Int>, budget: Int): Map<Discipline, Int> {
+        var left = budget - counts.filterKeys { it.kind == DisciplineKind.SKILL }.values.sumOf { minOf(it, SportSessions.HARD_PRACTICES) }
+        val allowed = counts.keys.associateWith { 0 }.toMutableMap()
+        val order = counts.keys.filter { it.kind == DisciplineKind.CONDITIONING } + counts.keys.filter { it.kind == DisciplineKind.ENDURANCE }
+        val most = wants.values.maxOrNull() ?: 0
+        for (round in 0 until most) for (d in order) {
+            if (left > 0 && wants.getValue(d) > round) {
+                allowed[d] = allowed.getValue(d) + 1
+                left--
+            }
+        }
+        return allowed
+    }
+
+    /**
+     * The week's gym volume against the first week of the block: about 8% more each building
+     * week when building muscle, to 30% at most. Teens, older adults, cuts and strength blocks
+     * hold their volume and progress by load.
+     */
+    private fun volumeGrowth(goal: Goal, c: CaliInput): Double =
+        if (c.deload || c.teen || c.band > 0 || (goal != Goal.HYPERTROPHY && goal != Goal.RECOMP)) 1.0
+        else (1.0 + 0.08 * (c.pos - 1)).coerceAtMost(1.3)
+
+    /**
+     * One rep closer to failure in the second half of a block, never under the floor: two for
+     * teens, novices and from 65, one for everyone else. Holds stay as they are.
+     */
+    private fun ramped(item: PlannedItem, c: CaliInput, age: TrainingAge, extraSet: Boolean = false): PlannedItem {
+        val p = item.prescription ?: return item
+        if (!c.late || p.hold) return item
+        val floor = when {
+            c.teen -> Teen.MIN_RIR
+            c.band >= 2 || age == TrainingAge.NOVICE -> 2
+            else -> 1
+        }
+        val rir = maxOf(floor, p.rir - 1).coerceAtMost(p.rir)
+        val sets = if (extraSet) (p.sets + 1).coerceAtMost(5).coerceAtLeast(p.sets) else p.sets
+        if (rir == p.rir && sets == p.sets) return item
+        return withPrescription(item, p.copy(rir = rir, sets = sets))
+    }
+
+    /** [item] with [p], its card text following the numbers. */
+    private fun withPrescription(item: PlannedItem, p: Prescription): PlannedItem {
+        val old = item.prescription ?: return item
+        val detail = when (item.detail) {
+            old.summary -> p.summary
+            old.shortText -> p.shortText
+            else -> item.detail
+        }
+        return item.copy(detail = detail, prescription = p)
     }
 
     // ── Allocation ───────────────────────────────────────────────────────────────────────
@@ -303,19 +437,6 @@ object HybridPlanner {
         return out
     }
 
-    private fun keepIntervalsOffLegDay(sessions: List<PlannedSession>): List<PlannedSession> {
-        val list = sessions.toMutableList()
-        for (i in 1 until list.size) {
-            val prev = list[i - 1]
-            val legs = prev.title.contains("Legs") || prev.title.contains("Lower")
-            if (legs && list[i].title.startsWith("Intervals")) {
-                val swap = (i + 1 until list.size).firstOrNull { !list[it].title.startsWith("Intervals") } ?: continue
-                val tmp = list[i]; list[i] = list[swap]; list[swap] = tmp
-            }
-        }
-        return list
-    }
-
     private fun shortVersion(s: PlannedSession) = s.copy(
         title = "${s.title} (short)",
         minutes = minOf(s.minutes, 20),
@@ -333,15 +454,17 @@ object HybridPlanner {
         weak: List<MuscleGroup>,
         equipment: Set<Equipment>,
         cali: CaliInput,
+        chosen: List<Discipline>,
+        hardAllowed: Int,
     ): List<PlannedSession> = when (d) {
         Discipline.GYM -> gym(n, goal, age, weak, equipment, cali)
         Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak, cali)
-        Discipline.PILATES -> (0 until n).map { pilates(it) }
-        Discipline.YOGA -> (0 until n).map { yoga(it) }
-        Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> endurance(d, n, goal, age, cali)
-        Discipline.HIIT, Discipline.CROSSFIT -> (0 until n).map { conditioning(d, it, age, cali) }
+        Discipline.PILATES -> (0 until n).map { SportSessions.pilates(it, age, cali.late) }
+        Discipline.YOGA -> (0 until n).map { SportSessions.yoga(it, chosen) }
+        Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> SportSessions.endurance(d, n, age, cali, hardAllowed)
+        Discipline.HIIT, Discipline.CROSSFIT -> (0 until n).map { SportSessions.conditioning(d, it, age, cali, hard = it < hardAllowed) }
         Discipline.MARTIAL_ARTS, Discipline.TEAM_SPORTS, Discipline.CLIMBING, Discipline.RACKET ->
-            (0 until n).map { skill(d, it) }
+            (0 until n).map { SportSessions.skill(d, it, age, cali) }
     }
 
     private fun gym(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, equipment: Set<Equipment>, cali: CaliInput): List<PlannedSession> {
@@ -352,11 +475,11 @@ object HybridPlanner {
             SplitPlanner.plan(n.coerceIn(2, 6))
         }
         val week = split.take(n)
-        val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears)
+        val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears, growth = volumeGrowth(goal, cali))
         return week.indices.map { i ->
             val day = week[i]
             val planned = GymSessions.session(week, i, weekly, goal, age, weak, equipment, teen, cali.ageYears)
-            val items = if (cali.deload) planned.map(Deload::item) else planned
+            val items = if (cali.deload) planned.map(Deload::item) else planned.map { ramped(it, cali, age) }
             val focus = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}."
             PlannedSession(
                 Discipline.GYM, "Gym, ${day.name}", minutes = GymSessions.minutes(items),
@@ -406,12 +529,16 @@ object HybridPlanner {
         val weekInBlock: Int? = null,
         /** This week is a deload. */
         val deload: Boolean = false,
+        /** The week's place in its block, 1 first; 1 when the week is unknown. */
+        val pos: Int = 1,
+        /** The second half of the block's building weeks. */
+        val late: Boolean = false,
     ) {
         val band: Int get() = OlderAdult.band(ageYears)
     }
 
     /** The note on every strength session of a deload week. */
-    private const val DELOAD_NOTE = "Deload week: about half the sets and 2 more reps in the tank. Keep your usual weights."
+    private const val DELOAD_NOTE = "Lighter week: about half the sets and 2 more reps in the tank. Keep your usual weights."
 
     private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         // Older adults stay off the hardest ladder steps (pistols, archers, pseudo-planche).
@@ -463,22 +590,54 @@ object HybridPlanner {
                     listOf(PlannedItem(move, p.summary, group, group != MuscleGroup.CALVES && !hold, p, isWeak))
                 }
             }.let { list ->
-                // The skill comes first on the first day, while the user is fresh.
+                // A building block adds a set on the strength moves of a muscle building week
+                // and comes one rep closer to failure.
+                val extraSet = goal == Goal.HYPERTROPHY || goal == Goal.RECOMP
+                list.map { ramped(it, cali, age, extraSet = extraSet && !cali.teen && cali.band == 0) }
+            }.let { list ->
+                // A skill is practised often and fresh: first in every session of a short week,
+                // and on the upper days of an upper and lower week.
                 val sk = cali.skill
-                if (i == 0 && sk != null) {
-                    val step = sk.steps[cali.skillLevel.coerceIn(0, sk.steps.lastIndex)]
-                    listOf(caliItem(step, sk.steps.getOrNull(cali.skillLevel + 1), null, goal, age, false, skillName = sk.name, teen = cali.teen, ageYears = cali.ageYears)) + list
+                if (sk != null && skillDay(i, n)) {
+                    listOf(skillItem(sk, cali.skillLevel, goal, age, cali)) + list
                 } else {
                     list
                 }
             }.let { list -> if (cali.deload) list.map(Deload::item) else list }
+            val withSkill = cali.skill != null && skillDay(i, n)
             PlannedSession(
-                Discipline.CALISTHENICS, "Calisthenics, $name", minutes = if (cali.deload) 35 else 50,
+                Discipline.CALISTHENICS, "Calisthenics, $name", minutes = if (cali.deload) 35 else if (withSkill) 60 else 50,
                 intensity = if (cali.deload) Intensity.EASY else Intensity.MODERATE,
                 items = items,
-                why = if (cali.deload) DELOAD_NOTE else "Bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own.",
+                why = when {
+                    cali.deload -> DELOAD_NOTE
+                    withSkill && cali.skillLevel <= 0 -> "Skill work first. Before you start: ${cali.skill?.ready}."
+                    withSkill -> "Skill work first, then bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own."
+                    else -> "Bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own."
+                },
             )
         }
+    }
+
+    /** The skill goes on every session of a week of up to three, and on every other one past that. */
+    private fun skillDay(i: Int, n: Int) = n <= 3 || i % 2 == 0
+
+    /**
+     * The skill as a planned item: practice, not a workout. More short sets than a strength
+     * move, long rests and two or more reps in the tank, so every rep is a good one.
+     */
+    private fun skillItem(sk: CaliSkill, level: Int, goal: Goal, age: TrainingAge, c: CaliInput): PlannedItem {
+        val step = sk.steps[level.coerceIn(0, sk.steps.lastIndex)]
+        val base = Coaching.prescribe(goal, age, compound = !step.hold, weakPoint = false, teen = c.teen, ageYears = c.ageYears)
+        val p = Prescription(
+            sets = if (age == TrainingAge.NOVICE || c.band >= 2) 3 else 4,
+            reps = step.reps,
+            rir = maxOf(base.rir, 2),
+            restSeconds = maxOf(base.restSeconds, 120),
+            hold = step.hold,
+            warmupSets = base.warmupSets,
+        )
+        return PlannedItem("${sk.name}: ${step.name}", p.shortText, null, !step.hold, p, false)
     }
 
     /** A ladder step as a planned item: its own range, and a set count from the goal. */
@@ -506,254 +665,6 @@ object HybridPlanner {
             compound = !step.hold,
             prescription = p,
             weakPoint = weak,
-        )
-    }
-
-    private fun pilates(i: Int): PlannedSession {
-        val a = listOf(
-            PlannedItem("The Hundred", "100 arm pumps, legs tabletop"),
-            PlannedItem("Roll-up", "8 slow reps"),
-            PlannedItem("Single-leg circles", "6 each direction, each leg"),
-            PlannedItem("Single-leg stretch", "10 each side"),
-            PlannedItem("Criss-cross", "10 each side"),
-            PlannedItem("Swimming", "3 × 30 s"),
-            PlannedItem("Side-kick series", "10 each leg"),
-            PlannedItem("Teaser", "5 reps"),
-        )
-        val b = listOf(
-            PlannedItem("Pelvic curl", "10 slow reps"),
-            PlannedItem("Spine stretch forward", "6 reps"),
-            PlannedItem("Saw", "6 each side"),
-            PlannedItem("Double-leg stretch", "8 reps"),
-            PlannedItem("Swan", "6 reps"),
-            PlannedItem("Side plank", "2 × 20 to 30 s each side"),
-            PlannedItem("Leg pull front", "6 reps"),
-            PlannedItem("Seal", "8 reps"),
-        )
-        return PlannedSession(
-            Discipline.PILATES, "Pilates, mat ${if (i % 2 == 0) "A" else "B"}", 40, Intensity.EASY,
-            if (i % 2 == 0) a else b,
-            "Core control and posture, the trunk strength that holds heavy lifts and long runs together.",
-        )
-    }
-
-    private fun yoga(i: Int): PlannedSession {
-        val a = listOf(
-            PlannedItem("Sun salutation A", "5 rounds"),
-            PlannedItem("Warrior II → triangle → side angle", "5 breaths each, both sides"),
-            PlannedItem("Low lunge", "1 min each side, hip flexors"),
-            PlannedItem("Pigeon", "1 min each side"),
-            PlannedItem("Seated forward fold", "1 min"),
-            PlannedItem("Supine twist", "1 min each side"),
-            PlannedItem("Savasana", "3 min"),
-        )
-        val b = listOf(
-            PlannedItem("Cat and cow", "10 breaths"),
-            PlannedItem("Downward dog", "1 min"),
-            PlannedItem("Crescent lunge", "5 breaths each side"),
-            PlannedItem("Chair pose", "5 breaths × 3"),
-            PlannedItem("Tree pose", "30 s each side"),
-            PlannedItem("Bridge", "5 breaths × 3"),
-            PlannedItem("Happy baby", "1 min"),
-        )
-        return PlannedSession(
-            Discipline.YOGA, "Yoga, flow ${if (i % 2 == 0) "A" else "B"}", 35, Intensity.EASY,
-            if (i % 2 == 0) a else b,
-            "Mobility and recovery: range you can load in the gym and breath you can use in hard efforts.",
-        )
-    }
-
-    /**
-     * Endurance sessions for one week. Over a block the easy and long sessions grow about 10% a
-     * week (see [Deload.enduranceFactor]), the long one up to a cap for the experience, and the
-     * easy week every fourth is shorter with no intervals.
-     */
-    private fun endurance(d: Discipline, n: Int, goal: Goal, age: TrainingAge, cali: CaliInput): List<PlannedSession> {
-        val scale = when (age) {
-            TrainingAge.NOVICE -> 0.7
-            TrainingAge.INTERMEDIATE -> 1.0
-            TrainingAge.ADVANCED -> 1.3
-        }
-        val easyWeek = cali.deload
-        val factor = Deload.enduranceFactor(cali.weekInBlock, easyWeek)
-        fun min(base: Int) = (base * scale / 5).roundToInt() * 5
-        // Never past the cap for the experience, unless the plain week already starts there.
-        fun grown(base: Int, cap: Int) = ((base * scale * factor / 5).roundToInt() * 5).coerceIn(10, maxOf(cap, min(base)))
-        // The longest a session gets: a cycling hour goes further than a running one, and a
-        // swim is shorter.
-        val sportScale = when (d) {
-            Discipline.CYCLING -> 2.0
-            Discipline.SWIMMING -> 0.6
-            else -> 1.0
-        }
-        val longCap = (when (age) {
-            TrainingAge.NOVICE -> 90
-            TrainingAge.INTERMEDIATE -> 120
-            TrainingAge.ADVANCED -> 150
-        } * sportScale).roundToInt()
-        val easyCap = (when (age) {
-            TrainingAge.NOVICE -> 45
-            TrainingAge.INTERMEDIATE -> 60
-            TrainingAge.ADVANCED -> 75
-        } * sportScale).roundToInt()
-        val longMin = grown(70, longCap)
-        val easyMin = grown(35, easyCap)
-        val easyNote = "Easy week: shorter sessions, all at an easy pace. The build continues next week."
-        val noun = when (d) {
-            Discipline.RUNNING -> "run"
-            Discipline.CYCLING -> "ride"
-            else -> "swim"
-        }
-        val intervals = when (d) {
-            Discipline.RUNNING -> when (age) {
-                TrainingAge.NOVICE -> "8 × 1 min fast / 2 min walk"
-                TrainingAge.INTERMEDIATE -> "5 × 3 min hard / 2 min easy jog"
-                TrainingAge.ADVANCED -> "6 × 800 m at 5 km pace, 2 min jog between"
-            }
-            Discipline.CYCLING -> when (age) {
-                TrainingAge.NOVICE -> "6 × 1 min hard / 2 min easy"
-                TrainingAge.INTERMEDIATE -> "5 × 4 min hard / 3 min easy"
-                TrainingAge.ADVANCED -> "4 × 8 min at threshold / 4 min easy"
-            }
-            else -> when (age) {
-                TrainingAge.NOVICE -> "10 × 25 m fast / 30 s rest"
-                TrainingAge.INTERMEDIATE -> "8 × 50 m hard / 30 s rest"
-                TrainingAge.ADVANCED -> "10 × 100 m at race pace / 20 s rest"
-            }
-        }
-        // Order of addition: a cut starts with intervals (most burn per minute), everyone
-        // else with easy aerobic work (the base everything else sits on).
-        val order = if (goal == Goal.CUT || goal == Goal.MAKE_WEIGHT) listOf("I", "E", "L", "E", "E") else listOf("E", "I", "L", "E", "E")
-        return order.take(n).map { planned ->
-            // The easy week has no intervals: they become easy sessions.
-            val kind = if (easyWeek && planned == "I") "E" else planned
-            when (kind) {
-                "I" -> PlannedSession(
-                    d, "Intervals, ${d.label.lowercase()}", min(40), Intensity.HARD,
-                    listOf(
-                        PlannedItem("Warm-up", "10 min easy"),
-                        PlannedItem("Intervals", intervals),
-                        PlannedItem("Cool-down", "5 to 10 min easy"),
-                    ),
-                    "Hard efforts raise your ceiling, VO₂max, and burn the most per minute.",
-                )
-                "L" -> PlannedSession(
-                    d, "Long ${noun}", longMin, if (easyWeek) Intensity.EASY else Intensity.MODERATE,
-                    listOf(PlannedItem("Long $noun", "$longMin min steady, conversational pace")),
-                    if (easyWeek) easyNote else "Your longest session of the week: endurance is built here.",
-                )
-                else -> PlannedSession(
-                    d, "Easy ${noun}", easyMin, Intensity.EASY,
-                    listOf(PlannedItem("Easy $noun", "$easyMin min at a pace you can talk in full sentences")),
-                    if (easyWeek) easyNote else "Easy volume builds the aerobic base without stealing recovery from strength work.",
-                )
-            }
-        }
-    }
-
-    /**
-     * HIIT and CrossFit. Older adults get the same structure with no jumps: squats, step ups and
-     * swings in place of jump squats, burpees, skater jumps and box jumps, and from 65 longer
-     * rests between efforts. A deload week has a round fewer and a shorter WOD.
-     */
-    private fun conditioning(d: Discipline, i: Int, age: TrainingAge, cali: CaliInput): PlannedSession {
-        val band = cali.band
-        val deload = cali.deload
-        val rounds = (
-            when (age) {
-                TrainingAge.NOVICE -> 3
-                TrainingAge.INTERMEDIATE -> 4
-                TrainingAge.ADVANCED -> 5
-            } - (if (deload) 1 else 0) - (if (band >= 2) 1 else 0)
-            ).coerceAtLeast(2)
-        val note = if (deload) "Deload week: shorter and at an easier pace. Full effort returns next week." else null
-        return if (d == Discipline.HIIT) {
-            val work = if (band >= 2) "30 s" else "40 s"
-            val format = if (band >= 2) {
-                "$rounds rounds · 30 s work / 30 s rest · 2 min between rounds"
-            } else {
-                "$rounds rounds · 40 s work / 20 s rest · 1 min between rounds"
-            }
-            val moves = if (band > 0) {
-                listOf(
-                    if (i % 2 == 0) "Bodyweight squats" else if (band >= 2) "Kettlebell deadlifts" else "Kettlebell swings",
-                    if (band >= 2) "Incline push-ups" else "Push-ups",
-                    "Step-ups",
-                    if (i % 2 == 0) "Fast feet march" else "Lateral step-outs",
-                    "Plank",
-                )
-            } else {
-                listOf(
-                    if (i % 2 == 0) "Jump squats" else "Kettlebell swings",
-                    "Push-ups",
-                    "Mountain climbers",
-                    if (i % 2 == 0) "Burpees" else "Skater jumps",
-                    "Plank",
-                )
-            }
-            PlannedSession(
-                d, "HIIT circuit ${if (i % 2 == 0) "A" else "B"}", if (deload) 25 else 30, if (deload) Intensity.MODERATE else Intensity.HARD,
-                listOf(
-                    PlannedItem("Warm-up", if (band > 0) "10 min: easy march on the spot, squats to a chair, arm circles" else "5 min: easy jog on the spot, squats, arm circles"),
-                    PlannedItem("Format", format),
-                ) + moves.map { PlannedItem(it, work) },
-                note ?: "Short and hard: conditioning that fits between strength days.",
-            )
-        } else {
-            val amrap = if (deload) 10 else 15
-            val emom = if (deload) 10 else 16
-            PlannedSession(
-                d, "CrossFit WOD ${if (i % 2 == 0) ", AMRAP" else ", EMOM"}", if (deload) 35 else 45, if (deload) Intensity.MODERATE else Intensity.HARD,
-                if (i % 2 == 0) {
-                    listOf(
-                        PlannedItem("Warm-up", "10 min: row, air squats, band pull-aparts"),
-                        PlannedItem(
-                            "AMRAP $amrap min",
-                            if (band > 0) "5 ring rows · 10 push-ups · 15 air squats" else "5 pull-ups · 10 push-ups · 15 air squats",
-                        ),
-                        PlannedItem("Finisher", if (deload) "25 kettlebell swings, steady" else "50 kettlebell swings for time"),
-                    )
-                } else {
-                    listOf(
-                        PlannedItem("Warm-up", "10 min: bike, lunges, shoulder circles"),
-                        PlannedItem(
-                            "EMOM $emom min",
-                            if (band > 0) "odd: 12 wall balls · even: 10 box step-ups" else "odd: 12 wall balls · even: 10 box jumps",
-                        ),
-                        PlannedItem(
-                            "Strength",
-                            if (band > 0) "5 × 5 dumbbell deadlift, moderate weight" else "5 × 5 deadlift, moderate weight",
-                        ),
-                    )
-                },
-                note ?: "Mixed-modal conditioning, keep strength sessions heavy and let this be the fast work.",
-            )
-        }
-    }
-
-    private fun skill(d: Discipline, i: Int): PlannedSession {
-        val prehab = when (d) {
-            Discipline.CLIMBING -> listOf(
-                PlannedItem("Antagonist push-ups", "3 × 12, balances all that pulling"),
-                PlannedItem("Wrist extensor curls", "2 × 15"),
-            )
-            Discipline.TEAM_SPORTS -> listOf(
-                PlannedItem("Nordic curl negatives", "3 × 5, the best-evidenced hamstring-injury prevention"),
-                PlannedItem("Copenhagen plank", "3 × 20 s each side, groin"),
-            )
-            Discipline.MARTIAL_ARTS -> listOf(
-                PlannedItem("Neck isometrics", "4 directions × 15 s"),
-                PlannedItem("Rotational medicine-ball throws", "3 × 8 each side"),
-            )
-            else -> listOf(
-                PlannedItem("Band external rotations", "3 × 15, shoulder health"),
-                PlannedItem("Lateral lunges", "3 × 10 each side"),
-            )
-        }
-        return PlannedSession(
-            d, "${d.label}, practice", 75, Intensity.HARD,
-            listOf(PlannedItem("Your session / club training", "60 to 90 min")) + prehab,
-            "Your sport comes first; the 10-minute add-on protects what it loads most.",
         )
     }
 

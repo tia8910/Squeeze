@@ -448,6 +448,9 @@ class MainActivity : FragmentActivity() {
         // A stopwatch or interval session that was running when the app was stopped carries
         // on: its service starts again while the app is in front, where that is allowed.
         runCatching { com.squeeze.app.timer.WorkoutTimer.restore(this) }
+        // An update that downloaded while the app was away gets its restart card, and an
+        // urgent one left part way carries on. Only past the lock.
+        if (everUnlocked) lifecycleScope.launch { appUpdates.resume(updateLauncher) }
     }
 
     override fun onStop() {

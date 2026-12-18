@@ -88,6 +88,24 @@ class AppUpdates @Inject constructor(
         }
     }
 
+    /**
+     * On every return to the app: shows the restart card for an update that finished
+     * downloading while the app was away, and resumes an immediate update left part way.
+     * Offers nothing new, so coming back to the app is not a prompt.
+     */
+    suspend fun resume(launcher: ActivityResultLauncher<IntentSenderRequest>) {
+        val info = runCatching { manager.requestAppUpdateInfo() }.getOrNull() ?: return
+        if (info.installStatus() == InstallStatus.DOWNLOADED) {
+            _readyToInstall.value = true
+            return
+        }
+        if (info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS) {
+            runCatching {
+                manager.startUpdateFlowForResult(info, launcher, AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE))
+            }
+        }
+    }
+
     /** The user said no to the update sheet. */
     fun declined() {
         if (offeredVersion != 0) prefs.edit().putInt(KEY_DECLINED, offeredVersion).apply()

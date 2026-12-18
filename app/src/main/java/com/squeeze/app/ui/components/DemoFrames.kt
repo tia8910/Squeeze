@@ -132,7 +132,7 @@ object DemoFrames {
         "plank" to (R.drawable.demo_plank_a to null),
         // Morning activation moves, from the closest existing poses.
         "cat cow" to (R.drawable.demo_cat_cow_a to R.drawable.demo_cat_cow_b),
-        "core draw-in" to (R.drawable.demo_lunge_a to null),
+        "stomach vacuum" to (R.drawable.demo_stomach_vacuum_a to R.drawable.demo_stomach_vacuum_b),
         "hip opener" to (R.drawable.demo_lunge_b to null),
         "deep squat hold" to (R.drawable.demo_squat_b to null),
         "side plank" to (R.drawable.demo_side_plank_a to null),

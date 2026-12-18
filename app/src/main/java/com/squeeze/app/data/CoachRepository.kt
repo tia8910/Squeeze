@@ -289,6 +289,8 @@ class CoachRepository @Inject constructor(
             ageYears = LocalDate.now().year - stored.birthYear,
             weekInBlock = weekInBlock,
             stalled = stalled,
+            // The planner spaces hard sessions and leg days on the weekdays the user really trains.
+            trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
         )
         return onChosenWeekdays(planned)
     }

@@ -114,7 +114,7 @@ object Reminders {
      */
     private val trialJourney = mapOf(
         1 to Triple("Your coach counts every rep", "Prop your phone up and do ten squats with your coach.", "form"),
-        2 to Triple("Your skill path is ready", "See the next step on your path and what it takes.", "train"),
+        2 to Triple("Your week is planned", "Today's session is built for your sports. Open it and start.", "train"),
         3 to Triple("Wake up with your coach", "Set the coach alarm for tomorrow morning.", "alarm"),
         4 to Triple("A full read in four poses", "The physique check scores every muscle as you hold.", "physique"),
         6 to Triple("Your week, in numbers", "Training, protein and your body, all in Insights.", "insights"),

@@ -96,6 +96,9 @@ internal object GymSessions {
      * @param teen the teen program starts at the low end: the minimum effective dose
      * @param ageYears from 50 the volume is 15% lower (never under the minimum effective dose),
      *   and from 65 every muscle stays at its minimum effective dose
+     * @param growth the week's share of the block's volume build: 1.0 in the first week, a
+     *   little more each building week after it (see [HybridPlanner]); never past the most a
+     *   muscle can recover from
      */
     fun weeklyTargets(
         goal: Goal,
@@ -104,6 +107,7 @@ internal object GymSessions {
         days: Int = 6,
         teen: Boolean = false,
         ageYears: Int? = null,
+        growth: Double = 1.0,
     ): Map<MuscleGroup, Int> {
         val band = OlderAdult.band(ageYears)
         return VolumeLandmarks.forTrainingAge(age).mapValues { (group, l) ->
@@ -118,7 +122,7 @@ internal object GymSessions {
                 band >= 2 -> l.minimumEffective
                 band == 1 -> maxOf(l.minimumEffective, (planned * 0.85).roundToInt())
                 else -> planned
-            }
+            }.let { (it * growth).roundToInt() }
             val boosted = if (group in weak) (base * 1.25).roundToInt() else base
             boosted.coerceAtMost(l.maximumRecoverable)
         }
