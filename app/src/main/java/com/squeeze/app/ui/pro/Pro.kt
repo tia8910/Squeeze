@@ -79,6 +79,10 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.foundation.layout.width
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 
@@ -235,9 +239,10 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
 
     // The buy button stays on screen while the reasons scroll past, for anyone not yet Pro.
     val showBar = state.plan != Products.REVIEW_ACCESS && !(state.pro && !state.debugUnlocked)
+    val scroll = rememberScrollState()
     AuroraBackground(Modifier.fillMaxSize(), intense = true) {
       Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = if (showBar) 210.dp else 0.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = if (showBar) 210.dp else 0.dp)) {
         ProHero(
             goalLine = goalLine,
             status = when {
@@ -249,7 +254,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             onClose = onClose,
             onTitleLongPress = { askCode = true },
         )
-        CoachReel()
+        BuiltInCoachCard(Modifier.padding(start = 22.dp, end = 22.dp, top = 4.dp))
         Column(
             Modifier
                 .fillMaxWidth()
@@ -273,33 +278,12 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                     onManage = { openSubscriptions(context) },
                     onDone = onClose,
                     showManage = state.plan != Products.REVIEW_ACCESS,
+                    details = { ProDetails(scroll) },
                 )
                 return@Column
             }
 
-            Text(
-                "A coach that plans your week, watches your form and talks you through every rep, privately on your phone.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = muted,
-            )
-
-            PRO_SECTIONS.forEachIndexed { section, (header, items) ->
-                Text(header, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = label)
-                BrandCard(Modifier.fillMaxWidth().entrance(2 + section)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items.forEach { (icon, title, detail) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                com.squeeze.app.ui.components.PremiumIcon(icon, size = 42.dp)
-                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                    Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                    Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Text("Body scans are always free. Everything stays on your phone.", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = label)
+            ProDetails(scroll)
 
             if (state.plan == Products.REVIEW_ACCESS) {
                 Text("Unlocked with an access code.", style = MaterialTheme.typography.bodyMedium, color = muted)
@@ -1135,6 +1119,7 @@ private fun ProMember(
     onManage: () -> Unit,
     onDone: () -> Unit,
     showManage: Boolean,
+    details: @Composable () -> Unit = {},
 ) {
     val gold = Color(0xFFF5C55E)
     val nick = rememberNick()
@@ -1177,6 +1162,7 @@ private fun ProMember(
             }
         }
     }
+    details()
     if (showManage) PrimaryButton(text = "Manage in Google Play", onClick = onManage)
     TextButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text("Done") }
     LegalLinks()
@@ -1276,24 +1262,13 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
     }
 }
 
-/** What Pro opens, in two groups, each with its premium icon. Only what Pro truly unlocks. */
-private val PRO_SECTIONS = listOf(
-    "YOUR LIVE COACH" to listOf(
-        Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Your camera counts every rep. Your coach fixes your form out loud"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "A live read of every muscle as you pose, with symmetry and posture"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "The coach leads ten poses and builds one report with your video"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "Point at any gym machine and see how to use it"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning activation", "Five coached minutes to wake your body, by voice"),
-    ),
-    "YOUR PLAN" to listOf(
-        Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body", "Your weak points first, every set coached, the next weight ready"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love", "Calories, macros and 11 micronutrients, timed around your training"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Notebook, "Every set logged", "The next weight for every lift, and a recap of every workout"),
-        Triple(com.squeeze.app.ui.components.LineIcons.Cloud, "Automatic Google Drive backup", "Every day, to your own Drive"),
-    ),
+/** The Pro tools a locked screen lists. Only what Pro truly unlocks. */
+private val PRO_FEATURES = listOf(
+    Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Your camera counts every rep. Your coach fixes your form out loud"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body", "Your weak points first, every set coached, the next weight ready"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love", "Calories, macros and 11 micronutrients, timed around your training"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "A live read of every muscle as you pose, with symmetry and posture"),
 )
-
-private val PRO_FEATURES = PRO_SECTIONS.flatMap { it.second }
 
 /**
  * The top of the Pro screen: the coach live on video, the user's own goal as the headline, and
@@ -1318,13 +1293,6 @@ private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onT
             Modifier.fillMaxWidth().padding(top = 14.dp, start = 14.dp, end = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(7.dp).clip(SqueezeShape.Pill).background(Color(0xFFF5C55E)))
-                Text("Your coach", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
-            }
             Spacer(Modifier.weight(1f))
             IconButton(
                 onClick = onClose,
@@ -1345,75 +1313,253 @@ private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onT
                 Text("SQUEEZE PRO", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
             }
             Text(
-                status ?: goalLine ?: "Your coach, fully unlocked",
+                status ?: "Your whole plan, coached",
                 color = Color.White,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(top = 8.dp),
             )
-            if (status == null) {
-                Text("Built on your body. Private to your phone.", color = Color(0xFFB9D3FF), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-            }
+            Text(
+                if (status == null) {
+                    goalLine ?: "Training, meals and camera coaching, built on your body and your goal."
+                } else {
+                    "Everything below is open. Here is what each part does."
+                },
+                color = Color(0xFFB9D3FF),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
 
+/** Says plainly who the coach is: part of the app, on the phone. */
+@Composable
+private fun BuiltInCoachCard(modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Color(0xFF0F2550))
+            .border(1.dp, Color(0xFF2B4D8F), SqueezeShape.Panel).padding(14.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Mic, size = 38.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text("Your coach is built into Squeeze", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            Text(
+                "He talks to you out loud and watches your form through your camera. It all runs on your phone, any time you train.",
+                color = Color(0xFFD3DDF2),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+    }
+}
+
+/** One area of Pro: an icon, a name, a line under it, and what it does, point by point. */
+private class ProArea(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val line: String,
+    val chip: String,
+    val items: List<Pair<String, String>>,
+    val photos: List<Pair<Int, String>> = emptyList(),
+)
+
+private val PRO_AREAS = listOf(
+    ProArea(
+        com.squeeze.app.ui.components.LineIcons.Train, "Training", "A full week, planned and coached set by set", "Training",
+        listOf(
+            "A week built on your body" to "Your scan finds weak points, and the week trains them first. Gym, running, yoga or a mix, on the days you picked.",
+            "Every set coached" to "The weight and reps for each set are ready. A rest timer, and the coach talks you through it every 10 seconds.",
+            "Next weight, worked out" to "Each lift moves up when you earn it, and backs off when you need it.",
+            "Skill paths" to "Step by step to a pull up, handstand, muscle up and more, one level at a time.",
+            "Training log and recap" to "Every set saved, with a recap after each workout.",
+        ),
+    ),
+    ProArea(
+        com.squeeze.app.ui.components.LineIcons.Fuel, "Nutrition", "Every day's food, matched to your training", "Nutrition",
+        listOf(
+            "Calories for today" to "A target for training days and one for rest days, from your body fat, weight and goal.",
+            "Protein, carbs and fat" to "Grams for each meal, timed before and after your training.",
+            "Meals from foods you like" to "A week of meals built from your favourite foods. Add your own food any time.",
+            "11 vitamins and minerals" to "Iron, calcium, vitamin D and more, with what to eat to fill a gap.",
+            "Meal log and shopping list" to "Tick what you ate and see what is left. The week's list is ready for the shop.",
+        ),
+    ),
+    ProArea(
+        com.squeeze.app.ui.components.LineIcons.Camera, "Camera coach", "Your camera sees it, the coach says it", "Camera coach",
+        listOf(
+            "Live form coach" to "Squat, push up and curl. Prop your phone up and train: your camera counts every rep and the coach tells you out loud how to fix your form.",
+            "Physique check" to "Pose in front of the camera for a live read of each muscle, with symmetry and posture.",
+            "Video check" to "The coach leads you through ten poses and builds one report from your video.",
+            "Machine scan" to "Point your camera at a gym machine to see how to set it up and use it.",
+            "Stays on your phone" to "Your camera, photos and videos stay on your phone.",
+        ),
+        photos = listOf(
+            com.squeeze.app.R.drawable.pose_m_front_double_biceps to "Form coach",
+            com.squeeze.app.R.drawable.coach2_quarter to "Physique check",
+            com.squeeze.app.R.drawable.coach2_back to "Video check",
+        ),
+    ),
+    ProArea(
+        com.squeeze.app.ui.components.LineIcons.Sun, "Daily coaching", "The coach checks in, so you keep going", "Daily",
+        listOf(
+            "Morning activation" to "Five minutes each morning to wake your body, led by voice, with a picture for each move.",
+            "Today's tips on home" to "What to eat, how to train and what to fix today, from your own numbers.",
+            "Coach reminders" to "When to train, when to eat and when to scan, at the times you choose.",
+        ),
+    ),
+    ProArea(
+        com.squeeze.app.ui.components.LineIcons.Insights, "Progress and safety", "See it working, keep it safe", "Progress",
+        listOf(
+            "Insights" to "How fast you are losing fat or adding muscle, and whether you are on pace for your date.",
+            "Goal pace" to "Your target body fat and weight with a date, and how far you have come.",
+            "Google Drive backup" to "Saved every day to your own Google Drive, ready on a new phone.",
+        ),
+    ),
+)
+
+/** Free and Pro side by side. The body scan stays free. */
+private val FREE_VS_PRO = listOf(
+    "Body scan and body fat" to true,
+    "Weight and lean mass trend" to true,
+    "Compare photos" to true,
+    "Training week and log" to false,
+    "Meals and macros" to false,
+    "Live form coach" to false,
+    "Physique and video check" to false,
+    "Morning activation" to false,
+    "Full insights and goal pace" to false,
+    "Google Drive backup" to false,
+)
+
+private val PRO_QUESTIONS = listOf(
+    "Is the coach a real person?" to "No. The coach is built into Squeeze. He speaks through your phone and watches your form through your camera, any time you train. Nobody will call or message you.",
+    "Do my photos or videos leave my phone?" to "Scans, photos and videos stay on your phone. Only the backup goes to your own Google Drive, if you turn it on.",
+    "What stays free?" to "The body scan, your body fat, weight and lean mass trend, and compare photos.",
+    "How do I cancel?" to "In Google Play under Subscriptions, or in You under Pro account and billing. Pro stays on until the end of the period you paid for.",
+)
+
 /**
- * The coach doing each Pro feature. One card plays at a time, the one tapped last, so the row
- * stays smooth on any phone.
+ * Everything Pro does, area by area, then free against Pro and the common questions. The chips
+ * at the top scroll the page to each area.
  */
 @Composable
-private fun CoachReel() {
-    val reel = listOf(
-        Triple(com.squeeze.app.R.raw.coach_pose_front_flexed, com.squeeze.app.R.drawable.coach2_front, "Live form coach"),
-        Triple(com.squeeze.app.R.raw.coach_pose_back_flexed, com.squeeze.app.R.drawable.coach2_back, "Skill paths"),
-        Triple(com.squeeze.app.R.raw.coach_scan_setup, com.squeeze.app.R.drawable.coach2_quarter, "Physique check"),
-    )
-    val icons = listOf(
-        com.squeeze.app.ui.components.LineIcons.Mic,
-        com.squeeze.app.ui.components.LineIcons.Steps,
-        com.squeeze.app.ui.components.LineIcons.Insights,
-    )
-    var playing by rememberSaveable { mutableStateOf(0) }
-    Text(
-        "SEE THE COACH IN ACTION",
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = Color(0xFF8DB3FF),
-        modifier = Modifier.padding(start = 22.dp, top = 6.dp),
-    )
-    androidx.compose.foundation.lazy.LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 22.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items(reel.size) { i ->
-            val (clip, poster, label) = reel[i]
-            Box(
-                Modifier
-                    .size(width = 140.dp, height = 200.dp)
-                    .clip(SqueezeShape.Panel)
-                    .border(if (i == playing) 1.5.dp else 1.dp, if (i == playing) Color(0xFFF5C55E) else Color(0x66F5C55E), SqueezeShape.Panel)
-                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Play")) { playing = i },
-            ) {
-                if (i == playing) {
-                    com.squeeze.app.ui.components.CoachClip(clip, Modifier.fillMaxSize(), poster = poster)
-                } else {
-                    androidx.compose.foundation.Image(
-                        androidx.compose.ui.res.painterResource(poster),
-                        contentDescription = null,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(Modifier.align(Alignment.Center).size(40.dp).clip(SqueezeShape.Pill).background(Color(0x8C07101F)), contentAlignment = Alignment.Center) {
-                        androidx.compose.material3.Text("▶", color = Color.White)
+private fun ProDetails(scroll: androidx.compose.foundation.ScrollState) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val spots = remember { mutableMapOf<Int, androidx.compose.ui.layout.LayoutCoordinates>() }
+    val soft = Color(0xFFD3DDF2)
+    val line = Color(0xFF22345A)
+    val chips = PRO_AREAS.map { it.chip } + "Free vs Pro"
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(chips.size) { i ->
+            Text(
+                chips[i],
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(SqueezeShape.Pill).border(1.dp, line, SqueezeShape.Pill)
+                    .clickable {
+                        val at = spots[i] ?: return@clickable
+                        val top = with(density) { 24.dp.toPx() }
+                        val target = (scroll.value + at.positionInRoot().y - top).toInt().coerceAtLeast(0)
+                        scope.launch { scroll.animateScrollTo(target) }
                     }
-                }
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color(0xEB07101F))))
-                Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
-                    com.squeeze.app.ui.components.PremiumIcon(icons[i], size = 30.dp)
-                    Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
+    }
+    PRO_AREAS.forEachIndexed { i, area ->
+        Column(
+            Modifier.fillMaxWidth().entrance(2 + i)
+                .onGloballyPositioned { spots[i] = it },
+        ) {
+            Row(Modifier.padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(area.icon, size = 44.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(area.title, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    Text(area.line, color = Color(0xFF93A6C8), style = MaterialTheme.typography.bodySmall)
                 }
             }
+            if (area.photos.isNotEmpty()) {
+                Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    area.photos.forEach { (photo, name) ->
+                        Box(Modifier.weight(1f).height(150.dp).clip(SqueezeShape.Tile).border(1.dp, line, SqueezeShape.Tile)) {
+                            androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(photo),
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                alignment = Alignment.TopCenter,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xC7000000))))
+                            Text(name, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                        }
+                    }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Color(0xFF0E1A33)).border(1.dp, line, SqueezeShape.Card),
+            ) {
+                area.items.forEachIndexed { n, (title, detail) ->
+                    if (n > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1A2A4A)))
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp)) {
+                        Box(Modifier.padding(top = 7.dp).size(8.dp).clip(CircleShape).background(Color(0xFF36A0FF)))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(detail, color = soft, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth().onGloballyPositioned { spots[PRO_AREAS.size] = it }) {
+        Row(Modifier.padding(top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Check, size = 44.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Free vs Pro", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                Text("The body scan stays free", color = Color(0xFF93A6C8), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Color(0xFF0E1A33)).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp),
+        ) {
+            Row(Modifier.padding(vertical = 8.dp)) {
+                Spacer(Modifier.weight(1f))
+                Text("Free", color = Color(0xFF93A6C8), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, modifier = Modifier.width(56.dp))
+                Text("Pro", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.width(56.dp))
+            }
+            FREE_VS_PRO.forEach { (name, free) ->
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF1A2A4A)))
+                Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                        if (free) {
+                            Icon(com.squeeze.app.ui.components.LineIcons.Check, contentDescription = com.squeeze.app.i18n.tr("Free"), tint = Color(0xFF36A0FF), modifier = Modifier.size(18.dp))
+                        } else {
+                            Box(Modifier.width(10.dp).height(2.dp).background(Color(0xFF4B5D80)))
+                        }
+                    }
+                    Box(Modifier.width(56.dp), contentAlignment = Alignment.Center) {
+                        Icon(com.squeeze.app.ui.components.LineIcons.Check, contentDescription = com.squeeze.app.i18n.tr("Pro"), tint = Color(0xFFF5C55E), modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+    Text("Questions", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+    PRO_QUESTIONS.forEachIndexed { i, (question, answer) ->
+        var open by rememberSaveable { mutableStateOf(i == 0) }
+        Column(
+            Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0xFF0E1A33)).border(1.dp, line, SqueezeShape.Tile)
+                .clickable { open = !open }.padding(horizontal = 14.dp, vertical = 14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(question, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                androidx.compose.material3.Text(if (open) "−" else "+", color = Color(0xFF36A0FF), fontSize = 20.sp)
+            }
+            if (open) Text(answer, color = soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
