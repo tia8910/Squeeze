@@ -79,6 +79,8 @@ data class VideoCheckUi(
     val judges: JudgesCard? = null,
     val recordId: String? = null,
     val recording: Boolean = false,
+    /** Poses the live outline locked in during the recording, when the phone could show it. */
+    val lockedSteps: Set<VideoCheck.Step> = emptySet(),
     val saved: Boolean = false,
     /** Photos and the report are being written; leaving now must not delete the folder. */
     val saving: Boolean = false,
@@ -87,7 +89,8 @@ data class VideoCheckUi(
 
 /**
  * The video check, run like a stage: the coach calls the quarter turns and the mandatory poses
- * while the phone records. Nothing is read during the recording. When it ends, the video
+ * while the phone records. During the recording only the live outline is read, frame by frame,
+ * to guide each pose on screen; those frames are dropped and judge nothing. When it ends, the video
  * itself is read frame by frame: the best frame of every pose, girths from every angle the body
  * passed through, body fat from many front frames rather than one, and a judges' card.
  */
@@ -202,6 +205,16 @@ class VideoCheckViewModel @Inject constructor(
             }
         }
         finishRecording()
+    }
+
+    /**
+     * The live outline locked [step] in. The coach keeps the usual time for each pose, so the
+     * video still holds every pose for the read afterwards; this only marks it on screen.
+     */
+    fun onPoseLocked(step: VideoCheck.Step) {
+        val s = _state.value
+        if (s.stage != CheckStage.RECORDING || step in s.lockedSteps) return
+        _state.value = s.copy(lockedSteps = s.lockedSteps + step)
     }
 
     /** Moves on to the next pose now, or finishes after the last. */
