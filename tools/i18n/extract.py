@@ -242,7 +242,10 @@ def main():
         print("  slots differ:", k)
     for k in missing[:20]:
         print("  missing:", k, "  ", sorted(keys[k])[0])
-    sys.exit(1 if missing or bad else 0)
+    # Missing Arabic is a warning while the app ships in English; --strict makes it fail.
+    if missing and "--strict" not in sys.argv:
+        print(f"::warning::{len(missing)} strings have no Arabic yet")
+    sys.exit(1 if bad or (missing and "--strict" in sys.argv) else 0)
 
 
 if __name__ == "__main__":
