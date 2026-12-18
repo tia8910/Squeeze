@@ -87,11 +87,11 @@ private val Blue = Color(0xFF36A0FF)
 private val Spoken = Color(0xFFB9D3FF)
 private val Action = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
 
-private const val STEPS = 5
+private const val STEPS = 6
 
 /**
- * First launch: the coach on video full screen, then five short steps, each with the coach
- * saying one line: the goal, the body, the week and its usual time, keeping progress safe with
+ * First launch: the coach on video full screen, then six short steps, each with the coach
+ * saying one line: the name, the goal, the body, the week and its usual time, keeping progress safe with
  * Google, and the plan putting itself together.
  *
  * Height, year of birth and sex stay required: every equation in the app needs them. The rest
@@ -149,8 +149,9 @@ fun NewOnboardingScreen(
                 ) { s ->
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 18.dp)) {
                         when (s) {
-                            1 -> GoalStep(option, teen) { option = it }
-                            2 -> {
+                            1 -> NameStep()
+                            2 -> GoalStep(option, teen) { option = it }
+                            3 -> {
                                 BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung, weight = weight, onWeight = { weight = it })
                                 // Ages 13 to 17 get no body fat or weight target and no date.
                                 if (!teen && !tooYoung) {
@@ -164,20 +165,20 @@ fun NewOnboardingScreen(
                                     )
                                 }
                             }
-                            3 -> WeekStep(days.value, { days.value = it }, time) { time = it }
-                            4 -> AccountStep(themeMode, onThemeChange)
+                            4 -> WeekStep(days.value, { days.value = it }, time) { time = it }
+                            5 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value)
                         }
                     }
                 }
                 val ready = when (step) {
-                    2 -> sex != null && !tooYoung
-                    3 -> days.value.isNotEmpty()
+                    3 -> sex != null && !tooYoung
+                    4 -> days.value.isNotEmpty()
                     else -> true
                 }
                 Cta(
                     text = when (step) {
-                        3 -> "Build my plan"
+                        4 -> "Build my plan"
                         STEPS -> "See my plan"
                         else -> "Continue"
                     },
@@ -433,14 +434,14 @@ private fun FeaturesSlide() {
     }
 }
 
-/** Back, the five steps by name, and the coach saying one line for the step. */
+/** Back, the six steps by name, and the coach saying one line for the step. */
 @Composable
 private fun Header(step: Int, onBack: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White)
         }
-        listOf("Goal", "Body", "Week", "You", "Plan").forEachIndexed { i, name ->
+        listOf("Name", "Goal", "Body", "Week", "You", "Plan").forEachIndexed { i, name ->
             val state = when {
                 i + 1 < step -> 0
                 i + 1 == step -> 1
@@ -479,10 +480,11 @@ private fun Header(step: Int, onBack: () -> Unit) {
         Text(
             "“" + Translator.tr(
                 when (step) {
-                    1 -> "Tell me your goal. I'll handle the rest."
-                    2 -> "A few details, then we get to work."
-                    3 -> "Pick the days you'll actually keep."
-                    4 -> "Make it yours. Keep your progress safe."
+                    1 -> "I'm your coach. What do I call you?"
+                    2 -> "Tell me your goal. I'll handle the rest."
+                    3 -> "A few details, then we get to work."
+                    4 -> "Pick the days you'll actually keep."
+                    5 -> "Make it yours. Keep your progress safe."
                     else -> "Done. Built on your body."
                 },
             ) + "”",
@@ -575,8 +577,7 @@ private fun BodyStep(
     onWeight: (Float) -> Unit = {},
 ) {
     StepTitle("Tell me about your body")
-    NicknameField()
-    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PhotoChoice(R.drawable.pose_m_front, "Man", null, sex == Sex.MALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.MALE) }
         PhotoChoice(R.drawable.pose_f_front, "Woman", null, sex == Sex.FEMALE, 180.dp, Modifier.weight(1f)) { onSex(Sex.FEMALE) }
     }
@@ -685,13 +686,26 @@ private fun AgeNote(title: String, body: String) {
     }
 }
 
+/** The first question: the name the coach greets the user by. */
+@Composable
+private fun NameStep() {
+    StepTitle("What should I call you?")
+    NicknameField(big = true)
+    Text(
+        "Your coach uses it to greet you and cheer you on. You can skip it.",
+        color = Soft,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 14.dp),
+    )
+}
+
 /** "What should I call you?": optional, saved as typed, used by the coach to greet the user. */
 @Composable
-private fun NicknameField() {
+private fun NicknameField(big: Boolean = false) {
     val context = LocalContext.current
     val saved by com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle()
     var nick by remember { mutableStateOf(saved.orEmpty()) }
-    com.squeeze.app.ui.components.Eyebrow("What should I call you?", color = Muted)
+    if (!big) com.squeeze.app.ui.components.Eyebrow("What should I call you?", color = Muted)
     androidx.compose.foundation.text.BasicTextField(
         value = nick,
         onValueChange = {
@@ -699,11 +713,11 @@ private fun NicknameField() {
             com.squeeze.app.data.settings.Nickname.set(context, nick)
         },
         singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light),
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = if (big) 28.sp else 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF36A0FF)),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                if (nick.isEmpty()) Text("Your nickname (optional)", color = Muted, fontSize = 22.sp, fontWeight = FontWeight.Light)
+                if (nick.isEmpty()) Text("Your nickname (optional)", color = Muted, fontSize = if (big) 28.sp else 22.sp, fontWeight = FontWeight.Light)
                 inner()
             }
         },
