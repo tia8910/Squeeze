@@ -66,7 +66,8 @@ class DeloadAndAgeTest {
 
     @Test
     fun `a deload week cuts the sets by 40 to 50 percent and adds 2 reps in the tank`() {
-        val normal = HybridPlanner.plan(setOf(Discipline.GYM), 4, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE, weekInBlock = 4)
+        // Against the first week of the block, before the block's own build of sets and effort.
+        val normal = HybridPlanner.plan(setOf(Discipline.GYM), 4, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE, weekInBlock = 1)
         val deload = HybridPlanner.plan(setOf(Discipline.GYM), 4, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE, weekInBlock = 5)
         val before = normal.weeklySets().values.sum()
         val after = deload.weeklySets().values.sum()
