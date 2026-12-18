@@ -72,7 +72,7 @@ private val Routine = listOf(
         "Cat cow", "8 slow reps, on hands and knees",
         listOf(Segment(40, "On hands and knees. Breathe in, arch your back and look up. Breathe out, round your back.", halfway = "Keep it slow. Four more.")),
     ),
-    Move("Core draw-in", "3 holds of 20 seconds", Vacuum + Vacuum + Vacuum, vacuum = true),
+    Move("Stomach vacuum", "3 holds of 20 seconds", Vacuum + Vacuum + Vacuum, vacuum = true),
     Move(
         "Hip opener", "30 seconds each side",
         listOf(

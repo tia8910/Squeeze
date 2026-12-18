@@ -373,7 +373,7 @@ S7 = (
     '<div class="row" style="gap:14px;margin-top:12px;align-items:center">'
     + ring(.55, 92, 6, '<div style="font-size:28px;font-weight:200">22</div><div style="font-size:10px;color:#C9D6F0">seconds</div>',
            color="#36A0FF", track="rgba(255,255,255,.12)")
-    + '<div style="flex:1">' + mstep(1, "Cat cow · 8 slow reps", now=True) + mstep(2, "Core draw-in")
+    + '<div style="flex:1">' + mstep(1, "Cat cow · 8 slow reps", now=True) + mstep(2, "Stomach vacuum")
     + mstep(3, "Hip opener") + mstep(4, "Deep squat hold") + mstep(5, "Plank") + '</div></div>'
     '</div>'
 )
