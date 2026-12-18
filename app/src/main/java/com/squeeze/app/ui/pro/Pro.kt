@@ -1371,7 +1371,7 @@ private val PRO_AREAS = listOf(
             "A week built on your body" to "Your scan finds weak points, and the week trains them first. Gym, running, yoga or a mix, on the days you picked.",
             "Every set coached" to "The weight and reps for each set are ready. A rest timer, and the coach talks you through it every 10 seconds.",
             "Next weight, worked out" to "Each lift moves up when you earn it, and backs off when you need it.",
-            "Skill paths" to "Step by step to a pull up, handstand, muscle up and more, one level at a time.",
+            "Every sport, its own plan" to "Gym, calisthenics, running, cycling, swimming, combat, team and racket sports, each coached the way that sport trains.",
             "Training log and recap" to "Every set saved, with a recap after each workout.",
         ),
     ),
