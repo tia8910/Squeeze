@@ -78,6 +78,7 @@ import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.scan.VoiceGuide
 import com.squeeze.core.form.FormAnalyzer
 import com.squeeze.core.form.FormExercise
+import com.squeeze.core.form.FormLibrary
 import com.squeeze.core.form.FormUpdate
 import com.squeeze.core.form.Joint
 import com.squeeze.core.form.RepResult
@@ -89,11 +90,22 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
-/** The names the plan, the ladders and the gym library use for each form coach exercise. */
-private fun aliases(exercise: FormExercise): List<String> = when (exercise) {
-    FormExercise.SQUAT -> listOf("Squat", "Bodyweight squat", "Box squat", "Air squat")
-    FormExercise.PUSH_UP -> listOf("Push-up", "Push-Up")
-    FormExercise.BICEP_CURL -> listOf("Dumbbell Curl", "Bicep curl", "Biceps curl")
+/**
+ * What the coach is set up for: the exercise that judges it, and the name its sets are logged
+ * under. A move picked from the plan keeps the plan's own name, so its sets count there.
+ *
+ * @param muscle the training group to log to, when the plan names one
+ * @param target the top of the plan's range: reps, or seconds for a hold
+ */
+data class CoachPick(
+    val exercise: FormExercise,
+    val name: String = exercise.logName,
+    val muscle: String? = null,
+    val target: Int? = null,
+    val fromPlan: Boolean = false,
+) {
+    /** What the screens call it: the plan's name, or the coach's own label. */
+    val title: String get() = if (fromPlan) name else exercise.label
 }
 
 @HiltViewModel
@@ -101,40 +113,66 @@ class FormCoachViewModel @Inject constructor(
     private val coach: CoachRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: Context,
 ) : ViewModel() {
-    /** The name each exercise is logged under: the one this week's plan uses, so sets count there. */
-    private val logNames = mutableMapOf<FormExercise, String>()
 
     /** The teen program: every set stops with reps left in the tank. */
     var teen by mutableStateOf(false)
         private set
 
+    /** This week's planned moves, each with the coach exercise that judges it. */
+    var planned by mutableStateOf<List<CoachPick>>(emptyList())
+        private set
+
     init {
         viewModelScope.launch { teen = runCatching { coach.isTeen() }.getOrDefault(false) }
+        viewModelScope.launch { planned = loadPlan() }
     }
 
-    private fun logName(exercise: FormExercise): String = logNames[exercise] ?: aliases(exercise).first()
+    /**
+     * Every distinct move in this week's plan that can be coached: anything with sets and reps
+     * or seconds, and any named move the coach knows. Names are matched without regard to case.
+     */
+    private suspend fun loadPlan(): List<CoachPick> = runCatching {
+        coach.week()?.days.orEmpty().asSequence().flatMap { it.sessions }.flatMap { it.items }
+            .filter { it.prescription != null || FormLibrary.matchOrNull(it.name) != null }
+            .distinctBy { it.name.lowercase() }
+            .map { item ->
+                val hold = item.prescription?.hold == true
+                CoachPick(
+                    exercise = FormLibrary.match(item.name, hold),
+                    name = item.name,
+                    muscle = item.group?.name,
+                    target = item.prescription?.reps?.last,
+                    fromPlan = true,
+                )
+            }
+            .toList()
+    }.getOrDefault(emptyList())
 
     /**
-     * The top of the rep range this week's plan gives the exercise, or ten when it has none.
-     * The plan's own name for it is matched without regard to case, and remembered for logging.
+     * The goal for the set: the top of the plan's range for this move, else for any planned move
+     * the same exercise judges. Ten reps or thirty seconds when the plan has none.
      */
-    suspend fun targetReps(exercise: FormExercise): Int = runCatching {
-        val names = aliases(exercise).map { it.lowercase() }
-        val item = coach.week()?.days.orEmpty().asSequence().flatMap { it.sessions }.flatMap { it.items }
-            .firstOrNull { it.name.lowercase() in names && it.prescription != null }
-        item?.let { logNames[exercise] = it.name }
-        item?.prescription?.reps?.last
-    }.getOrNull()?.takeIf { it in 3..20 } ?: 10
+    fun target(pick: CoachPick): Int {
+        val planTarget = pick.target ?: planned.firstOrNull { it.exercise == pick.exercise && it.target != null }?.target
+        return if (pick.exercise.isHold) {
+            planTarget?.takeIf { it in 5..600 } ?: 30
+        } else {
+            planTarget?.takeIf { it in 3..50 } ?: 10
+        }
+    }
 
     /** Reps in the tank to log: the teen minimum for teens, unknown otherwise. */
     private fun rir(): Int? = if (teen) com.squeeze.core.model.Teen.MIN_RIR else null
 
-    /** Saves the set to today's workout log. Bodyweight moves are logged at 0 kg. */
-    fun save(exercise: FormExercise, reps: Int, weightKg: Double) {
+    private fun group(pick: CoachPick) = runCatching {
+        com.squeeze.core.program.MuscleGroup.valueOf(pick.muscle ?: pick.exercise.muscleGroup)
+    }.getOrNull()
+
+    /** Saves the set to today's workout log: reps, or seconds for a hold. Bodyweight moves are logged at 0 kg. */
+    fun save(pick: CoachPick, reps: Int, weightKg: Double) {
         if (reps <= 0) return
         viewModelScope.launch {
-            val group = runCatching { com.squeeze.core.program.MuscleGroup.valueOf(exercise.muscleGroup) }.getOrNull()
-            coach.logSet(logName(exercise), group, LoggedSet(weightKg, reps, rir()))
+            coach.logSet(pick.name, group(pick), LoggedSet(weightKg, reps, rir()))
         }
     }
 
@@ -147,18 +185,17 @@ class FormCoachViewModel @Inject constructor(
      * personal records, so it counts toward the week like any logged workout. [onSaved] runs
      * once everything is stored; a second tap meanwhile is ignored.
      */
-    fun finish(exercise: FormExercise, reps: Int, weightKg: Double, onSaved: () -> Unit) {
+    fun finish(pick: CoachPick, reps: Int, weightKg: Double, onSaved: () -> Unit) {
         if (finishing) return
         finishing = true
         viewModelScope.launch {
             if (reps > 0) {
-                val group = runCatching { com.squeeze.core.program.MuscleGroup.valueOf(exercise.muscleGroup) }.getOrNull()
-                coach.logSet(logName(exercise), group, LoggedSet(weightKg, reps, rir()))
+                coach.logSet(pick.name, group(pick), LoggedSet(weightKg, reps, rir()))
             }
             val minutes = ((SystemClock.elapsedRealtime() - startedAt) / 60_000L).toInt().coerceIn(1, 180)
             coach.logSession(
                 com.squeeze.core.workout.Sport.STRENGTH,
-                exercise.label,
+                pick.title,
                 minutes,
                 com.squeeze.core.workout.Intensity.MODERATE,
                 null,
@@ -173,18 +210,22 @@ class FormCoachViewModel @Inject constructor(
 
 private enum class Stage { PICK, LIVE, DONE }
 
+/** What a set adds up to: reps, or whole seconds held. */
+private fun amount(exercise: FormExercise, analyzer: FormAnalyzer): Int =
+    if (exercise.isHold) analyzer.heldSeconds else analyzer.history.size
+
 /**
- * Live form coaching: the camera tracks the body on this phone, counts reps and a voice gives
- * one short cue per rep. Frames are read and dropped.
+ * Live form coaching: the camera tracks the body on this phone, counts reps or times a hold,
+ * and a voice gives one short cue per rep. Frames are read and dropped.
  */
 @Composable
 fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hiltViewModel()) {
     var stage by remember { mutableStateOf(Stage.PICK) }
-    var exercise by remember { mutableStateOf(FormExercise.SQUAT) }
-    var analyzer by remember { mutableStateOf(FormAnalyzer(FormExercise.SQUAT)) }
+    var pick by remember { mutableStateOf(CoachPick(FormLibrary.SQUAT)) }
+    val exercise = pick.exercise
+    var analyzer by remember { mutableStateOf(FormAnalyzer(FormLibrary.SQUAT)) }
     var set by remember { mutableIntStateOf(1) }
-    var target by remember { mutableIntStateOf(10) }
-    LaunchedEffect(exercise) { target = viewModel.targetReps(exercise) }
+    val target = viewModel.target(pick)
 
     // At the end of each set the coach sums it up: how clean the reps were.
     val context = LocalContext.current
@@ -206,24 +247,25 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
     }
 
     when (stage) {
-        Stage.PICK -> PickStep(exercise, teen = viewModel.teen, onPick = { exercise = it }, onStart = {
+        Stage.PICK -> PickStep(pick, viewModel.planned, teen = viewModel.teen, onPick = { pick = it }, onStart = {
             analyzer = FormAnalyzer(exercise)
             stage = Stage.LIVE
         })
-        Stage.LIVE -> LiveStep(exercise, analyzer, set, target, onFinish = { stage = Stage.DONE })
+        Stage.LIVE -> LiveStep(pick, analyzer, set, target, onFinish = { stage = Stage.DONE })
         Stage.DONE -> DoneStep(
-            exercise = exercise,
+            pick = pick,
             set = set,
             results = analyzer.history,
+            seconds = analyzer.heldSeconds,
             onNextSet = { weight ->
-                viewModel.save(exercise, analyzer.history.size, weight)
+                viewModel.save(pick, amount(exercise, analyzer), weight)
                 analyzer = FormAnalyzer(exercise)
                 set++
                 stage = Stage.LIVE
             },
             onFinish = { weight ->
                 // Saving takes a moment: leave only if the screen is still the one showing.
-                viewModel.finish(exercise, analyzer.history.size, weight) {
+                viewModel.finish(pick, amount(exercise, analyzer), weight) {
                     if (lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) onDone()
                 }
             },
@@ -231,9 +273,41 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
     }
 }
 
+/** How to stand for an exercise, with a note when it is timed. */
+private fun viewLabel(ex: FormExercise): String = when {
+    ex.isHold && ex.sideOn -> "Side on, timed"
+    ex.isHold -> "Facing, timed"
+    ex.sideOn -> "Side on"
+    else -> "Facing"
+}
+
 @Composable
-private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercise) -> Unit, onStart: () -> Unit) {
+private fun ExerciseTile(ex: FormExercise, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .heightIn(min = 104.dp)
+            .clip(SqueezeShape.Panel)
+            .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
+            .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        CoachPhoto(
+            coachFor(ex),
+            Modifier.fillMaxWidth().height(64.dp).clip(SqueezeShape.Tile),
+        )
+        Text(ex.label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        Text(viewLabel(ex), style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun PickStep(selected: CoachPick, planned: List<CoachPick>, teen: Boolean, onPick: (CoachPick) -> Unit, onStart: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val ex = selected.exercise
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -242,27 +316,47 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
         Text("Choose your exercise", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text("Your coach counts every rep and corrects your form.", style = MaterialTheme.typography.bodyMedium, color = muted)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FormExercise.entries.forEach { ex ->
-                val on = ex == selected
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 104.dp)
-                        .clip(SqueezeShape.Panel)
-                        .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
-                        .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
-                        .clickable { onPick(ex) }
-                        .padding(10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-                ) {
-                    CoachPhoto(
-                        coachFor(ex),
-                        Modifier.fillMaxWidth().height(96.dp).clip(SqueezeShape.Tile),
-                    )
-                    Text(ex.label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-                    Text(if (ex.sideOn) "Side on" else "Facing", style = MaterialTheme.typography.labelSmall, color = muted)
+        if (planned.isNotEmpty()) {
+            Text("FROM YOUR PLAN", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                planned.forEach { p ->
+                    val on = selected.fromPlan && p.name == selected.name
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(SqueezeShape.Tile)
+                            .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface)
+                            .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                            .clickable { onPick(p) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(p.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(
+                            if (p.exercise.isGeneric) "Counts reps" else viewLabel(p.exercise),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = muted,
+                        )
+                    }
+                }
+            }
+        }
+
+        FormLibrary.byGroup.forEach { (group, list) ->
+            Text(group.label.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                list.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { item ->
+                            ExerciseTile(
+                                item,
+                                on = !selected.fromPlan && item == ex,
+                                onClick = { onPick(CoachPick(item)) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(3 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                    }
                 }
             }
         }
@@ -276,9 +370,14 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("SET UP FOR ${selected.label.uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            Text("SET UP FOR ${selected.title.uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            if (ex.isGeneric) {
+                Text("The coach counts a rep each time the joint that moves most goes there and back.", style = MaterialTheme.typography.bodyMedium, color = muted)
+            } else if (ex.isHold) {
+                Text("The timer runs while you hold the position.", style = MaterialTheme.typography.bodyMedium, color = muted)
+            }
             Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
-            Text("2. ${if (selected.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
+            Text("2. ${if (ex.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
             Text("3. Start on \"Ready\". Earbuds help.", style = MaterialTheme.typography.bodyMedium)
             if (teen) {
                 Text(
@@ -299,10 +398,13 @@ private fun PickStep(selected: FormExercise, teen: Boolean, onPick: (FormExercis
     }
 }
 
-/** The coach picture that shows how to stand for each exercise. */
 /** A rep faster than this, start to start, is rushed: the coach asks for control. */
 private const val FAST_REP_MS = 1_100L
 
+/** Seconds as the clock reads them: 0:42, 1:05. */
+private fun clock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/** The coach picture that shows how to stand for each exercise. */
 internal fun coachFor(ex: FormExercise) = if (ex.sideOn) CoachView.QUARTER else CoachView.FRONT
 
 /** Lines between landmarks that make the skeleton. */
@@ -312,7 +414,8 @@ private val Bones = listOf(
 )
 
 @Composable
-private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, target: Int, onFinish: () -> Unit) {
+private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: Int, onFinish: () -> Unit) {
+    val exercise = pick.exercise
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val camera = rememberCameraAccess()
@@ -329,6 +432,8 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
     // When the last rep finished and when the coach last asked to slow down, for the pace cue.
     var lastRepAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var slowSaidAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // A hold calls its target once, when the clock reaches it.
+    var holdTargetSaid by remember { mutableStateOf(false) }
     val pose = remember { LivePose(context) }
     val executor = remember { Executors.newSingleThreadExecutor() }
     // The camera bound for this set, released as soon as the set ends, not when the screen closes.
@@ -344,7 +449,10 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
     }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(800)
-        voice.say("Ready. Start your first rep when you are in position.", force = true)
+        voice.say(
+            if (exercise.isHold) "Ready. Get into position and the timer starts." else "Ready. Start your first rep when you are in position.",
+            force = true,
+        )
     }
 
     Box(Modifier.fillMaxSize().background(com.squeeze.app.ui.theme.Brand.DarkGround)) {
@@ -367,13 +475,24 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                     proxy.close()
                     if (frame == null) return@setAnalyzer
                     val upright = frame.uprightAndMirrored(rotation, mirror = front)
-                    val found = pose.detect(upright, SystemClock.uptimeMillis())
-                    val result = analyzer.update(found)
+                    val at = SystemClock.uptimeMillis()
+                    val found = pose.detect(upright, at)
+                    val result = analyzer.update(found, at)
                     ContextCompat.getMainExecutor(context).execute {
                         frameAspect = upright.width.toFloat() / upright.height
                         joints = found
                         update = result
-                        result.cue?.let { cue ->
+                        if (exercise.isHold && !holdTargetSaid && result.seconds >= target) {
+                            // The hold reached the plan's time: say so once, over any other cue.
+                            holdTargetSaid = true
+                            val line = lines.pick(com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TARGET)
+                            banner = line to true
+                            voice.say(line, force = true)
+                        } else if (exercise.isHold) result.cue?.let { cue ->
+                            // A hold: a slip is said as it happens, the clock every ten seconds.
+                            banner = cue to (result.holding && result.slipping.isEmpty())
+                            voice.say(cue, force = true)
+                        } else result.cue?.let { cue ->
                             banner = cue to (result.completed?.clean ?: false)
                             val rep = result.completed
                             if (rep == null || !rep.clean) {
@@ -383,7 +502,8 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
                                 // A clean rep: count down to the target, or ask for control when
                                 // reps come too fast, else the usual praise and count.
                                 val now = SystemClock.elapsedRealtime()
-                                val rushed = lastRepAt > 0 && now - lastRepAt < FAST_REP_MS && now - slowSaidAt > 8_000
+                                // Moves meant to be quick, like jumping jacks, are not slowed down.
+                                val rushed = exercise.tempoMs > 0 && lastRepAt > 0 && now - lastRepAt < FAST_REP_MS && now - slowSaidAt > 8_000
                                 val moment = when {
                                     target >= 3 && rep.number == target - 2 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TWO
                                     target >= 2 && rep.number == target - 1 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_LAST
@@ -451,7 +571,7 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
         // Top bar and rep counter.
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "● LIVE · ${exercise.label.uppercase()}",
+                "● LIVE · ${pick.title.uppercase()}",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -471,8 +591,17 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
             )
         }
         Column(Modifier.align(Alignment.TopEnd).padding(top = 64.dp, end = 16.dp), horizontalAlignment = Alignment.End) {
-            Text("${update?.reps ?: 0}", color = Color.White, fontSize = 88.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight, lineHeight = 88.sp)
-            Text("reps · set $set", color = Color(0xFFC9D6F0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (exercise.isHold) {
+                // A hold shows its clock instead of reps.
+                Text(clock(update?.seconds ?: 0), color = Color.White, fontSize = 88.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight, lineHeight = 88.sp)
+                Text("held · set $set", color = Color(0xFFC9D6F0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                if (update?.visible == true && update?.holding == false) {
+                    Text("Get into position", color = Color(0xFFF8B84A), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Text("${update?.reps ?: 0}", color = Color.White, fontSize = 88.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight, lineHeight = 88.sp)
+                Text("reps · set $set", color = Color(0xFFC9D6F0), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
         }
 
         banner?.let { (text, good) ->
@@ -519,12 +648,15 @@ private fun LiveStep(exercise: FormExercise, analyzer: FormAnalyzer, set: Int, t
 
 @Composable
 private fun DoneStep(
-    exercise: FormExercise,
+    pick: CoachPick,
     set: Int,
     results: List<RepResult>,
+    seconds: Int,
     onNextSet: (Double) -> Unit,
     onFinish: (Double) -> Unit,
 ) {
+    val exercise = pick.exercise
+    val hold = exercise.isHold
     val reps = results.size
     val clean = results.count { it.clean }
     val score = if (reps == 0) 0 else clean * 100 / reps
@@ -544,15 +676,21 @@ private fun DoneStep(
                 .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.Navy)))
                 .padding(18.dp),
         ) {
-            Text("SET $set DONE · ${exercise.label.uppercase()}", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+            Text("SET $set DONE · ${pick.title.uppercase()}", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$reps", color = Color.White, fontSize = 60.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight)
-                Text(" reps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).weight(1f))
+                Text(if (hold) clock(seconds) else "$reps", color = Color.White, fontSize = 60.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.ExtraLight)
+                Text(if (hold) " held" else " reps", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).weight(1f))
                 Text("$score%", color = Color.White, fontSize = 34.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light)
                 Text(" form", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
             Text(
-                if (reps == 0) "No full reps yet. Keep your whole body in frame."
+                if (hold) {
+                    when {
+                        seconds == 0 -> "No hold yet. Get into position with your whole body in frame."
+                        reps > clean -> "Form slipped for part of the hold."
+                        else -> "Steady form the whole hold."
+                    }
+                } else if (reps == 0) "No full reps yet. Keep your whole body in frame."
                 else when {
                     reps > clean && clean == 1 -> "1 clean rep, ${reps - clean} with a slip."
                     reps > clean -> "$clean clean reps, ${reps - clean} with a slip."
@@ -565,21 +703,25 @@ private fun DoneStep(
         }
 
         if (reps > 0) {
-            Text("EVERY REP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                results.forEach { r ->
-                    Box(
-                        Modifier.weight(1f).height(34.dp).clip(SqueezeShape.Small)
-                            .background(if (r.clean) Color(0xFF16A34A) else Color(0xFFF59E0B)),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) { Text("${r.number}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+            Text(if (hold) "EVERY 5 SECONDS" else "EVERY REP", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            // Long sets wrap onto more rows so each bar stays readable.
+            results.chunked(15).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    row.forEach { r ->
+                        Box(
+                            Modifier.weight(1f).height(34.dp).clip(SqueezeShape.Small)
+                                .background(if (r.clean) Color(0xFF16A34A) else Color(0xFFF59E0B)),
+                            contentAlignment = Alignment.BottomCenter,
+                        ) { Text("${r.number}", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold) }
+                    }
+                    if (results.size > 15) repeat(15 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
                 }
             }
         }
 
         Text("FOR THE NEXT SET", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
         Text(
-            tip ?: "Clean set. Same tempo next time.",
+            tip ?: if (hold) "Clean hold. Try a few more seconds next time." else "Clean set. Same tempo next time.",
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier
                 .fillMaxWidth()
@@ -589,11 +731,11 @@ private fun DoneStep(
                 .padding(14.dp),
         )
 
-        if (exercise == FormExercise.BICEP_CURL) {
+        if (exercise.weighted) {
             androidx.compose.material3.OutlinedTextField(
                 value = weight,
                 onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' || c == '٫' }.take(5) },
-                label = { Text("Dumbbell weight (kg), optional") },
+                label = { Text(if (exercise == FormLibrary.BICEP_CURL) "Dumbbell weight (kg), optional" else "Weight (kg), optional") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

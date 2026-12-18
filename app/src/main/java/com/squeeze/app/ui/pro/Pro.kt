@@ -1388,7 +1388,7 @@ private val PRO_AREAS = listOf(
     ProArea(
         com.squeeze.app.ui.components.LineIcons.Camera, "Camera coach", "Your camera sees it, the coach says it", "Camera coach",
         listOf(
-            "Live form coach" to "Squat, push up and curl. Prop your phone up and train: your camera counts every rep and the coach tells you out loud how to fix your form.",
+            "Live form coach" to "Squats, presses, pull ups, rows, curls, planks, burpees and more, plus any move in your plan. Prop your phone up and train: your camera counts every rep or times your hold, and the coach tells you out loud how to fix your form.",
             "Physique check" to "Pose in front of the camera for a live read of each muscle, with symmetry and posture.",
             "Video check" to "The coach leads you through ten poses and builds one report from your video.",
             "Machine scan" to "Point your camera at a gym machine to see how to set it up and use it.",
