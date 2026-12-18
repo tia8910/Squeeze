@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import com.squeeze.app.ui.motion.animatedBar
+import com.squeeze.app.ui.motion.liquidFill
+import com.squeeze.app.ui.motion.pressClickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -329,19 +332,27 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { i ->
                     val full = i < filled
+                    val glass = RoundedCornerShape(topStart = SqueezeShape.SmallRadius, topEnd = SqueezeShape.SmallRadius, bottomStart = SqueezeShape.ChipRadius, bottomEnd = SqueezeShape.ChipRadius)
                     Box(
                         Modifier
                             .weight(1f)
                             // 48dp: a glass is an easy tap with a wet hand.
                             .height(48.dp)
-                            .clip(RoundedCornerShape(topStart = SqueezeShape.SmallRadius, topEnd = SqueezeShape.SmallRadius, bottomStart = SqueezeShape.ChipRadius, bottomEnd = SqueezeShape.ChipRadius))
-                            .background(if (full) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(water, androidx.compose.ui.graphics.Color(0xFF0757EA))) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB), if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))))
-                            .clickable {
+                            .pressClickable(shape = glass, pressedScale = 0.93f) {
                                 val next = if (full && i == filled - 1) filled - 1 else i + 1
                                 // The glass that finishes the day's water gets the firm buzz.
                                 if (next >= total && filled < total) haptics.confirm() else haptics.tick()
                                 onSet(next)
-                            },
+                            }
+                            .background(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))
+                            // Water rises into a glass as it is ticked, with a moving surface
+                            // that settles; it drains back out when a glass is taken away.
+                            .liquidFill(
+                                level = if (full) 0.9f else 0f,
+                                color = water,
+                                deep = androidx.compose.ui.graphics.Color(0xFF0757EA),
+                                waveHeight = 2.5.dp,
+                            ),
                     )
                 }
             }
@@ -529,7 +540,7 @@ private fun MicroRow(coverage: MicroCoverage) {
                 .clip(SqueezeShape.Tiny)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colour))
+            Box(Modifier.fillMaxSize().animatedBar(fraction, colour))
         }
     }
 }

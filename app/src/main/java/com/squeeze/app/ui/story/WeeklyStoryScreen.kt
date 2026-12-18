@@ -1,5 +1,7 @@
 package com.squeeze.app.ui.story
 
+import com.squeeze.app.ui.motion.embers
+import com.squeeze.app.ui.motion.flicker
 import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -181,7 +183,13 @@ fun WeeklyStoryScreen(
                         if (streak > 1) Line(com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streak⁩"))
                     }
                     3 -> {
-                        PremiumIcon(LineIcons.Flame, size = 64.dp, gold = true)
+                        // The streak flame: a gentle flicker and an ember rising now and then.
+                        PremiumIcon(
+                            LineIcons.Flame,
+                            androidx.compose.ui.Modifier.embers().flicker(),
+                            size = 64.dp,
+                            gold = true,
+                        )
                         Kicker("BEST MOMENT")
                         Big(
                             when {

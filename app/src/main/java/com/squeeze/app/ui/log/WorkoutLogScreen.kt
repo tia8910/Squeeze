@@ -60,6 +60,15 @@ fun WorkoutLogScreen(
     // The summary renders at the top of the log: brought into view once the workout is saved.
     LaunchedEffect(state.message) { if (state.message != null) scroll.animateScrollTo(0) }
 
+    // The celebration plays when a workout is saved here and now, not when a saved log reopens.
+    var celebrate by remember { mutableStateOf(false) }
+    var hadMessage by remember { mutableStateOf(state.message != null) }
+    LaunchedEffect(state.message) {
+        val has = state.message != null
+        if (has && !hadMessage) celebrate = true
+        hadMessage = has
+    }
+
     // Back from the machine scan, its exercise joins this session.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -126,6 +135,7 @@ fun WorkoutLogScreen(
         }
     }
     if (showFinish) FinishBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
+    WorkoutFinishedOverlay(visible = celebrate, onDismiss = { celebrate = false })
     }
 }
 

@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import com.squeeze.app.i18n.tr
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.motion.animatedBar
+import com.squeeze.app.ui.motion.pressClickable
 import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.nutrition.FoodGroup
 import com.squeeze.core.nutrition.Macros
@@ -110,7 +112,8 @@ internal fun FuelHero(
     onAddWater: () -> Unit = {},
 ) {
     val left = (target - eaten).coerceAtLeast(0)
-    val sweep by animateFloatAsState((eaten.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "kcal")
+    // Sweeps from empty when Fuel opens, then from where it was as meals are ticked.
+    val sweep = com.squeeze.app.ui.motion.rememberSweep(eaten.toFloat() / target.coerceAtLeast(1))
     Row(
         Modifier
             .fillMaxWidth()
@@ -125,10 +128,15 @@ internal fun FuelHero(
                 val inset = stroke / 2
                 val arc = Size(size.width - stroke, size.height - stroke)
                 drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                drawArc(com.squeeze.app.ui.theme.Golden.BlueLight, -90f, 360f * sweep, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(com.squeeze.app.ui.theme.Golden.BlueLight, -90f, 360f * sweep.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.Text("${if (isToday) left else target}", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                com.squeeze.app.ui.motion.CountUp(
+                    (if (isToday) left else target).toDouble(),
+                    { kotlin.math.round(it).toLong().toString() },
+                ) { shown ->
+                    androidx.compose.material3.Text(shown, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                }
                 Text(if (isToday) "kcal left" else "kcal target", color = Color(0xFFB9D3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
@@ -142,7 +150,9 @@ internal fun FuelHero(
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                    androidx.compose.material3.Text("$eaten", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    com.squeeze.app.ui.motion.CountUp(eaten.toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
+                        androidx.compose.material3.Text(shown, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    }
                     androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFB9D3FF), fontSize = 13.sp)
                 }
             }
@@ -166,13 +176,15 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
                 modifier = Modifier.size(13.dp),
             )
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                androidx.compose.material3.Text(
-                    "${"%.1f".format(ml / 1000.0)} / ${"%.1f".format(goal / 1000.0)} L",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+                com.squeeze.app.ui.motion.CountUp(ml / 1000.0, { "%.1f".format(it) }, durationMillis = 700) { shown ->
+                    androidx.compose.material3.Text(
+                        "$shown / ${"%.1f".format(goal / 1000.0)} L",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
+                }
             }
         }
         androidx.compose.material3.Text(
@@ -181,10 +193,9 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
             fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier
-                .clip(SqueezeShape.Chip)
+                .pressClickable(shape = SqueezeShape.Chip, pressedScale = 0.92f, onClick = onAdd)
                 .background(Color.White)
                 .semantics { contentDescription = "Add a glass of water" }
-                .clickable(onClick = onAdd)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
@@ -208,11 +219,13 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
             Triple("Fat", target.fatG to (eaten?.third), Color(0xFF7C8DB5)),
         ).forEach { (label, values, colour) ->
             val (goal, got) = values
-            val fill by animateFloatAsState(((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f), tween(900), label = "macro")
+            val fill = ((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
             Column(Modifier.weight(1f)) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        androidx.compose.material3.Text("${got ?: goal}", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        com.squeeze.app.ui.motion.CountUp((got ?: goal).toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
+                            androidx.compose.material3.Text(shown, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        }
                         if (got != null) androidx.compose.material3.Text(" /${goal}${tr("g")}", fontSize = 11.sp, color = fuelMuted())
                         else androidx.compose.material3.Text(" ${tr("g")}", fontSize = 11.sp, color = fuelMuted())
                     }
@@ -222,7 +235,8 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
                     Modifier.padding(top = 6.dp).fillMaxWidth().height(7.dp).clip(SqueezeShape.Pill)
                         .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
                 ) {
-                    Box(Modifier.fillMaxWidth(fill.coerceAtLeast(0.02f)).height(7.dp).clip(SqueezeShape.Pill).background(colour))
+                    // Fills to today's total in the draw phase: no relayout per frame.
+                    Box(Modifier.fillMaxWidth().height(7.dp).animatedBar(fill, colour, minFraction = 0.02f))
                 }
             }
         }
@@ -282,18 +296,14 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .alpha(if (done == true) 0.7f else 1f)
-            .clip(shape)
+            // A tappable meal sinks under the finger; the whole card, ripple inside its corners.
+            .then(if (done != null) Modifier.pressClickable(shape = shape, onClick = onToggle) else Modifier.clip(shape))
             .background(
                 if (training) Brush.linearGradient(listOf(Color(0x381F5BFF), Color(0x0F1F5BFF)))
                 else Brush.linearGradient(listOf(fuelCard(), fuelCard())),
             )
+            // A tap on a meal stays silent: sounds are for moments, not buttons.
             .border(1.dp, if (training) Color(0x5960A5FA) else fuelLine(), shape)
-            .then(
-                if (done != null) {
-                    // A tap on a meal stays silent: sounds are for moments, not buttons.
-                    Modifier.clickable(onClick = onToggle)
-                } else Modifier,
-            )
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

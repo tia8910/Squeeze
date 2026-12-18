@@ -11,6 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.video.Quality
@@ -48,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,18 +71,30 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.squeeze.app.ui.components.rememberPhotoViewer
+import com.squeeze.app.ui.components.PoseGuideColors
+import com.squeeze.app.ui.components.PoseGuideOverlay
+import com.squeeze.app.ui.components.PoseMatchRing
+import com.squeeze.app.ui.components.PoseTargets
+import com.squeeze.app.ui.components.rememberPoseGuideState
+import com.squeeze.app.ui.components.rememberPoseTarget
+import com.squeeze.app.ui.form.LivePose
 import com.squeeze.app.ui.form.awaitProvider
 import com.squeeze.app.ui.form.uprightAndMirrored
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.scan.PhysiqueCard
 import com.squeeze.app.ui.scan.VoiceGuide
+import com.squeeze.core.form.Joint
+import com.squeeze.core.physique.PoseFit
 import com.squeeze.core.physique.VideoCheck
+import android.util.Size
 import java.util.concurrent.Executors
 import com.squeeze.app.ui.components.coachClip
 
@@ -87,6 +103,9 @@ internal val Panel = Color(0xFF0E1628)
 internal val Muted = Color(0xFF93A3C4)
 internal val Blue = Color(0xFF36A0FF)
 internal val Green = Color(0xFF4ADE80)
+
+/** The gap between live frames read for the outline: about 12 a second. */
+private const val FRAME_GAP_MS = 80L
 
 /**
  * The coached video check: record, analyse, report, then into the user's records.
@@ -237,12 +256,31 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
     val executor = remember { Executors.newSingleThreadExecutor() }
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     var recording by remember { mutableStateOf<Recording?>(null) }
+
+    // Live joints while recording, read from the camera frames on this phone and dropped.
+    val pose = remember { LivePose(context) }
+    var joints by remember { mutableStateOf<Map<Int, Joint>>(emptyMap()) }
+    var frameAspect by remember { mutableFloatStateOf(9f / 16f) }
+    // Whether this phone runs the live frames beside the recording; if not, only the photo shows.
+    var live by remember { mutableStateOf(false) }
+    val analysisBound = remember { arrayOfNulls<ImageAnalysis>(1) }
     DisposableEffect(Unit) {
         onDispose {
             runCatching { recording?.stop() }
+            runCatching { analysisBound[0]?.clearAnalyzer() }
+            // Released on the frame thread, after any frame still being read.
+            runCatching { executor.execute { pose.close() } }
             executor.shutdown()
         }
     }
+
+    val female = com.squeeze.app.ui.components.LocalFemaleCoach.current
+    val photo = state.step.posePhoto(female)
+    val target = rememberPoseTarget(photo)
+    // Every pose's targets are read once, in order, so the next pose is ready when it is called.
+    LaunchedEffect(female) { PoseTargets.loadAll(context, VideoCheck.steps.map { it.posePhoto(female) }) }
+    val step = state.step
+    val guide = rememberPoseGuideState(step, onLocked = { viewModel.onPoseLocked(step) })
 
     Box(Modifier.fillMaxSize()) {
         // The camera is running: the screen stays awake.
@@ -251,16 +289,72 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
         LaunchedEffect(Unit) {
             val file = viewModel.videoFile
             val provider = awaitProvider(context)
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            // Preview and frames in the same shape, so the outline sits on the body on screen.
+            val wide = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+            val preview = Preview.Builder()
+                .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(wide).build())
+                .build()
+                .also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                 .build()
             val video = VideoCapture.withOutput(recorder)
+            val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(wide)
+                        .setResolutionStrategy(
+                            ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                        )
+                        .build(),
+                )
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .build()
+            val main = ContextCompat.getMainExecutor(context)
+            val lastFrame = longArrayOf(0L)
+            analysis.setAnalyzer(executor) { proxy ->
+                val now = SystemClock.uptimeMillis()
+                var frame: Bitmap? = null
+                var rotation = 0
+                try {
+                    // About 12 frames a second is plenty for the outline.
+                    if (now - lastFrame[0] >= FRAME_GAP_MS) {
+                        lastFrame[0] = now
+                        frame = runCatching { proxy.toBitmap() }.getOrNull()
+                        rotation = proxy.imageInfo.rotationDegrees
+                    }
+                } finally {
+                    proxy.close()
+                }
+                val raw = frame ?: return@setAnalyzer
+                // The front camera's preview is a mirror: the frame is mirrored the same way.
+                val read = runCatching {
+                    val upright = raw.uprightAndMirrored(rotation, mirror = true)
+                    val found = pose.detect(upright, now)
+                    val shape = upright.width.toFloat() / upright.height.coerceAtLeast(1)
+                    if (upright !== raw) upright.recycle()
+                    found to shape
+                }.getOrNull()
+                raw.recycle()
+                val (found, aspect) = read ?: return@setAnalyzer
+                main.execute {
+                    joints = found
+                    frameAspect = aspect
+                }
+            }
             provider.unbindAll()
-            // Only the preview and the recording: the video is read after it ends.
-            val withVideo = runCatching {
+            // The live outline needs a third stream, which many phones cannot run beside the
+            // recording. Then the recording goes on without it: the video always comes first.
+            val withFrames = runCatching {
+                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video, analysis)
+            }.isSuccess
+            val withVideo = withFrames || runCatching {
+                provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video)
             }.isSuccess
+            if (withFrames) analysisBound[0] = analysis else analysis.clearAnalyzer()
+            live = withFrames
             if (!withVideo || file == null) {
                 viewModel.noVideo()
             } else {
@@ -281,13 +375,16 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 Brush.verticalGradient(0f to Ink.copy(alpha = 0.75f), 0.22f to Color.Transparent, 0.52f to Color.Transparent, 0.78f to Ink.copy(alpha = 0.96f)),
             ),
         )
-        // The coach showing this pose, beside the camera view.
-        androidx.compose.foundation.Image(
-            androidx.compose.ui.res.painterResource(state.step.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),
-            contentDescription = null,
-            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).width(96.dp).height(170.dp)
-                .clip(RoundedCornerShape(16.dp)).border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
+        // The coach in this pose over the whole screen, with the joints to match and your outline.
+        PoseGuideOverlay(
+            photo = photo,
+            targets = target,
+            userJoints = joints,
+            state = guide,
+            mirrored = true,
+            frameAspect = frameAspect,
+            live = live,
+            muscles = PoseFit.muscles(step),
         )
         Column(Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -297,6 +394,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                         Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(99.dp)).background(
                             when {
                                 i < at -> Green
+                                i == at && guide.locked -> Green
                                 i == at -> Color.White
                                 else -> Color.White.copy(alpha = 0.25f)
                             },
@@ -319,16 +417,33 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)).padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                com.squeeze.app.ui.components.PremiumIcon(PoseIcons.of(state.step), size = 54.dp)
+                // With live frames the match ring leads; without them, the pose's icon.
+                if (live && guide.active) {
+                    PoseMatchRing(guide, size = 54.dp)
+                } else {
+                    com.squeeze.app.ui.components.PremiumIcon(PoseIcons.of(state.step), size = 54.dp)
+                }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text("Pose %d of %d".format(VideoCheck.steps.indexOf(state.step) + 1, VideoCheck.steps.size), color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     Text(state.step.label, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    val nudge = if (live) guide.nudgeText else null
+                    if (nudge != null) {
+                        Text(
+                            nudge,
+                            color = if (guide.holding) PoseGuideColors.Green else Color(0xFFFFD58A),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            modifier = Modifier.padding(top = 2.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
                 Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
                     val sweep = (state.holdProgress * 360).toFloat()
                     Canvas(Modifier.fillMaxSize()) {
                         drawArc(Color.White.copy(alpha = 0.12f), -90f, 360f, false, style = Stroke(10f))
-                        drawArc(Green, -90f, sweep, false, style = Stroke(10f, cap = StrokeCap.Round))
+                        // Beside the match ring, the pose's clock steps back to white.
+                        drawArc(if (live) Color.White.copy(alpha = 0.7f) else Green, -90f, sweep, false, style = Stroke(10f, cap = StrokeCap.Round))
                     }
                     androidx.compose.material3.Text(
                         "${state.secondsLeft}",
