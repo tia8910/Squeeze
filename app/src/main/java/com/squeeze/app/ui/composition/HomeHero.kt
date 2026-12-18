@@ -39,6 +39,19 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.bodycomp.PersonalCalibration
 import com.squeeze.core.trend.TrendPoint
 import kotlin.math.abs
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import com.squeeze.app.ui.motion.CountUp
+import com.squeeze.app.ui.motion.refreshSweep
+import com.squeeze.app.ui.motion.rememberReducedMotion
+import com.squeeze.app.ui.motion.rememberSweep
 
 private val Blue = Color(0xFF1768FF)
 private val BlueLight = Color(0xFF36A0FF)
@@ -65,6 +78,8 @@ internal fun Modifier.homeCard(gold: Boolean = false): Modifier {
         .clip(SqueezeShape.Card)
         .background(fill)
         .border(1.dp, edge, SqueezeShape.Card)
+        // A soft sweep of light when the home comes back with fresh data.
+        .refreshSweep()
 }
 
 /** A soft blue light at the top of the home, stronger at night. */
@@ -85,17 +100,62 @@ internal fun HomeGlow() {
     }
 }
 
-/** A thin ring: the track all the way round, the arc for [fraction] from the top. */
+/**
+ * A thin ring: the track all the way round, the arc for [fraction] from the top. The arc
+ * sweeps to its value when it appears or changes. With [alive], a soft blue halo breathes
+ * behind it (about 4 s a breath) and a small bright dot rides the arc's end. Every moving part
+ * is read in the draw lambda, so the ring never recomposes per frame.
+ */
 @Composable
-internal fun ProgressRing(fraction: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, color: Color = BlueLight) {
-    val track = if (LocalIsDarkTheme.current) Color(0x1FB9D3FF) else Color(0xFFE3EBFA)
+internal fun ProgressRing(fraction: Float, size: Dp, stroke: Dp, modifier: Modifier = Modifier, color: Color = BlueLight, alive: Boolean = false) {
+    val dark = LocalIsDarkTheme.current
+    val track = if (dark) Color(0x1FB9D3FF) else Color(0xFFE3EBFA)
+    val shown = rememberSweep(fraction)
+    val reduce = rememberReducedMotion()
+    val breath: State<Float> = if (alive && !reduce) {
+        rememberInfiniteTransition(label = "breath").animateFloat(
+            0f, 1f,
+            infiniteRepeatable(tween(2_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "halo",
+        )
+    } else {
+        remember { mutableFloatStateOf(0.5f) }
+    }
     Canvas(modifier.size(size)) {
         val w = stroke.toPx()
         val inset = w / 2
         val arc = Size(this.size.width - w, this.size.height - w)
+        val radius = (this.size.minDimension - w) / 2f
+        if (alive) {
+            // The halo: a soft blue ring of light just outside and inside the stroke.
+            val b = breath.value
+            val glow = (if (dark) 0.22f else 0.12f) * (0.55f + 0.45f * b)
+            val reach = radius + w * (1.6f + 0.6f * b)
+            drawCircle(
+                Brush.radialGradient(
+                    0f to Color.Transparent,
+                    ((radius - w * 2f) / reach).coerceIn(0f, 1f) to Color.Transparent,
+                    (radius / reach).coerceIn(0f, 1f) to Blue.copy(alpha = glow),
+                    1f to Color.Transparent,
+                    center = center,
+                    radius = reach,
+                ),
+                radius = reach,
+                center = center,
+            )
+        }
         drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
-        val sweep = 360f * fraction.coerceIn(0f, 1f)
-        if (sweep > 0.5f) drawArc(color, -90f, sweep, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
+        val sweep = 360f * shown.value
+        if (sweep > 0.5f) {
+            drawArc(color, -90f, sweep, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
+            if (alive) {
+                val a = Math.toRadians((sweep - 90f).toDouble())
+                val end = Offset(center.x + radius * kotlin.math.cos(a).toFloat(), center.y + radius * kotlin.math.sin(a).toFloat())
+                val b = breath.value
+                drawCircle(Color.White.copy(alpha = 0.25f + 0.2f * b), radius = w * (0.9f + 0.25f * b), center = end)
+                drawCircle(Color.White, radius = w * 0.32f, center = end)
+            }
+        }
     }
 }
 
@@ -115,6 +175,7 @@ internal fun HomeHero(
     calibration: PersonalCalibration,
     teen: Boolean,
     onScan: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val dark = LocalIsDarkTheme.current
     val goal = target?.takeIf { !teen }
@@ -123,10 +184,10 @@ internal fun HomeHero(
     } else {
         (latest.level / 40.0).toFloat()
     }
-    Column(Modifier.homeCard().entrance(0).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
+    Column(modifier.homeCard().entrance(0).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(136.dp), contentAlignment = Alignment.Center) {
-                ProgressRing(fraction, 136.dp, 8.dp)
+                ProgressRing(fraction, 136.dp, 8.dp, alive = true)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.semantics(mergeDescendants = true) {
@@ -134,7 +195,9 @@ internal fun HomeHero(
                     },
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        androidx.compose.material3.Text("⁦%.1f⁩".format(latest.level), color = Ink.text, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+                        CountUp(latest.level, { "⁦%.1f⁩".format(it) }) { shown ->
+                            androidx.compose.material3.Text(shown, color = Ink.text, fontSize = 36.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+                        }
                         androidx.compose.material3.Text("%", color = Ink.mute, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 5.dp, start = 1.dp))
                     }
                     com.squeeze.app.ui.components.Eyebrow("Body fat")
@@ -205,7 +268,13 @@ private fun HeroFigure(label: String, kg: Double?, modifier: Modifier) {
     Column(modifier) {
         com.squeeze.app.ui.components.Eyebrow(label)
         Row(verticalAlignment = Alignment.Bottom) {
-            androidx.compose.material3.Text(kg?.let { "⁦%.1f⁩".format(it) } ?: "·", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            if (kg != null) {
+                CountUp(kg, { "⁦%.1f⁩".format(it) }) { shown ->
+                    androidx.compose.material3.Text(shown, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                androidx.compose.material3.Text("·", color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            }
             if (kg != null) Text("kg", color = Ink.mute, fontSize = 12.sp, modifier = Modifier.padding(start = 3.dp, bottom = 3.dp))
         }
     }
@@ -225,22 +294,25 @@ internal fun TodayCard(summary: com.squeeze.app.data.DashboardSummary?) {
     Column(Modifier.homeCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Today", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            // Both tick up from what they showed before whenever the day's numbers change.
             if (planned != null) {
-                TodayRing("⁦$done/$planned⁩", tr("Sessions"), done / planned.toFloat())
+                TodayRing(done.toDouble(), { "⁦${kotlin.math.round(it).toInt()}/$planned⁩" }, tr("Sessions"), done / planned.toFloat())
             }
             if (kcal != null) {
-                TodayRing("%,d".format(kcal), tr("kcal target"), 1f)
+                TodayRing(kcal.toDouble(), { "%,d".format(kotlin.math.round(it).toLong()) }, tr("kcal target"), 1f)
             }
         }
     }
 }
 
 @Composable
-private fun TodayRing(value: String, label: String, fraction: Float) {
+private fun TodayRing(value: Double, format: (Double) -> String, label: String, fraction: Float) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Box(Modifier.size(74.dp), contentAlignment = Alignment.Center) {
             ProgressRing(fraction, 74.dp, 5.dp)
-            androidx.compose.material3.Text(value, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            CountUp(value, format) { shown ->
+                androidx.compose.material3.Text(shown, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
         androidx.compose.material3.Text(label, color = Ink.mute, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
     }

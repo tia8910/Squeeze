@@ -48,6 +48,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.squeeze.app.data.db.MeasurementEntity
 import com.squeeze.app.ui.components.entrance
+import com.squeeze.app.ui.motion.recordGlow
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.squeeze.app.ui.components.BrandCard
 import com.squeeze.app.ui.components.BandChip
@@ -119,12 +121,16 @@ fun CompositionScreen(
     /** True when this user had Pro and it has ended. */
     lapsedPro: Boolean = false,
 ) {
+    // Coming back to the home replays one soft sweep of light across its cards.
+    val resumes by com.squeeze.app.ui.motion.rememberResumeCount()
+    val scroll = rememberScrollState()
+    androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.motion.LocalRefreshSweep provides resumes) {
     Box(modifier.fillMaxSize()) {
     HomeGlow()
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = 22.dp)
             .padding(top = 8.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -150,6 +156,11 @@ fun CompositionScreen(
                 calibration = calibration,
                 teen = teen,
                 onScan = onStartScan,
+                // Parallax: the hero drifts a little slower than the list as it scrolls away.
+                // Read in the layer only, so scrolling never recomposes it.
+                modifier = Modifier.graphicsLayer {
+                    translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
+                },
             )
         }
 
@@ -256,6 +267,7 @@ fun CompositionScreen(
         HistorySection(measurements, profile, loadPhoto, analysisFor, onDelete, physiqueFor)
 
         repeatability?.let { RepeatabilityCard(it) }
+    }
     }
     }
 }
@@ -414,9 +426,12 @@ private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurem
 private fun RecordTile(record: BodyRecord) {
     val dark = LocalIsDarkTheme.current
     val shape = SqueezeShape.Panel
-    val glow = if (record.isNew) {
+    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
+    val glow = if (record.isNew && !reduce) {
         val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "record")
         pulse.animateFloat(0.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(1400), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow").value
+    } else if (record.isNew) {
+        1f
     } else {
         0f
     }
@@ -424,6 +439,8 @@ private fun RecordTile(record: BodyRecord) {
         Modifier
             .width(136.dp)
             .clip(shape)
+            // Gold light sweeps a new record (with a few sparks, once); other tiles stay blue.
+            .then(if (record.isNew) Modifier.recordGlow(isNew = true, key = record.value) else Modifier)
             .background(
                 if (dark) {
                     androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF13213D), androidx.compose.ui.graphics.Color(0xFF0B1B3F)))
@@ -512,6 +529,71 @@ private fun ProCoachRow(actions: HomeActions) {
     }
 }
 
+/**
+ * A 14dp sun (rays turning once a minute) or moon (a slow glow), for the greeting. Drawn in
+ * the draw phase only; still with reduced motion.
+ */
+@Composable
+private fun TimeOfDayGlyph(day: Boolean, modifier: Modifier = Modifier) {
+    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
+    val turn: androidx.compose.runtime.State<Float>
+    val glow: androidx.compose.runtime.State<Float>
+    if (reduce) {
+        turn = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        glow = remember { androidx.compose.runtime.mutableFloatStateOf(0.5f) }
+    } else {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "glyph")
+        turn = t.animateFloat(
+            0f, 360f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(60_000, easing = androidx.compose.animation.core.LinearEasing)),
+            label = "turn",
+        )
+        glow = t.animateFloat(
+            0f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(2_600), androidx.compose.animation.core.RepeatMode.Reverse),
+            label = "glow",
+        )
+    }
+    val sun = androidx.compose.ui.graphics.Color(0xFF36A0FF)
+    val moon = androidx.compose.ui.graphics.Color(0xFFB9D3FF)
+    androidx.compose.foundation.Canvas(modifier.size(14.dp)) {
+        val c = center
+        val r = size.minDimension / 2f
+        val g = glow.value
+        if (day) {
+            val rot = turn.value
+            drawCircle(sun.copy(alpha = 0.18f + 0.12f * g), radius = r, center = c)
+            drawCircle(sun, radius = r * 0.36f, center = c)
+            rotate(rot, c) {
+                repeat(8) { i ->
+                    val a = Math.toRadians(i * 45.0)
+                    val dx = kotlin.math.cos(a).toFloat()
+                    val dy = kotlin.math.sin(a).toFloat()
+                    drawLine(
+                        sun,
+                        androidx.compose.ui.geometry.Offset(c.x + dx * r * 0.55f, c.y + dy * r * 0.55f),
+                        androidx.compose.ui.geometry.Offset(c.x + dx * r * 0.85f, c.y + dy * r * 0.85f),
+                        strokeWidth = r * 0.14f,
+                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    )
+                }
+            }
+        } else {
+            drawCircle(moon.copy(alpha = 0.10f + 0.18f * g), radius = r, center = c)
+            val crescent = androidx.compose.ui.graphics.Path().apply {
+                addOval(androidx.compose.ui.geometry.Rect(c, r * 0.6f))
+            }
+            val bite = androidx.compose.ui.graphics.Path().apply {
+                addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(c.x + r * 0.32f, c.y - r * 0.22f), r * 0.5f))
+            }
+            val shape = androidx.compose.ui.graphics.Path().apply {
+                op(crescent, bite, androidx.compose.ui.graphics.PathOperation.Difference)
+            }
+            drawPath(shape, moon)
+        }
+    }
+}
+
 /** "Good evening" and today's date — the dashboard greets before it reports. */
 @Composable
 private fun Greeting(pro: Boolean = false, onAccount: () -> Unit = {}) {
@@ -523,13 +605,17 @@ private fun Greeting(pro: Boolean = false, onAccount: () -> Unit = {}) {
     }
     val date = now.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale()))
     Column(Modifier.padding(top = 6.dp).entrance(0)) {
-        androidx.compose.material3.Text(
-            if (com.squeeze.app.ui.theme.LocalArabic.current) date else date.uppercase(),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.6.sp,
-            color = com.squeeze.app.ui.components.Ink.mute,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // A small sun by day, a moon by night, alive but quiet beside the date.
+            TimeOfDayGlyph(day = now.hour in 5..17, modifier = Modifier.padding(end = 6.dp))
+            androidx.compose.material3.Text(
+                if (com.squeeze.app.ui.theme.LocalArabic.current) date else date.uppercase(),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.6.sp,
+                color = com.squeeze.app.ui.components.Ink.mute,
+            )
+        }
         val context = androidx.compose.ui.platform.LocalContext.current
         val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsState()
         val arabic = com.squeeze.app.ui.theme.LocalArabic.current

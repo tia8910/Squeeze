@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.drawBehind
+import com.squeeze.app.ui.motion.pressClickable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -127,6 +130,7 @@ fun JourneyCard(
                     icon = Icons.Rounded.Restaurant,
                     label = if (summary.trainingToday) "EAT · TRAINING DAY" else "EAT TODAY",
                     value = "%,d".format(it.calories),
+                    number = it.calories,
                     unit = "kcal",
                     detail = com.squeeze.app.i18n.tr("Carbs {0} g · fat {1} g").replace("{0}", "⁦${it.carbsG}⁩").replace("{1}", "⁦${it.fatG}⁩"),
                     onClick = onOpenNutrition,
@@ -136,6 +140,7 @@ fun JourneyCard(
                     icon = Icons.Rounded.WaterDrop,
                     label = "PROTEIN",
                     value = it.proteinG.toString(),
+                    number = it.proteinG,
                     unit = "g",
                     detail = "spread over 4 meals",
                     onClick = onOpenNutrition,
@@ -146,6 +151,7 @@ fun JourneyCard(
                     icon = Icons.Rounded.FitnessCenter,
                     label = "TRAIN TODAY",
                     value = summary.sessionsDone.toString(),
+                    number = summary.sessionsDone,
                     unit = "/ ${summary.sessionsPlanned ?: 0} this week",
                     detail = training,
                     onClick = onOpenTraining,
@@ -155,7 +161,7 @@ fun JourneyCard(
         }
     }
     if (summary.weakPoints.isNotEmpty() || summary.strengths.isNotEmpty()) {
-        BrandCard(Modifier.fillMaxWidth().entrance(2).clickable(onClick = onOpenScan), contentPadding = 14.dp) {
+        BrandCard(Modifier.fillMaxWidth().entrance(2).pressClickable(onClick = onOpenScan), contentPadding = 14.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconBadge(Icons.Rounded.CenterFocusStrong)
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -188,16 +194,22 @@ private fun MetricTile(
     detail: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** When set, the value counts up to this (and from the old value when it changes). */
+    number: Int? = null,
 ) {
     val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
     val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
-    BrandCard(modifier.clickable(onClick = onClick), contentPadding = 14.dp) {
+    BrandCard(modifier.pressClickable(onClick = onClick), contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
         }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineSmall)
+            if (number != null) {
+                com.squeeze.app.ui.motion.CountUpInt(number) { shown -> Text(shown, style = MaterialTheme.typography.headlineSmall) }
+            } else {
+                Text(value, style = MaterialTheme.typography.headlineSmall)
+            }
             Text(" $unit", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(detail, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -224,11 +236,19 @@ private fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
 @Composable
 private fun TipCarousel(tips: List<String>, modifier: Modifier = Modifier) {
     var index by androidx.compose.runtime.remember(tips) { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(tips) {
-        while (tips.size > 1) {
-            kotlinx.coroutines.delay(6_000)
-            index = (index + 1) % tips.size
+    // Each tip stays seven seconds, timed by a hairline under it; a tap moves on and restarts
+    // the clock. The hairline is drawn from an Animatable, so it costs only draw passes.
+    val clock = androidx.compose.runtime.remember(tips) { androidx.compose.animation.core.Animatable(0f) }
+    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
+    androidx.compose.runtime.LaunchedEffect(tips, index) {
+        if (tips.size <= 1) return@LaunchedEffect
+        clock.snapTo(0f)
+        if (reduce) {
+            kotlinx.coroutines.delay(TIP_MILLIS.toLong())
+        } else {
+            clock.animateTo(1f, androidx.compose.animation.core.tween(TIP_MILLIS, easing = androidx.compose.animation.core.LinearEasing))
         }
+        index = (index + 1) % tips.size
     }
     val shape = com.squeeze.app.ui.components.SqueezeShape.Panel
     Row(
@@ -260,10 +280,26 @@ private fun TipCarousel(tips: List<String>, modifier: Modifier = Modifier) {
             ) { i ->
                 Text(tips[i.coerceIn(0, tips.lastIndex)], style = MaterialTheme.typography.bodyMedium)
             }
-            if (tips.size > 1) PageDots(count = tips.size, current = index)
+            if (tips.size > 1) {
+                PageDots(count = tips.size, current = index)
+                if (!reduce) {
+                    val line = MaterialTheme.colorScheme.primary
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .drawBehind {
+                                drawRect(line.copy(alpha = 0.14f))
+                                drawRect(line.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(size.width * clock.value, size.height))
+                            },
+                    )
+                }
+            }
         }
     }
 }
+
+private const val TIP_MILLIS = 7_000
 
 /**
  * The hand-off at the end of a flow: what to do next, one tap away. Shown wherever a step

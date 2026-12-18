@@ -335,8 +335,15 @@ fun SqueezeApp(
         com.squeeze.app.ui.components.LocalNotice provides notice,
     ) {
     Box(Modifier.fillMaxSize()) {
+    // The living background: a slow aurora behind the main tabs (faint by day). Screens there
+    // paint no ground of their own, so the Scaffold goes clear to let it through.
+    val livingAurora = !isFullScreenTask
+    if (livingAurora) {
+        com.squeeze.app.ui.components.AuroraBackground(Modifier.fillMaxSize(), living = true)
+    }
+    val reducedMotion = com.squeeze.app.ui.motion.rememberReducedMotion()
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // Screens with their own header (camera screens, the paywalls, the story) draw it.
@@ -457,13 +464,24 @@ fun SqueezeApp(
                 startDestination = Destination.COMPOSITION.route,
                 // Short fade with a slight rise: enough that a screen change registers,
                 // short enough that navigation never feels slower for it.
+                // With animations off on the phone, screens simply swap.
                 enterTransition = {
-                    fadeIn(tween(260)) + slideInVertically(tween(300)) { it / 18 } +
-                        androidx.compose.animation.scaleIn(tween(300), initialScale = 0.98f)
+                    if (reducedMotion) {
+                        androidx.compose.animation.EnterTransition.None
+                    } else {
+                        fadeIn(tween(260)) + slideInVertically(tween(300, easing = com.squeeze.app.ui.motion.MotionSpec.EaseOut)) { it / 18 } +
+                            androidx.compose.animation.scaleIn(tween(300), initialScale = 0.98f)
+                    }
                 },
-                exitTransition = { fadeOut(tween(120)) },
-                popEnterTransition = { fadeIn(tween(220)) },
-                popExitTransition = { fadeOut(tween(120)) },
+                exitTransition = { if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) },
+                popEnterTransition = {
+                    if (reducedMotion) {
+                        androidx.compose.animation.EnterTransition.None
+                    } else {
+                        fadeIn(tween(220)) + slideInVertically(tween(260, easing = com.squeeze.app.ui.motion.MotionSpec.EaseOut)) { it / 28 }
+                    }
+                },
+                popExitTransition = { if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) },
             ) {
                 composable(Destination.COMPOSITION.route) {
                     CompositionScreen(

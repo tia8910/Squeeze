@@ -39,6 +39,10 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import com.squeeze.app.ui.components.entrance
+import com.squeeze.app.ui.motion.attentionPulse
+import com.squeeze.app.ui.motion.pressClickable
+import com.squeeze.app.ui.motion.refreshSweep
 
 private val Gold = Color(0xFFF5C55E)
 
@@ -97,11 +101,25 @@ internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
         else -> Pick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", actions.onFuel)
     }
     val shape = SqueezeShape.Card
+    // A gentle nudge every few seconds until the card is tapped once today.
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE) }
+    val today = LocalDate.now().toEpochDay()
+    var tappedToday by remember(today) { mutableStateOf(prefs.getLong("next_action_tapped_day", -1L) == today) }
     Row(
-        Modifier.fillMaxWidth().clip(shape)
+        Modifier.fillMaxWidth()
+            .entrance(1)
+            .attentionPulse(enabled = !tappedToday, corner = SqueezeShape.CardRadius)
+            .pressClickable(shape = shape) {
+                if (!tappedToday) {
+                    prefs.edit().putLong("next_action_tapped_day", today).apply()
+                    tappedToday = true
+                }
+                pick.action()
+            }
             // Starts deep enough that white and ice text read at AA.
             .background(Brush.linearGradient(listOf(Color(0xFF1452E0), Color(0xFF0E3FB8), Color(0xFF0B2A6B))))
-            .clickable(onClick = pick.action)
+            .refreshSweep()
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -170,10 +188,11 @@ internal fun WeeklyStoryCard(onOpen: () -> Unit) {
     val day = LocalDate.now().dayOfWeek
     if (day != DayOfWeek.SUNDAY && day != DayOfWeek.MONDAY) return
     Row(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
+        Modifier.fillMaxWidth()
+            .pressClickable(shape = SqueezeShape.Card, onClick = onOpen)
             .background(Brush.linearGradient(listOf(Color(0xFF0E3FB8), Color(0xFF081C45))))
             .border(1.dp, Color(0xFF36A0FF).copy(alpha = 0.6f), SqueezeShape.Card)
-            .clickable(onClick = onOpen)
+            .refreshSweep()
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -1,5 +1,9 @@
 package com.squeeze.app.ui.achievements
 
+import com.squeeze.app.ui.motion.recordGlow
+import com.squeeze.app.ui.motion.animatedBar
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -137,6 +140,9 @@ fun AchievementsScreen(
                     .fillMaxWidth()
                     .clip(SqueezeShape.Card)
                     .background(Gold)
+                    // A gold light crosses the latest award; earned today, it sweeps twice
+                    // and throws a few gold sparks, once.
+                    .recordGlow(isNew = a.earnedOn == LocalDate.now().toEpochDay(), key = a.id)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -178,10 +184,13 @@ fun AchievementsScreen(
                 ) {
                     Box(
                         Modifier
-                            .fillMaxWidth((a.progress.toFloat() / a.target).coerceIn(0.02f, 1f))
+                            .fillMaxWidth()
                             .height(8.dp)
-                            .clip(SqueezeShape.Pill)
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF)))),
+                            .animatedBar(
+                                a.progress.toFloat() / a.target.coerceAtLeast(1),
+                                Brush.horizontalGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF))),
+                                minFraction = 0.02f,
+                            ),
                     )
                 }
             }
@@ -260,27 +269,42 @@ private fun Badge(a: Achievement, modifier: Modifier) {
 /** An emoji on a rounded tile, with a slow light sweep across earned ones. */
 @Composable
 private fun Medal(emoji: String, size: Int, shine: Boolean, background: Color) {
-    val sweep by rememberInfiniteTransition(label = "shine").animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(tween(3_200, easing = LinearEasing), RepeatMode.Restart),
-        label = "sweep",
-    )
+    // The band is drawn, not laid out: a running sweep costs a draw pass per frame, never a
+    // relayout of the grid. Still with animations off.
+    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
+    val sweep: androidx.compose.runtime.State<Float> = if (shine && !reduce) {
+        rememberInfiniteTransition(label = "shine").animateFloat(
+            initialValue = -1f,
+            targetValue = 2f,
+            animationSpec = infiniteRepeatable(tween(3_200, easing = LinearEasing), RepeatMode.Restart),
+            label = "sweep",
+        )
+    } else {
+        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
+    }
     Box(
-        Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.3f).dp)).background(background),
+        Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape((size * 0.3f).dp))
+            .background(background)
+            .drawWithContent {
+                drawContent()
+                val t = sweep.value
+                if (!shine || t <= -0.5f || t >= 1.5f) return@drawWithContent
+                val w = this.size.width
+                val bandW = w * 0.3f
+                val cx = w * t
+                rotate(20f, androidx.compose.ui.geometry.Offset(cx, this.size.height / 2f)) {
+                    drawRect(
+                        Color.White.copy(alpha = 0.35f),
+                        topLeft = androidx.compose.ui.geometry.Offset(cx - bandW / 2f, -this.size.height * 0.3f),
+                        size = androidx.compose.ui.geometry.Size(bandW, this.size.height * 1.6f),
+                    )
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Text(emoji, fontSize = (size * 0.5f).sp)
-        if (shine) {
-            Box(
-                Modifier
-                    .offset(x = (size * sweep - size / 2f).dp)
-                    .rotate(20f)
-                    .width((size * 0.3f).dp)
-                    .height((size * 1.6f).dp)
-                    .background(Color.White.copy(alpha = 0.35f)),
-            )
-        }
     }
 }
 

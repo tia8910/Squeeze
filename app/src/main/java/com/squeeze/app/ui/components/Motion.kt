@@ -58,6 +58,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.launch
+import com.squeeze.app.ui.motion.pressSpring
 
 /**
  * The app's motion vocabulary, kept small so it reads as one product:
@@ -84,35 +86,47 @@ fun rememberReduceMotion(): Boolean {
 
 /** [rememberReduceMotion] outside composition. */
 fun reduceMotion(context: android.content.Context): Boolean =
-    runCatching {
-        android.provider.Settings.Global.getFloat(
-            context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) == 0f
-    }.getOrDefault(false)
+    com.squeeze.app.ui.motion.isReducedMotion(context)
 
 /**
  * Slowly drifting blue light, for heroes and onboarding. Draw content on top. The light drifts
  * once, slowly, to its resting place and then holds still, so a screen left open goes idle.
+ *
+ * With [living], the light instead drifts back and forth on one slow loop
+ * ([com.squeeze.app.ui.motion.MotionSpec.AuroraLoopMillis]), the ambient layer behind the
+ * main tabs; by day it is kept very faint so text reads exactly as before. The drift is read
+ * in the draw phase only, so the content on top never recomposes for it.
  */
 @Composable
 fun AuroraBackground(
     modifier: Modifier = Modifier,
     intense: Boolean = false,
+    living: Boolean = false,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val dark = LocalIsDarkTheme.current
     val reduce = rememberReduceMotion()
     val drift = remember { Animatable(if (reduce) 1f else 0f) }
-    LaunchedEffect(reduce) { if (!reduce) drift.animateTo(1f, tween(14_000, easing = LinearEasing)) }
-    val a = 0.5f * drift.value
-    val b = 0.6f * drift.value
+    LaunchedEffect(reduce, living) {
+        when {
+            reduce -> drift.snapTo(if (living) 0.5f else 1f)
+            living -> {
+                val half = com.squeeze.app.ui.motion.MotionSpec.AuroraLoopMillis / 2
+                while (true) {
+                    drift.animateTo(1f, tween(half, easing = FastOutSlowInEasing))
+                    drift.animateTo(0f, tween(half, easing = FastOutSlowInEasing))
+                }
+            }
+            else -> drift.animateTo(1f, tween(14_000, easing = LinearEasing))
+        }
+    }
     val ground = if (dark) Brand.DarkGround else Brand.Ground
     val glow = if (dark) Brand.DarkBlue else Brand.Blue
     val alpha = when {
         intense && dark -> 0.42f
         intense -> 0.30f
+        living && dark -> 0.20f
+        living -> 0.06f
         dark -> 0.24f
         else -> 0.16f
     }
@@ -122,13 +136,19 @@ fun AuroraBackground(
         Box(
             modifier
                 .background(ground)
-                .drawBehindAurora(a, b, glow, alpha),
+                .drawBehindAurora(drift, glow, alpha),
             content = content,
         )
     }
 }
 
-private fun Modifier.drawBehindAurora(a: Float, b: Float, glow: Color, alpha: Float) = drawBehind {
+private fun Modifier.drawBehindAurora(
+    drift: Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    glow: Color,
+    alpha: Float,
+) = drawBehind {
+    val a = 0.5f * drift.value
+    val b = 0.6f * drift.value
     val w = size.width
     val h = size.height
     val r = maxOf(w, h) * 0.7f
@@ -147,23 +167,33 @@ private fun Modifier.drawBehindAurora(a: Float, b: Float, glow: Color, alpha: Fl
  * they land one after another instead of all at once.
  */
 fun Modifier.entrance(index: Int = 0): Modifier = composed {
-    val progress = remember { Animatable(0f) }
+    val reduce = rememberReduceMotion()
+    // Rise settles on a soft spring; the fade runs on its own short clock so text is readable
+    // well before the card has quite landed.
+    val rise = remember { Animatable(if (reduce) 1f else 0f) }
+    val fade = remember { Animatable(if (reduce) 1f else 0f) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(60L * index.coerceAtMost(8))
-        progress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        if (reduce) return@LaunchedEffect
+        kotlinx.coroutines.delay(com.squeeze.app.ui.motion.MotionSpec.StaggerMillis * index.coerceAtMost(8))
+        launch { fade.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
+        rise.animateTo(1f, com.squeeze.app.ui.motion.MotionSpec.softSpring())
     }
     graphicsLayer {
-        alpha = progress.value
-        translationY = (1f - progress.value) * 24.dp.toPx()
+        val r = rise.value
+        alpha = fade.value.coerceIn(0f, 1f)
+        translationY = (1f - r) * 28.dp.toPx()
+        val s = 0.985f + 0.015f * r.coerceAtMost(1f)
+        scaleX = s
+        scaleY = s
     }
 }
 
-/** Gives a little under the finger. Pass the same source the clickable uses. */
-fun Modifier.pressScale(source: MutableInteractionSource): Modifier = composed {
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "press")
-    graphicsLayer { scaleX = scale; scaleY = scale }
-}
+/**
+ * Gives a little under the finger. Pass the same source the clickable uses. The same spring
+ * as [com.squeeze.app.ui.motion.pressSpring], which it now is.
+ */
+fun Modifier.pressScale(source: MutableInteractionSource): Modifier =
+    this.pressSpring(source)
 
 /** A number that counts up to [value] when it first appears or changes. */
 @Composable
@@ -176,12 +206,12 @@ fun AnimatedNumber(
     suffix: String = "",
     modifier: Modifier = Modifier,
 ) {
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(value) { shown.animateTo(value.toFloat(), tween(900, easing = FastOutSlowInEasing)) }
+    val shown = com.squeeze.app.ui.motion.rememberCountUp(value.toFloat())
+    val v = if (shown.value == value.toFloat()) value else shown.value.toDouble()
     val text = if (decimals == 0) {
-        "%,d".format(shown.value.roundToInt())
+        "%,d".format(kotlin.math.round(v).toLong())
     } else {
-        "%.${decimals}f".format(shown.value)
+        "%.${decimals}f".format(v)
     }
     Text(prefix + text + suffix, style = style, color = color, fontWeight = FontWeight.Bold, modifier = modifier)
 }
@@ -200,8 +230,7 @@ fun ProgressRing(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val dark = LocalIsDarkTheme.current
-    val sweep = remember { Animatable(0f) }
-    LaunchedEffect(progress) { sweep.animateTo(progress.coerceIn(0f, 1f), tween(1_000, easing = FastOutSlowInEasing)) }
+    val sweep = com.squeeze.app.ui.motion.rememberSweep(progress)
     val trackColour = track ?: if (dark) Brand.DarkLine else Brand.Line
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {

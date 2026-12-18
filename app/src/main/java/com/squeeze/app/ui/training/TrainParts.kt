@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import com.squeeze.app.ui.motion.animatedBar
+import com.squeeze.app.ui.motion.pressClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -291,7 +293,8 @@ internal fun TimePicker(time: com.squeeze.core.coach.TrainingTime?, onPick: (com
 @Composable
 internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> Unit) {
     val ring = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
-    val progress by animateFloatAsState((done.toFloat() / planned.coerceAtLeast(1)).coerceIn(0f, 1f), label = "ring")
+    // Sweeps from empty when Train opens, read in the draw lambda only.
+    val progress = com.squeeze.app.ui.motion.rememberSweep(done.toFloat() / planned.coerceAtLeast(1))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(72.dp)) {
@@ -299,10 +302,12 @@ internal fun WeekHeader(done: Int, planned: Int, caption: String, onEdit: () -> 
                 val inset = stroke / 2
                 val arcSize = Size(size.width - stroke, size.height - stroke)
                 drawArc(ring, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
-                drawArc(Brand.Success, -90f, 360f * progress, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                drawArc(Brand.Success, -90f, 360f * progress.value, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.Text("$done/$planned", fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, fontSize = 20.sp)
+                com.squeeze.app.ui.motion.CountUpInt(done) { shown ->
+                    androidx.compose.material3.Text("$shown/$planned", fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, fontSize = 20.sp)
+                }
                 Text("done", style = MaterialTheme.typography.labelSmall, color = muted(), fontSize = 11.sp)
             }
         }
@@ -482,17 +487,15 @@ internal fun DayHero(
                 Box(
                     Modifier
                         .weight(1f)
-                        .clip(SqueezeShape.Tile)
+                        .pressClickable(shape = SqueezeShape.Tile) { onStart(ses) }
                         .background(Color.White)
-                        .clickable { onStart(ses) }
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text("Start session", color = Color(0xFF0B1B3F), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge) }
                 Box(
                     Modifier
-                        .clip(SqueezeShape.Tile)
+                        .pressClickable(shape = SqueezeShape.Tile, onClick = onLog)
                         .background(Color.White.copy(alpha = 0.14f))
-                        .clickable(onClick = onLog)
                         .padding(vertical = 13.dp, horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text("Log", color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge) }
@@ -533,12 +536,13 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
                         .clip(SqueezeShape.Pill)
                         .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
                 ) {
+                    // Fills to the week's sets in the draw phase, no relayout per frame.
                     Box(
                         Modifier
-                            .fillMaxWidth(frac)
+                            .fillMaxWidth()
                             .height(8.dp)
-                            .clip(SqueezeShape.Pill)
-                            .background(
+                            .animatedBar(
+                                frac,
                                 when {
                                     full -> Brush.horizontalGradient(listOf(Brand.Success, Brand.Success))
                                     row.weakPoint -> Brush.horizontalGradient(listOf(Brand.Blue, Brand.BlueLight))
@@ -548,12 +552,14 @@ internal fun VolumeBars(rows: List<VolumeRow>) {
                     )
                 }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    androidx.compose.material3.Text(
-                        "${row.done}/${row.planned}" + if (full) " ✓" else "",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(start = 10.dp),
-                    )
+                    com.squeeze.app.ui.motion.CountUpInt(row.done) { shown ->
+                        androidx.compose.material3.Text(
+                            "$shown/${row.planned}" + if (full) " ✓" else "",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(start = 10.dp),
+                        )
+                    }
                 }
             }
         }

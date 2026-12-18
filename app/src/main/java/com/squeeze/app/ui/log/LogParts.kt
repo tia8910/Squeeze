@@ -48,6 +48,10 @@ import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.workout.Coaching
 import com.squeeze.core.workout.LoggedSet
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import com.squeeze.app.ui.motion.goldShimmer
+import com.squeeze.app.ui.motion.particles
 
 /** The log's accent: the brand's light blue. Gold is kept for a real record. */
 private val Accent = Brand.BlueLight
@@ -73,9 +77,12 @@ internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsD
                 Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))
                 ClockPills(startedAt, weightKg)
             }
-            if (setsPlanned > 0) Ring(setsDone.toFloat() / setsPlanned, 66.dp, 7.dp) {
+            // The session's progress sweeps forward with each set logged.
+            if (setsPlanned > 0) Ring(setsDone.toFloat() / setsPlanned, 66.dp, 7.dp, animate = true) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    androidx.compose.material3.Text("$setsDone/$setsPlanned", color = Color.White, fontSize = 17.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light)
+                    com.squeeze.app.ui.motion.CountUpInt(setsDone, durationMillis = 600) { shown ->
+                        androidx.compose.material3.Text("$shown/$setsPlanned", color = Color.White, fontSize = 17.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light)
+                    }
                     Text("sets", color = Soft, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -115,12 +122,15 @@ private fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, tex
 }
 
 @Composable
-private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: androidx.compose.ui.unit.Dp, animate: Boolean = false, content: @Composable () -> Unit) {
+    // Only the session ring animates; the rest ring already moves once a second by itself.
+    val swept = if (animate) com.squeeze.app.ui.motion.rememberSweep(fraction, durationMillis = 800) else null
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
             val w = stroke.toPx()
+            val f = swept?.value ?: fraction.coerceIn(0f, 1f)
             drawArc(Color.White.copy(alpha = 0.16f), -90f, 360f, false, style = Stroke(w))
-            drawArc(Accent, -90f, 360f * fraction.coerceIn(0f, 1f), false, style = Stroke(w, cap = StrokeCap.Round))
+            drawArc(Accent, -90f, 360f * f, false, style = Stroke(w, cap = StrokeCap.Round))
         }
         content()
     }
@@ -225,19 +235,57 @@ internal fun ExerciseAccordion(
     val minRir = if (teen) com.squeeze.core.model.Teen.MIN_RIR else 0
     val shape = SqueezeShape.Card
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    // Set done burst: when a set is logged here, sparks fly from the exercise's set chip, the
+    // chip pops and its ring fills a step. Not when the log reopens with sets already in.
+    val sparks = com.squeeze.app.ui.motion.rememberParticleSystem()
+    val chipPop = remember { androidx.compose.animation.core.Animatable(1f) }
+    val seen = remember(exercise.name) { intArrayOf(todays.size) }
+    LaunchedEffect(exercise.name, todays.size) {
+        val grew = todays.size > seen[0]
+        seen[0] = todays.size
+        if (!grew) return@LaunchedEffect
+        sparks.burst(count = 26, speed = 560f, radius = 4.5f, gravity = 520f, lifeSeconds = 0.75f)
+        chipPop.snapTo(1.28f)
+        chipPop.animateTo(1f, com.squeeze.app.ui.motion.MotionSpec.popSpring())
+    }
+    val chipFill = com.squeeze.app.ui.motion.rememberSweep(todays.size.toFloat() / p.sets.coerceAtLeast(1), durationMillis = 700)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(card)
             .border(if (open) 1.5.dp else 1.dp, if (open) Accent.copy(alpha = 0.7f) else line, shape),
     ) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(28.dp).clip(CircleShape).background(
-                    when {
-                        finished -> Brand.Success
-                        open -> Accent
-                        else -> line
-                    },
-                ),
+                Modifier
+                    .particles(sparks)
+                    .size(28.dp)
+                    .graphicsLayer {
+                        scaleX = chipPop.value
+                        scaleY = chipPop.value
+                    }
+                    // The chip's ring fills one step per set, before the chip turns done.
+                    .drawBehind {
+                        val f = chipFill.value
+                        if (f > 0f && !finished) {
+                            val w = 2.5.dp.toPx()
+                            drawArc(
+                                Accent,
+                                -90f,
+                                360f * f,
+                                false,
+                                topLeft = androidx.compose.ui.geometry.Offset(-w * 1.4f, -w * 1.4f),
+                                size = androidx.compose.ui.geometry.Size(size.width + w * 2.8f, size.height + w * 2.8f),
+                                style = Stroke(w, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            finished -> Brand.Success
+                            open -> Accent
+                            else -> line
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.Text(
@@ -263,13 +311,24 @@ internal fun ExerciseAccordion(
             if (newBest) {
                 // Gold for a real record, in the ink that reads on a white card too.
                 val gold = com.squeeze.app.ui.components.Ink.gold
+                // A gold light runs across the badge and a few gold sparks fly, once, as it lands.
+                val goldSparks = com.squeeze.app.ui.motion.rememberParticleSystem(cap = 30)
+                LaunchedEffect(Unit) {
+                    delay(250)
+                    goldSparks.burst(count = 16, colors = com.squeeze.app.ui.motion.MotionColors.GoldSparks, speed = 340f, radius = 3.5f, gravity = 300f, lifeSeconds = 0.9f)
+                }
                 Text(
                     "★ New best",
                     color = gold,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    modifier = Modifier.clip(SqueezeShape.Pill).border(1.dp, gold, SqueezeShape.Pill).padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .particles(goldSparks)
+                        .clip(SqueezeShape.Pill)
+                        .goldShimmer(sweeps = 2)
+                        .border(1.dp, gold, SqueezeShape.Pill)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
         }
