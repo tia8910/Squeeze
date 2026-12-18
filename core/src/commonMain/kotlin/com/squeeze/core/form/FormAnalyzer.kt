@@ -1,5 +1,6 @@
 package com.squeeze.core.form
 
+import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.atan2
@@ -54,7 +55,20 @@ data class FormUpdate(
 class FormAnalyzer(val exercise: FormExercise) {
 
     private val results = mutableListOf<RepResult>()
-    val history: List<RepResult> get() = results
+
+    /**
+     * Results so far, as a read-only copy. Frames are fed on the camera thread while the screen
+     * reads this on the main thread, so each new result publishes a fresh copy.
+     */
+    @Volatile
+    private var resultsSnapshot: List<RepResult> = emptyList()
+    val history: List<RepResult> get() = resultsSnapshot
+
+    private fun record(result: RepResult): RepResult {
+        results += result
+        resultsSnapshot = results.toList()
+        return result
+    }
 
     private var reps = 0
     private var frames = 0L
@@ -205,7 +219,7 @@ class FormAnalyzer(val exercise: FormExercise) {
                 val issues = exercise.rules.filterIndexed { i, _ -> (violatedMs[i] ?: 0L) >= SEGMENT_SLIP_MS }.map { it.cue }
                 violatedMs.clear()
                 reps++
-                completed = RepResult(reps, issues).also { results += it }
+                completed = RepResult(reps, issues).also { record(it) }
             }
             val after = heldSeconds
             if (cue == null && after != before && after > 0 && after % 10 == 0) cue = "$after seconds."
@@ -271,7 +285,7 @@ class FormAnalyzer(val exercise: FormExercise) {
                 genericIn = false
                 if (genericMax >= 0.7) {
                     reps++
-                    completed = RepResult(reps, emptyList()).also { results += it }
+                    completed = RepResult(reps, emptyList()).also { record(it) }
                 }
             }
         }
@@ -510,7 +524,7 @@ class FormAnalyzer(val exercise: FormExercise) {
             reps++
             val duration = now - startAt
             val issues = exercise.rules.filter { fails(it, duration) }.map { it.cue }.distinct()
-            return RepResult(reps, issues).also { results += it }
+            return RepResult(reps, issues).also { record(it) }
         }
 
         private fun fails(rule: FormRule, duration: Long): Boolean {

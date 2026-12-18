@@ -383,7 +383,7 @@ private fun WeekDetail(week: TrainingWeek) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (week.isDeload) {
             InfoCard(
-                title = "Deload week",
+                title = "Lighter week",
                 body = "A planned lighter week.",
             )
         }

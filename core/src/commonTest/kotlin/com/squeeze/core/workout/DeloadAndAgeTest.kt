@@ -76,9 +76,9 @@ class DeloadAndAgeTest {
         val rirBefore = prescribed(normal).map { it.rir }
         val rirAfter = prescribed(deload).map { it.rir }
         assertEquals(rirBefore.map { it + Deload.EXTRA_RIR }, rirAfter)
-        assertTrue(deload.notes.any { it.startsWith("Deload week") }, deload.notes.toString())
+        assertTrue(deload.notes.any { it.startsWith("Lighter week") }, deload.notes.toString())
         val sessions = deload.days.flatMap { it.sessions }
-        assertTrue(sessions.all { it.why.startsWith("Deload week") }, sessions.map { it.why }.toString())
+        assertTrue(sessions.all { it.why.startsWith("Lighter week") }, sessions.map { it.why }.toString())
         // The text on the card matches the numbers.
         items(deload).forEach { item -> assertEquals(item.prescription!!.summary, item.detail) }
         val minutesBefore = normal.days.sumOf { d -> d.sessions.sumOf { it.minutes } }

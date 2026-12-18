@@ -210,35 +210,35 @@ object HybridPlanner {
         }
         if (deload) {
             notes += if (strengthSessions.isNotEmpty()) {
-                "Deload week: about half the sets and 2 more reps in the tank on every lift. Full training returns next week."
+                "Lighter week: about half the sets and 2 more reps in the tank on every lift. Full training returns next week."
             } else {
                 "Easy week: shorter sessions at an easier pace. Full training returns next week."
             }
         } else if (weekInBlock != null) {
-            notes += "Week $pos of $interval in this block. Week $interval is a lighter deload week."
+            notes += "Week $pos of $interval in this block. Week $interval is a lighter week."
             if (endurance) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
             if (strengthSessions.isNotEmpty()) {
                 val more = volumeGrowth(goal, cali) > 1.0
                 when {
-                    more && late -> notes += "Strength this week: a few more sets than week 1, and 1 rep closer to failure."
+                    more && late -> notes += "Strength this week: a few more sets than week 1, and 1 fewer rep in the tank."
                     more -> notes += "Strength this week: a few more sets than week 1, same reps in the tank."
-                    late -> notes += "Strength this week: 1 rep closer to failure than week 1, same sets."
+                    late -> notes += "Strength this week: 1 fewer rep in the tank than week 1, same sets."
                 }
             }
         }
         if (!deload && endurance) {
             val hardEndurance = counts.keys.filter { it.kind == DisciplineKind.ENDURANCE }.sumOf { allowed[it] ?: 0 }
             notes += if (hardEndurance == 0) {
-                "Every endurance session this week is easy: that base comes first."
+                "Every endurance session this week is easy."
             } else {
                 "Most of your endurance time stays easy, about 80%. Hard endurance sessions this week: $hardEndurance."
             }
         }
         if (!deload && wants.any { (d, w) -> w > (allowed[d] ?: 0) && d.kind == DisciplineKind.CONDITIONING }) {
-            notes += "Hard days are capped at $budget a week for your level, so some sessions run at a steady pace."
+            notes += "Hard days are capped at $budget a week for your level. The rest run at a steady pace."
         }
         if (counts.any { (d, n) -> d.kind == DisciplineKind.SKILL && n > SportSessions.HARD_PRACTICES }) {
-            notes += "From your third practice in a week, sessions are technique at an easier effort, so the hard days stay few."
+            notes += "From your third practice in a week, sessions are technique at an easier effort."
         }
         if (Discipline.CLIMBING in counts && !SportSessions.hangboardReady(trainingAge, cali)) {
             notes += if (teen) {
@@ -295,9 +295,9 @@ object HybridPlanner {
         if (ordered.any(WeekScheduler::legDay) && ordered.any { WeekScheduler.legLoad(it) >= 6 }) {
             val firsts = byDay.mapValues { it.value.first() }
             notes += if (WeekScheduler.legClashes(firsts) == 0) {
-                "Hard runs, rides and games stay off the day after leg training, when your legs are least ready for them."
+                "Hard runs, rides and games stay off the day after leg day."
             } else {
-                "Your days sit close together, so one hard session follows leg training. Take it easier if your legs feel heavy."
+                "Your days sit close together, so one hard session follows leg day. Take it easier if your legs feel heavy."
             }
         }
 
@@ -538,7 +538,7 @@ object HybridPlanner {
     }
 
     /** The note on every strength session of a deload week. */
-    private const val DELOAD_NOTE = "Deload week: about half the sets and 2 more reps in the tank. Keep your usual weights."
+    private const val DELOAD_NOTE = "Lighter week: about half the sets and 2 more reps in the tank. Keep your usual weights."
 
     private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         // Older adults stay off the hardest ladder steps (pistols, archers, pseudo-planche).
@@ -611,8 +611,8 @@ object HybridPlanner {
                 items = items,
                 why = when {
                     cali.deload -> DELOAD_NOTE
-                    withSkill && cali.skillLevel <= 0 -> "Skill work first, while you are fresh. Before you start: ${cali.skill?.ready}."
-                    withSkill -> "Skill work first, while you are fresh, then bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own."
+                    withSkill && cali.skillLevel <= 0 -> "Skill work first. Before you start: ${cali.skill?.ready}."
+                    withSkill -> "Skill work first, then bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own."
                     else -> "Bodyweight ladders at your level. Hit the top of the range twice and the next step comes in on its own."
                 },
             )

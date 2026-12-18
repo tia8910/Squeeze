@@ -134,9 +134,9 @@ internal object SportSessions {
                             PlannedItem("Cool-down", "5 to 10 min easy"),
                         ),
                         if (tempo) {
-                            "Comfortably hard, with steady breathing. Tempo work lifts the pace you can hold for a long time."
+                            "Comfortably hard, steady breathing. Builds the pace you can hold for longer."
                         } else {
-                            "Hard efforts raise your ceiling, VO₂max, and burn the most per minute."
+                            "Hard efforts lift your top speed and burn the most per minute."
                         },
                     )
                 }
@@ -144,7 +144,7 @@ internal object SportSessions {
                     d, "Long $noun", longMin, if (easyWeek) Intensity.EASY else Intensity.MODERATE,
                     (if (swim) listOf(drill(i + step)) else emptyList()) +
                         PlannedItem("Long $noun", "$longMin min steady, conversational pace"),
-                    if (easyWeek) easyNote else "Your longest session of the week: endurance is built here.",
+                    if (easyWeek) easyNote else "Your longest session of the week.",
                 )
                 Kind.EASY -> {
                     val first = easyIndex == 0
@@ -160,8 +160,8 @@ internal object SportSessions {
                             (if (strides) listOf(PlannedItem("Strides", "6 × 20 s quick and relaxed, walk back between")) else emptyList()),
                         when {
                             easyWeek -> easyNote
-                            swim -> "Drills first, while you are fresh. In the water, technique buys more speed than fitness."
-                            else -> "Easy volume builds the aerobic base without stealing recovery from strength work."
+                            swim -> "Drills first, then easy laps."
+                            else -> "Easy miles build your base and leave energy for strength days."
                         },
                     )
                 }
@@ -175,19 +175,19 @@ internal object SportSessions {
         fun k(base: Int, max: Int) = (base + g).coerceAtMost(max)
         return when (d) {
             Discipline.RUNNING -> when (age) {
-                TrainingAge.NOVICE -> if (tempo) "${k(4, 8)} × 2 min brisk / 2 min easy" else "${k(6, 10)} × 1 min fast / 2 min walk"
-                TrainingAge.INTERMEDIATE -> if (tempo) "3 × ${k(5, 9)} min at tempo pace / 2 min easy jog" else "${k(4, 7)} × 3 min hard / 2 min easy jog"
-                TrainingAge.ADVANCED -> if (tempo) "3 × ${k(8, 12)} min at threshold pace / 2 min easy jog" else "${k(5, 8)} × 800 m at 5 km pace, 2 min jog between"
+                TrainingAge.NOVICE -> if (tempo) "${k(4, 8)} × 2 min brisk, 2 min easy" else "${k(6, 10)} × 1 min fast, 2 min walk"
+                TrainingAge.INTERMEDIATE -> if (tempo) "3 × ${k(5, 9)} min at tempo pace, 2 min easy jog" else "${k(4, 7)} × 3 min hard, 2 min easy jog"
+                TrainingAge.ADVANCED -> if (tempo) "3 × ${k(8, 12)} min at comfortably hard pace, 2 min easy jog" else "${k(5, 8)} × 800 m at 5 km pace, 2 min jog between"
             }
             Discipline.CYCLING -> when (age) {
-                TrainingAge.NOVICE -> if (tempo) "${k(3, 5)} × 5 min brisk / 3 min easy" else "${k(6, 10)} × 1 min hard / 2 min easy"
-                TrainingAge.INTERMEDIATE -> if (tempo) "${k(2, 4)} × 8 min at tempo effort / 4 min easy" else "${k(4, 6)} × 4 min hard / 3 min easy"
-                TrainingAge.ADVANCED -> if (tempo) "${k(3, 4)} × 10 min at threshold / 5 min easy" else "${k(5, 7)} × 4 min at VO₂max effort / 4 min easy"
+                TrainingAge.NOVICE -> if (tempo) "${k(3, 5)} × 5 min brisk, 3 min easy" else "${k(6, 10)} × 1 min hard, 2 min easy"
+                TrainingAge.INTERMEDIATE -> if (tempo) "${k(2, 4)} × 8 min at tempo effort, 4 min easy" else "${k(4, 6)} × 4 min hard, 3 min easy"
+                TrainingAge.ADVANCED -> if (tempo) "${k(3, 4)} × 10 min comfortably hard, 5 min easy" else "${k(5, 7)} × 4 min at hard effort, 4 min easy"
             }
             else -> when (age) {
-                TrainingAge.NOVICE -> if (tempo) "${k(6, 10)} × 50 m steady / 30 s rest" else "${k(8, 12)} × 25 m fast / 30 s rest"
-                TrainingAge.INTERMEDIATE -> if (tempo) "${k(6, 10)} × 100 m at threshold pace / 20 s rest" else "${k(8, 12)} × 50 m hard / 30 s rest"
-                TrainingAge.ADVANCED -> if (tempo) "${k(5, 8)} × 200 m at threshold pace / 20 s rest" else "${k(10, 14)} × 100 m at race pace / 20 s rest"
+                TrainingAge.NOVICE -> if (tempo) "${k(6, 10)} × 50 m steady, 30 s rest" else "${k(8, 12)} × 25 m fast, 30 s rest"
+                TrainingAge.INTERMEDIATE -> if (tempo) "${k(6, 10)} × 100 m at comfortably hard pace, 20 s rest" else "${k(8, 12)} × 50 m hard, 30 s rest"
+                TrainingAge.ADVANCED -> if (tempo) "${k(5, 8)} × 200 m at comfortably hard pace, 20 s rest" else "${k(10, 14)} × 100 m at race pace, 20 s rest"
             }
         }
     }
@@ -206,7 +206,7 @@ internal object SportSessions {
     /**
      * HIIT and CrossFit. Older adults get the same structure with no jumps: squats, step ups and
      * swings in place of jump squats, burpees, skater jumps and box jumps, and from 65 longer
-     * rests between efforts. A deload week has a round fewer and a shorter WOD.
+     * rests between efforts. A deload week has a round fewer and a shorter workout.
      *
      * @param hard false when the week's hard day budget is spent: a steady version instead
      */
@@ -221,7 +221,7 @@ internal object SportSessions {
                 TrainingAge.ADVANCED -> 5
             } - (if (deload) 1 else 0) - (if (band >= 2) 1 else 0) + (if (c.late) 1 else 0)
             ).coerceIn(2, 6)
-        val note = if (deload) "Deload week: shorter and at an easier pace. Full effort returns next week." else null
+        val note = if (deload) "Lighter week: shorter and at an easier pace. Full effort returns next week." else null
         return if (d == Discipline.HIIT) {
             val (work, rest, between) = when {
                 band >= 2 -> Triple(30, 30, 2)
@@ -229,7 +229,7 @@ internal object SportSessions {
                 age == TrainingAge.INTERMEDIATE -> Triple(40, 20, 1)
                 else -> Triple(45, 15, 1)
             }
-            val format = "$rounds rounds · $work s work / $rest s rest · $between min between rounds"
+            val format = "$rounds rounds · $work s work, $rest s rest · $between min between rounds"
             val moves = if (band > 0) lowImpact(i, band) else listOf(
                 if (i % 2 == 0) "Jump squats" else "Kettlebell swings",
                 "Push-ups",
@@ -254,12 +254,12 @@ internal object SportSessions {
             val reps = if (band > 0 || age == TrainingAge.NOVICE || deload) 5 else (6 - c.pos).coerceIn(3, 5)
             val lift = if (band > 0) "dumbbell deadlift" else "deadlift"
             PlannedSession(
-                d, "CrossFit WOD ${if (i % 2 == 0) ", AMRAP" else ", EMOM"}", if (deload) 35 else 45, if (deload) Intensity.MODERATE else Intensity.HARD,
+                d, "CrossFit workout, ${if (i % 2 == 0) "as many rounds as you can" else "every minute on the minute"}", if (deload) 35 else 45, if (deload) Intensity.MODERATE else Intensity.HARD,
                 if (i % 2 == 0) {
                     listOf(
                         PlannedItem("Warm-up", "10 min: row, air squats, band pull-aparts"),
                         PlannedItem(
-                            "AMRAP $amrap min",
+                            "As many rounds as you can, $amrap min",
                             if (scaled) "5 ring rows · 10 push-ups · 15 air squats" else "5 pull-ups · 10 push-ups · 15 air squats",
                         ),
                         PlannedItem("Finisher", if (deload) "25 kettlebell swings, steady" else "50 kettlebell swings for time"),
@@ -268,7 +268,7 @@ internal object SportSessions {
                     listOf(
                         PlannedItem("Warm-up", "10 min: bike, lunges, shoulder circles"),
                         PlannedItem(
-                            "EMOM $emom min",
+                            "Every minute on the minute, $emom min",
                             if (scaled) "odd: 12 wall balls · even: 10 box step-ups" else "odd: 12 wall balls · even: 10 box jumps",
                         ),
                         PlannedItem(
@@ -277,7 +277,7 @@ internal object SportSessions {
                         ),
                     )
                 },
-                note ?: "Mixed-modal conditioning, keep strength sessions heavy and let this be the fast work.",
+                note ?: "Fast, mixed conditioning. Keep your strength days heavy.",
             )
         }
     }
@@ -296,7 +296,7 @@ internal object SportSessions {
             d, "HIIT circuit, steady", 30, Intensity.MODERATE,
             listOf(
                 PlannedItem("Warm-up", "5 min: easy march on the spot, squats, arm circles"),
-                PlannedItem("Format", "4 rounds · 30 s work / 30 s rest · steady pace, you can still talk"),
+                PlannedItem("Format", "4 rounds · 30 s work, 30 s rest · steady pace, you can still talk"),
             ) + lowImpact(1, band).map { PlannedItem(it, "30 s") },
             STEADY_NOTE,
         )
@@ -326,7 +326,7 @@ internal object SportSessions {
         val prehab = when (d) {
             Discipline.CLIMBING -> when {
                 !second -> listOf(
-                    PlannedItem("Antagonist push-ups", "3 × 12, balances all that pulling"),
+                    PlannedItem("Push-ups", "3 × 12, to balance the pulling"),
                     PlannedItem("Wrist extensor curls", "2 × 15"),
                 )
                 hangboardReady(age, c) -> listOf(
@@ -340,7 +340,7 @@ internal object SportSessions {
             }
             Discipline.TEAM_SPORTS -> if (!second) {
                 listOf(
-                    PlannedItem("Nordic curl negatives", "3 × ${if (age == TrainingAge.NOVICE || c.teen) 3 else if (c.late) 6 else 5}, the best-evidenced hamstring-injury prevention"),
+                    PlannedItem("Nordic curl negatives", "3 × ${if (age == TrainingAge.NOVICE || c.teen) 3 else if (c.late) 6 else 5}, protects your hamstrings"),
                     PlannedItem("Copenhagen plank", "3 × 20 s each side, groin"),
                 )
             } else {
@@ -351,7 +351,7 @@ internal object SportSessions {
             }
             Discipline.MARTIAL_ARTS -> if (!second) {
                 listOf(
-                    PlannedItem("Neck isometrics", "4 directions × 15 s"),
+                    PlannedItem("Neck holds", "4 directions × 15 s"),
                     PlannedItem("Rotational medicine-ball throws", "3 × 8 each side"),
                 )
             } else {
@@ -367,7 +367,7 @@ internal object SportSessions {
                 )
             } else {
                 listOf(
-                    PlannedItem("Wrist extensor eccentrics", "3 × 15, slow lowering, protects the elbow"),
+                    PlannedItem("Slow wrist curls (lowering)", "3 × 15"),
                     PlannedItem("Split step and lateral shuffles", "6 × 20 s, full rest"),
                 )
             }
@@ -376,13 +376,13 @@ internal object SportSessions {
             PlannedSession(
                 d, "${d.label}, technique", 60, Intensity.MODERATE,
                 listOf(PlannedItem("Technique session", "60 min of drills and skill work at an easy effort")) + prehab,
-                "From your third practice in a week, sessions are technique at an easier effort, so the hard days stay few.",
+                "From your third practice in a week, sessions are technique at an easier effort.",
             )
         } else {
             PlannedSession(
                 d, "${d.label}, practice", 75, Intensity.HARD,
                 listOf(PlannedItem("Your session / club training", "60 to 90 min")) + prehab,
-                "Your sport comes first; the 10-minute add-on protects what it loads most.",
+                "Your sport comes first, then a 10-minute add-on.",
             )
         }
     }
