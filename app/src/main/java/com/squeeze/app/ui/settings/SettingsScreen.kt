@@ -330,6 +330,10 @@ fun SettingsScreen(
                 )
             }
             GroupCard {
+                LinkRow(com.squeeze.app.ui.components.LineIcons.Award, "Rate Squeeze on Google Play") {
+                    com.squeeze.app.play.PlayStore.open(context)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 LinkRow(com.squeeze.app.ui.components.LineIcons.Shield, "Privacy policy") {
                     com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.PRIVACY_URL)
                 }
