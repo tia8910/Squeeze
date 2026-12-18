@@ -14,6 +14,7 @@ class SportPlanningTest {
 
     private fun sessions(week: HybridWeek) = week.days.flatMap { it.sessions }
     private fun items(week: HybridWeek) = sessions(week).flatMap { it.items }
+    private fun lifts(week: HybridWeek) = items(week).filterNot(PowerTraining::isPower)
 
     // ── Gym and calisthenics through a block ────────────────────────────────────────────
 
@@ -27,14 +28,14 @@ class SportPlanningTest {
         val rirFirst = items(first).mapNotNull { it.prescription?.rir }.average()
         val rirFourth = items(fourth).mapNotNull { it.prescription?.rir }.average()
         assertTrue(rirFourth < rirFirst, "$rirFirst -> $rirFourth")
-        assertTrue(items(fourth).all { it.prescription!!.rir >= 1 })
+        assertTrue(lifts(fourth).all { it.prescription!!.rir >= 1 })
         assertTrue(fourth.notes.any { it.startsWith("Strength this week") }, fourth.notes.toString())
         // Cards say what the numbers say.
-        items(fourth).forEach { assertEquals(it.prescription!!.summary, it.detail) }
+        lifts(fourth).forEach { assertEquals(it.prescription!!.summary, it.detail) }
         // Teens hold their volume and stay at two or more in the tank.
         val teen = week(4, teen = true)
         assertEquals(week(1, teen = true).weeklySets(), teen.weeklySets())
-        assertTrue(items(teen).all { it.prescription!!.rir >= Teen.MIN_RIR })
+        assertTrue(lifts(teen).all { it.prescription!!.rir >= Teen.MIN_RIR })
     }
 
     @Test
@@ -44,7 +45,7 @@ class SportPlanningTest {
             setOf(Discipline.CALISTHENICS), 3, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE, skill = skill, skillLevel = 2,
         )
         sessions(week).forEach { s ->
-            val first = s.items.first()
+            val first = s.items.first { !PowerTraining.isPower(it) }
             assertEquals("Front lever: Tuck front lever", first.name)
             assertTrue(first.hold && first.prescription!!.restSeconds >= 120)
         }

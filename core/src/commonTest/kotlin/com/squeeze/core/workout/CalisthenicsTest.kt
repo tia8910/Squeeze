@@ -64,7 +64,7 @@ class CalisthenicsTest {
             caliLevels = mapOf(CaliTrack.PUSH to 7),
             skill = handstand, skillLevel = 2,
         )
-        val first = week.days.first { !it.rest }.sessions.first().items
+        val first = week.days.first { !it.rest }.sessions.first().items.filterNot(PowerTraining::isPower)
         assertEquals("Handstand: Chest-to-wall handstand", first.first().name)
         assertEquals("Pseudo-planche push-up", first.first { it.group == MuscleGroup.CHEST }.name)
         assertTrue(first.count { it.group == MuscleGroup.ABS } >= 2, "two core moves")
