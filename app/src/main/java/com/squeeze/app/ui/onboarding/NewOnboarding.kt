@@ -67,6 +67,7 @@ import com.squeeze.app.ui.components.LineIcons
 import com.squeeze.app.ui.components.PremiumIcon
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.settings.GoalOption
+import com.squeeze.app.ui.training.short
 import com.squeeze.core.coach.TrainingTime
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.Sex
@@ -87,7 +88,7 @@ private val Blue = Color(0xFF36A0FF)
 private val Spoken = Color(0xFFB9D3FF)
 private val Action = Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF1768FF), Color(0xFF0757EA)))
 
-private const val STEPS = 6
+private const val STEPS = 7
 
 /**
  * First launch: the coach on video full screen, then six short steps, each with the coach
@@ -99,7 +100,7 @@ private const val STEPS = 6
  */
 @Composable
 fun NewOnboardingScreen(
-    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?, target: OnboardingTarget?) -> Unit,
+    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?, target: OnboardingTarget?, sports: Set<com.squeeze.core.workout.Discipline>) -> Unit,
     themeMode: com.squeeze.app.ui.theme.ThemeMode = com.squeeze.app.ui.theme.ThemeMode.DARK,
     onThemeChange: (com.squeeze.app.ui.theme.ThemeMode) -> Unit = {},
 ) {
@@ -123,6 +124,13 @@ fun NewOnboardingScreen(
             restore = { saved -> mutableStateOf(saved.map { DayOfWeek.of(it) }.toSet()) },
         ),
     ) { mutableStateOf(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)) }
+    // The sports the week is built from; the gym is picked to start with.
+    val sports = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.MutableState<Set<com.squeeze.core.workout.Discipline>>, String>(
+            save = { state -> state.value.map { it.name } },
+            restore = { saved -> mutableStateOf(saved.mapNotNull { n -> runCatching { com.squeeze.core.workout.Discipline.valueOf(n) }.getOrNull() }.toSet()) },
+        ),
+    ) { mutableStateOf(setOf(com.squeeze.core.workout.Discipline.GYM)) }
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     androidx.activity.compose.BackHandler(enabled = step > 0) { step-- }
     val context = LocalContext.current
@@ -151,7 +159,8 @@ fun NewOnboardingScreen(
                         when (s) {
                             1 -> NameStep()
                             2 -> GoalStep(option, teen) { option = it }
-                            3 -> {
+                            3 -> SportStep(sports.value) { d -> sports.value = if (d in sports.value) sports.value - d else sports.value + d }
+                            4 -> {
                                 BodyStep(sex, { sex = it }, height, { height = it }, birthYear, { birthYear = it }, teen, tooYoung, weight = weight, onWeight = { weight = it })
                                 // Ages 13 to 17 get no body fat or weight target and no date.
                                 if (!teen && !tooYoung) {
@@ -165,20 +174,21 @@ fun NewOnboardingScreen(
                                     )
                                 }
                             }
-                            4 -> WeekStep(days.value, { days.value = it }, time) { time = it }
-                            5 -> AccountStep(themeMode, onThemeChange)
+                            5 -> WeekStep(days.value, { days.value = it }, time) { time = it }
+                            6 -> AccountStep(themeMode, onThemeChange)
                             else -> PlanStep(option, days.value)
                         }
                     }
                 }
                 val ready = when (step) {
-                    3 -> sex != null && !tooYoung
-                    4 -> days.value.isNotEmpty()
+                    3 -> sports.value.isNotEmpty()
+                    4 -> sex != null && !tooYoung
+                    5 -> days.value.isNotEmpty()
                     else -> true
                 }
                 Cta(
                     text = when (step) {
-                        4 -> "Build my plan"
+                        5 -> "Build my plan"
                         STEPS -> "See my plan"
                         else -> "Continue"
                     },
@@ -199,7 +209,7 @@ fun NewOnboardingScreen(
                                 epochDay = LocalDate.now().plusWeeks(targetWeeks.toLong()).toEpochDay(),
                             )
                         }
-                        onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time, target)
+                        onComplete(height.toDouble(), birthYear.toInt(), sex ?: Sex.MALE, option.goal, days.value.size, time, target, sports.value)
                     }
                 }
             }
@@ -441,7 +451,7 @@ private fun Header(step: Int, onBack: () -> Unit) {
         Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White)
         }
-        listOf("Name", "Goal", "Body", "Week", "You", "Plan").forEachIndexed { i, name ->
+        listOf("Name", "Goal", "Sport", "Body", "Week", "You", "Plan").forEachIndexed { i, name ->
             val state = when {
                 i + 1 < step -> 0
                 i + 1 == step -> 1
@@ -482,9 +492,10 @@ private fun Header(step: Int, onBack: () -> Unit) {
                 when (step) {
                     1 -> "I'm your coach. What do I call you?"
                     2 -> "Tell me your goal. I'll handle the rest."
-                    3 -> "A few details, then we get to work."
-                    4 -> "Pick the days you'll actually keep."
-                    5 -> "Make it yours. Keep your progress safe."
+                    3 -> "What do you train? Pick all that apply."
+                    4 -> "A few details, then we get to work."
+                    5 -> "Pick the days you'll actually keep."
+                    6 -> "Make it yours. Keep your progress safe."
                     else -> "Done. Built on your body."
                 },
             ) + "”",
@@ -684,6 +695,52 @@ private fun AgeNote(title: String, body: String) {
         Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         Text(body, color = Soft, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
     }
+}
+
+/** The sports the week is built from: as many as the user trains, at least one. */
+@Composable
+private fun SportStep(selected: Set<com.squeeze.core.workout.Discipline>, onToggle: (com.squeeze.core.workout.Discipline) -> Unit) {
+    StepTitle("Choose your sports")
+    com.squeeze.core.workout.Discipline.entries.chunked(3).forEach { row ->
+        Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { d ->
+                val on = d in selected
+                Column(
+                    Modifier.weight(1f).height(108.dp).clip(SqueezeShape.Tile)
+                        .background(if (on) Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B3FB8))) else Brush.linearGradient(listOf(Card, Card)))
+                        .border(if (on) 2.dp else 1.dp, if (on) Blue else Line, SqueezeShape.Tile)
+                        .clickable { onToggle(d) }
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        com.squeeze.app.ui.training.SportIcons.of(d),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(
+                        d.short(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+            repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+    Text(
+        "Your week mixes every sport you pick. Change it any time in Train.",
+        color = Soft,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 6.dp),
+    )
 }
 
 /** The first question: the name the coach greets the user by. */

@@ -77,7 +77,7 @@ internal fun prescriptionLabel(name: String, p: com.squeeze.core.workout.Prescri
 }
 
 /** Short names for the tiles; the full label stays in the catalogue for everywhere else. */
-private fun Discipline.short(): String = when (this) {
+internal fun Discipline.short(): String = when (this) {
     Discipline.MARTIAL_ARTS -> "Boxing"
     Discipline.TEAM_SPORTS -> "Football"
     Discipline.RACKET -> "Padel"
