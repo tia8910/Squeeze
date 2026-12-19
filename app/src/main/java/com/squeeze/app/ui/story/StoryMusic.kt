@@ -12,12 +12,14 @@ import com.squeeze.app.R
 import kotlinx.coroutines.delay
 
 /**
- * The music under the story: Rise, then Epic, and round again, faded in when the story opens,
- * held while it is paused and faded away when it closes. The mute choice is remembered.
+ * The music under the story: one track each time the story opens, Rise one time and Epic the
+ * next, looped for as long as the story runs. Faded in when it opens, held while it is paused
+ * and let go when it closes. The mute choice is remembered.
  */
 object StoryMusic {
     private const val PREFS = "story"
     private const val KEY_ON = "music_on"
+    private const val KEY_NEXT = "music_next"
     private val TRACKS = intArrayOf(R.raw.story_music_rise, R.raw.story_music_epic)
     private const val VOLUME = 0.55f
     private const val FADE_MS = 900L
@@ -29,10 +31,18 @@ object StoryMusic {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ON, on).apply()
     }
 
+    /** This opening's track, and the other one saved for the next. */
+    private fun takeTrack(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val i = prefs.getInt(KEY_NEXT, 0).mod(TRACKS.size)
+        prefs.edit().putInt(KEY_NEXT, (i + 1) % TRACKS.size).apply()
+        return TRACKS[i]
+    }
+
     /** One player for the story's life; [playing] starts, holds and resumes it. */
     private class Deck(private val context: Context) {
         private var player: MediaPlayer? = null
-        private var track = 0
+        private val track = takeTrack(context)
         var volume = 0f
             set(v) {
                 field = v.coerceIn(0f, 1f)
@@ -42,21 +52,14 @@ object StoryMusic {
         private fun open(): MediaPlayer? = runCatching {
             MediaPlayer.create(
                 context,
-                TRACKS[track % TRACKS.size],
+                track,
                 AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build(),
                 0,
             )?.apply {
                 setVolume(volume, volume)
-                setOnCompletionListener { next() }
+                isLooping = true
             }
         }.getOrNull()
-
-        private fun next() {
-            release()
-            track++
-            player = open()
-            runCatching { player?.start() }
-        }
 
         fun play() {
             if (player == null) player = open()
