@@ -1,8 +1,13 @@
 package com.squeeze.app.ui.stopwatch
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -29,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -55,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,6 +73,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import com.squeeze.app.i18n.tr
 import com.squeeze.app.timer.TimerMode
 import com.squeeze.app.timer.WorkoutTimer
@@ -78,6 +91,7 @@ import com.squeeze.app.ui.motion.ConfettiLayer
 import com.squeeze.app.ui.motion.MotionColors
 import com.squeeze.app.ui.motion.MotionSpec
 import com.squeeze.app.ui.motion.particles
+import com.squeeze.app.ui.motion.pressClickable
 import com.squeeze.app.ui.motion.rememberParticleSystem
 import com.squeeze.app.ui.motion.rememberReducedMotion
 import com.squeeze.app.ui.theme.Brand
@@ -99,7 +113,9 @@ import kotlin.math.sin
  * The screen moves with the session: a ring that sweeps through each phase in its colour (work
  * blue, break teal, get ready amber), a glow that beats on each of the last ten seconds, a giant
  * three, two, one before each round with a burst on go, a round counter that pops, sparks as a
- * round is done and a slow aurora in the phase colour behind it all. With Remove animations on,
+ * round is done and a slow aurora in the phase colour behind it all. The stopwatch moves the same
+ * way: a three, two, one and go before a fresh start, the ring sweeping once a minute with a glow
+ * on each full minute, and a lap chip that pops with sparks (gold for a best lap). With Remove animations on,
  * the ring and numbers still follow the clock but nothing decorative runs.
  *
  * The same screen, without the mode tabs, the editor or the switches, is what
@@ -156,6 +172,12 @@ private fun Context.activity(): android.app.Activity? {
 /** How long the giant "Go" stays after a round starts. */
 private const val GO_MS = 900L
 
+/** The stopwatch's count before a fresh start: three, two, one. */
+private const val STOPWATCH_COUNT_MS = 3_000L
+
+/** How long the stopwatch's glow lasts on each full minute. */
+private const val MINUTE_PULSE_MS = 1_000L
+
 /**
  * @param overLockScreen the timer alone, over the lock screen: no tabs, editor or switches,
  *   back simply closes, and "Open app" asks for the phone to be unlocked first
@@ -178,14 +200,28 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
         }
     }
 
-    // The display follows the phone's clock, a frame at a time while the session runs.
+    // The stopwatch's three, two, one before a fresh start: the elapsed clock when the count
+    // began, or 0 with none under way. Saved, so a rotation keeps counting from the same moment.
+    var countFrom by rememberSaveable { mutableLongStateOf(0L) }
+
+    // The display follows the phone's clock, a frame at a time while the session or count runs.
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(s.running) {
+    LaunchedEffect(s.running, countFrom) {
         now = SystemClock.elapsedRealtime()
-        while (s.running) {
+        while (s.running || countFrom > 0L) {
             withFrameMillis { }
             now = SystemClock.elapsedRealtime()
         }
+    }
+
+    // Leaving the app mid count drops it: a timer must not start where it cannot be seen.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) countFrom = 0L
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     // Asks before a back press loses a run.
@@ -193,6 +229,19 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
 
     fun buzz(strong: Boolean = false) {
         haptics.performHapticFeedback(if (strong) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove)
+    }
+
+    // The first start asks once for notifications (Android 13+), so the timer shows on the lock
+    // screen and in the status bar. Once allowed, the running session's notification goes up.
+    val notifyAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) WorkoutTimer.repost(context)
+    }
+    fun askNotify() {
+        if (overLockScreen || Build.VERSION.SDK_INT < 33) return
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        if (WorkoutTimer.notifyAsked(context)) return
+        WorkoutTimer.markNotifyAsked(context)
+        runCatching { notifyAsk.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
 
     // Once the user chose to end, the handler steps aside and the back press goes through.
@@ -225,11 +274,23 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
     val t = s.elapsed(now)
     val phase = s.phase(now)
     val kind = phase?.kind
-    val ring by animateColorAsState(ringColor(kind), tween(600), label = "ring")
-    val ink = phaseInk(kind)
+    val counting = countFrom > 0L && mode == TimerMode.STOPWATCH && !s.started
+    // How long is left of the stopwatch's count, 1 to 3000 ms while the digits show; at 0 it
+    // says "Go" while the service starts the watch.
+    val countLeft = if (counting) (countFrom + STOPWATCH_COUNT_MS - now).coerceIn(0L, STOPWATCH_COUNT_MS) else 0L
+    val ring by animateColorAsState(if (counting) PhaseColors.Ready else ringColor(kind), tween(600), label = "ring")
+    val ink = if (counting) phaseInk(PhaseKind.READY) else phaseInk(kind)
 
-    // ---- Moments: go, a round done, the end ----
+    // ---- Moments: go, a round done, a lap, a full minute, the end ----
     val sparks = rememberParticleSystem()
+    fun goBurst() = sparks.burst(
+        count = 40,
+        colors = listOf(PhaseColors.Work, MotionColors.BlueLight, Color.White, PhaseColors.Ready),
+        speed = 900f,
+        radius = 6f,
+        gravity = 420f,
+        lifeSeconds = 0.9f,
+    )
     var confetti by remember { mutableStateOf<Int?>(null) }
     var seenIndex by remember { mutableStateOf<Int?>(null) }
     val index = phase?.index
@@ -239,14 +300,7 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
         // The first look at a session (or a reset) is not a moment.
         if (before == null || index == null || index <= before) return@LaunchedEffect
         when (kind) {
-            PhaseKind.WORK -> sparks.burst(
-                count = 40,
-                colors = listOf(PhaseColors.Work, MotionColors.BlueLight, Color.White, PhaseColors.Ready),
-                speed = 900f,
-                radius = 6f,
-                gravity = 420f,
-                lifeSeconds = 0.9f,
-            )
+            PhaseKind.WORK -> goBurst()
             PhaseKind.BREAK -> sparks.burst(
                 count = 18,
                 colors = listOf(PhaseColors.Break, Color.White, PhaseColors.Work),
@@ -259,11 +313,54 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
             else -> Unit
         }
     }
-    // A lap on the stopwatch earns a little spark too.
+    // The stopwatch's count: a tap on each second, then the watch starts with a burst on go.
+    LaunchedEffect(countFrom) {
+        if (countFrom <= 0L) return@LaunchedEffect
+        var shownDigit = -1
+        while (true) {
+            val left = countFrom + STOPWATCH_COUNT_MS - SystemClock.elapsedRealtime()
+            if (left <= 0L) break
+            val digit = ((left + 999) / 1000).toInt()
+            if (digit != shownDigit) {
+                shownDigit = digit
+                buzz()
+            }
+            withFrameMillis { }
+        }
+        if (!WorkoutTimer.state.value.started) {
+            buzz(true)
+            WorkoutTimer.start(context)
+            goBurst()
+        }
+        // "Go" stays up until the service reports the watch running, so nothing flickers.
+        withTimeoutOrNull(2_000L) { WorkoutTimer.state.first { it.started } }
+        countFrom = 0L
+    }
+    // A lap on the stopwatch earns sparks, gold for a new best.
     var seenLaps by remember { mutableIntStateOf(laps.size) }
     LaunchedEffect(laps.size) {
-        if (laps.size > seenLaps) sparks.burst(count = 14, speed = 380f, radius = 4f, gravity = 220f)
+        if (laps.size > seenLaps) {
+            val best = laps.size >= 2 && laps.last() == laps.min()
+            sparks.burst(
+                count = if (best) 34 else 24,
+                colors = if (best) MotionColors.GoldSparks else listOf(PhaseColors.Work, MotionColors.BlueLight, Color.White),
+                speed = if (best) 760f else 560f,
+                radius = 5f,
+                gravity = 320f,
+                lifeSeconds = 0.8f,
+            )
+        }
         seenLaps = laps.size
+    }
+    // Each full minute on the stopwatch: a small burst as the ring starts round again.
+    val minute = if (mode == TimerMode.STOPWATCH && s.running) t / 60_000 else -1L
+    var seenMinute by remember { mutableLongStateOf(minute) }
+    LaunchedEffect(minute) {
+        val before = seenMinute
+        seenMinute = minute
+        if (before >= 0L && minute > before) {
+            sparks.burst(count = 16, colors = listOf(PhaseColors.Work, Color.White), speed = 420f, radius = 4f, gravity = 200f)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -278,27 +375,45 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
             if (overLockScreen) {
                 LockHeader(onOpenApp)
             } else {
-                ModeTabs(mode, enabled = !s.started) { WorkoutTimer.setMode(context, it) }
+                ModeTabs(mode, enabled = !s.started && !counting) { WorkoutTimer.setMode(context, it) }
             }
 
             // The dial: a bezel of sixty ticks, the ring sweeping through the minute or the phase.
             val progress = when {
+                counting -> (STOPWATCH_COUNT_MS - countLeft) / STOPWATCH_COUNT_MS.toFloat()
                 phase != null -> if (phase.kind == PhaseKind.DONE) 1f else phase.progress
                 mode == TimerMode.INTERVALS -> 0f
                 else -> (t % 60_000) / 60_000f
             }
-            // The last ten seconds of a phase beat once a second: bright on the second, fading.
-            val beat = if (!reduce && s.running && phase != null && phase.kind != PhaseKind.DONE && phase.leftMs in 1L..10_000L) {
-                val f = (phase.leftMs % 1000) / 1000f
-                f * f
-            } else {
-                0f
+            // The last ten seconds of a phase (and each second of the stopwatch's count) beat
+            // once a second: bright on the second, fading. The stopwatch pulses on each minute.
+            val beat = when {
+                reduce -> 0f
+                counting -> {
+                    val f = (countLeft % 1000) / 1000f
+                    f * f
+                }
+                s.running && phase != null && phase.kind != PhaseKind.DONE && phase.leftMs in 1L..10_000L -> {
+                    val f = (phase.leftMs % 1000) / 1000f
+                    f * f
+                }
+                s.running && mode == TimerMode.STOPWATCH && t >= 60_000L && t % 60_000L < MINUTE_PULSE_MS -> {
+                    val f = 1f - (t % 60_000L) / MINUTE_PULSE_MS.toFloat()
+                    f * f
+                }
+                else -> 0f
             }
-            val count = countdownDigit(phase)
-            val goFor = if (phase != null && phase.kind == PhaseKind.WORK && phase.doneMs < GO_MS && (phase.round == 1 || plan.breakS > 0)) {
-                phase.doneMs / GO_MS.toFloat()
-            } else {
-                null
+            val count = when {
+                counting -> if (countLeft > 0L) ((countLeft + 999) / 1000).toInt() else null
+                else -> countdownDigit(phase)
+            }
+            val countLeftMs = if (counting) countLeft else phase?.leftMs
+            val goFor = when {
+                counting -> if (countLeft == 0L) 0f else null
+                phase != null && phase.kind == PhaseKind.WORK && phase.doneMs < GO_MS && (phase.round == 1 || plan.breakS > 0) ->
+                    phase.doneMs / GO_MS.toFloat()
+                mode == TimerMode.STOPWATCH && s.running && laps.isEmpty() && t < GO_MS -> t / GO_MS.toFloat()
+                else -> null
             }
 
             Box(
@@ -311,10 +426,10 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
             ) {
                 Dial(progress, ring, beat, Modifier.fillMaxWidth(0.94f).aspectRatio(1f))
                 when {
-                    count != null && phase != null -> BigCount(
+                    count != null && countLeftMs != null -> BigCount(
                         text = "$count",
                         // How far through this second: 0 as the digit lands, 1 as it leaves.
-                        f = ((count * 1000L - phase.leftMs).coerceIn(0L, 999L)) / 1000f,
+                        f = ((count * 1000L - countLeftMs).coerceIn(0L, 999L)) / 1000f,
                         color = PhaseColors.Ready,
                         reduce = reduce,
                         land = true,
@@ -341,16 +456,24 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                         } else {
                             val shownMs = if (phase?.kind == PhaseKind.DONE) (plan.totalMs ?: t) - plan.leadInMs else t
                             val (main, cents) = clock(shownMs)
-                            BigTime(main, cents, 0f)
+                            BigTime(main, cents, beat)
                         }
                         if (phase != null) {
                             RoundCounter(phase, plan, ink, reduce)
                         }
-                        if (mode == TimerMode.STOPWATCH && laps.isNotEmpty()) {
-                            val (lm, lc) = clock(t - laps.sum())
-                            Row(Modifier.padding(top = 2.dp)) {
-                                Text("Lap ${laps.size + 1}", color = Ink.sub, fontSize = 13.sp)
-                                Text("\u2066$lm$lc\u2069", color = Ink.sub, fontSize = 13.sp, fontFamily = Outfit, modifier = Modifier.padding(start = 8.dp))
+                        if (mode == TimerMode.STOPWATCH && s.started) {
+                            // The lap under way, popping as each lap is taken, and its time so far.
+                            CounterChip(tr("Lap {0}").replace("{0}", "${laps.size + 1}"), laps.size, ink, reduce)
+                            if (laps.isNotEmpty()) {
+                                val (lm, lc) = clock(t - laps.sum())
+                                Text(
+                                    "\u2066$lm$lc\u2069",
+                                    color = Ink.sub,
+                                    fontSize = 14.sp,
+                                    fontFamily = Outfit,
+                                    fontWeight = FontWeight.Light,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
                             }
                         }
                     }
@@ -359,8 +482,13 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
 
             // What the coach just said, so it reads with the sound off too.
             Text(
-                s.line.ifEmpty { if (mode == TimerMode.STOPWATCH) "Tap start. I'll keep you moving." else "Pick your work and break, then tap start." },
-                color = if (s.line.isEmpty()) Ink.mute else Ink.text,
+                when {
+                    counting -> "Get ready."
+                    s.line.isNotEmpty() -> s.line
+                    mode == TimerMode.STOPWATCH -> "Tap start. I'll keep you moving."
+                    else -> "Pick your work and break, then tap start."
+                },
+                color = if (s.line.isEmpty() && !counting) Ink.mute else Ink.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
@@ -373,6 +501,7 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
             Controls(
                 running = s.running,
                 started = s.started,
+                counting = counting,
                 finished = phase?.kind == PhaseKind.DONE,
                 secondLabel = when {
                     mode == TimerMode.STOPWATCH && s.running -> "Lap"
@@ -380,12 +509,26 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                     else -> "Reset"
                 },
                 onMain = {
-                    if (s.running) {
-                        buzz()
-                        WorkoutTimer.pause(context)
-                    } else {
-                        buzz(true)
-                        WorkoutTimer.start(context)
+                    when {
+                        counting -> {
+                            buzz()
+                            countFrom = 0L
+                        }
+                        s.running -> {
+                            buzz()
+                            WorkoutTimer.pause(context)
+                        }
+                        mode == TimerMode.STOPWATCH && !s.started -> {
+                            // A fresh stopwatch counts in first, three, two, one, like a round.
+                            askNotify()
+                            buzz()
+                            countFrom = SystemClock.elapsedRealtime()
+                        }
+                        else -> {
+                            askNotify()
+                            buzz(true)
+                            WorkoutTimer.start(context)
+                        }
                     }
                 },
                 onSecond = {
@@ -611,22 +754,35 @@ private fun BigCount(text: String, f: Float, color: Color, reduce: Boolean, land
 @Composable
 private fun RoundCounter(phase: IntervalPhase, plan: IntervalPlan, color: Color, reduce: Boolean) {
     val round = phase.round
+    val text = when {
+        phase.kind == PhaseKind.DONE -> roundsDone(plan.rounds)
+        plan.unlimited -> tr("Round {0}").replace("{0}", "$round")
+        else -> tr("Round {0} of {1}").replace("{0}", "$round").replace("{1}", "${plan.rounds}")
+    }
+    CounterChip(text, round, color, reduce)
+}
+
+/** "1 round done" or "8 rounds done", already translated. */
+private fun roundsDone(n: Int): String =
+    if (n == 1) tr("1 round done") else tr("{0} rounds done").replace("{0}", "$n")
+
+/**
+ * A small pill in the phase colour (the round in intervals, the lap on the stopwatch) that
+ * pops each time [key] changes. Still with Remove animations on.
+ */
+@Composable
+private fun CounterChip(text: String, key: Int, color: Color, reduce: Boolean) {
     val pop = remember { Animatable(1f) }
-    var shown by remember { mutableIntStateOf(round) }
-    LaunchedEffect(round, reduce) {
-        if (round == shown) return@LaunchedEffect
-        shown = round
+    var shown by remember { mutableIntStateOf(key) }
+    LaunchedEffect(key, reduce) {
+        if (key == shown) return@LaunchedEffect
+        shown = key
         if (reduce) {
             pop.snapTo(1f)
         } else {
             pop.snapTo(1.45f)
             pop.animateTo(1f, MotionSpec.popSpring())
         }
-    }
-    val text = when {
-        phase.kind == PhaseKind.DONE -> tr("{0} rounds done").replace("{0}", "${plan.rounds}")
-        plan.unlimited -> tr("Round {0}").replace("{0}", "$round")
-        else -> tr("Round {0} of {1}").replace("{0}", "$round").replace("{1}", "${plan.rounds}")
     }
     Box(
         Modifier
@@ -678,6 +834,7 @@ private fun BigTime(main: String, small: String, beat: Float) {
 private fun Controls(
     running: Boolean,
     started: Boolean,
+    counting: Boolean,
     finished: Boolean,
     secondLabel: String,
     onMain: () -> Unit,
@@ -688,13 +845,12 @@ private fun Controls(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val secondOn = started
+        val secondOn = started && !counting
         Box(
             Modifier
                 .size(68.dp)
-                .clip(CircleShape)
-                .border(1.dp, if (secondOn) Ink.text.copy(alpha = 0.5f) else Ink.line, CircleShape)
-                .clickable(enabled = secondOn, onClick = onSecond),
+                .pressClickable(enabled = secondOn, role = Role.Button, pressedScale = 0.92f, shape = CircleShape, onClick = onSecond)
+                .border(1.dp, if (secondOn) Ink.text.copy(alpha = 0.5f) else Ink.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(secondLabel, color = if (secondOn) Ink.text else Ink.mute, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -702,13 +858,13 @@ private fun Controls(
         Box(
             Modifier
                 .size(92.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Brand.Blue, Brand.BlueLight)))
-                .clickable(onClick = onMain),
+                .pressClickable(role = Role.Button, pressedScale = 0.92f, shape = CircleShape, onClick = onMain)
+                .background(Brush.linearGradient(listOf(Brand.Blue, Brand.BlueLight))),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 when {
+                    counting -> "Cancel"
                     running -> "Pause"
                     finished -> "Again"
                     started -> "Resume"
@@ -730,11 +886,27 @@ private fun Laps(laps: List<Long>) {
     val best = if (laps.size >= 2) laps.min() else -1L
     val worst = if (laps.size >= 3) laps.max() else -1L
     Column(Modifier.padding(top = 26.dp)) {
-        Eyebrow("Laps", Modifier.padding(bottom = 6.dp))
+        Eyebrow(if (laps.size == 1) tr("1 lap") else tr("{0} laps").replace("{0}", "${laps.size}"), Modifier.padding(bottom = 6.dp))
         laps.indices.reversed().forEach { i ->
             val ms = laps[i]
             Hairline()
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (ms == best) Ink.gold.copy(alpha = 0.10f) else Color.Transparent)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A dot in the ring's colour, gold for the best lap.
+                Box(
+                    Modifier
+                        .padding(end = 10.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(if (ms == best) Ink.gold else PhaseColors.Work.copy(alpha = 0.7f)),
+                )
                 Text("Lap ${i + 1}", color = Ink.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 when (ms) {
                     best -> InkChip("Best", color = Ink.gold, modifier = Modifier.padding(end = 10.dp))
@@ -831,7 +1003,7 @@ private fun planSummary(plan: IntervalPlan): String {
     } else {
         tr("{0} work, then a {1} break.").replace("{0}", work).replace("{1}", IntervalWords.short(plan.breakS))
     }
-    val second = if (plan.unlimited) tr("Repeats until you stop.") else tr("{0} rounds in all.").replace("{0}", "${plan.rounds}")
+    val second = if (plan.unlimited) tr("Repeats until you stop.") else (if (plan.rounds == 1) tr("1 round in all.") else tr("{0} rounds in all.").replace("{0}", "${plan.rounds}"))
     return "\u2066$first\u2069 $second"
 }
 

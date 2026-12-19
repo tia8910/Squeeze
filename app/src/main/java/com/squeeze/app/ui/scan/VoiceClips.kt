@@ -123,6 +123,76 @@ internal object VoiceClips {
     )
 
     /**
+     * The live form coach's own lines: the start, the push to keep going, every form cue and
+     * each way of asking to see the parts of the body an exercise needs.
+     */
+    private val form = mapOf(
+        "Go." to "form_go",
+        "Get in your start position and hold still." to "form_hold_start",
+        "Keep going." to "form_keep_going",
+        "Last one." to "form_last_one",
+        "Use your full range so it counts." to "form_full_range",
+        "Get back into position." to "form_back_in",
+        "Bring your arms all the way overhead." to "form_cue_bring_your_arms_all_the_way_overhead",
+        "Drive your knee closer to your chest." to "form_cue_drive_your_knee_closer_to_your_chest",
+        "Hang with straight arms at the bottom." to "form_cue_hang_with_straight_arms_at_the_bottom",
+        "Keep your back still, no heaving." to "form_cue_keep_your_back_still_no_heaving",
+        "Keep your elbows high and chest up." to "form_cue_keep_your_elbows_high_and_chest_up",
+        "Keep your hips high." to "form_cue_keep_your_hips_high",
+        "Keep your upper arms still." to "form_cue_keep_your_upper_arms_still",
+        "Kick back into a full plank." to "form_cue_kick_back_into_a_full_plank",
+        "Lift both arms evenly." to "form_cue_lift_both_arms_evenly",
+        "Lift your hips a little." to "form_cue_lift_your_hips_a_little",
+        "Lift your knees to hip height." to "form_cue_lift_your_knees_to_hip_height",
+        "Lower the weight to your chest." to "form_cue_lower_the_weight_to_your_chest",
+        "Lower until your elbows reach 90 degrees." to "form_cue_lower_until_your_elbows_reach_90_degrees",
+        "Lower your back knee closer to the floor." to "form_cue_lower_your_back_knee_closer_to_the_floor",
+        "Lower your head closer to the floor." to "form_cue_lower_your_head_closer_to_the_floor",
+        "Lower your hips a little." to "form_cue_lower_your_hips_a_little",
+        "Press all the way overhead." to "form_cue_press_all_the_way_overhead",
+        "Press to straight arms." to "form_cue_press_to_straight_arms",
+        "Pull evenly with both arms." to "form_cue_pull_evenly_with_both_arms",
+        "Pull until your chin clears the bar." to "form_cue_pull_until_your_chin_clears_the_bar",
+        "Pull your elbows back to your ribs." to "form_cue_pull_your_elbows_back_to_your_ribs",
+        "Push your hips back a little further." to "form_cue_push_your_hips_back_a_little_further",
+        "Push your hips back, less knee bend." to "form_cue_push_your_hips_back_less_knee_bend",
+        "Push your knees out." to "form_cue_push_your_knees_out",
+        "Raise your arms to shoulder height." to "form_cue_raise_your_arms_to_shoulder_height",
+        "Raise your legs a little higher." to "form_cue_raise_your_legs_a_little_higher",
+        "Rise all the way onto your toes." to "form_cue_rise_all_the_way_onto_your_toes",
+        "Sit all the way up." to "form_cue_sit_all_the_way_up",
+        "Slow down, control every rep." to "form_cue_slow_down_control_every_rep",
+        "Snap your hips through at the top." to "form_cue_snap_your_hips_through_at_the_top",
+        "Squeeze into one straight line." to "form_cue_squeeze_into_one_straight_line",
+        "Squeeze your glutes, no leaning back." to "form_cue_squeeze_your_glutes_no_leaning_back",
+        "Squeeze your hips all the way up." to "form_cue_squeeze_your_hips_all_the_way_up",
+        "Stand tall at the top." to "form_cue_stand_tall_at_the_top",
+        "Stop at shoulder height." to "form_cue_stop_at_shoulder_height",
+        "Straighten your arms all the way." to "form_cue_straighten_your_arms_all_the_way",
+        "Straighten your arms at the top." to "form_cue_straighten_your_arms_at_the_top",
+        "Tuck your elbows in a little." to "form_cue_tuck_your_elbows_in_a_little",
+        "Show your elbows and hands." to "form_show_your_elbows_and_hands",
+        "Show your elbows and hips." to "form_show_your_elbows_and_hips",
+        "Show your elbows." to "form_show_your_elbows",
+        "Show your feet." to "form_show_your_feet",
+        "Show your hands." to "form_show_your_hands",
+        "Show your hips and feet." to "form_show_your_hips_and_feet",
+        "Show your hips and knees." to "form_show_your_hips_and_knees",
+        "Show your hips, knees and feet." to "form_show_your_hips_knees_and_feet",
+        "Show your hips." to "form_show_your_hips",
+        "Show your knees and feet." to "form_show_your_knees_and_feet",
+        "Show your knees." to "form_show_your_knees",
+        "Show your shoulders and elbows." to "form_show_your_shoulders_and_elbows",
+        "Show your shoulders and hands." to "form_show_your_shoulders_and_hands",
+        "Show your shoulders and hips." to "form_show_your_shoulders_and_hips",
+        "Show your shoulders and knees." to "form_show_your_shoulders_and_knees",
+        "Show your shoulders, elbows and hands." to "form_show_your_shoulders_elbows_and_hands",
+        "Show your shoulders, elbows and hips." to "form_show_your_shoulders_elbows_and_hips",
+        "Show your shoulders, hips and knees." to "form_show_your_shoulders_hips_and_knees",
+        "Show your shoulders." to "form_show_your_shoulders",
+    )
+
+    /**
      * Lines said with clips recorded for them or for another screen that say the same thing,
      * so they speak in the coach's voice.
      */
@@ -153,7 +223,15 @@ internal object VoiceClips {
     private val numbers = listOf(
         "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
+        "twenty one", "twenty two", "twenty three", "twenty four", "twenty five", "twenty six", "twenty seven", "twenty eight",
+        "twenty nine", "thirty",
     )
+
+    /** The highest number with a recording of its own. */
+    const val MAX_NUMBER = 30
+
+    /** The clip that says [n] on its own ("Seven."), or null past [MAX_NUMBER]. */
+    fun numberId(n: Int): String? = if (n in 1..MAX_NUMBER) "num_$n" else null
 
     private val goodRep = Regex("""Good rep, (\d+)\.""")
     private val poseIntro = Regex("""Pose (\d)\. .*""")
@@ -162,19 +240,20 @@ internal object VoiceClips {
     /** The clip ids that say [text], in order, or null when it has no recording. */
     fun idsFor(text: String): List<String>? {
         fixed[text]?.let { return listOf(it) }
+        form[text]?.let { return listOf(it) }
         CoachLines.idFor(text)?.let { return listOf(it) }
         CHEERS.indexOf(text).takeIf { it >= 0 }?.let { return listOf("sw_cheer_" + (it + 1).toString().padStart(2, '0')) }
         reused[text]?.let { return it }
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
-            // Past twenty the count itself is left to the phone voice.
-            return if (n in 1..20) listOf(CoachLines.praiseId(), "num_$n") else null
+            // Past thirty the count itself is left to the phone voice.
+            return if (n in 1..MAX_NUMBER) listOf(CoachLines.praiseId(), "num_$n") else null
         }
         poseIntro.matchEntire(text)?.let { m ->
             return poseIds.getOrNull(m.groupValues[1].toInt() - 1)?.let(::listOf)
         }
         // A countdown says the number itself: "3" plays the recorded "Three".
-        text.trimEnd('.').toIntOrNull()?.let { n -> return if (n in 1..20) listOf("num_$n") else null }
+        text.trimEnd('.').toIntOrNull()?.let { n -> return if (n in 1..MAX_NUMBER) listOf("num_$n") else null }
         val word = text.trimEnd('.').lowercase()
         numbers.indexOf(word).takeIf { it >= 0 }?.let { return listOf("num_${it + 1}") }
         return null

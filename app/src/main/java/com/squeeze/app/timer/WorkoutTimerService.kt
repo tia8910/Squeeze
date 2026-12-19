@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.media.SoundPool
 import android.media.ToneGenerator
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -79,6 +80,7 @@ class WorkoutTimerService : Service() {
     private lateinit var lines: CoachLines.Picker
     private var wake: PowerManager.WakeLock? = null
     private var foreground = false
+    private var channelReady = false
 
     /** When the coach last spoke, so a cheer never talks over a line that just started. */
     private var spokeAt = 0L
@@ -435,14 +437,7 @@ class WorkoutTimerService : Service() {
     )
 
     private fun notification(s: TimerState): Notification {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager?.createNotificationChannel(
-            NotificationChannel(CHANNEL, tr("Workout timer"), NotificationManager.IMPORTANCE_LOW).apply {
-                setSound(null, null)
-                enableVibration(false)
-                setShowBadge(false)
-            },
-        )
+        ensureChannel()
         // The timer screen: over the lock screen while the phone is locked (only the timer, none
         // of the app's data), or the app itself once it is unlocked.
         val open = PendingIntent.getActivity(
@@ -490,8 +485,58 @@ class WorkoutTimerService : Service() {
         }
         builder.addAction(lockAction(icon, tr("Stop"), action(ACTION_STOP, REQUEST_STOP)))
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        if (s.mode == TimerMode.STOPWATCH && s.laps.isNotEmpty()) builder.setSubText(lapsWord(s.laps.size))
+        // Android 16 and later: asks for a Live Update (the status bar chip, Samsung's Now Bar).
+        // Set through the extras the platform reads, so older SDKs build and simply ignore it.
+        val extras = Bundle()
+        extras.putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
+        if (Build.VERSION.SDK_INT >= 36) {
+            val chip = if (phase != null && phase.kind != PhaseKind.DONE) phaseShort(phase) else lapsChip(s)
+            if (chip != null) extras.putString(EXTRA_SHORT_CRITICAL_TEXT, chip)
+        }
+        builder.addExtras(extras)
+        // Nothing private is in it, so the lock screen shows it in full.
+        builder.setPublicVersion(builder.build())
         return builder.build()
     }
+
+    /**
+     * The timer's channel. Default importance (with no sound or buzz of its own) so the phone
+     * shows it on the lock screen: a low importance channel counts as silent, and Android 12+
+     * and One UI hide silent notifications there. A channel's importance cannot be raised after
+     * it exists, so the old low one is removed and this one takes its place.
+     */
+    private fun ensureChannel() {
+        if (channelReady) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        runCatching { manager.deleteNotificationChannel(OLD_CHANNEL) }
+        runCatching {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL, tr("Workout timer"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+            )
+        }.onSuccess { channelReady = true }
+    }
+
+    /** "1 lap" or "3 laps". */
+    private fun lapsWord(n: Int): String =
+        if (n == 1) tr("1 lap") else tr("{0} laps").replace("{0}", "$n")
+
+    /** The status chip's words in intervals: "Work 3", "Break 3", "Get ready", or null. */
+    private fun phaseShort(p: com.squeeze.core.timer.IntervalPhase): String? = when (p.kind) {
+        PhaseKind.READY -> tr("Get ready")
+        PhaseKind.WORK -> tr("Work") + " ${p.round}"
+        PhaseKind.BREAK -> tr("Break") + " ${p.round}"
+        PhaseKind.DONE -> null
+    }
+
+    /** The status chip's words on the stopwatch: the lap under way, once there is one. */
+    private fun lapsChip(s: TimerState): String? =
+        if (s.mode == TimerMode.STOPWATCH && s.laps.isNotEmpty()) tr("Lap {0}").replace("{0}", "${s.laps.size + 1}") else null
 
     /** "Work · Round 3 of 8", "Break · Round 3", "Get ready", "Done". */
     private fun phaseTitle(p: com.squeeze.core.timer.IntervalPhase, plan: com.squeeze.core.timer.IntervalPlan): String {
@@ -531,7 +576,16 @@ class WorkoutTimerService : Service() {
         const val ACTION_STOP = "com.squeeze.app.timer.STOP"
         const val ACTION_SYNC = "com.squeeze.app.timer.SYNC"
 
-        private const val CHANNEL = "workout_timer"
+        private const val CHANNEL = "workout_timer_live"
+
+        /** The first, low importance channel, hidden from the lock screen; removed on sight. */
+        private const val OLD_CHANNEL = "workout_timer"
+
+        /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING (Android 16), by its value. */
+        private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
+
+        /** Notification.EXTRA_SHORT_CRITICAL_TEXT (Android 16), the status chip's words. */
+        private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
         private const val NOTIFICATION_ID = 7720
         private const val REQUEST_OPEN = 7721
         private const val REQUEST_TOGGLE = 7722

@@ -139,19 +139,19 @@ object FormLibrary {
 
     val PUSH_UP = FormExercise(
         "push_up", "Push up", "Push-Up", FormGroup.PUSH, "CHEST", FormView.SIDE,
-        Signal.ELBOW, rest = 155.0, count = 115.0,
+        Signal.ELBOW, rest = 155.0, count = 120.0, reachFallback = true,
         rules = listOf(
-            FormRule(DEPTH, 95.0, CUE_LOWER_CHEST),
-            FormRule(HIP_SAG, 160.0, CUE_HIPS_LINE),
-            FormRule(HIP_PIKE, 155.0, CUE_HIPS_DOWN),
-            FormRule(ELBOW_FLARE, 75.0, CUE_TUCK_ELBOWS),
+            FormRule(DEPTH, 100.0, CUE_LOWER_CHEST),
+            FormRule(HIP_SAG, 158.0, CUE_HIPS_LINE),
+            FormRule(HIP_PIKE, 152.0, CUE_HIPS_DOWN),
+            FormRule(ELBOW_FLARE, 80.0, CUE_TUCK_ELBOWS),
             FormRule(LOCKOUT, 160.0, CUE_ARMS_STRAIGHT),
-            FormRule(TEMPO, 900.0, CUE_TEMPO),
+            FormRule(TEMPO, 700.0, CUE_TEMPO),
         ),
     )
     val BENCH_PRESS = FormExercise(
         "bench_press", "Bench press", "Barbell Bench Press", FormGroup.PUSH, "CHEST", FormView.SIDE,
-        Signal.ELBOW, rest = 150.0, count = 110.0, weighted = true,
+        Signal.ELBOW, rest = 150.0, count = 110.0, weighted = true, reachFallback = true,
         rules = listOf(
             FormRule(DEPTH, 95.0, "Lower the weight to your chest."),
             FormRule(ELBOW_FLARE, 75.0, CUE_TUCK_ELBOWS),
@@ -161,7 +161,7 @@ object FormLibrary {
     )
     val DUMBBELL_PRESS = FormExercise(
         "dumbbell_press", "Dumbbell press", "Dumbbell Bench Press", FormGroup.PUSH, "CHEST", FormView.SIDE,
-        Signal.ELBOW, rest = 150.0, count = 110.0, weighted = true,
+        Signal.ELBOW, rest = 150.0, count = 110.0, weighted = true, reachFallback = true,
         rules = listOf(
             FormRule(DEPTH, 95.0, "Lower the weight to your chest."),
             FormRule(ELBOW_FLARE, 75.0, CUE_TUCK_ELBOWS),
@@ -180,7 +180,7 @@ object FormLibrary {
     )
     val DIPS = FormExercise(
         "dips", "Dips", "Parallel-Bar Dip", FormGroup.PUSH, "TRICEPS", FormView.SIDE,
-        Signal.ELBOW, rest = 150.0, count = 110.0,
+        Signal.ELBOW, rest = 150.0, count = 110.0, reachFallback = true,
         rules = listOf(
             FormRule(DEPTH, 95.0, "Lower until your elbows reach 90 degrees."),
             FormRule(LOCKOUT, 160.0, CUE_ARMS_STRAIGHT),
@@ -189,7 +189,7 @@ object FormLibrary {
     )
     val PIKE_PUSH_UP = FormExercise(
         "pike_push_up", "Pike push up", "Pike Push-Up", FormGroup.PUSH, "SHOULDERS", FormView.SIDE,
-        Signal.ELBOW, rest = 155.0, count = 115.0,
+        Signal.ELBOW, rest = 155.0, count = 115.0, reachFallback = true,
         rules = listOf(
             FormRule(DEPTH, 100.0, "Lower your head closer to the floor."),
             FormRule(HIPS_LOW, 130.0, "Keep your hips high."),

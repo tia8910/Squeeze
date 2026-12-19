@@ -2762,6 +2762,361 @@
    "id": "tm_call_20",
    "en": "Get ready for round twenty.",
    "screen": "Get ready for round 20."
+  },
+  {
+   "id": "num_21",
+   "en": "Twenty one."
+  },
+  {
+   "id": "num_22",
+   "en": "Twenty two."
+  },
+  {
+   "id": "num_23",
+   "en": "Twenty three."
+  },
+  {
+   "id": "num_24",
+   "en": "Twenty four."
+  },
+  {
+   "id": "num_25",
+   "en": "Twenty five."
+  },
+  {
+   "id": "num_26",
+   "en": "Twenty six."
+  },
+  {
+   "id": "num_27",
+   "en": "Twenty seven."
+  },
+  {
+   "id": "num_28",
+   "en": "Twenty eight."
+  },
+  {
+   "id": "num_29",
+   "en": "Twenty nine."
+  },
+  {
+   "id": "num_30",
+   "en": "Thirty."
+  },
+  {
+   "id": "form_go",
+   "en": "Go!",
+   "screen": "Go."
+  },
+  {
+   "id": "form_hold_start",
+   "en": "Get in your start position and hold still.",
+   "screen": "Get in your start position and hold still."
+  },
+  {
+   "id": "form_keep_going",
+   "en": "Keep going!",
+   "screen": "Keep going."
+  },
+  {
+   "id": "form_last_one",
+   "en": "Last one!",
+   "screen": "Last one."
+  },
+  {
+   "id": "form_full_range",
+   "en": "Use your full range so it counts.",
+   "screen": "Use your full range so it counts."
+  },
+  {
+   "id": "form_back_in",
+   "en": "Get back into position.",
+   "screen": "Get back into position."
+  },
+  {
+   "id": "form_cue_bring_your_arms_all_the_way_overhead",
+   "en": "Bring your arms all the way overhead.",
+   "screen": "Bring your arms all the way overhead."
+  },
+  {
+   "id": "form_cue_drive_your_knee_closer_to_your_chest",
+   "en": "Drive your knee closer to your chest.",
+   "screen": "Drive your knee closer to your chest."
+  },
+  {
+   "id": "form_cue_hang_with_straight_arms_at_the_bottom",
+   "en": "Hang with straight arms at the bottom.",
+   "screen": "Hang with straight arms at the bottom."
+  },
+  {
+   "id": "form_cue_keep_your_back_still_no_heaving",
+   "en": "Keep your back still, no heaving.",
+   "screen": "Keep your back still, no heaving."
+  },
+  {
+   "id": "form_cue_keep_your_elbows_high_and_chest_up",
+   "en": "Keep your elbows high and chest up.",
+   "screen": "Keep your elbows high and chest up."
+  },
+  {
+   "id": "form_cue_keep_your_hips_high",
+   "en": "Keep your hips high.",
+   "screen": "Keep your hips high."
+  },
+  {
+   "id": "form_cue_keep_your_upper_arms_still",
+   "en": "Keep your upper arms still.",
+   "screen": "Keep your upper arms still."
+  },
+  {
+   "id": "form_cue_kick_back_into_a_full_plank",
+   "en": "Kick back into a full plank.",
+   "screen": "Kick back into a full plank."
+  },
+  {
+   "id": "form_cue_lift_both_arms_evenly",
+   "en": "Lift both arms evenly.",
+   "screen": "Lift both arms evenly."
+  },
+  {
+   "id": "form_cue_lift_your_hips_a_little",
+   "en": "Lift your hips a little.",
+   "screen": "Lift your hips a little."
+  },
+  {
+   "id": "form_cue_lift_your_knees_to_hip_height",
+   "en": "Lift your knees to hip height.",
+   "screen": "Lift your knees to hip height."
+  },
+  {
+   "id": "form_cue_lower_the_weight_to_your_chest",
+   "en": "Lower the weight to your chest.",
+   "screen": "Lower the weight to your chest."
+  },
+  {
+   "id": "form_cue_lower_until_your_elbows_reach_90_degrees",
+   "en": "Lower until your elbows reach 90 degrees.",
+   "screen": "Lower until your elbows reach 90 degrees."
+  },
+  {
+   "id": "form_cue_lower_your_back_knee_closer_to_the_floor",
+   "en": "Lower your back knee closer to the floor.",
+   "screen": "Lower your back knee closer to the floor."
+  },
+  {
+   "id": "form_cue_lower_your_head_closer_to_the_floor",
+   "en": "Lower your head closer to the floor.",
+   "screen": "Lower your head closer to the floor."
+  },
+  {
+   "id": "form_cue_lower_your_hips_a_little",
+   "en": "Lower your hips a little.",
+   "screen": "Lower your hips a little."
+  },
+  {
+   "id": "form_cue_press_all_the_way_overhead",
+   "en": "Press all the way overhead.",
+   "screen": "Press all the way overhead."
+  },
+  {
+   "id": "form_cue_press_to_straight_arms",
+   "en": "Press to straight arms.",
+   "screen": "Press to straight arms."
+  },
+  {
+   "id": "form_cue_pull_evenly_with_both_arms",
+   "en": "Pull evenly with both arms.",
+   "screen": "Pull evenly with both arms."
+  },
+  {
+   "id": "form_cue_pull_until_your_chin_clears_the_bar",
+   "en": "Pull until your chin clears the bar.",
+   "screen": "Pull until your chin clears the bar."
+  },
+  {
+   "id": "form_cue_pull_your_elbows_back_to_your_ribs",
+   "en": "Pull your elbows back to your ribs.",
+   "screen": "Pull your elbows back to your ribs."
+  },
+  {
+   "id": "form_cue_push_your_hips_back_a_little_further",
+   "en": "Push your hips back a little further.",
+   "screen": "Push your hips back a little further."
+  },
+  {
+   "id": "form_cue_push_your_hips_back_less_knee_bend",
+   "en": "Push your hips back, less knee bend.",
+   "screen": "Push your hips back, less knee bend."
+  },
+  {
+   "id": "form_cue_push_your_knees_out",
+   "en": "Push your knees out.",
+   "screen": "Push your knees out."
+  },
+  {
+   "id": "form_cue_raise_your_arms_to_shoulder_height",
+   "en": "Raise your arms to shoulder height.",
+   "screen": "Raise your arms to shoulder height."
+  },
+  {
+   "id": "form_cue_raise_your_legs_a_little_higher",
+   "en": "Raise your legs a little higher.",
+   "screen": "Raise your legs a little higher."
+  },
+  {
+   "id": "form_cue_rise_all_the_way_onto_your_toes",
+   "en": "Rise all the way onto your toes.",
+   "screen": "Rise all the way onto your toes."
+  },
+  {
+   "id": "form_cue_sit_all_the_way_up",
+   "en": "Sit all the way up.",
+   "screen": "Sit all the way up."
+  },
+  {
+   "id": "form_cue_slow_down_control_every_rep",
+   "en": "Slow down, control every rep.",
+   "screen": "Slow down, control every rep."
+  },
+  {
+   "id": "form_cue_snap_your_hips_through_at_the_top",
+   "en": "Snap your hips through at the top.",
+   "screen": "Snap your hips through at the top."
+  },
+  {
+   "id": "form_cue_squeeze_into_one_straight_line",
+   "en": "Squeeze into one straight line.",
+   "screen": "Squeeze into one straight line."
+  },
+  {
+   "id": "form_cue_squeeze_your_glutes_no_leaning_back",
+   "en": "Squeeze your glutes, no leaning back.",
+   "screen": "Squeeze your glutes, no leaning back."
+  },
+  {
+   "id": "form_cue_squeeze_your_hips_all_the_way_up",
+   "en": "Squeeze your hips all the way up.",
+   "screen": "Squeeze your hips all the way up."
+  },
+  {
+   "id": "form_cue_stand_tall_at_the_top",
+   "en": "Stand tall at the top.",
+   "screen": "Stand tall at the top."
+  },
+  {
+   "id": "form_cue_stop_at_shoulder_height",
+   "en": "Stop at shoulder height.",
+   "screen": "Stop at shoulder height."
+  },
+  {
+   "id": "form_cue_straighten_your_arms_all_the_way",
+   "en": "Straighten your arms all the way.",
+   "screen": "Straighten your arms all the way."
+  },
+  {
+   "id": "form_cue_straighten_your_arms_at_the_top",
+   "en": "Straighten your arms at the top.",
+   "screen": "Straighten your arms at the top."
+  },
+  {
+   "id": "form_cue_tuck_your_elbows_in_a_little",
+   "en": "Tuck your elbows in a little.",
+   "screen": "Tuck your elbows in a little."
+  },
+  {
+   "id": "form_show_your_elbows_and_hands",
+   "en": "Show your elbows and hands.",
+   "screen": "Show your elbows and hands."
+  },
+  {
+   "id": "form_show_your_elbows_and_hips",
+   "en": "Show your elbows and hips.",
+   "screen": "Show your elbows and hips."
+  },
+  {
+   "id": "form_show_your_elbows",
+   "en": "Show your elbows.",
+   "screen": "Show your elbows."
+  },
+  {
+   "id": "form_show_your_feet",
+   "en": "Show your feet.",
+   "screen": "Show your feet."
+  },
+  {
+   "id": "form_show_your_hands",
+   "en": "Show your hands.",
+   "screen": "Show your hands."
+  },
+  {
+   "id": "form_show_your_hips_and_feet",
+   "en": "Show your hips and feet.",
+   "screen": "Show your hips and feet."
+  },
+  {
+   "id": "form_show_your_hips_and_knees",
+   "en": "Show your hips and knees.",
+   "screen": "Show your hips and knees."
+  },
+  {
+   "id": "form_show_your_hips_knees_and_feet",
+   "en": "Show your hips, knees and feet.",
+   "screen": "Show your hips, knees and feet."
+  },
+  {
+   "id": "form_show_your_hips",
+   "en": "Show your hips.",
+   "screen": "Show your hips."
+  },
+  {
+   "id": "form_show_your_knees_and_feet",
+   "en": "Show your knees and feet.",
+   "screen": "Show your knees and feet."
+  },
+  {
+   "id": "form_show_your_knees",
+   "en": "Show your knees.",
+   "screen": "Show your knees."
+  },
+  {
+   "id": "form_show_your_shoulders_and_elbows",
+   "en": "Show your shoulders and elbows.",
+   "screen": "Show your shoulders and elbows."
+  },
+  {
+   "id": "form_show_your_shoulders_and_hands",
+   "en": "Show your shoulders and hands.",
+   "screen": "Show your shoulders and hands."
+  },
+  {
+   "id": "form_show_your_shoulders_and_hips",
+   "en": "Show your shoulders and hips.",
+   "screen": "Show your shoulders and hips."
+  },
+  {
+   "id": "form_show_your_shoulders_and_knees",
+   "en": "Show your shoulders and knees.",
+   "screen": "Show your shoulders and knees."
+  },
+  {
+   "id": "form_show_your_shoulders_elbows_and_hands",
+   "en": "Show your shoulders, elbows and hands.",
+   "screen": "Show your shoulders, elbows and hands."
+  },
+  {
+   "id": "form_show_your_shoulders_elbows_and_hips",
+   "en": "Show your shoulders, elbows and hips.",
+   "screen": "Show your shoulders, elbows and hips."
+  },
+  {
+   "id": "form_show_your_shoulders_hips_and_knees",
+   "en": "Show your shoulders, hips and knees.",
+   "screen": "Show your shoulders, hips and knees."
+  },
+  {
+   "id": "form_show_your_shoulders",
+   "en": "Show your shoulders.",
+   "screen": "Show your shoulders."
   }
  ],
  "model": {
