@@ -88,6 +88,7 @@ fun SettingsScreen(
     onOpenAchievements: () -> Unit = {},
     onOpenCompare: () -> Unit = {},
     onOpenShare: () -> Unit = {},
+    onOpenStory: () -> Unit = {},
     onOpenProgress: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
     /** Three numbers for the profile card, value to label. */
@@ -183,6 +184,10 @@ fun SettingsScreen(
                 ShortcutCell(com.squeeze.app.ui.components.LineIcons.Film, "Videos", onOpenVideos, Modifier.weight(1f))
                 ShortcutCell(com.squeeze.app.ui.components.LineIcons.Share, "Share", onOpenShare, Modifier.weight(1f))
             }
+        }
+
+        Box(Modifier.entrance(3)) {
+            StoryCard(onOpenStory)
         }
 
         Box(Modifier.entrance(3)) {
@@ -532,6 +537,19 @@ private fun ShortcutCell(icon: ImageVector, title: String, onClick: () -> Unit, 
             maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/** Your story: the road from day one to today, one tap away. */
+@Composable
+private fun StoryCard(onClick: () -> Unit) {
+    GroupCard {
+        SettingRow(
+            { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 36.dp) },
+            "Your story",
+            "From day one to today",
+            onClick,
         )
     }
 }
