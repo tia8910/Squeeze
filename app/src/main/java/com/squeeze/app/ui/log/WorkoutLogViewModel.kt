@@ -486,12 +486,16 @@ class WorkoutLogViewModel @Inject constructor(
         val first = savedState.get<Long>(KEY_FIRST_SET)?.takeIf { it <= now }
         val last = savedState.get<Long>(KEY_LAST_SET)?.takeIf { it <= now }
         val planned = _state.value.minutes
-        val minutes = when {
+        val measured = when {
             first != null && last != null && last >= first -> ((last - first) / 60_000L).toInt() + WARM_UP_AND_REST_MIN
             sessionSeconds() >= 300 -> (sessionSeconds() / 60).coerceAtMost((planned * 2).coerceAtLeast(30))
             else -> planned
         }
-        return minutes.coerceIn(1, MAX_MINUTES)
+        // Sets typed in after the workout arrive seconds apart, so the clock alone would call an
+        // hour's training a few minutes. Every set takes its work and rest, whenever it is logged.
+        val sets = _state.value.unsavedSets
+        val fromSets = (sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
+        return maxOf(measured, fromSets).coerceIn(1, MAX_MINUTES)
     }
 
     /**
@@ -745,6 +749,9 @@ class WorkoutLogViewModel @Inject constructor(
 
         /** A warm up before the first set and a rest after the last. */
         const val WARM_UP_AND_REST_MIN = 8
+
+        /** A working set and the rest after it, in minutes, for sets logged after the fact. */
+        const val MIN_PER_SET = 2.5
 
         /** About 7.5% under [kg], on the plates the exercise moves in, and always below it. */
         fun tiredLoad(kg: Double, step: Double): Double {

@@ -31,7 +31,13 @@ fun WorkoutSummaryCard(summary: WorkoutSummary, modifier: Modifier = Modifier) {
             StatRow {
                 StatTile("${summary.totalSets}", "Sets", Modifier.weight(1f))
                 StatTile("%,d kg".format(summary.totalVolume.roundToInt()), "Volume", Modifier.weight(1f), tinted = true)
-                StatTile("${summary.records.size}", if (summary.records.size == 1) "Record" else "Records", Modifier.weight(1f))
+                // A lift logged for the first time has nothing to beat yet: count it as new, not as no record.
+                val firsts = summary.exercises.count { it.previous == null }
+                if (summary.records.isEmpty() && firsts > 0) {
+                    StatTile("$firsts", if (firsts == 1) "New lift" else "New lifts", Modifier.weight(1f))
+                } else {
+                    StatTile("${summary.records.size}", if (summary.records.size == 1) "Record" else "Records", Modifier.weight(1f))
+                }
             }
             summary.exercises.forEachIndexed { i, ex ->
                 if (i > 0) HorizontalDivider()
