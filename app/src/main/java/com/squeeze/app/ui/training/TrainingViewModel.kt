@@ -39,6 +39,8 @@ data class TrainingUiState(
     val goal: Goal = Goal.HYPERTROPHY,
     val trainingAge: TrainingAge = TrainingAge.INTERMEDIATE,
     val equipment: Set<Equipment> = Equipment.entries.toSet(),
+    /** The gym split the user likes. */
+    val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
     val mesocycle: Mesocycle? = null,
     /** Why the composition trend changed the prescription, if it did. */
     val adjustmentRationale: String? = null,
@@ -108,6 +110,7 @@ class TrainingViewModel @Inject constructor(
                     disciplines = disciplines,
                     trainingTime = time,
                     equipment = equipment ?: it.equipment,
+                    split = runCatching { coach.savedSplit() }.getOrDefault(it.split),
                 )
             }
             refreshWeek()
@@ -116,6 +119,10 @@ class TrainingViewModel @Inject constructor(
 
     fun setDaysPerWeek(days: Int) {
         _state.update { it.copy(daysPerWeek = days.coerceIn(1, 7)) }
+    }
+
+    fun setSplit(split: com.squeeze.core.program.SplitStyle) {
+        _state.update { it.copy(split = split) }
     }
 
     fun setGoal(goal: Goal) {
@@ -163,6 +170,7 @@ class TrainingViewModel @Inject constructor(
                 coach.saveDisciplines(chosen)
                 // The week, the log and the calories are built with this equipment from now on.
                 coach.saveEquipment(current.equipment)
+                coach.saveSplit(current.split)
                 _state.update { it.copy(disciplines = chosen) }
                 loadWeek()
             } finally {
@@ -295,6 +303,7 @@ class TrainingViewModel @Inject constructor(
                     daysPerWeek = current.daysPerWeek.coerceIn(2, 6),
                     availableEquipment = current.equipment,
                     priorityGroups = WeakPointAnalysis.priorityGroups(weakPoints),
+                    split = current.split,
                 ),
                 adjustment = adjustment,
             )

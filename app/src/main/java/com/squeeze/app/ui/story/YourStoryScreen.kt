@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -543,17 +545,20 @@ private fun ChapterCard(chapter: StoryChapter, loadPhoto: suspend (String) -> Bi
 
         val photoIds = listOfNotNull(chapter.beforePhotoId, chapter.photoId)
         if (photoIds.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                 photoIds.forEachIndexed { i, id ->
                     val bmp by produceState<Bitmap?>(null, id) { value = loadPhoto(id) }
+                    // The whole photo, never cropped: the box takes the photo's own shape.
+                    val ratio = bmp?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.75f
                     Box(
                         Modifier
-                            .weight(1f)
-                            .height(if (photoIds.size == 2) 190.dp else 230.dp)
+                            .weight(1f, fill = false)
+                            .heightIn(max = if (photoIds.size == 2) 220.dp else 280.dp)
+                            .aspectRatio(ratio, matchHeightConstraintsFirst = true)
                             .clip(SqueezeShape.Tile)
                             .background(Color(0xFF0B1B3F)),
                     ) {
-                        bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                         if (photoIds.size == 2) {
                             Text(
                                 if (i == 0) "Day one" else chapter.title,

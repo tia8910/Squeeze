@@ -161,6 +161,8 @@ object HybridPlanner {
          * the spacing rules see the real gaps; otherwise the planner spreads the days itself.
          */
         trainingWeekdays: Collection<Int>? = null,
+        /** The split the user likes for gym days; the coach chooses by default. */
+        split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
@@ -170,7 +172,7 @@ object HybridPlanner {
         val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
         // The second half of a block's building weeks: one rep closer to failure, a round more.
         val late = !deload && weekInBlock != null && pos > 1 && pos - 1 >= (interval - 1) / 2
-        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late)
+        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         // At most six days: one day a week stays free to recover.
         val days = daysPerWeek.coerceIn(1, 6)
@@ -483,7 +485,7 @@ object HybridPlanner {
         val split = if (n == 1) {
             listOf(com.squeeze.core.program.SplitDay("Full Body", listOf(MuscleGroup.QUADS, MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS, MuscleGroup.ABS)))
         } else {
-            SplitPlanner.plan(n.coerceIn(2, 6))
+            SplitPlanner.plan(n.coerceIn(2, 6), cali.split)
         }
         val week = split.take(n)
         val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears, growth = volumeGrowth(goal, cali))
@@ -544,6 +546,8 @@ object HybridPlanner {
         val pos: Int = 1,
         /** The second half of the block's building weeks. */
         val late: Boolean = false,
+        /** The user's chosen gym split. */
+        val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
     ) {
         val band: Int get() = OlderAdult.band(ageYears)
     }

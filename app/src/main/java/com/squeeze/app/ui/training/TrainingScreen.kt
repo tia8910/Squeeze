@@ -139,6 +139,11 @@ fun TrainingScreen(
                 SectionKey("DAYS PER WEEK")
                 DaysPicker(state.daysPerWeek, viewModel::setDaysPerWeek)
 
+                if (Discipline.GYM in state.disciplines || state.disciplines.isEmpty()) {
+                    SectionKey("TRAINING SPLIT")
+                    SplitPicker(state.split, state.daysPerWeek, viewModel::setSplit)
+                }
+
                 SectionKey("EXPERIENCE")
                 ExperiencePicker(state.trainingAge, viewModel::setTrainingAge)
 
@@ -521,5 +526,39 @@ private fun Expandable(title: String, content: @Composable () -> Unit) {
     }
     if (open) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+/**
+ * The gym split the user likes: chips for each style, what it means, and how the gym days of the
+ * week will read with it, so the choice is clear before the week is built.
+ */
+@Composable
+private fun SplitPicker(
+    selected: com.squeeze.core.program.SplitStyle,
+    days: Int,
+    onSelect: (com.squeeze.core.program.SplitStyle) -> Unit,
+) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            com.squeeze.core.program.SplitStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = style == selected,
+                    onClick = { onSelect(style) },
+                    label = { Text(style.label) },
+                )
+            }
+        }
+        Text(selected.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val week = com.squeeze.core.program.SplitPlanner.plan(days.coerceIn(2, 6), selected).map { it.name }
+        Text(
+            week.joinToString("  ·  "),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
