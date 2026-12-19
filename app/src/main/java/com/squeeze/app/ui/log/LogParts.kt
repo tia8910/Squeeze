@@ -366,6 +366,19 @@ internal fun ExerciseAccordion(
                     Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { haptics.tick(); reps = (reps - repStep).coerceAtLeast(1) }, { haptics.tick(); reps += repStep })
                 }
             }
+            // What the number under KG means for this move, so it is entered the same way every time.
+            if (!hold) weightHint(exercise.name)?.let { hint ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                }
+            }
             Text("REPS LEFT IN THE TANK", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 (minRir..3).forEach { r ->
@@ -451,4 +464,26 @@ internal fun rememberSessionSeconds(startedAt: Long): Int {
         }
     }
     return secs
+}
+
+/**
+ * How the weight is entered for [name]: the whole bar with plates, one dumbbell, the stack, or
+ * the extra weight on a bodyweight move. Null when the kind of equipment is not known.
+ */
+internal fun weightHint(name: String): String? {
+    val equipment = com.squeeze.core.program.ExerciseLibrary.ALL.firstOrNull { it.name == name }?.equipment
+        ?: if (com.squeeze.core.workout.EquipmentCatalog.ALL.any { it.exercise == name }) com.squeeze.core.program.Equipment.MACHINE else null
+    val n = name.lowercase()
+    val kind = equipment ?: when {
+        "dumbbell" in n -> com.squeeze.core.program.Equipment.DUMBBELL
+        "barbell" in n || "bench press" in n || "deadlift" in n || "squat" in n -> com.squeeze.core.program.Equipment.BARBELL
+        "cable" in n || "machine" in n || "pulldown" in n || "pushdown" in n -> com.squeeze.core.program.Equipment.MACHINE
+        else -> return null
+    }
+    return when (kind) {
+        com.squeeze.core.program.Equipment.BARBELL -> "Whole bar with plates"
+        com.squeeze.core.program.Equipment.DUMBBELL -> "One dumbbell"
+        com.squeeze.core.program.Equipment.MACHINE, com.squeeze.core.program.Equipment.CABLE -> "Stack weight"
+        com.squeeze.core.program.Equipment.BODYWEIGHT -> "Extra weight only, 0 for none"
+    }
 }
