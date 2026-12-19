@@ -71,11 +71,15 @@ class VideoCheckReadPlanTest {
         val before = windows.sumOf { (_, from, to) -> VideoCheck.sampleTimes(from, to).size }
         val after = VideoCheck.readCount(windows)
         assertEquals(240, before)
-        assertEquals(75, after)
+        assertEquals(120, after)
+        // The measuring poses read every frame they read before, so the girths keep their accuracy.
+        for ((step, from, to) in windows.filter { VideoCheck.isTurn(it.first) || it.first == VideoCheck.Step.FRONT }) {
+            assertEquals(VideoCheck.sampleTimes(from, to), VideoCheck.readTimes(step, from, to))
+        }
         val locked = VideoCheck.readCount(windows, VideoCheck.steps.associateWith { s ->
             VideoCheck.steps.indexOf(s) * VideoCheck.POSE_MS + 5_000L
         })
-        assertEquals(69, locked)
+        assertEquals(114, locked)
     }
 
     @Test

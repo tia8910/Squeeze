@@ -84,8 +84,7 @@ object VideoCheck {
      * the live outline locked the pose in at [lockedAtMs], the pose was held for the
      * [Hold.HOLD_MS] before it, so those seconds are read instead, with fewer frames.
      *
-     * Reading every [SAMPLE_MS] of a six second pose is 24 frames; this is 4 for a flexed pose
-     * and 15 for a quarter turn.
+     * Reading every [SAMPLE_MS] of a six second pose is 24 frames; a flexed pose reads 4.
      *
      * @param lockedAtMs when the live outline locked this pose in, in video time, or null
      */
@@ -94,6 +93,10 @@ object VideoCheck {
         val length = (toMs - fromMs).toDouble()
         val last = toMs - 1
         val front = step == Step.FRONT
+        // The front pose and the quarter turns carry the girths and the body fat reading: they
+        // are read as densely as before, every [SAMPLE_MS] of their whole stretch, so the
+        // measurements keep their full accuracy. Only the flexed poses are read more lightly.
+        if (front || isTurn(step)) return sampleTimes(fromMs, toMs)
         val times = mutableListOf<Long>()
         if (isTurn(step)) {
             val sweepEnd = fromMs + (length * TURN_SHARE).toLong()
