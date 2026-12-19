@@ -179,6 +179,16 @@ object WorkoutTimer {
 
     fun setSound(context: Context, on: Boolean) = update(context) { it.copy(soundOn = on) }
 
+    /** True once the timer has asked for the notification permission, so it asks only once. */
+    fun notifyAsked(context: Context): Boolean = prefs(context).getBoolean("notifyAsked", false)
+
+    fun markNotifyAsked(context: Context) = prefs(context).edit().putBoolean("notifyAsked", true).apply()
+
+    /** Posts the running session's notification again, as when notifications were just allowed. */
+    fun repost(context: Context) {
+        if (WorkoutTimerService.alive) send(context, WorkoutTimerService.ACTION_SYNC)
+    }
+
     /** Clears an interval session that has finished, so the next visit starts fresh. */
     fun clearFinished(context: Context) {
         if (state.value.finished) update(context) { it.copy(banked = 0L, since = 0L, laps = emptyList(), line = "") }
