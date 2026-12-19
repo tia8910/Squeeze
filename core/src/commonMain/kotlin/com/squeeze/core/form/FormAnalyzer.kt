@@ -69,7 +69,14 @@ data class FormUpdate(
  * 15/16 wrists, 23/24 hips, 25/26 knees, 27/28 ankles, 31/32 toes, left then right.
  *
  * Pass the frame time to [update] for tempo checks and hold timing; without it frames are taken
- * as 30 a second and tempo is not judged.
+ * as 30 a second and tempo is not judged. Pass points in equal units across and down
+ * ([CameraFrame.toSquare]), not raw frame fractions, or every angle bends with the frame's shape.
+ *
+ * A knee or elbow that points toward the phone, a squat facing it or a curl seen from the front,
+ * is read in 3D from how far each segment drops against its true length, learned while it was
+ * seen square on, so it reads right from the front, the side or in between. A rep that comes
+ * most of the way back and goes into the next one without finishing is counted, and its
+ * unfinished lockout coached.
  */
 class FormAnalyzer(val exercise: FormExercise) {
 
@@ -105,13 +112,14 @@ class FormAnalyzer(val exercise: FormExercise) {
 
     // Waiting for the start position, before the first rep.
     private var started = exercise.isHold || exercise.isGeneric
-    private var stillSince: Long? = null
-    private val stillLo = DoubleArray(2)
-    private val stillHi = DoubleArray(2)
-    private val stillTop = DoubleArray(2)
+    private val stillVals = Array(2) { ArrayDeque<Pair<Long, Double>>() }
 
     // The longest shoulder to wrist reach seen on each side: straight arms.
     private val reachMax = DoubleArray(2)
+
+    // The longest thigh, shin, upper arm and forearm seen on each side: their true lengths.
+    private val segMax = Array(2) { DoubleArray(4) }
+    private val segRecent = Array(2) { Array(4) { ArrayDeque<Double>() } }
 
     // Holds.
     private var heldMs = 0L
@@ -121,6 +129,7 @@ class FormAnalyzer(val exercise: FormExercise) {
     private var backSaid = false
     private val violatedMs = HashMap<Int, Long>()
     private val streakMs = HashMap<Int, Long>()
+    private val passMs = HashMap<Int, Long>()
     private val cuedAt = HashMap<Int, Long>()
 
     // The joint that moves most, for exercises the coach has no move of its own for.
@@ -204,36 +213,51 @@ class FormAnalyzer(val exercise: FormExercise) {
 
     /**
      * Before the first rep: waits until the signal rests in the start half of its range and stays
-     * within [STILL_RANGE] for [START_HOLD_MS], then starts counting from there.
+     * within [STILL_RANGE] for [START_HOLD_MS], then starts counting from there. Stillness is read
+     * on the middle of the values, so the odd wild landmark does not restart the wait.
      */
     private fun settle(values: Array<Double?>): FormUpdate {
         val zone = toward(exercise.rest) + START_ZONE * abs(exercise.count - exercise.rest)
         val inZone = values.any { it != null } && values.all { v -> v == null || toward(v) <= zone }
-        val since = stillSince
-        var steady = inZone && since != null
-        if (steady) {
-            for (i in 0..1) {
-                val v = values[i] ?: continue
-                if (maxOf(stillHi[i], v) - minOf(stillLo[i], v) > STILL_RANGE) steady = false
-            }
-        }
-        if (!steady) {
-            stillSince = if (inZone) now else null
-            for (i in 0..1) values[i]?.let { stillLo[i] = it; stillHi[i] = it; stillTop[i] = it }
+        if (!inZone) {
+            stillVals.forEach { it.clear() }
             return FormUpdate(reps, null, null, emptySet(), score(), visible = true, started = false)
+        }
+        var held = true
+        for (i in 0..1) {
+            val q = stillVals[i]
+            val v = values[i]
+            if (v == null) {
+                q.clear()
+                continue
+            }
+            q.addLast(now to v)
+            // Slide the window on until what is left is still.
+            while (q.size > 2 && spread(q) > STILL_RANGE) q.removeFirst()
+            while (q.size > 2 && now - q[1].first >= START_HOLD_MS) q.removeFirst()
         }
         for (i in 0..1) {
-            val v = values[i] ?: continue
-            stillLo[i] = minOf(stillLo[i], v)
-            stillHi[i] = maxOf(stillHi[i], v)
-            if (toward(v) < toward(stillTop[i])) stillTop[i] = v
+            if (values[i] == null) continue
+            val q = stillVals[i]
+            if (q.isEmpty() || now - q.first().first < START_HOLD_MS) held = false
         }
-        if (now - since!! < START_HOLD_MS) {
-            return FormUpdate(reps, null, null, emptySet(), score(), visible = true, started = false)
-        }
+        if (!held) return FormUpdate(reps, null, null, emptySet(), score(), visible = true, started = false)
         started = true
-        for (i in 0..1) if (values[i] != null) trackers[i].startFrom(stillTop[i])
+        for (i in 0..1) {
+            if (values[i] == null) continue
+            // The rest end: the most rested of the middle values while still.
+            val sorted = stillVals[i].map { it.second }.sortedBy { toward(it) }
+            trackers[i].startFrom(sorted[(sorted.size * STILL_TRIM).toInt().coerceAtMost(sorted.size - 1)])
+            stillVals[i].clear()
+        }
         return FormUpdate(reps, CUE_GO, null, emptySet(), score(), visible = true, started = true)
+    }
+
+    /** The spread of the middle values of [q], leaving out the outer tenth at each end. */
+    private fun spread(q: ArrayDeque<Pair<Long, Double>>): Double {
+        val v = q.map { it.second }.sorted()
+        val cut = (v.size * STILL_TRIM).toInt()
+        return v[v.size - 1 - cut] - v[cut]
     }
 
     // ---- Holds: plank, side plank, handstand ----
@@ -277,8 +301,12 @@ class FormAnalyzer(val exercise: FormExercise) {
                         cue = rule.cue
                         cuedAt[i] = now
                     }
+                    passMs[i] = 0L
                 } else {
-                    streakMs[i] = 0L
+                    // A frame or two back in line does not end a slip: a wobbling landmark would.
+                    val pass = (passMs[i] ?: 0L) + dt
+                    passMs[i] = pass
+                    if (pass >= HOLD_RECOVER_MS) streakMs[i] = 0L
                 }
             }
             if (segmentMs >= SEGMENT_MS) {
@@ -316,8 +344,12 @@ class FormAnalyzer(val exercise: FormExercise) {
                 w.addLast(v)
                 if (w.size > GENERIC_WINDOW) w.removeFirst()
             }
-            val best = windows.entries.filter { it.value.size >= 5 }.maxByOrNull { it.value.max() - it.value.min() }
-            if (best != null && best.value.max() - best.value.min() >= GENERIC_MIN_RANGE) {
+            val ready = windows.entries.filter { it.value.size >= 5 }
+            val widest = ready.maxOfOrNull { it.value.max() - it.value.min() } ?: 0.0
+            // Of the joints that move about as much, the one on the side the camera sees best.
+            val best = ready.filter { it.value.max() - it.value.min() >= 0.8 * widest }
+                .maxByOrNull { clarity(GENERIC_SIGNALS[it.key / 2], j, it.key % 2) }
+            if (best != null && widest >= GENERIC_MIN_RANGE) {
                 val w = best.value
                 locked = best.key
                 lo = w.min()
@@ -334,7 +366,8 @@ class FormAnalyzer(val exercise: FormExercise) {
             }
             return FormUpdate(reps, null, null, emptySet(), score(), visible = true)
         }
-        val v = values[key] ?: return absent(j)
+        // The same joint on the other side stands in while this one is hidden.
+        val v = values[key] ?: values[key xor 1] ?: return absent(j)
         present()
         lo = minOf(lo, v)
         hi = maxOf(hi, v)
@@ -374,13 +407,95 @@ class FormAnalyzer(val exercise: FormExercise) {
      * reach shrinks as the elbows bend, from whatever angle the phone sees the arm.
      */
     private fun valueAt(j: Map<Int, Joint>, o: Int, minVisibility: Double): Double? {
-        val direct = signalAt(exercise.signal!!, j, o, minVisibility)
+        val signal = exercise.signal!!
+        val direct = signalAt(signal, j, o, minVisibility)?.let { lifted(signal, j, o, it) }
         if (!exercise.reachFallback) return direct
         val d = reach(j, o, minVisibility)
         if (d != null) reachMax[o] = maxOf(reachMax[o], d)
         if (direct != null) return direct
         if (d == null || reachMax[o] < 1e-6) return null
         return reachAngle(d, reachMax[o])
+    }
+
+    /**
+     * A knee or elbow angle read in 3D when the limb points toward the phone. Seen square on, a
+     * bent joint's angle is right in the picture, but a thigh or forearm swinging toward the
+     * camera looks short and its angle reads wrong: a deep squat facing the phone, a curl seen
+     * from the front. Each segment's true length is the longest it has looked, standing or
+     * hanging at the start, so how far it now points from straight down follows from how far
+     * it drops. With both segments in one upright plane, as in a squat or a curl, the joint's
+     * angle follows from those two directions, whichever way the phone faces.
+     */
+    private fun lifted(signal: Signal, j: Map<Int, Joint>, o: Int, flat: Double): Double {
+        val k = when (signal) {
+            Signal.KNEE_DEPTH -> 0
+            Signal.ELBOW -> 2
+            else -> return flat
+        }
+        val ids = needs(signal)
+        val a = j[ids[0] + o] ?: return flat
+        val b = j[ids[1] + o] ?: return flat
+        val c = j[ids[2] + o] ?: return flat
+        val first = dist(a, b)
+        val second = dist(b, c)
+        val m = segMax[o]
+        learn(m, k, first, segRecent[o][k])
+        learn(m, k + 1, second, segRecent[o][k + 1])
+        if (m[k] < 1e-6 || m[k + 1] < 1e-6) return flat
+        if (signal == Signal.ELBOW) {
+            // Only for arms working beside an upright body: curls, presses, pushdowns.
+            val hip = j[23 + o]?.takeIf { it.visibility >= MIN_VISIBILITY }
+            if (hip == null || tilt(hip, a) > UPRIGHT) return flat
+        }
+        val w1 = depthWeight(b.y - a.y, first, m[k])
+        val w2 = depthWeight(c.y - b.y, second, m[k + 1])
+        if (w1 <= 0.0 && w2 <= 0.0) return flat
+        // A segment that looks short of its true length, and is not near vertical, is read from
+        // how far it drops against that length: right from any side, for a limb swinging in an
+        // upright plane. Others are read from the picture. Which way each leans the picture shows
+        // unless the segment points at the phone; then it leans the usual way: the shin back from
+        // a thigh tipped forward, as in every squat, and the forearm the same way as the upper
+        // arm, as in every curl and press.
+        val down1 = blend(fromDown(b.y - a.y, first), fromDown(b.y - a.y, m[k]), w1)
+        val down2 = blend(fromDown(c.y - b.y, second), fromDown(c.y - b.y, m[k + 1]), w2)
+        val dx1 = b.x - a.x
+        val dx2 = c.x - b.x
+        // A segment near vertical may show either lean, but then its angle is small and so is the error.
+        val read1 = first >= TOWARD * m[k]
+        val read2 = second >= TOWARD * m[k + 1]
+        val same = if (read1 && read2) (dx1 >= 0) == (dx2 >= 0) else signal == Signal.ELBOW
+        var turn = if (same) abs(down2 - down1) else down1 + down2
+        if (turn > 180.0) turn = 360.0 - turn
+        val joint = 180.0 - turn
+        return if (signal == Signal.KNEE_DEPTH) minOf(flat, joint) else joint
+    }
+
+    /**
+     * How much a segment is read from its drop against its true length rather than from the
+     * picture: fully once it looks clearly short and is not near vertical, not at all when seen
+     * square on or near vertical, and smoothly between, so the read never jumps.
+     */
+    private fun depthWeight(drop: Double, seen: Double, full: Double): Double {
+        val turned = ((SQUARE_ON - seen / full) / BLEND_BAND).coerceIn(0.0, 1.0)
+        val steady = ((WELL_DEFINED - abs(drop) / full) / BLEND_BAND).coerceIn(0.0, 1.0)
+        return turned * steady
+    }
+
+    private fun blend(a: Double, b: Double, w: Double) = a + (b - a) * w
+
+    /** How far a segment that drops [drop] over [length] points from straight down, in degrees. */
+    private fun fromDown(drop: Double, length: Double): Double =
+        if (length < 1e-9) 90.0 else acos((drop / length).coerceIn(-1.0, 1.0)) * 180.0 / PI
+
+    /**
+     * A segment's true length: the longest its median over the last half second has been, so a
+     * wild landmark or jitter does not stretch it, easing down very slowly in case it ever did.
+     */
+    private fun learn(m: DoubleArray, i: Int, len: Double, recent: ArrayDeque<Double>) {
+        recent.addLast(len)
+        while (recent.size > LENGTH_WINDOW) recent.removeFirst()
+        val mid = recent.sorted()[recent.size / 2]
+        m[i] = maxOf(m[i] * (1.0 - LENGTH_EASE), mid)
     }
 
     private fun reach(j: Map<Int, Joint>, o: Int, minVisibility: Double): Double? {
@@ -419,6 +534,8 @@ class FormAnalyzer(val exercise: FormExercise) {
             genericIn = false
             lastFrameAt = null
             reachMax.fill(0.0)
+            segMax.forEach { it.fill(0.0) }
+            segRecent.forEach { side -> side.forEach { it.clear() } }
         }
         return FormUpdate(reps, cue, null, emptySet(), score(), visible = false, seconds = heldSeconds, started = started, missing = line)
     }
@@ -434,9 +551,17 @@ class FormAnalyzer(val exercise: FormExercise) {
     private fun smooth(key: Int, value: Double): Double {
         val q = smoothers.getOrPut(key) { ArrayDeque() }
         q.addLast(value)
-        if (q.size > 3) q.removeFirst()
-        if (q.size < 3) return value
-        return q.sorted()[1]
+        // The middle of the last few frames: a tracking glitch of a frame or two is dropped
+        // whole. The ankle's short foot segment wobbles most, so its window is wider; fast moves
+        // with no tempo to keep, like high knees and swings, peak too briefly for a wide one.
+        val n = when {
+            exercise.signal == Signal.ANKLE -> 7
+            exercise.tempoMs == 0L -> 3
+            else -> 5
+        }
+        while (q.size > n) q.removeFirst()
+        if (q.size < n) return value
+        return q.sorted()[n / 2]
     }
 
     private fun score(): Int =
@@ -485,9 +610,31 @@ class FormAnalyzer(val exercise: FormExercise) {
             hip = if (s != null && h != null && k != null) angle(s, h, k) else null,
             knee = if (h != null && k != null && a != null) angle(h, k, a) else null,
             valgus = valgus(j),
-            asym = if (left != null && right != null) abs(left - right) else null,
+            asym = symmetry(j),
             chin = chin(j),
         )
+    }
+
+    /**
+     * How uneven the two sides are, facing the camera. For raises, the difference in hand height
+     * as a share of torso length; otherwise how far the shoulder line tips from level, in degrees,
+     * as when one arm pulls harder. Both read the same with the phone a little off to one side,
+     * unlike comparing the two elbow angles, which the angle of view bends differently.
+     */
+    private fun symmetry(j: Map<Int, Joint>): Double? {
+        fun v(i: Int) = j[i]?.takeIf { it.visibility >= MIN_VISIBILITY }
+        val ls = v(11) ?: return null
+        val rs = v(12) ?: return null
+        val lh = v(23) ?: return null
+        val rh = v(24) ?: return null
+        val torso = dist(Joint((ls.x + rs.x) / 2, (ls.y + rs.y) / 2), Joint((lh.x + rh.x) / 2, (lh.y + rh.y) / 2))
+        if (torso < 1e-6 || abs(ls.x - rs.x) < FACING_RATIO * torso) return null
+        if (exercise.signal == Signal.SHOULDER) {
+            val lw = v(15) ?: return null
+            val rw = v(16) ?: return null
+            return abs(lw.y - rw.y) / torso
+        }
+        return atan2(abs(ls.y - rs.y), abs(ls.x - rs.x)) * 180.0 / PI
     }
 
     /** Facing the camera, knee width over ankle width: well under one is knees caving in. */
@@ -534,6 +681,16 @@ class FormAnalyzer(val exercise: FormExercise) {
         var startAt = 0L
         var startTilt: Double? = null
         var minChin: Double? = null
+
+        /** The last moment, and the body's tilt then, that this side sat at its rest end. */
+        private var restAt: Long? = null
+        private var restTilt: Double? = null
+
+        /** Since the deepest point of this rep, the furthest back toward rest it has come. */
+        private var ret = 0.0
+
+        /** The signal one frame ago, while a rep is under way. */
+        private var prev: Double? = null
         var halfCue = false
 
         /** This person's rest end, learned from how they stand or lie between reps. */
@@ -564,6 +721,8 @@ class FormAnalyzer(val exercise: FormExercise) {
             inRep = false
             settling = false
             lastFeedAt = null
+            restAt = null
+            restTilt = null
         }
 
         fun startFrom(rest: Double) {
@@ -613,22 +772,36 @@ class FormAnalyzer(val exercise: FormExercise) {
                 top = if (toward(v) < toward(t)) v else t + (v - t) * (dt.toDouble() / (dt + TOP_TAU_MS))
                 val b = bestTop
                 if (b == null || toward(v) < toward(b)) bestTop = v
+                if (toward(v) <= toward(top!!) + REST_NEAR) {
+                    restAt = now
+                    f.tilt?.let { restTilt = it }
+                }
                 if (toward(v) > beginLine(top!!)) begin(v, f)
                 return null
             }
             lastFeedAt = now
+            val before = prev
             track(v, f)
             if (settling) {
-                peak = if (toward(v) < toward(peak)) v else peak
-                val done = lockoutOk(peak) || now - settleAt >= SETTLE_MS || toward(v) > toward(peak) + 4.0
+                // The top counts a position held two frames running, like the bottom.
+                val held = before?.let { if (toward(it) > toward(v)) it else v } ?: v
+                peak = if (toward(held) < toward(peak)) held else peak
+                val done = lockoutOk(peak) || now - settleAt >= SETTLE_MS || toward(v) > toward(peak) + SETTLE_BACK
                 return if (done) finish() else null
             }
             if (toward(v) < closeLine(t)) return close(v, t)
+            // Came most of the way back, short of the rest end, and went into the next rep: that
+            // rep is over, and its top is where it turned. It counts and its lockout is judged.
+            val went = toward(extreme) - toward(t)
+            val back = toward(extreme) - toward(ret)
+            if (back >= RETURN_SHARE * went && toward(v) - toward(ret) >= maxOf(REDO_MIN, REDO_SHARE * went)) {
+                return close(ret, t, turned = true)
+            }
             return null
         }
 
         /** The rep came back toward rest: count it, keep it to calibrate with, or let it go. */
-        private fun close(v: Double, t: Double): RepResult? {
+        private fun close(v: Double, t: Double, turned: Boolean = false): RepResult? {
             val went = toward(extreme) - toward(t)
             val personal = personalSpan()
             val textbook = toward(extreme) >= toward(exercise.count)
@@ -652,7 +825,7 @@ class FormAnalyzer(val exercise: FormExercise) {
                 remember(went)
                 probe = null
                 peak = v
-                if (lockoutOk(peak)) return finish()
+                if (turned || lockoutOk(peak)) return finish()
                 settling = true
                 settleAt = now
                 return null
@@ -675,9 +848,12 @@ class FormAnalyzer(val exercise: FormExercise) {
             inRep = true
             settling = false
             extreme = v
-            startAt = now
+            ret = v
+            prev = v
+            // The rep began when the body left its rest end, a little before it crossed the line.
+            startAt = restAt?.takeIf { now - it <= REST_LOOKBACK_MS } ?: now
             lastTrackAt = now
-            startTilt = f.tilt
+            startTilt = restTilt ?: f.tilt
             minChin = null
             badFrames.fill(0)
             badMs.fill(0L)
@@ -688,7 +864,18 @@ class FormAnalyzer(val exercise: FormExercise) {
         private fun track(v: Double, f: Frame) {
             val dt = (now - lastTrackAt).coerceIn(0L, MAX_FRAME_GAP_MS)
             lastTrackAt = now
-            if (toward(v) >= toward(extreme)) extreme = v
+            // How deep the rep went, and how far back it came, count only positions held two
+            // frames running, so one jittery frame neither deepens a rep nor finishes its lockout.
+            val p = prev ?: v
+            prev = v
+            val deep = if (toward(v) < toward(p)) v else p
+            val back = if (toward(v) > toward(p)) v else p
+            if (toward(deep) >= toward(extreme)) {
+                extreme = deep
+                ret = deep
+            } else if (toward(back) < toward(ret)) {
+                ret = back
+            }
             f.shoulder?.let { flare += v to it }
             f.chin?.let { c -> minChin = minOf(minChin ?: c, c) }
             exercise.rules.forEachIndexed { i, rule ->
@@ -802,6 +989,7 @@ class FormAnalyzer(val exercise: FormExercise) {
         /** The start position, held this long and this still, starts the count. */
         const val START_HOLD_MS = 1000L
         const val STILL_RANGE = 12.0
+        const val STILL_TRIM = 0.1
 
         /** The start position is the rest end's share of the range: closer to rest than to the working end. */
         const val START_ZONE = 0.5
@@ -818,7 +1006,7 @@ class FormAnalyzer(val exercise: FormExercise) {
         const val MIN_SPAN = 15.0
 
         /** A rep short of the line may still be a calibrating rep once it covers this share of the range. */
-        const val PROBE_SHARE = 0.5
+        const val PROBE_SHARE = 0.65
 
         /** Two calibrating reps match when their travel is this close. */
         const val PROBE_MATCH = 10.0
@@ -835,6 +1023,39 @@ class FormAnalyzer(val exercise: FormExercise) {
 
         /** Frames this close to the deepest point count as the bottom, for elbow flare. */
         const val FLARE_BAND = 10.0
+
+        /** Within this of the rest end the body counts as at rest, for when a rep began. */
+        const val REST_NEAR = 6.0
+        const val REST_LOOKBACK_MS = 3000L
+
+        /** While settling at the top, moving this far back into a rep ends the wait. */
+        const val SETTLE_BACK = 8.0
+
+        /** A rep that came back this share of its travel and then went in again by [REDO_MIN] is over. */
+        const val RETURN_SHARE = 0.6
+        const val REDO_MIN = 15.0
+        const val REDO_SHARE = 0.25
+
+        /** A slip in a hold ends only after this long back in line. */
+        const val HOLD_RECOVER_MS = 250L
+
+        /** A limb segment shorter than this share of its true length is turning from the picture; shorter than [TOWARD], it points at the phone. */
+        const val SQUARE_ON = 0.9
+        const val TOWARD = 0.75
+
+        /** A segment's drop is read against its length only while it drops less than this share of it: steady there. */
+        const val WELL_DEFINED = 0.9
+
+        /** The width of the blend between the picture and the 3D read, as a share of length. */
+        const val BLEND_BAND = 0.1
+
+
+        /** How fast a learned segment length eases down, a share each frame. */
+        const val LENGTH_EASE = 0.00005
+        const val LENGTH_WINDOW = 15
+
+        /** Arms are read in 3D only beside a torso within this tilt of upright. */
+        const val UPRIGHT = 40.0
 
         const val CUE_GO = "Go."
         const val CUE_STEP_BACK = "Step back so I can see your whole body."

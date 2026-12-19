@@ -208,7 +208,7 @@ object FormLibrary {
         rules = listOf(
             FormRule(CHIN_OVER_BAR, 0.0, "Pull until your chin clears the bar."),
             FormRule(LOCKOUT, 155.0, "Hang with straight arms at the bottom."),
-            FormRule(SYMMETRY, 25.0, "Pull evenly with both arms."),
+            FormRule(SYMMETRY, 8.0, "Pull evenly with both arms."),
             FormRule(TEMPO, 1200.0, CUE_TEMPO),
         ),
     )
@@ -218,7 +218,7 @@ object FormLibrary {
         rules = listOf(
             FormRule(CHIN_OVER_BAR, 0.0, "Pull until your chin clears the bar."),
             FormRule(LOCKOUT, 155.0, "Hang with straight arms at the bottom."),
-            FormRule(SYMMETRY, 25.0, "Pull evenly with both arms."),
+            FormRule(SYMMETRY, 8.0, "Pull evenly with both arms."),
             FormRule(TEMPO, 1200.0, CUE_TEMPO),
         ),
     )
@@ -268,7 +268,7 @@ object FormLibrary {
             FormRule(DEPTH, 80.0, "Raise your arms to shoulder height."),
             FormRule(OVERSHOOT, 110.0, "Stop at shoulder height."),
             FormRule(SWING, 12.0, CUE_NO_SWING),
-            FormRule(SYMMETRY, 20.0, "Lift both arms evenly."),
+            FormRule(SYMMETRY, 0.3, "Lift both arms evenly."),
             FormRule(TEMPO, 1200.0, CUE_TEMPO),
         ),
     )

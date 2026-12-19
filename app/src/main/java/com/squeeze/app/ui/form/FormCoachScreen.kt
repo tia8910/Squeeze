@@ -750,7 +750,8 @@ private fun LiveStep(
                     raw.recycle()
                     val (found, aspect) = read ?: return@setAnalyzer
                     val steady = smoother.smooth(found, at)
-                    val result = currentAnalyzer.update(steady, at)
+                    // Angles are judged in equal units across and down, not frame fractions.
+                    val result = currentAnalyzer.update(CameraFrame.toSquare(steady, aspect.toDouble()), at)
                     val sensor = sensorDegrees.get()
                     val turn = if (sensor < 0) 0 else CameraFrame.screenTurn(sensor, useFront, screenRotation.get() * 90, rotation)
                     val shown = CameraFrame.toScreen(steady, turn, mirror = useFront)
