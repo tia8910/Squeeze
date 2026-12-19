@@ -46,6 +46,15 @@ object CameraFrame {
         return if (mirror) mirror(turned) else turned
     }
 
+    /**
+     * The points in equal units across and down, for judging angles. The detector gives x as a
+     * fraction of the frame's width and y of its height, so on a 3:4 frame a step across reads
+     * shorter than the same step down and every joint angle bends. Scaling x by the frame's
+     * width over height ([aspect]) puts both in units of the frame's height.
+     */
+    fun toSquare(joints: Map<Int, Joint>, aspect: Double): Map<Int, Joint> =
+        if (aspect <= 0.0 || abs(aspect - 1.0) < 1e-9) joints else joints.mapValues { (_, j) -> j.copy(x = j.x * aspect) }
+
     /** Width over height of a frame of [aspect] once turned [turn] degrees. */
     fun turnedAspect(aspect: Float, turn: Int): Float =
         if (norm(turn) % 180 == 0 || aspect <= 0f) aspect else 1f / aspect

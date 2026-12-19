@@ -102,7 +102,10 @@ enum class Check {
     /** The nose stayed below the wrists by more than the limit (fraction of the frame). */
     CHIN_OVER_BAR,
 
-    /** Left and right differed by more than the limit, both sides in view. */
+    /**
+     * Facing the camera, the sides differed by more than the limit: for raises the hands' heights
+     * as a share of torso length, otherwise the shoulder line's tip from level in degrees.
+     */
     SYMMETRY,
 
     /** The rep took less than the limit, in milliseconds. */

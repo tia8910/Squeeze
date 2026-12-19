@@ -64,6 +64,23 @@ class FormCoachTest {
     }
 
     @Test
+    fun `a right angle on a 3 by 4 frame reads as a right angle once squared`() {
+        // A true right angle filmed upright: 0.1 across is 48 pixels on a 480 wide frame, 0.075 down is 48 of 640.
+        val a = Joint(0.5, 0.4)
+        val b = Joint(0.5, 0.475)
+        val c = Joint(0.6, 0.475)
+        assertTrue(abs(FormAnalyzer.angle(a, b, c) - 90.0) < 1e-9)
+        val raw = mapOf(0 to Joint(0.5, 0.4), 1 to Joint(0.5, 0.475), 2 to Joint(0.6, 0.475))
+        // A 45 degree line in pixels: 0.1 across and 0.075 down.
+        val slope = mapOf(0 to Joint(0.4, 0.4), 1 to Joint(0.5, 0.475))
+        val sq = CameraFrame.toSquare(slope, 0.75)
+        val dx = sq.getValue(1).x - sq.getValue(0).x
+        val dy = sq.getValue(1).y - sq.getValue(0).y
+        assertTrue(abs(dx - dy) < 1e-9)
+        assertEquals(raw, CameraFrame.toSquare(raw, 1.0))
+    }
+
+    @Test
     fun `quarter turns come back to where they started`() {
         val joints = mapOf(13 to Joint(0.21, 0.77))
         val round = CameraFrame.rotate(CameraFrame.rotate(CameraFrame.rotate(CameraFrame.rotate(joints, 90), 90), 90), 90)
