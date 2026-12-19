@@ -713,3 +713,15 @@ fun FilterChip(
         ),
     )
 }
+
+
+/**
+ * Colours for a text button that stays readable when it is disabled: the label keeps most of
+ * its strength instead of Material's faint 38%.
+ */
+@androidx.compose.runtime.Composable
+fun readableTextButtonColors(): androidx.compose.material3.ButtonColors {
+    val on = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val off = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+    return androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = on, disabledContentColor = off.copy(alpha = 0.75f))
+}
