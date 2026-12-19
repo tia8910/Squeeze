@@ -123,6 +123,8 @@ data class FormRule(val check: Check, val limit: Double, val cue: String)
  * @param muscleGroup the training group name sets are logged to, or empty
  * @param alternating each side is counted on its own: one rep per knee drive
  * @param weighted the set asks for the weight used
+ * @param reachFallback when the elbows are hidden, the shoulder to wrist distance stands in for
+ *   the elbow angle (presses and push ups seen from the front or from above)
  */
 class FormExercise(
     val id: String,
@@ -141,6 +143,7 @@ class FormExercise(
     val pick: SidePick = SidePick.BEST,
     val alternating: Boolean = false,
     val weighted: Boolean = false,
+    val reachFallback: Boolean = false,
 ) {
     val sideOn: Boolean get() = view == FormView.SIDE
     val isHold: Boolean get() = mode == FormMode.HOLD

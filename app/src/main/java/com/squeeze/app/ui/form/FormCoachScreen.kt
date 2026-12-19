@@ -3,17 +3,19 @@ package com.squeeze.app.ui.form
 import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.core.text.latinDigits
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.SystemClock
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.util.Size
+import android.view.OrientationEventListener
+import android.view.Surface
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -31,7 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,7 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,16 +81,19 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.squeeze.app.data.CoachRepository
 import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.scan.VoiceGuide
+import com.squeeze.core.form.CameraFrame
 import com.squeeze.core.form.FormAnalyzer
 import com.squeeze.core.form.FormExercise
 import com.squeeze.core.form.FormLibrary
 import com.squeeze.core.form.FormUpdate
 import com.squeeze.core.form.Joint
+import com.squeeze.core.form.LandmarkSmoother
 import com.squeeze.core.form.RepResult
 import com.squeeze.core.workout.LoggedSet
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -218,7 +224,9 @@ private fun amount(exercise: FormExercise, analyzer: FormAnalyzer): Int =
 
 /**
  * Live form coaching: the camera tracks the body on this phone, counts reps or times a hold,
- * and a voice gives one short cue per rep. Frames are read and dropped.
+ * and the coach calls out every rep's number, with a form cue after a slip and a short cheer
+ * now and then. Either camera works; the choice is kept for next time. Frames are read and
+ * dropped.
  */
 @Composable
 fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hiltViewModel()) {
@@ -255,12 +263,27 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
         summaryVoice.say(summaryLines.pick(moment), force = true)
     }
 
+    // Front or back camera, chosen before the set and kept for next time.
+    var front by remember { mutableStateOf(CameraChoice.front(context)) }
+    val chooseCamera: (Boolean) -> Unit = { useFront ->
+        front = useFront
+        CameraChoice.save(context, useFront)
+    }
+
     when (stage) {
-        Stage.PICK -> PickStep(pick, viewModel.planned, teen = viewModel.teen, onPick = { pick = it; userPicked = true }, onStart = {
-            analyzer = FormAnalyzer(exercise)
-            stage = Stage.LIVE
-        })
-        Stage.LIVE -> LiveStep(pick, analyzer, set, target, onFinish = { stage = Stage.DONE })
+        Stage.PICK -> PickStep(
+            pick,
+            viewModel.planned,
+            teen = viewModel.teen,
+            front = front,
+            onFront = chooseCamera,
+            onPick = { pick = it; userPicked = true },
+            onStart = {
+                analyzer = FormAnalyzer(exercise)
+                stage = Stage.LIVE
+            },
+        )
+        Stage.LIVE -> LiveStep(pick, analyzer, set, target, front = front, onFront = chooseCamera, onFinish = { stage = Stage.DONE })
         Stage.DONE -> DoneStep(
             pick = pick,
             set = set,
@@ -284,6 +307,22 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
     }
 }
 
+/** The camera the coach opens with, remembered on this phone between sessions. */
+private object CameraChoice {
+    private const val PREFS = "form_coach"
+    private const val KEY = "front_camera"
+
+    fun front(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY, false)
+
+    fun save(context: Context, front: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY, front).apply()
+    }
+}
+
+/** What the camera must see for an exercise, for the setup steps. */
+private fun inView(ex: FormExercise): String = FormAnalyzer.neededParts(ex) ?: "whole body"
+
 /** How to stand for an exercise, with a note when it is timed. */
 private fun viewLabel(ex: FormExercise): String = when {
     ex.isHold && ex.sideOn -> "Side on, timed"
@@ -306,17 +345,22 @@ private fun ExerciseTile(ex: FormExercise, on: Boolean, onClick: () -> Unit, mod
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        CoachPhoto(
-            coachFor(ex),
-            Modifier.fillMaxWidth().height(64.dp).clip(SqueezeShape.Tile),
-        )
+        ExercisePhoto(ex, Modifier.fillMaxWidth().height(84.dp).clip(SqueezeShape.Tile))
         Text(ex.label, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(viewLabel(ex), style = MaterialTheme.typography.labelSmall, color = muted, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun PickStep(selected: CoachPick, planned: List<CoachPick>, teen: Boolean, onPick: (CoachPick) -> Unit, onStart: () -> Unit) {
+private fun PickStep(
+    selected: CoachPick,
+    planned: List<CoachPick>,
+    teen: Boolean,
+    front: Boolean,
+    onFront: (Boolean) -> Unit,
+    onPick: (CoachPick) -> Unit,
+    onStart: () -> Unit,
+) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val ex = selected.exercise
     Column(Modifier.fillMaxSize()) {
@@ -411,9 +455,19 @@ private fun PickStep(selected: CoachPick, planned: List<CoachPick>, teen: Boolea
                 } else if (ex.isHold) {
                     Text("The timer runs while you hold the position.", style = MaterialTheme.typography.bodyMedium, color = muted)
                 }
-                Text("1. Phone at hip height, 2 to 3 metres away.", style = MaterialTheme.typography.bodyMedium)
-                Text("2. ${if (ex.sideOn) "Stand side on to the camera" else "Face the camera"}, whole body in the picture.", style = MaterialTheme.typography.bodyMedium)
-                Text("3. Start on \"Ready\". Earbuds help.", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (front) "1. Prop your phone up facing you, 2 to 3 metres away." else "1. Prop your phone up, 2 to 3 metres away.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    "2. ${if (ex.sideOn) "Stand side on to the camera" else "Face the camera"}, your ${inView(ex)} in the picture.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    if (ex.isHold || ex.isGeneric) "3. Start when you hear \"Ready\". Earbuds help."
+                    else "3. Hold your start position for a second, then go. Every rep is counted out loud.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 if (teen) {
                     Text(
                         com.squeeze.app.i18n.tr("4. End each set with {0} reps left in the tank.").replace("{0}", "${com.squeeze.core.model.Teen.MIN_RIR}"),
@@ -422,6 +476,7 @@ private fun PickStep(selected: CoachPick, planned: List<CoachPick>, teen: Boolea
                 }
             }
 
+            CameraPicker(front = front, onFront = onFront)
             PrimaryButton(text = "Start ${selected.title}", onClick = onStart)
             Text(
                 "Video stays on your phone.",
@@ -431,6 +486,43 @@ private fun PickStep(selected: CoachPick, planned: List<CoachPick>, teen: Boolea
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** Back or front camera, side by side, the chosen one filled in. */
+@Composable
+private fun CameraPicker(front: Boolean, onFront: (Boolean) -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("CAMERA", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+            listOf(false to "Back", true to "Front").forEach { (useFront, label) ->
+                val on = front == useFront
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(SqueezeShape.Pill)
+                        .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                        .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, SqueezeShape.Pill)
+                        .clickable { onFront(useFront) }
+                        .semantics { selected = on },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        Text(
+            if (front) "You see yourself on screen while you train." else "Sharper picture. The screen faces away from you.",
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+        )
     }
 }
 
@@ -449,122 +541,236 @@ private val Bones = listOf(
     23 to 25, 25 to 27, 24 to 26, 26 to 28,
 )
 
+/** No other guidance is said this soon after a rep count, so it never talks over a number. */
+private const val REP_CALL_MS = 2_500L
+
+/** The screen rotation constant for a turn in degrees. */
+private fun surfaceRotation(degrees: Int): Int = when (degrees) {
+    90 -> Surface.ROTATION_90
+    180 -> Surface.ROTATION_180
+    270 -> Surface.ROTATION_270
+    else -> Surface.ROTATION_0
+}
+
 @Composable
-private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: Int, onFinish: () -> Unit) {
+private fun LiveStep(
+    pick: CoachPick,
+    analyzer: FormAnalyzer,
+    set: Int,
+    target: Int,
+    front: Boolean,
+    onFront: (Boolean) -> Unit,
+    onFinish: () -> Unit,
+) {
     val exercise = pick.exercise
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val camera = rememberCameraAccess()
     val allowed = camera.allowed
+    val currentAnalyzer by rememberUpdatedState(analyzer)
+    val currentTarget by rememberUpdatedState(target)
 
     var joints by remember { mutableStateOf<Map<Int, Joint>>(emptyMap()) }
     var update by remember { mutableStateOf<FormUpdate?>(null) }
     var banner by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var frameAspect by remember { mutableStateOf(3f / 4f) }
-    var front by remember { mutableStateOf(false) }
 
     val voice = remember { VoiceGuide(context) }
     val lines = remember { com.squeeze.app.ui.scan.CoachLines.Picker(context) }
+    val caller = remember { RepCaller(lines) }
     // When the last rep finished and when the coach last asked to slow down, for the pace cue.
     var lastRepAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     var slowSaidAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    // The reps already called out, and when the last call began.
+    var spokenReps by remember { mutableIntStateOf(0) }
+    var repCallAt by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     // A hold calls its target once, when the clock reaches it.
     var holdTargetSaid by remember { mutableStateOf(false) }
-    val pose = remember { LivePose(context) }
+    // The more exact pose model where the phone has it, for every frame.
+    val pose = remember { LivePose(context, accurate = true) }
+    val smoother = remember { LandmarkSmoother() }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
     // The camera bound for this set, released as soon as the set ends, not when the screen closes.
     val bound = remember { arrayOfNulls<ProcessCameraProvider>(1) }
+    val analysisRef = remember { arrayOfNulls<ImageAnalysis>(1) }
+    val previewRef = remember { arrayOfNulls<Preview>(1) }
+    // How the phone is held and how the screen is turned (screen rotation constants), and the
+    // bound camera's sensor rotation in degrees (-1 until bound). Read on the camera thread.
+    val heldRotation = remember { AtomicInteger(Surface.ROTATION_0) }
+    val screenRotation = remember { AtomicInteger(Surface.ROTATION_0) }
+    val sensorDegrees = remember { AtomicInteger(-1) }
+    val heldKnown = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     DisposableEffect(Unit) {
         onDispose {
             runCatching { bound[0]?.unbindAll() }
             bound[0] = null
+            analysisRef[0] = null
+            previewRef[0] = null
             voice.shutdown()
             executor.execute { pose.close() }
             executor.shutdown()
         }
     }
+
+    // Frames are turned upright for how the phone is actually held, so a phone propped on its side
+    // or turned to landscape reads the body the right way up. The preview follows the screen.
+    DisposableEffect(Unit) {
+        val listener = object : OrientationEventListener(context) {
+            override fun onOrientationChanged(orientation: Int) {
+                if (orientation == OrientationEventListener.ORIENTATION_UNKNOWN) return
+                // Slow to change near the diagonals, so a phone propped at an angle does not flip back and forth.
+                val turned = CameraFrame.heldRotation(orientation, heldRotation.get() * 90, firstReading = !heldKnown.getAndSet(true))
+                val held = surfaceRotation(turned)
+                if (heldRotation.getAndSet(held) != held) analysisRef[0]?.let { runCatching { it.targetRotation = held } }
+                val shown = previewView.display?.rotation ?: return
+                if (screenRotation.getAndSet(shown) != shown) previewRef[0]?.let { runCatching { it.targetRotation = shown } }
+            }
+        }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
+    }
+
     LaunchedEffect(allowed) {
         // Nothing to get ready for until the camera is on.
         if (!allowed) return@LaunchedEffect
         kotlinx.coroutines.delay(800)
         voice.say(
-            if (exercise.isHold) "Ready. Get into position and the timer starts." else "Ready. Start your first rep when you are in position.",
+            when {
+                exercise.isHold -> "Ready. Get into position and the timer starts."
+                exercise.isGeneric -> "Ready. Start your first rep when you are in position."
+                else -> "Get in your start position and hold still."
+            },
             force = true,
         )
     }
 
+    /** One analysed frame, on the main thread: the screen, the count and the voice. */
+    fun show(shown: Map<Int, Joint>, aspect: Float, result: FormUpdate) {
+        frameAspect = aspect
+        joints = shown
+        update = result
+        val now = SystemClock.elapsedRealtime()
+        val cue = result.cue
+        if (exercise.isHold) {
+            if (!holdTargetSaid && result.seconds >= currentTarget) {
+                // The hold reached the plan's time: say so once, over any other cue.
+                holdTargetSaid = true
+                val line = lines.pick(com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TARGET)
+                banner = line to true
+                voice.say(line, force = true)
+            } else if (cue != null) {
+                // A hold: a slip is said as it happens, the clock every ten seconds.
+                banner = cue to (result.holding && result.slipping.isEmpty())
+                voice.say(cue, force = true)
+            }
+            return
+        }
+        if (result.reps > spokenReps) {
+            // A rep counted: its number at once, then a cue for a slip or now and then a cheer.
+            val rep = result.completed
+            val issue = rep?.issues?.firstOrNull()
+            // Moves meant to be quick, like jumping jacks, are not slowed down.
+            val rushed = issue == null && exercise.tempoMs > 0 && lastRepAt > 0 && now - lastRepAt < FAST_REP_MS && now - slowSaidAt > 8_000
+            val call = caller.call(result.reps, currentTarget, issue, rushed, com.squeeze.app.audio.SoundPrefs.talk(context))
+            if (rushed && call.tail != null) slowSaidAt = now
+            spokenReps = result.reps
+            repCallAt = now
+            lastRepAt = now
+            banner = (issue ?: call.text) to (issue == null)
+            voice.say(call.text, force = true, ids = call.ids)
+            return
+        }
+        if (cue == null) return
+        if (cue == FormAnalyzer.CUE_GO) {
+            banner = cue to true
+            voice.say(cue, force = true)
+        } else if (now - repCallAt > REP_CALL_MS) {
+            // Other guidance waits until the last number has been said.
+            banner = cue to false
+            voice.say(cue)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(com.squeeze.app.ui.theme.Brand.DarkGround)) {
         if (allowed) {
-            val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FIT_CENTER } }
             // The camera is running: the screen stays awake.
             com.squeeze.app.ui.components.KeepScreenOn()
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
             LaunchedEffect(front) {
+                val useFront = front
                 val provider = awaitProvider(context)
-                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                previewView.display?.rotation?.let { screenRotation.set(it) }
+                // Until the motion sensor has spoken, the phone is taken to be held like the screen.
+                if (!heldKnown.get()) heldRotation.set(screenRotation.get())
+                // Preview and frames in the same 4:3 shape, so the skeleton sits on the body.
+                val shape = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                val preview = Preview.Builder()
+                    .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(shape).build())
+                    .setTargetRotation(screenRotation.get())
+                    .build()
+                    .also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val analysis = ImageAnalysis.Builder()
+                    .setResolutionSelector(
+                        ResolutionSelector.Builder()
+                            .setAspectRatioStrategy(shape)
+                            .setResolutionStrategy(
+                                ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                            )
+                            .build(),
+                    )
+                    .setTargetRotation(heldRotation.get())
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
+                // A new camera: the steadied landmarks start over.
+                executor.execute { smoother.reset() }
+                val main = ContextCompat.getMainExecutor(context)
                 analysis.setAnalyzer(executor) { proxy ->
-                    val frame = runCatching { proxy.toBitmap() }.getOrNull()
-                    val rotation = proxy.imageInfo.rotationDegrees
-                    proxy.close()
-                    if (frame == null) return@setAnalyzer
-                    val upright = frame.uprightAndMirrored(rotation, mirror = front)
                     val at = SystemClock.uptimeMillis()
-                    val found = pose.detect(upright, at)
-                    val result = analyzer.update(found, at)
-                    ContextCompat.getMainExecutor(context).execute {
-                        frameAspect = upright.width.toFloat() / upright.height
-                        joints = found
-                        update = result
-                        if (exercise.isHold && !holdTargetSaid && result.seconds >= target) {
-                            // The hold reached the plan's time: say so once, over any other cue.
-                            holdTargetSaid = true
-                            val line = lines.pick(com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TARGET)
-                            banner = line to true
-                            voice.say(line, force = true)
-                        } else if (exercise.isHold) result.cue?.let { cue ->
-                            // A hold: a slip is said as it happens, the clock every ten seconds.
-                            banner = cue to (result.holding && result.slipping.isEmpty())
-                            voice.say(cue, force = true)
-                        } else result.cue?.let { cue ->
-                            banner = cue to (result.completed?.clean ?: false)
-                            val rep = result.completed
-                            if (rep == null || !rep.clean) {
-                                // A correction comes first, always in its own words.
-                                voice.say(cue, force = rep != null)
-                            } else {
-                                // A clean rep: count down to the target, or ask for control when
-                                // reps come too fast, else the usual praise and count.
-                                val now = SystemClock.elapsedRealtime()
-                                // Moves meant to be quick, like jumping jacks, are not slowed down.
-                                val rushed = exercise.tempoMs > 0 && lastRepAt > 0 && now - lastRepAt < FAST_REP_MS && now - slowSaidAt > 8_000
-                                val moment = when {
-                                    target >= 3 && rep.number == target - 2 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TWO
-                                    target >= 2 && rep.number == target - 1 -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_LAST
-                                    rep.number == target -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_TARGET
-                                    rushed -> com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SLOW
-                                    else -> null
-                                }
-                                if (moment == com.squeeze.app.ui.scan.CoachLines.Moment.FORM_SLOW) slowSaidAt = now
-                                voice.say(moment?.let(lines::pick) ?: cue, force = true)
-                            }
-                            if (rep != null) lastRepAt = SystemClock.elapsedRealtime()
-                        }
+                    var frame: Bitmap? = null
+                    var rotation = 0
+                    try {
+                        frame = runCatching { proxy.toBitmap() }.getOrNull()
+                        rotation = proxy.imageInfo.rotationDegrees
+                    } finally {
+                        proxy.close()
                     }
+                    val raw = frame ?: return@setAnalyzer
+                    // The pose is found in the frame as the camera saw it, turned upright and not
+                    // mirrored, on either camera; only the drawing is mirrored for the front one.
+                    val read = runCatching {
+                        val upright = raw.uprightAndMirrored(rotation, mirror = false)
+                        val found = pose.detect(upright, at)
+                        val aspect = upright.width.toFloat() / upright.height.coerceAtLeast(1)
+                        if (upright !== raw) upright.recycle()
+                        found to aspect
+                    }.getOrNull()
+                    raw.recycle()
+                    val (found, aspect) = read ?: return@setAnalyzer
+                    val steady = smoother.smooth(found, at)
+                    val result = currentAnalyzer.update(steady, at)
+                    val sensor = sensorDegrees.get()
+                    val turn = if (sensor < 0) 0 else CameraFrame.screenTurn(sensor, useFront, screenRotation.get() * 90, rotation)
+                    val shown = CameraFrame.toScreen(steady, turn, mirror = useFront)
+                    val shownAspect = CameraFrame.turnedAspect(aspect, turn)
+                    main.execute { show(shown, shownAspect, result) }
                 }
                 provider.unbindAll()
                 bound[0] = provider
-                runCatching {
-                    provider.bindToLifecycle(
-                        lifecycleOwner,
-                        if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        analysis,
-                    )
+                analysisRef[0] = analysis
+                previewRef[0] = preview
+                val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                val boundCamera = runCatching {
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, analysis)
+                }.getOrNull()
+                if (boundCamera == null) {
+                    sensorDegrees.set(-1)
+                    // No such camera on this phone: use the other one.
+                    if (useFront) onFront(false)
+                } else {
+                    sensorDegrees.set(boundCamera.cameraInfo.sensorRotationDegrees)
                 }
             }
 
@@ -589,10 +795,16 @@ private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: 
                     }
                 }
             }
-            // Until the camera finds a body, the coach shows how to stand.
-            if (update?.visible != true) {
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CoachGhost(coachFor(exercise), matched = false, modifier = Modifier.fillMaxHeight(0.5f).aspectRatio(0.67f))
+            // Until the camera finds the body, the exercise's start position shows how to set up,
+            // see through over the camera, and fades away once the body is tracked.
+            val tracked = update?.visible == true
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                ExerciseGuide(
+                    exercise,
+                    tracked = tracked,
+                    modifier = Modifier.fillMaxWidth(0.82f).widthIn(max = 340.dp).aspectRatio(1f).clip(SqueezeShape.Panel),
+                )
+                if (!tracked) {
                     Text(
                         if (exercise.sideOn) "Stand side on, like this" else "Face the camera, like this",
                         color = Color.White,
@@ -601,6 +813,21 @@ private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: 
                         modifier = Modifier.padding(top = 8.dp).clip(SqueezeShape.Pill).background(Color(0x99050B18)).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
+            }
+            // Tracked, but the count waits for a still start position.
+            if (tracked && update?.started == false) {
+                Text(
+                    "Hold your start position",
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(SqueezeShape.Pill)
+                        .background(Color(0xCC1D4ED8))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
         } else {
             CameraDenied(camera, "The form coach needs the camera.", Modifier.align(Alignment.Center))
@@ -627,11 +854,11 @@ private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: 
                     .padding(start = 8.dp)
                     .heightIn(min = 48.dp)
                     .clip(SqueezeShape.Pill)
-                    .clickable { front = !front },
+                    .clickable { onFront(!front) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    "Flip camera",
+                    if (front) "Flip to back camera" else "Flip to front camera",
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -704,8 +931,10 @@ private fun LiveStep(pick: CoachPick, analyzer: FormAnalyzer, set: Int, target: 
                             Box(Modifier.fillMaxWidth(score / 100f).height(10.dp).clip(SqueezeShape.Pill).background(Color(0xFF4ADE80)))
                         }
                     }
-                    if (update?.visible == false) {
-                        Text("Step back so your whole body is in the picture.", color = Color(0xFFF8B84A), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                    // Exactly what the camera cannot see, once it has been out of view a moment.
+                    val missing = update?.missing
+                    if (update?.visible == false && missing != null) {
+                        Text(missing, color = Color(0xFFF8B84A), fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     PrimaryButton(text = "Finish set", onClick = onFinish, modifier = Modifier.padding(top = 14.dp))
                 }
@@ -762,7 +991,7 @@ private fun DoneStep(
                         reps > clean -> "Form slipped for part of the hold."
                         else -> "Steady form the whole hold."
                     }
-                } else if (reps == 0) "No full reps yet. Keep your whole body in frame."
+                } else if (reps == 0) "No full reps yet. Keep your ${inView(exercise)} in the picture and hold your start position for a second."
                 else when {
                     reps > clean && clean == 1 -> "1 clean rep, ${reps - clean} with a slip."
                     reps > clean -> "$clean clean reps, ${reps - clean} with a slip."
@@ -820,18 +1049,29 @@ private fun DoneStep(
     }
 }
 
-/** The pose model in video mode: one frame at a time, in order, on the caller's thread. */
-internal class LivePose(context: Context) {
-    private val landmarker: PoseLandmarker? = runCatching {
-        PoseLandmarker.createFromOptions(
-            context,
-            PoseLandmarker.PoseLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("pose_landmarker_lite.task").build())
-                .setRunningMode(RunningMode.VIDEO)
-                .setNumPoses(1)
-                .build(),
-        )
-    }.getOrNull()
+/**
+ * The pose tracker in video mode: one frame at a time, in order, on the caller's thread.
+ *
+ * @param accurate use the full pose model, which places joints more exactly from unusual angles
+ *   (a phone looking down at a floor exercise), falling back to the lite one if it cannot load
+ */
+internal class LivePose(context: Context, accurate: Boolean = false) {
+    private val landmarker: PoseLandmarker? =
+        (if (accurate) listOf(FULL_MODEL, LITE_MODEL) else listOf(LITE_MODEL)).firstNotNullOfOrNull { model ->
+            runCatching {
+                PoseLandmarker.createFromOptions(
+                    context,
+                    PoseLandmarker.PoseLandmarkerOptions.builder()
+                        .setBaseOptions(BaseOptions.builder().setModelAssetPath(model).build())
+                        .setRunningMode(RunningMode.VIDEO)
+                        .setNumPoses(1)
+                        .setMinPoseDetectionConfidence(MIN_CONFIDENCE)
+                        .setMinPosePresenceConfidence(MIN_CONFIDENCE)
+                        .setMinTrackingConfidence(MIN_CONFIDENCE)
+                        .build(),
+                )
+            }.getOrNull()
+        }
     private var lastTs = 0L
 
     fun detect(bitmap: Bitmap, timestampMs: Long): Map<Int, Joint> {
@@ -843,6 +1083,12 @@ internal class LivePose(context: Context) {
     }
 
     fun close() = runCatching { landmarker?.close() }
+
+    private companion object {
+        const val LITE_MODEL = "pose_landmarker_lite.task"
+        const val FULL_MODEL = "pose_landmarker_full.task"
+        const val MIN_CONFIDENCE = 0.5f
+    }
 }
 
 internal fun Bitmap.uprightAndMirrored(degrees: Int, mirror: Boolean): Bitmap {

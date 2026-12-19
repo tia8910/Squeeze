@@ -54,9 +54,33 @@ internal object Frames {
 
     fun lerp(a: Double, b: Double, f: Double) = a + (b - a) * f
 
-    /** Every update of a run at [frameMs] a frame. */
-    fun run(a: FormAnalyzer, frames: List<Map<Int, Joint>>, startMs: Long = 0L, frameMs: Long = 100L): List<FormUpdate> =
-        frames.mapIndexed { i, f -> a.update(f, startMs + i * frameMs) }
+    /**
+     * Every update of a run at [frameMs] a frame. A rep set first holds its opening pose for
+     * [settleMs], as a person does before the first rep, so counting has started; those frames
+     * are not returned.
+     */
+    fun run(
+        a: FormAnalyzer,
+        frames: List<Map<Int, Joint>>,
+        startMs: Long = 0L,
+        frameMs: Long = 100L,
+        settleMs: Long = SETTLE_MS,
+    ): List<FormUpdate> {
+        var at = startMs
+        if (!a.exercise.isHold && frames.isNotEmpty() && settleMs > 0) {
+            val still = frames.first()
+            val end = startMs + settleMs
+            while (at < end) {
+                a.update(still, at)
+                at += frameMs
+            }
+        }
+        val from = at
+        return frames.mapIndexed { i, f -> a.update(f, from + i * frameMs) }
+    }
+
+    /** A little over the analyzer's start hold. */
+    const val SETTLE_MS = 1200L
 
     fun completed(out: List<FormUpdate>) = out.mapNotNull { it.completed }
 }

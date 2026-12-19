@@ -1,8 +1,10 @@
 package com.squeeze.core.form
 
 import kotlin.concurrent.Volatile
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.sqrt
 
@@ -23,6 +25,10 @@ data class RepResult(val number: Int, val issues: List<String>) {
  * @param slipping the landmark indices to draw amber, where form is slipping right now
  * @param seconds whole seconds held, for a hold
  * @param holding a hold is in position right now
+ * @param started counting has begun: the start position was held for a moment
+ * @param missing what the camera cannot see that this exercise needs, as a line to show
+ * @param counted reps counted with this frame: usually one with [completed], two when the
+ *   first reps of a set show the person's own range and both count at once
  */
 data class FormUpdate(
     val reps: Int,
@@ -33,18 +39,31 @@ data class FormUpdate(
     val visible: Boolean,
     val seconds: Int = 0,
     val holding: Boolean = false,
+    val started: Boolean = true,
+    val missing: String? = null,
+    val counted: Int = if (completed != null) 1 else 0,
 )
 
 /**
  * Counts reps, times holds and judges form from pose landmarks, one frame at a time, for any
  * [FormExercise] in [FormLibrary].
  *
- * A rep is the exercise's signal swinging from its rest end to its working end and back, with
- * hysteresis so jitter near either end neither starts nor ends a rep, and a half rep never
- * counts. Each signal is the median of the last three frames, so a single bad frame is ignored,
- * and a few frames without a clear body are waited out before the set is treated as lost.
- * While a rep is under way the worst value of each form check is kept, and when it closes the
- * rep is judged once, so the voice says one thing per rep instead of nagging every frame.
+ * Counting starts once the person holds the start position still for about a second, so
+ * walking into place or getting down to the floor is not counted. A rep is the exercise's
+ * signal swinging from its rest end to its working end and back, with hysteresis so jitter near
+ * either end neither starts nor ends a rep.
+ *
+ * Each person moves through their own range, and the phone sees it from its own angle, so the
+ * rest end is learned from the person rather than assumed, and the first one or two reps
+ * calibrate the working end: two alike reps that stop short of the textbook line still count,
+ * and from then on a rep counts once it covers most of that personal range. The textbook
+ * lines still judge form, so a short rep counts but is coached.
+ *
+ * Only the joints the exercise uses need to be in view. A short gap in tracking keeps the rep
+ * under way; only after [LOST_MS] does the coach say exactly what it cannot see.
+ *
+ * While a rep is under way each form check counts the frames it fails in, and a fault is called
+ * only when it held for several frames, so one wobbly landmark does not cost a rep its score.
  *
  * Landmark indices follow the 33 point pose layout: 0 nose, 11/12 shoulders, 13/14 elbows,
  * 15/16 wrists, 23/24 hips, 25/26 knees, 27/28 ankles, 31/32 toes, left then right.
@@ -73,7 +92,7 @@ class FormAnalyzer(val exercise: FormExercise) {
     private var reps = 0
     private var frames = 0L
     private var seenOnce = false
-    private var missing = 0
+    private var missingSince: Long? = null
     private var lost = false
     private var now = 0L
     private var clocked = false
@@ -81,9 +100,18 @@ class FormAnalyzer(val exercise: FormExercise) {
     private var stickySide = 0
 
     private val dir = if (exercise.count < exercise.rest) -1.0 else 1.0
-    private val beginAt = exercise.rest + dir * minOf(BEGIN_MARGIN, 0.4 * abs(exercise.count - exercise.rest))
     private val trackers = arrayOf(Tracker(), Tracker())
     private val smoothers = HashMap<Int, ArrayDeque<Double>>()
+
+    // Waiting for the start position, before the first rep.
+    private var started = exercise.isHold || exercise.isGeneric
+    private var stillSince: Long? = null
+    private val stillLo = DoubleArray(2)
+    private val stillHi = DoubleArray(2)
+    private val stillTop = DoubleArray(2)
+
+    // The longest shoulder to wrist reach seen on each side: straight arms.
+    private val reachMax = DoubleArray(2)
 
     // Holds.
     private var heldMs = 0L
@@ -120,14 +148,16 @@ class FormAnalyzer(val exercise: FormExercise) {
         }
     }
 
+    private fun toward(v: Double) = dir * v
+
     // ---- Reps on one side ----
 
     private fun single(j: Map<Int, Joint>): FormUpdate {
         val signal = exercise.signal!!
-        val left = signalAt(signal, j, 0, MIN_VISIBILITY)
-        val right = signalAt(signal, j, 1, MIN_VISIBILITY)
+        val left = valueAt(j, 0, MIN_VISIBILITY)
+        val right = valueAt(j, 1, MIN_VISIBILITY)
         val side = when {
-            left == null && right == null -> return absent()
+            left == null && right == null -> return absent(j)
             left == null -> 1
             right == null -> 0
             exercise.pick == SidePick.MOST -> if (dir * left >= dir * right) 0 else 1
@@ -140,33 +170,70 @@ class FormAnalyzer(val exercise: FormExercise) {
         stickySide = side
         present()
         val value = smooth(0, if (side == 0) left!! else right!!)
+        if (!started) return settle(arrayOf(value, null))
         val frame = frameAt(j, side, left, right)
         val t = trackers[0]
+        val before = reps
         val completed = t.feed(value, frame)
         val slipping = t.slipping(value, frame, side)
         val cue = completed?.let { r -> r.issues.firstOrNull() ?: "Good rep, ${r.number}." } ?: t.takeHalfCue()
-        return FormUpdate(reps, cue, completed, slipping, score(), visible = true)
+        return FormUpdate(reps, cue, completed, slipping, score(), visible = true, counted = reps - before)
     }
 
     // ---- Reps on each side in turn: high knees, mountain climbers ----
 
     private fun alternating(j: Map<Int, Joint>): FormUpdate {
-        val signal = exercise.signal!!
-        val values = arrayOf(signalAt(signal, j, 0, ALT_VISIBILITY), signalAt(signal, j, 1, ALT_VISIBILITY))
-        if (values[0] == null && values[1] == null) return absent()
+        val raw = arrayOf(valueAt(j, 0, ALT_VISIBILITY), valueAt(j, 1, ALT_VISIBILITY))
+        if (raw[0] == null && raw[1] == null) return absent(j)
         present()
+        val values = arrayOf(raw[0]?.let { smooth(1, it) }, raw[1]?.let { smooth(2, it) })
+        if (!started) return settle(values)
         var completed: RepResult? = null
+        val before = reps
         val slipping = mutableSetOf<Int>()
         for (side in 0..1) {
-            val raw = values[side] ?: continue
-            val v = smooth(1 + side, raw)
-            val frame = frameAt(j, side, values[0], values[1])
+            val v = values[side] ?: continue
+            val frame = frameAt(j, side, raw[0], raw[1])
             trackers[side].feed(v, frame)?.let { completed = it }
             slipping += trackers[side].slipping(v, frame, side)
         }
         val cue = completed?.let { r -> r.issues.firstOrNull() ?: "Good rep, ${r.number}." }
             ?: trackers[0].takeHalfCue() ?: trackers[1].takeHalfCue()
-        return FormUpdate(reps, cue, completed, slipping, score(), visible = true)
+        return FormUpdate(reps, cue, completed, slipping, score(), visible = true, counted = reps - before)
+    }
+
+    /**
+     * Before the first rep: waits until the signal rests in the start half of its range and stays
+     * within [STILL_RANGE] for [START_HOLD_MS], then starts counting from there.
+     */
+    private fun settle(values: Array<Double?>): FormUpdate {
+        val zone = toward(exercise.rest) + START_ZONE * abs(exercise.count - exercise.rest)
+        val inZone = values.any { it != null } && values.all { v -> v == null || toward(v) <= zone }
+        val since = stillSince
+        var steady = inZone && since != null
+        if (steady) {
+            for (i in 0..1) {
+                val v = values[i] ?: continue
+                if (maxOf(stillHi[i], v) - minOf(stillLo[i], v) > STILL_RANGE) steady = false
+            }
+        }
+        if (!steady) {
+            stillSince = if (inZone) now else null
+            for (i in 0..1) values[i]?.let { stillLo[i] = it; stillHi[i] = it; stillTop[i] = it }
+            return FormUpdate(reps, null, null, emptySet(), score(), visible = true, started = false)
+        }
+        for (i in 0..1) {
+            val v = values[i] ?: continue
+            stillLo[i] = minOf(stillLo[i], v)
+            stillHi[i] = maxOf(stillHi[i], v)
+            if (toward(v) < toward(stillTop[i])) stillTop[i] = v
+        }
+        if (now - since!! < START_HOLD_MS) {
+            return FormUpdate(reps, null, null, emptySet(), score(), visible = true, started = false)
+        }
+        started = true
+        for (i in 0..1) if (values[i] != null) trackers[i].startFrom(stillTop[i])
+        return FormUpdate(reps, CUE_GO, null, emptySet(), score(), visible = true, started = true)
     }
 
     // ---- Holds: plank, side plank, handstand ----
@@ -177,7 +244,7 @@ class FormAnalyzer(val exercise: FormExercise) {
         val right = signalAt(signal, j, 1, MIN_VISIBILITY)
         if (left == null && right == null) {
             lastFrameAt = null
-            return absent()
+            return absent(j)
         }
         val side = when {
             left == null -> 1
@@ -242,7 +309,7 @@ class FormAnalyzer(val exercise: FormExercise) {
         }
         val key = locked
         if (key == null) {
-            if (values.isEmpty()) return absent()
+            if (values.isEmpty()) return absent(j)
             present()
             for ((k, v) in values) {
                 val w = windows.getOrPut(k) { ArrayDeque() }
@@ -267,7 +334,7 @@ class FormAnalyzer(val exercise: FormExercise) {
             }
             return FormUpdate(reps, null, null, emptySet(), score(), visible = true)
         }
-        val v = values[key] ?: return absent()
+        val v = values[key] ?: return absent(j)
         present()
         lo = minOf(lo, v)
         hi = maxOf(hi, v)
@@ -301,27 +368,67 @@ class FormAnalyzer(val exercise: FormExercise) {
 
     // ---- Shared ----
 
+    /**
+     * The exercise's signal on one side, or for a press with its elbows out of sight, the elbow
+     * angle the shoulder to wrist distance stands for: straight arms reach furthest, and the
+     * reach shrinks as the elbows bend, from whatever angle the phone sees the arm.
+     */
+    private fun valueAt(j: Map<Int, Joint>, o: Int, minVisibility: Double): Double? {
+        val direct = signalAt(exercise.signal!!, j, o, minVisibility)
+        if (!exercise.reachFallback) return direct
+        val d = reach(j, o, minVisibility)
+        if (d != null) reachMax[o] = maxOf(reachMax[o], d)
+        if (direct != null) return direct
+        if (d == null || reachMax[o] < 1e-6) return null
+        return reachAngle(d, reachMax[o])
+    }
+
+    private fun reach(j: Map<Int, Joint>, o: Int, minVisibility: Double): Double? {
+        val s = j[11 + o]?.takeIf { it.visibility >= minVisibility } ?: return null
+        val w = j[15 + o]?.takeIf { it.visibility >= minVisibility } ?: return null
+        return dist(s, w)
+    }
+
     private fun present() {
         seenOnce = true
-        missing = 0
+        missingSince = null
         lost = false
     }
 
-    /** No clear body this frame: wait a few frames out, then call the set lost and say so once. */
-    private fun absent(): FormUpdate {
-        missing++
-        if (seenOnce && missing < LOST_FRAMES) {
-            return FormUpdate(reps, null, null, emptySet(), score(), visible = true, seconds = heldSeconds)
+    /**
+     * The joints this exercise needs are not all clear this frame. A short gap keeps the rep
+     * under way; past [LOST_MS] the set is treated as lost and the coach says, once, what is
+     * out of view. A frame with nobody at all, before anyone was seen, is said at once.
+     */
+    private fun absent(j: Map<Int, Joint>): FormUpdate {
+        val since = missingSince ?: now.also { missingSince = it }
+        val empty = j.values.none { it.visibility >= MIN_VISIBILITY }
+        val line = if (empty) CUE_STEP_BACK else missingLine(j)
+        val waited = now - since >= LOST_MS
+        if (!waited && (seenOnce || !empty)) {
+            return FormUpdate(
+                reps, null, null, emptySet(), score(), visible = seenOnce, seconds = heldSeconds,
+                started = started, missing = if (seenOnce) null else line,
+            )
         }
-        val cue = if (!lost) "Step back so I can see your whole body." else null
+        val cue = if (!lost) line else null
         if (!lost) {
             lost = true
             trackers.forEach { it.reset() }
             smoothers.clear()
             genericIn = false
             lastFrameAt = null
+            reachMax.fill(0.0)
         }
-        return FormUpdate(reps, cue, null, emptySet(), score(), visible = false, seconds = heldSeconds)
+        return FormUpdate(reps, cue, null, emptySet(), score(), visible = false, seconds = heldSeconds, started = started, missing = line)
+    }
+
+    /** "Show your hips and knees.": the parts this exercise needs that the side seen best is missing. */
+    private fun missingLine(j: Map<Int, Joint>): String {
+        val signal = exercise.signal ?: return CUE_STEP_BACK
+        val need = needs(signal)
+        val gaps = (0..1).map { o -> need.filter { i -> (j[i + o]?.visibility ?: 0.0) < MIN_VISIBILITY } }.minBy { it.size }
+        return showLine(gaps)
     }
 
     private fun smooth(key: Int, value: Double): Double {
@@ -417,7 +524,7 @@ class FormAnalyzer(val exercise: FormExercise) {
 
     private fun hipIndex(side: Int) = 23 + side
 
-    /** One rep in progress on one side, with the worst of each check so far. */
+    /** One side's reps: the person's own rest end, the rep in progress and how its checks went. */
     private inner class Tracker {
         var inRep = false
         var settling = false
@@ -426,64 +533,142 @@ class FormAnalyzer(val exercise: FormExercise) {
         var peak = 0.0
         var startAt = 0L
         var startTilt: Double? = null
-        var maxTilt: Double? = null
-        var maxSwing = 0.0
-        var sagLine: Double? = null
-        var pikeLine: Double? = null
-        var minLine: Double? = null
-        var flare: Double? = null
-        var maxDrift: Double? = null
-        var maxHip: Double? = null
-        var minKnee: Double? = null
-        var minValgus: Double? = null
-        var maxAsym: Double? = null
         var minChin: Double? = null
         var halfCue = false
 
-        private fun toward(v: Double) = dir * v
+        /** This person's rest end, learned from how they stand or lie between reps. */
+        var top: Double? = null
+
+        /** The furthest toward rest this side has been seen, for the lockout check. */
+        var bestTop: Double? = null
+        private var lastFeedAt: Long? = null
+        private var lastTrackAt = 0L
+
+        /** Frames, and milliseconds, each rule failed in during this rep. */
+        private val badFrames = IntArray(exercise.rules.size)
+        private val badMs = LongArray(exercise.rules.size)
+
+        /** (signal, shoulder angle) for each frame of the rep, for the elbow flare check at the bottom. */
+        private val flare = mutableListOf<Pair<Double, Double>>()
+
+        /** How far the counted reps travelled from the rest end: the person's own range. */
+        private val spans = ArrayDeque<Double>()
+
+        /** A rep that came back short of the line, kept to compare with the next. */
+        private var probe: Double? = null
+        private var probeIssues: List<String> = emptyList()
+
         private val lockout = exercise.rules.firstOrNull { it.check == Check.LOCKOUT }?.limit
 
         fun reset() {
             inRep = false
             settling = false
+            lastFeedAt = null
+        }
+
+        fun startFrom(rest: Double) {
+            top = rest
+            bestTop = rest
         }
 
         fun takeHalfCue(): String? {
             if (!halfCue) return null
             halfCue = false
-            return "Use your full range so it counts."
+            return CUE_FULL_RANGE
+        }
+
+        /** From this rest end to the textbook working line, never less than [MIN_SPAN]. */
+        private fun nominalSpan(t: Double) = maxOf(toward(exercise.count) - toward(t), MIN_SPAN)
+
+        /** The middle of the last few counted reps' travel, once one has counted. */
+        private fun personalSpan(): Double? {
+            if (spans.isEmpty()) return null
+            val last = spans.toList().takeLast(3).sorted()
+            return last[last.size / 2]
+        }
+
+        /** The least travel that could be a real rep: half the textbook range, at least [MIN_SPAN]. */
+        private fun minSpan(t: Double) = maxOf(PROBE_SHARE * nominalSpan(t), MIN_SPAN)
+
+        /** Back past this, toward rest, the rep is over. */
+        private fun closeLine(t: Double): Double =
+            maxOf(toward(exercise.rest), toward(t) + minOf(REST_BAND * (personalSpan() ?: nominalSpan(t)), MAX_BAND))
+
+        /** Past this, away from rest, a rep has begun: always clear of the close line. */
+        private fun beginLine(t: Double): Double =
+            maxOf(toward(t) + minOf(BEGIN_MARGIN, 0.4 * nominalSpan(t)), closeLine(t) + HYSTERESIS)
+
+        private fun lockoutOk(p: Double): Boolean {
+            val limit = lockout ?: return true
+            val best = bestTop ?: return toward(p) <= toward(limit)
+            return toward(p) <= toward(limit) || toward(p) <= toward(best) + LOCKOUT_SLACK
         }
 
         fun feed(v: Double, f: Frame): RepResult? {
+            val t = top ?: v.also { top = it; bestTop = it }
             if (!inRep) {
-                if (toward(v) > toward(beginAt)) begin(v, f)
+                val dt = lastFeedAt?.let { (now - it).coerceIn(0L, MAX_FRAME_GAP_MS) } ?: 0L
+                lastFeedAt = now
+                // The rest end follows the person: at once further toward rest, slowly otherwise.
+                top = if (toward(v) < toward(t)) v else t + (v - t) * (dt.toDouble() / (dt + TOP_TAU_MS))
+                val b = bestTop
+                if (b == null || toward(v) < toward(b)) bestTop = v
+                if (toward(v) > beginLine(top!!)) begin(v, f)
                 return null
             }
+            lastFeedAt = now
             track(v, f)
             if (settling) {
                 peak = if (toward(v) < toward(peak)) v else peak
-                val done = (lockout != null && toward(peak) <= toward(lockout)) ||
-                    now - settleAt >= SETTLE_MS || toward(v) > toward(peak) + 4.0
+                val done = lockoutOk(peak) || now - settleAt >= SETTLE_MS || toward(v) > toward(peak) + 4.0
                 return if (done) finish() else null
             }
-            if (toward(v) < toward(exercise.rest)) {
-                if (toward(extreme) >= toward(exercise.count)) {
-                    peak = v
-                    if (lockout == null || toward(peak) <= toward(lockout)) return finish()
-                    settling = true
-                    settleAt = now
-                    return null
-                }
-                // A half rep: not counted, and called out if it got at least halfway.
-                inRep = false
-                val went = toward(extreme) - toward(exercise.rest)
-                val needed = toward(exercise.count) - toward(exercise.rest)
-                if (went >= 0.5 * needed && now - lastHalfCueAt >= HALF_CUE_GAP_MS) {
-                    halfCue = true
-                    lastHalfCueAt = now
+            if (toward(v) < closeLine(t)) return close(v, t)
+            return null
+        }
+
+        /** The rep came back toward rest: count it, keep it to calibrate with, or let it go. */
+        private fun close(v: Double, t: Double): RepResult? {
+            val went = toward(extreme) - toward(t)
+            val personal = personalSpan()
+            val textbook = toward(extreme) >= toward(exercise.count)
+            val ownRange = personal != null && went >= COUNT_SHARE * personal && went >= minSpan(t)
+            var calibrated = false
+            if (!textbook && !ownRange && personal == null && went >= minSpan(t)) {
+                val p = probe
+                if (p != null && abs(went - p) <= maxOf(PROBE_MATCH, 0.2 * went)) {
+                    // Two alike reps short of the line: that is this person's range from here.
+                    // The first of them counts too.
+                    remember(p)
+                    reps++
+                    record(RepResult(reps, probeIssues))
+                    calibrated = true
+                } else {
+                    probe = went
+                    probeIssues = judge(now - startAt)
                 }
             }
+            if (textbook || ownRange || calibrated) {
+                remember(went)
+                probe = null
+                peak = v
+                if (lockoutOk(peak)) return finish()
+                settling = true
+                settleAt = now
+                return null
+            }
+            // A half rep: not counted, and called out if it got at least halfway.
+            inRep = false
+            if (went >= 0.5 * nominalSpan(t) && now - lastHalfCueAt >= HALF_CUE_GAP_MS) {
+                halfCue = true
+                lastHalfCueAt = now
+            }
             return null
+        }
+
+        private fun remember(span: Double) {
+            spans.addLast(span)
+            if (spans.size > 5) spans.removeFirst()
         }
 
         private fun begin(v: Double, f: Frame) {
@@ -491,61 +676,74 @@ class FormAnalyzer(val exercise: FormExercise) {
             settling = false
             extreme = v
             startAt = now
+            lastTrackAt = now
             startTilt = f.tilt
-            maxTilt = null; maxSwing = 0.0; sagLine = null; pikeLine = null; minLine = null; flare = null
-            maxDrift = null; maxHip = null; minKnee = null; minValgus = null; maxAsym = null; minChin = null
+            minChin = null
+            badFrames.fill(0)
+            badMs.fill(0L)
+            flare.clear()
             track(v, f)
         }
 
         private fun track(v: Double, f: Frame) {
-            if (toward(v) >= toward(extreme)) {
-                extreme = v
-                f.shoulder?.let { flare = it }
-            }
-            f.tilt?.let { t ->
-                maxTilt = maxOf(maxTilt ?: t, t)
-                startTilt?.let { s -> maxSwing = maxOf(maxSwing, abs(t - s)) }
-            }
-            f.line?.let { l ->
-                minLine = minOf(minLine ?: l, l)
-                if (f.hipBelow) sagLine = minOf(sagLine ?: l, l) else pikeLine = minOf(pikeLine ?: l, l)
-            }
-            f.drift?.let { d -> maxDrift = maxOf(maxDrift ?: d, d) }
-            f.hip?.let { h -> maxHip = maxOf(maxHip ?: h, h) }
-            f.knee?.let { k -> minKnee = minOf(minKnee ?: k, k) }
-            f.valgus?.let { g -> minValgus = minOf(minValgus ?: g, g) }
-            f.asym?.let { a -> maxAsym = maxOf(maxAsym ?: a, a) }
+            val dt = (now - lastTrackAt).coerceIn(0L, MAX_FRAME_GAP_MS)
+            lastTrackAt = now
+            if (toward(v) >= toward(extreme)) extreme = v
+            f.shoulder?.let { flare += v to it }
             f.chin?.let { c -> minChin = minOf(minChin ?: c, c) }
+            exercise.rules.forEachIndexed { i, rule ->
+                if (failsFrame(rule, v, f)) {
+                    badFrames[i]++
+                    badMs[i] += dt
+                }
+            }
+        }
+
+        /** Whether a rule that is judged frame by frame fails in this frame. */
+        private fun failsFrame(rule: FormRule, v: Double, f: Frame): Boolean = when (rule.check) {
+            Check.SWING -> {
+                val t = f.tilt
+                val s = startTilt
+                t != null && s != null && abs(t - s) > rule.limit
+            }
+            Check.SYMMETRY -> f.asym != null && f.asym > rule.limit
+            Check.OVERSHOOT -> toward(v) > toward(rule.limit)
+            else -> failsNow(rule, f)
+        }
+
+        /**
+         * A slip that held, not one landmark's wobble: at least [FAULT_MS] of frames, three
+         * frames or more at a phone camera's 30 a second, or [FAULT_FRAMES] untimed frames.
+         */
+        private fun persistent(i: Int): Boolean =
+            if (clocked) badMs[i] >= FAULT_MS else badFrames[i] >= FAULT_FRAMES
+
+        /** Elbows flared out at the bottom: most of the frames near the deepest point say so. */
+        private fun flared(limit: Double): Boolean {
+            val deep = flare.filter { toward(it.first) >= toward(extreme) - FLARE_BAND }
+            val wide = deep.count { it.second > limit }
+            return wide >= 2 && wide * 2 > deep.size
         }
 
         private fun finish(): RepResult {
             inRep = false
             settling = false
             reps++
-            val duration = now - startAt
-            val issues = exercise.rules.filter { fails(it, duration) }.map { it.cue }.distinct()
-            return RepResult(reps, issues).also { record(it) }
+            return RepResult(reps, judge(now - startAt)).also { record(it) }
         }
 
-        private fun fails(rule: FormRule, duration: Long): Boolean {
+        private fun judge(duration: Long): List<String> =
+            exercise.rules.filterIndexed { i, rule -> fails(rule, i, duration) }.map { it.cue }.distinct()
+
+        private fun fails(rule: FormRule, i: Int, duration: Long): Boolean {
             val x = rule.limit
             return when (rule.check) {
                 Check.DEPTH -> toward(extreme) < toward(x)
-                Check.LOCKOUT -> toward(peak) > toward(x)
-                Check.OVERSHOOT -> toward(extreme) > toward(x)
-                Check.TORSO_LEAN -> (maxTilt ?: 0.0) > x
-                Check.SWING -> maxSwing > x
-                Check.HIP_SAG -> (sagLine ?: 180.0) < x
-                Check.HIP_PIKE -> (pikeLine ?: 180.0) < x
-                Check.BODY_LINE -> (minLine ?: 180.0) < x
-                Check.KNEE_VALGUS -> (minValgus ?: 1.0) < x
-                Check.ELBOW_FLARE -> (flare ?: 0.0) > x
-                Check.ELBOW_DRIFT -> (maxDrift ?: 0.0) > x
-                Check.HIPS_LOW -> (maxHip ?: 0.0) > x
-                Check.KNEE_BEND -> (minKnee ?: 180.0) < x
+                Check.LOCKOUT -> !lockoutOk(peak)
+                Check.ELBOW_FLARE -> flared(x)
                 Check.CHIN_OVER_BAR -> minChin?.let { it > x } ?: false
-                Check.SYMMETRY -> (maxAsym ?: 0.0) > x
                 Check.TEMPO -> clocked && duration < x
+                else -> persistent(i)
             }
         }
 
@@ -557,11 +755,7 @@ class FormAnalyzer(val exercise: FormExercise) {
             for (rule in exercise.rules) {
                 when (rule.check) {
                     Check.TORSO_LEAN -> if (failsNow(rule, f)) out += 11 + side
-                    Check.SWING -> {
-                        val t = f.tilt
-                        val s = startTilt
-                        if (t != null && s != null && abs(t - s) > rule.limit) out += 23 + side
-                    }
+                    Check.SWING -> if (failsFrame(rule, v, f)) out += 23 + side
                     Check.HIP_SAG, Check.HIP_PIKE, Check.BODY_LINE, Check.HIPS_LOW -> if (failsNow(rule, f)) out += 23 + side
                     Check.KNEE_VALGUS -> if (failsNow(rule, f)) { out += 25; out += 26 }
                     Check.ELBOW_DRIFT -> if (failsNow(rule, f)) out += 13 + side
@@ -591,7 +785,6 @@ class FormAnalyzer(val exercise: FormExercise) {
         const val ALT_VISIBILITY = 0.3
         const val BEGIN_MARGIN = 12.0
         const val SWITCH_MARGIN = 0.3
-        const val LOST_FRAMES = 6
         const val SETTLE_MS = 350L
         const val HALF_CUE_GAP_MS = 6000L
         const val SEGMENT_MS = 5000L
@@ -602,6 +795,50 @@ class FormAnalyzer(val exercise: FormExercise) {
         const val FACING_RATIO = 0.45
         const val GENERIC_WINDOW = 90
         const val GENERIC_MIN_RANGE = 40.0
+
+        /** How long the joints an exercise needs may be out of view before the coach says so. */
+        const val LOST_MS = 1500L
+
+        /** The start position, held this long and this still, starts the count. */
+        const val START_HOLD_MS = 1000L
+        const val STILL_RANGE = 12.0
+
+        /** The start position is the rest end's share of the range: closer to rest than to the working end. */
+        const val START_ZONE = 0.5
+
+        /** How slowly the learned rest end drifts toward where the person settles. */
+        const val TOP_TAU_MS = 2000L
+
+        /** The share of the range back toward rest that ends a rep. */
+        const val REST_BAND = 0.3
+        const val MAX_BAND = 20.0
+        const val HYSTERESIS = 4.0
+
+        /** No rep is smaller than this, in the signal's units (degrees). */
+        const val MIN_SPAN = 15.0
+
+        /** A rep short of the line may still be a calibrating rep once it covers this share of the range. */
+        const val PROBE_SHARE = 0.5
+
+        /** Two calibrating reps match when their travel is this close. */
+        const val PROBE_MATCH = 10.0
+
+        /** Once calibrated, a rep counts when it covers this share of the person's own range. */
+        const val COUNT_SHARE = 0.8
+
+        /** A lockout this close to the person's own best rest end is a lockout. */
+        const val LOCKOUT_SLACK = 8.0
+
+        /** A fault must hold this long when frames are timed, or this many frames when not. */
+        const val FAULT_MS = 100L
+        const val FAULT_FRAMES = 3
+
+        /** Frames this close to the deepest point count as the bottom, for elbow flare. */
+        const val FLARE_BAND = 10.0
+
+        const val CUE_GO = "Go."
+        const val CUE_STEP_BACK = "Step back so I can see your whole body."
+        const val CUE_FULL_RANGE = "Use your full range so it counts."
 
         private val GENERIC_SIGNALS = listOf(Signal.KNEE, Signal.HIP, Signal.ELBOW, Signal.SHOULDER)
 
@@ -614,6 +851,34 @@ class FormAnalyzer(val exercise: FormExercise) {
             Signal.ANKLE -> listOf(25, 27, 31)
             Signal.TILT -> listOf(11, 23)
         }
+
+        /** What a left side landmark is called when asking to see it. */
+        fun partName(index: Int): String = when (index) {
+            0 -> "head"
+            11, 12 -> "shoulders"
+            13, 14 -> "elbows"
+            15, 16 -> "hands"
+            23, 24 -> "hips"
+            25, 26 -> "knees"
+            else -> "feet"
+        }
+
+        /** "hips and knees", "shoulders, elbows and hands": parts top to bottom, each once. */
+        fun partsList(indices: List<Int>): String {
+            val parts = indices.map { if (it % 2 == 0 && it in 12..32) it - 1 else it }.sorted().map(::partName).distinct()
+            return when (parts.size) {
+                0 -> ""
+                1 -> parts[0]
+                else -> parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+            }
+        }
+
+        /** The line asking to see [indices], or the whole body when nothing in particular is missing. */
+        fun showLine(indices: List<Int>): String =
+            if (indices.isEmpty()) CUE_STEP_BACK else "Show your ${partsList(indices)}."
+
+        /** What the camera must see for [exercise], for the setup screen, or null for the whole body. */
+        fun neededParts(exercise: FormExercise): String? = exercise.signal?.let { partsList(needs(it)) }
 
         /** The left side joint a signal bends at. */
         fun vertexIndex(signal: Signal): Int = when (signal) {
@@ -646,6 +911,15 @@ class FormAnalyzer(val exercise: FormExercise) {
             }
         }
 
+        /**
+         * The elbow angle a shoulder to wrist distance stands for, given the distance with straight
+         * arms: with upper arm and forearm about the same length, reach = full × sin(angle / 2).
+         */
+        fun reachAngle(reach: Double, full: Double): Double {
+            if (full < 1e-9) return 180.0
+            return 2.0 * asin((reach / full).coerceIn(0.0, 1.0)) * 180.0 / PI
+        }
+
         /** The angle at [b] between [a] and [c], in degrees. */
         fun angle(a: Joint, b: Joint, c: Joint): Double {
             val v1x = a.x - b.x
@@ -654,12 +928,12 @@ class FormAnalyzer(val exercise: FormExercise) {
             val v2y = c.y - b.y
             val n = sqrt(v1x * v1x + v1y * v1y) * sqrt(v2x * v2x + v2y * v2y)
             if (n == 0.0) return 180.0
-            return acos(((v1x * v2x + v1y * v2y) / n).coerceIn(-1.0, 1.0)) * 180.0 / kotlin.math.PI
+            return acos(((v1x * v2x + v1y * v2y) / n).coerceIn(-1.0, 1.0)) * 180.0 / PI
         }
 
         /** How far the hip-to-shoulder line leans from upright, in degrees, 0 to 90 either way. */
         fun leanFromVertical(hip: Joint, shoulder: Joint): Double =
-            abs(atan2(shoulder.x - hip.x, hip.y - shoulder.y)) * 180.0 / kotlin.math.PI
+            abs(atan2(shoulder.x - hip.x, hip.y - shoulder.y)) * 180.0 / PI
 
         /** The hip-to-shoulder line against straight up: 0 upright, 90 flat, 180 upside down. */
         fun tilt(hip: Joint, shoulder: Joint): Double {
@@ -667,7 +941,7 @@ class FormAnalyzer(val exercise: FormExercise) {
             val dy = shoulder.y - hip.y
             val len = sqrt(dx * dx + dy * dy)
             if (len < 1e-9) return 0.0
-            return acos((-dy / len).coerceIn(-1.0, 1.0)) * 180.0 / kotlin.math.PI
+            return acos((-dy / len).coerceIn(-1.0, 1.0)) * 180.0 / PI
         }
 
         private fun dist(a: Joint, b: Joint) = sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y))
