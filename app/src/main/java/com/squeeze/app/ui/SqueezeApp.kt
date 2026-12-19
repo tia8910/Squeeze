@@ -113,6 +113,7 @@ private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
+private const val ROUTE_YOUR_STORY = "your_story"
 
 private enum class Destination(
     val route: String,
@@ -347,7 +348,7 @@ fun SqueezeApp(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // Screens with their own header (camera screens, the paywalls, the story) draw it.
-            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_TIP || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.COMPOSITION.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_YOUR_STORY || currentRoute == ROUTE_TIP || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             val title = when {
                 currentRoute == ROUTE_ADD_MEASUREMENT -> "New measurement"
@@ -528,6 +529,17 @@ fun SqueezeApp(
                             onCompare = { go(ROUTE_COMPARE) },
                             onAwards = { go(ROUTE_ACHIEVEMENTS) },
                             onAccount = { goToTab(Destination.SETTINGS) },
+                            onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
+                            onMachineScan = { go(ROUTE_MACHINE) },
+                            onStopwatch = { go(ROUTE_STOPWATCH) },
+                            onInsights = { goToTab(Destination.INSIGHTS) },
+                            onProgress = { go(ROUTE_PROGRESS) },
+                            // Your story opens its own screen once it is in the app; until
+                            // then, the weekly story.
+                            onYourStory = {
+                                val ready = runCatching { navController.graph.findNode("your_story") != null }.getOrDefault(false)
+                                go(if (ready) "your_story" else ROUTE_STORY)
+                            },
                         ),
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,
@@ -549,6 +561,7 @@ fun SqueezeApp(
                         onScan = { go(ROUTE_SCAN) },
                         onSetGoal = { goToTab(Destination.SETTINGS) },
                         onOpenFuel = { goToTab(Destination.NUTRITION) },
+                        onOpenStory = { go(ROUTE_YOUR_STORY) },
                     )
                 }
 
@@ -775,6 +788,7 @@ fun SqueezeApp(
                         onOpenAchievements = { go(ROUTE_ACHIEVEMENTS) },
                         onOpenCompare = { go(ROUTE_COMPARE) },
                         onOpenShare = { go(ROUTE_SHARE) },
+                        onOpenStory = { go(ROUTE_YOUR_STORY) },
                         onOpenVideos = { go(ROUTE_VIDEO_RECORDS) },
                         onOpenProgress = { goToTab(Destination.COMPOSITION) },
                         stats = buildList {
@@ -816,6 +830,19 @@ fun SqueezeApp(
                         ),
                         onClose = { navController.popBackStack() },
                         onShare = { go(ROUTE_SHARE) },
+                    )
+                }
+
+                // Free, like the weekly story, awards and compare: it retells the user's own record.
+                composable(ROUTE_YOUR_STORY) {
+                    com.squeeze.app.ui.story.YourStoryScreen(
+                        bodyFat = state.bodyFatTrend,
+                        weight = state.weightTrend,
+                        lean = state.leanMassTrend,
+                        targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
+                        targetEpochDay = state.profile?.targetEpochDay?.takeIf { !teenProfile },
+                        onClose = { navController.popBackStack() },
+                        onScan = { go(ROUTE_SCAN) },
                     )
                 }
 

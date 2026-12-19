@@ -482,8 +482,8 @@ private fun RecordTile(record: BodyRecord) {
 }
 
 /**
- * The member's home: the Pro tools they use most, on steel tiles under a gold hairline. Gold is
- * Pro's colour, so it marks this row only.
+ * The member's home: every Pro tool, on steel tiles under a gold hairline. Gold is Pro's
+ * colour, so it marks this card only.
  */
 @Composable
 private fun ProCoachRow(actions: HomeActions) {
@@ -503,31 +503,57 @@ private fun ProCoachRow(actions: HomeActions) {
                 modifier = Modifier.padding(start = 6.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(
-                Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", actions.onFormCoach),
-                Triple(com.squeeze.app.ui.components.LineIcons.Train, "Your week", actions.onTrain),
-                Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals", actions.onFuel),
-                Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", actions.onVideoCheck),
-            ).forEach { (icon, label, open) ->
-                Column(
-                    Modifier.weight(1f).clip(SqueezeShape.Tile).clickable(onClick = open).padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
+        val icons = com.squeeze.app.ui.components.LineIcons
+        // Every Pro tool, four to a row: the steel tiles wrap rather than scroll, so each one
+        // stays in view and a full finger's width.
+        val tools = listOf(
+            Triple(icons.Mic, "Form coach", actions.onFormCoach),
+            Triple(icons.Train, "Your week", actions.onTrain),
+            Triple(icons.Fuel, "Meals", actions.onFuel),
+            Triple(icons.Film, "Video check", actions.onVideoCheck),
+            Triple(icons.Person, "Physique", actions.onPhysiqueCheck),
+            Triple(icons.Scan, "Machines", actions.onMachineScan),
+            Triple(icons.Sun, "Morning", actions.onMorning),
+            Triple(icons.Clock, "Stopwatch", actions.onStopwatch),
+            Triple(icons.Insights, "Insights", actions.onInsights),
+            Triple(icons.Award, "Records", actions.onProgress),
+            Triple(icons.Notebook, "Your story", actions.onYourStory),
+        )
+        tools.chunked(PRO_TOOLS_PER_ROW).forEachIndexed { row, chunk ->
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (row == 0) 12.dp else 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                chunk.forEach { (icon, label, open) ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(SqueezeShape.Tile)
+                            .clickable(onClick = open)
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
                 }
+                // A short last row keeps the same column widths as the rows above it.
+                repeat(PRO_TOOLS_PER_ROW - chunk.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
 }
+
+private const val PRO_TOOLS_PER_ROW = 4
 
 /**
  * A 14dp sun (rays turning once a minute) or moon (a slow glow), for the greeting. Drawn in

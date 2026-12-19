@@ -230,7 +230,7 @@ class TeenAndSafetyTest {
     fun `a teen week has no cut, no failure and nothing past intermediate`() {
         val week = gym(4, TrainingAge.ADVANCED, teen = true, goal = Goal.CUT)
         assertTrue(week.notes.none { "Losing fat" in it })
-        val items = week.days.flatMap { d -> d.sessions.flatMap { it.items } }
+        val items = week.days.flatMap { d -> d.sessions.flatMap { it.items } }.filterNot(PowerTraining::isPower)
         assertTrue(items.all { it.prescription!!.rir >= Teen.MIN_RIR })
         assertTrue(items.none { it.name == "Nordic Curl" })
     }

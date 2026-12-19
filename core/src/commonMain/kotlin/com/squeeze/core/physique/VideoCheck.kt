@@ -54,6 +54,89 @@ object VideoCheck {
         return generateSequence(fromMs) { it + everyMs }.takeWhile { it < toMs }.toList()
     }
 
+    /** Frames read in the held part of a flexed pose. */
+    const val STEADY_FRAMES = 4
+
+    /** Frames read in the held part of the front pose: its best frame and the body fat frames. */
+    const val FRONT_FRAMES = 6
+
+    /** Frames read in the held part of a pose the live outline locked in, where it was held. */
+    const val LOCKED_FRAMES = 3
+
+    /** How often the turn into a quarter turn is read, for the girths from every angle. */
+    const val TURN_SAMPLE_MS = 300L
+
+    /** The share of a quarter turn's stretch spent turning, read at [TURN_SAMPLE_MS]. */
+    const val TURN_SHARE = 0.6
+
+    /**
+     * The quarter turns: the body sweeps through every angle on the way into them, which is
+     * what the girths are measured from.
+     */
+    fun isTurn(step: Step): Boolean = step == Step.RIGHT || step == Step.BACK || step == Step.LEFT
+
+    /**
+     * The moments of a pose's stretch worth reading after the recording, in order.
+     *
+     * The first part of every stretch is the move into the pose and the rest is the hold, so
+     * only the held part is read, a few frames spread across it. A quarter turn also has its
+     * turn read every [TURN_SAMPLE_MS], since the girths need the body from every angle. When
+     * the live outline locked the pose in at [lockedAtMs], the pose was held for the
+     * [Hold.HOLD_MS] before it, so those seconds are read instead, with fewer frames.
+     *
+     * Reading every [SAMPLE_MS] of a six second pose is 24 frames; a flexed pose reads 4.
+     *
+     * @param lockedAtMs when the live outline locked this pose in, in video time, or null
+     */
+    fun readTimes(step: Step, fromMs: Long, toMs: Long, lockedAtMs: Long? = null): List<Long> {
+        if (toMs <= fromMs) return emptyList()
+        val length = (toMs - fromMs).toDouble()
+        val last = toMs - 1
+        val front = step == Step.FRONT
+        // The front pose and the quarter turns carry the girths and the body fat reading: they
+        // are read as densely as before, every [SAMPLE_MS] of their whole stretch, so the
+        // measurements keep their full accuracy. Only the flexed poses are read more lightly.
+        if (front || isTurn(step)) return sampleTimes(fromMs, toMs)
+        val times = mutableListOf<Long>()
+        if (isTurn(step)) {
+            val sweepEnd = fromMs + (length * TURN_SHARE).toLong()
+            times += sampleTimes(fromMs, sweepEnd, TURN_SAMPLE_MS)
+        }
+        val locked = lockedAtMs?.takeIf { it > fromMs && it <= toMs }
+        if (locked != null) {
+            val n = if (front) FRONT_FRAMES else LOCKED_FRAMES
+            val start = locked - (Hold.HOLD_MS * 0.9).toLong()
+            val end = locked - (Hold.HOLD_MS * 0.1).toLong()
+            times += spread(start, end, n).map { it.coerceIn(fromMs, last) }
+        } else {
+            val n = when {
+                front -> FRONT_FRAMES
+                isTurn(step) -> STEADY_FRAMES - 1
+                else -> STEADY_FRAMES
+            }
+            // A turn's hold starts after its sweep; any other pose's hold after its first part.
+            val from = if (isTurn(step)) TURN_SHARE + 0.08 else HELD_FROM
+            times += spread(fromMs + (length * from).toLong(), fromMs + (length * HELD_TO).toLong(), n)
+                .map { it.coerceIn(fromMs, last) }
+        }
+        return times.distinct().sorted()
+    }
+
+    /** Every moment [readTimes] reads in a whole recording. */
+    fun readCount(windows: List<Triple<Step, Long, Long>>, lockedAt: Map<Step, Long> = emptyMap()): Int =
+        windows.sumOf { (step, from, to) -> readTimes(step, from, to, lockedAt[step]).size }
+
+    /** [n] moments evenly from [from] to [to], both included. */
+    private fun spread(from: Long, to: Long, n: Int): List<Long> = when {
+        n <= 0 -> emptyList()
+        n == 1 -> listOf((from + to) / 2)
+        else -> (0 until n).map { i -> from + ((to - from) * i.toDouble() / (n - 1)).toLong() }
+    }
+
+    /** The held part of a pose's stretch, as shares of it. */
+    private const val HELD_FROM = 0.45
+    private const val HELD_TO = 0.92
+
     /** The middle value, or null for none. */
     fun median(values: List<Double>): Double? {
         val v = values.filter { it.isFinite() }.sorted()

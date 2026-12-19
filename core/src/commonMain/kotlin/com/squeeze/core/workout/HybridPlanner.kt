@@ -113,6 +113,10 @@ data class HybridWeek(
  * intervals to a long session as they are added. The scan's weak points come first on
  * every strength day and get more weekly sets.
  *
+ * **Power.** Every week carries explosive work: a short block of jumps, throws or fast pushes
+ * and pulls early in two or three sessions, leg days first, dosed by experience, age and the
+ * block week, and shaped for the user's sports (see [PowerTraining]).
+ *
  * **Teens.** The teen program trains for skill, strength and habits: no Lose fat or Making
  * weight week, every set ends two or three reps from failure, volume starts at the low end and
  * hard moves wait for experience.
@@ -272,9 +276,16 @@ object HybridPlanner {
             mainSessions = strengthSessions + otherSessions
         }
 
+        // ── Power: a short explosive block early in the best sessions of the week ─────────
+        val progress = if (weekInBlock == null) 0.0 else ((pos - 1).toDouble() / (interval - 2).coerceAtLeast(1)).coerceIn(0.0, 1.0)
+        val powerCtx = PowerTraining.Ctx(PowerTraining.tier(trainingAge, teen, band), teen, band, deload, progress, equipment, chosen)
+        val hardSessions = (mainSessions + extra).count { it.intensity == Intensity.HARD }
+        val (powered, powerNotes) = PowerTraining.apply(mainSessions, powerCtx, budget - hardSessions)
+        notes += powerNotes
+
         val ordered = interleave(
-            mainSessions.filter { it.discipline.kind == DisciplineKind.STRENGTH },
-            mainSessions.filter { it.discipline.kind != DisciplineKind.STRENGTH },
+            powered.filter { it.discipline.kind == DisciplineKind.STRENGTH },
+            powered.filter { it.discipline.kind != DisciplineKind.STRENGTH },
         )
 
         val byDay = mutableMapOf<Int, MutableList<PlannedSession>>()

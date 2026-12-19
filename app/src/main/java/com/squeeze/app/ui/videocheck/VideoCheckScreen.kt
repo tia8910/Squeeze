@@ -149,7 +149,7 @@ fun VideoCheckScreen(
                 cameraBlocked = camera.blocked,
             )
             CheckStage.RECORDING -> Recording(state, viewModel)
-            CheckStage.ANALYSING -> Analysing(state.analysed, state.framesRead, state.framesTotal)
+            CheckStage.ANALYSING -> Analysing(state)
             CheckStage.REPORT -> {
                 // Pose photos on screen: kept out of screenshots and the recents preview.
                 com.squeeze.app.ui.components.SecureScreen()
@@ -462,9 +462,10 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
 }
 
 @Composable
-private fun Analysing(done: Int, framesRead: Int, framesTotal: Int) {
+private fun Analysing(state: VideoCheckUi) {
+    val done = state.analysed
     val steps = listOf(
-        "Reading every frame of your video",
+        "Reading each pose of your video",
         "Measuring neck, waist and hips from every angle",
         "Reading every muscle across the video",
         "Symmetry and posture",
@@ -474,11 +475,31 @@ private fun Analysing(done: Int, framesRead: Int, framesTotal: Int) {
         com.squeeze.app.ui.components.OrbitLoader(size = 64.dp)
         Text("Analysing your video", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 22.dp))
         Text("It all stays on your phone", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-        if (done == 0 && framesTotal > 0) {
+        if (done == 0 && state.posesToRead > 0) {
             Text(
-                com.squeeze.app.i18n.tr("Frame {0} of {1}").replace("{0}", "$framesRead").replace("{1}", "$framesTotal"),
-                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp),
+                com.squeeze.app.i18n.tr("Reading pose {0} of {1}")
+                    .replace("{0}", "${state.poseRead.coerceIn(1, state.posesToRead)}")
+                    .replace("{1}", "${state.posesToRead}"),
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
+            val share = if (state.framesTotal > 0) state.framesRead.toFloat() / state.framesTotal else 0f
+            Box(
+                Modifier.padding(top = 10.dp).fillMaxWidth(0.7f).height(6.dp).clip(RoundedCornerShape(99.dp))
+                    .background(Color.White.copy(alpha = 0.1f)),
+            ) {
+                Box(Modifier.fillMaxWidth(share.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(Green))
+            }
+            state.secondsToGo?.let { left ->
+                Text(
+                    if (left <= 5) {
+                        com.squeeze.app.i18n.tr("Almost done")
+                    } else {
+                        com.squeeze.app.i18n.tr("About {0} seconds left").replace("{0}", "$left")
+                    },
+                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
         Column(Modifier.padding(top = 22.dp).fillMaxWidth()) {
             steps.forEachIndexed { i, line ->

@@ -2622,6 +2622,146 @@
     "style": 0.0,
     "use_speaker_boost": true
    }
+  },
+  {
+   "id": "tm_break_10",
+   "en": "Break. Ten seconds. Breathe.",
+   "screen": "Break. Ten seconds."
+  },
+  {
+   "id": "tm_break_15",
+   "en": "Break. Fifteen seconds. Breathe.",
+   "screen": "Break. Fifteen seconds."
+  },
+  {
+   "id": "tm_break_20",
+   "en": "Break. Twenty seconds. Breathe.",
+   "screen": "Break. Twenty seconds."
+  },
+  {
+   "id": "tm_break_30",
+   "en": "Break. Thirty seconds. Breathe.",
+   "screen": "Break. Thirty seconds."
+  },
+  {
+   "id": "tm_break_45",
+   "en": "Break. Forty five seconds. Breathe.",
+   "screen": "Break. Forty five seconds."
+  },
+  {
+   "id": "tm_break_60",
+   "en": "Break. One minute. Breathe.",
+   "screen": "Break. One minute."
+  },
+  {
+   "id": "tm_break_90",
+   "en": "Break. One minute thirty. Breathe.",
+   "screen": "Break. One minute thirty."
+  },
+  {
+   "id": "tm_break_120",
+   "en": "Break. Two minutes. Breathe.",
+   "screen": "Break. Two minutes."
+  },
+  {
+   "id": "tm_break_180",
+   "en": "Break. Three minutes. Breathe.",
+   "screen": "Break. Three minutes."
+  },
+  {
+   "id": "tm_call_2",
+   "en": "Get ready for round two.",
+   "screen": "Get ready for round 2."
+  },
+  {
+   "id": "tm_call_3",
+   "en": "Get ready for round three.",
+   "screen": "Get ready for round 3."
+  },
+  {
+   "id": "tm_call_4",
+   "en": "Get ready for round four.",
+   "screen": "Get ready for round 4."
+  },
+  {
+   "id": "tm_call_5",
+   "en": "Get ready for round five.",
+   "screen": "Get ready for round 5."
+  },
+  {
+   "id": "tm_call_6",
+   "en": "Get ready for round six.",
+   "screen": "Get ready for round 6."
+  },
+  {
+   "id": "tm_call_7",
+   "en": "Get ready for round seven.",
+   "screen": "Get ready for round 7."
+  },
+  {
+   "id": "tm_call_8",
+   "en": "Get ready for round eight.",
+   "screen": "Get ready for round 8."
+  },
+  {
+   "id": "tm_call_9",
+   "en": "Get ready for round nine.",
+   "screen": "Get ready for round 9."
+  },
+  {
+   "id": "tm_call_10",
+   "en": "Get ready for round ten.",
+   "screen": "Get ready for round 10."
+  },
+  {
+   "id": "tm_call_11",
+   "en": "Get ready for round eleven.",
+   "screen": "Get ready for round 11."
+  },
+  {
+   "id": "tm_call_12",
+   "en": "Get ready for round twelve.",
+   "screen": "Get ready for round 12."
+  },
+  {
+   "id": "tm_call_13",
+   "en": "Get ready for round thirteen.",
+   "screen": "Get ready for round 13."
+  },
+  {
+   "id": "tm_call_14",
+   "en": "Get ready for round fourteen.",
+   "screen": "Get ready for round 14."
+  },
+  {
+   "id": "tm_call_15",
+   "en": "Get ready for round fifteen.",
+   "screen": "Get ready for round 15."
+  },
+  {
+   "id": "tm_call_16",
+   "en": "Get ready for round sixteen.",
+   "screen": "Get ready for round 16."
+  },
+  {
+   "id": "tm_call_17",
+   "en": "Get ready for round seventeen.",
+   "screen": "Get ready for round 17."
+  },
+  {
+   "id": "tm_call_18",
+   "en": "Get ready for round eighteen.",
+   "screen": "Get ready for round 18."
+  },
+  {
+   "id": "tm_call_19",
+   "en": "Get ready for round nineteen.",
+   "screen": "Get ready for round 19."
+  },
+  {
+   "id": "tm_call_20",
+   "en": "Get ready for round twenty.",
+   "screen": "Get ready for round 20."
   }
  ],
  "model": {

@@ -14,7 +14,9 @@ import com.squeeze.core.program.MuscleGroup
  *   before running fast or far, and the lift loses less to the run than the run loses to the
  *   lift. A hard swim: 3; hard field, court or conditioning work: 6.
  * - the same, the other way round (legs the day after a hard run): half that.
- * - two hard days in a row: 3.
+ * - high-intensity jumps on a day that is not leg day, before a hard run or ride: half the
+ *   leg day cost, and 2 before leg day.
+ * - two hard days in a row: 3 (an easy session with high-intensity jumps counts as hard).
  * - two strength sessions that train the same big muscles: 4.
  * - hard climbing next to a strength session that trains the back: 4.
  * - a long endurance session on a weekday, when the week trains on Saturday or Sunday: 1.
@@ -43,7 +45,8 @@ internal object WeekScheduler {
 
     private fun climbing(s: PlannedSession) = s.discipline == Discipline.CLIMBING && s.intensity == Intensity.HARD
 
-    private fun hard(s: PlannedSession) = s.intensity == Intensity.HARD || long(s)
+    /** Hard, or an easy session made hard by high-intensity jumps. */
+    private fun hard(s: PlannedSession) = s.intensity == Intensity.HARD || long(s) || (s.intensity == Intensity.EASY && PowerTraining.heavy(s))
 
     private fun groups(s: PlannedSession): Set<MuscleGroup> =
         if (s.discipline.kind != DisciplineKind.STRENGTH) emptySet()
@@ -54,6 +57,8 @@ internal object WeekScheduler {
         var p = 0
         if (legDay(a)) p += legLoad(b)
         if (legDay(b)) p += legLoad(a) / 2
+        // High-intensity jumps tire the legs too: keep them off the day before hard runs and legs.
+        if (!legDay(a) && PowerTraining.heavy(a)) p += legLoad(b) / 2 + if (legDay(b)) 2 else 0
         if (hard(a) && hard(b)) p += 3
         if (groups(a).intersect(groups(b)).isNotEmpty()) p += 4
         // Fingers, elbows and back need a day between hard climbing and heavy pulling.

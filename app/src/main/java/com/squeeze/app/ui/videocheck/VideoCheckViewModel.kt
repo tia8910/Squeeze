@@ -43,7 +43,10 @@ import com.squeeze.core.scan.ScanSite
 import com.squeeze.core.scan.TurnScan
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import android.util.Log
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -72,6 +75,11 @@ data class VideoCheckUi(
     /** Frames of the video read so far, and in all. */
     val framesRead: Int = 0,
     val framesTotal: Int = 0,
+    /** The pose being read from the video, 1 based, and how many there are. */
+    val poseRead: Int = 0,
+    val posesToRead: Int = 0,
+    /** About how many seconds the reading has left, once it can be told. */
+    val secondsToGo: Int? = null,
     val photos: Map<VideoCheck.Step, Bitmap> = emptyMap(),
     val estimate: BodyFatEstimate? = null,
     val report: PhysiqueReport? = null,
@@ -110,6 +118,9 @@ class VideoCheckViewModel @Inject constructor(
     val state: StateFlow<VideoCheckUi> = _state.asStateFlow()
 
     private val stepStarts = mutableListOf<Pair<VideoCheck.Step, Long>>()
+
+    /** When the live outline locked each pose in, in video time: the pose was held just before. */
+    private val lockedAt = mutableMapOf<VideoCheck.Step, Long>()
     private val stepJoints = mutableMapOf<VideoCheck.Step, Map<Int, Joint>>()
     private val allFrames = mutableListOf<TurnScan.Frame>()
     private val frontExtras = mutableListOf<Bitmap>()
@@ -158,6 +169,7 @@ class VideoCheckViewModel @Inject constructor(
         timeline?.cancel()
         timeline = null
         stepStarts.clear()
+        lockedAt.clear()
         stepJoints.clear()
         allFrames.clear()
         frontExtras.clear()
@@ -214,6 +226,8 @@ class VideoCheckViewModel @Inject constructor(
     fun onPoseLocked(step: VideoCheck.Step) {
         val s = _state.value
         if (s.stage != CheckStage.RECORDING || step in s.lockedSteps) return
+        // Only a lock for the pose being called: a late one for the last pose is not this one.
+        if (step == s.step && recordStart > 0) lockedAt[step] = System.currentTimeMillis() - recordStart
         _state.value = s.copy(lockedSteps = s.lockedSteps + step)
     }
 
@@ -229,7 +243,15 @@ class VideoCheckViewModel @Inject constructor(
         _state.value = s.copy(stage = CheckStage.ANALYSING, analysed = 0, elapsedMs = System.currentTimeMillis() - recordStart)
         viewModelScope.launch {
             withTimeoutOrNull(FINALIZE_WAIT_MS) { finalized.await() }
-            val read = withContext(Dispatchers.Default) { runCatching { readVideo() }.getOrDefault(false) }
+            val read = withContext(Dispatchers.Default) {
+                try {
+                    readVideo()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    false
+                }
+            }
             if (!read) {
                 _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "The video could not be read. Try again, head to feet in view and in good light.")
                 return@launch
@@ -238,12 +260,20 @@ class VideoCheckViewModel @Inject constructor(
         }
     }
 
+    /** One frame decoded from the video, waiting for the pose reader. */
+    private class Sample(val step: VideoCheck.Step, val index: Int, val ms: Long, val frame: Bitmap?)
+
     /**
-     * Reads the finished video: every pose's stretch, a frame every [VideoCheck.SAMPLE_MS].
-     * Keeps the best frame of each pose, a few more front frames, and every frame's outline
-     * for the girths.
+     * Reads the finished video, pose by pose. Only a few moments of each pose are read: the
+     * held part of its stretch, or the seconds before the live outline locked it in, and for
+     * the quarter turns the turn itself, for the girths (see [VideoCheck.readTimes]). A pose
+     * where nobody is found in its first frames is skipped.
+     *
+     * Frames are decoded on one thread while the pose reader works on the last one, so the two
+     * overlap. Keeps the best frame of each pose, a few more front frames, and every frame's
+     * outline for the girths.
      */
-    private fun readVideo(): Boolean {
+    private suspend fun readVideo(): Boolean {
         val file = videoFile?.takeIf { it.exists() && it.length() > 0 } ?: return false
         val retriever = MediaMetadataRetriever()
         val reader = TurnFrameReader(context)
@@ -251,55 +281,131 @@ class VideoCheckViewModel @Inject constructor(
             retriever.setDataSource(file.absolutePath)
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return false
             val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            val windows = VideoCheck.windows(stepStarts.toList(), duration)
-            val total = windows.sumOf { (_, from, to) -> VideoCheck.sampleTimes(from, to).size }
-            var done = 0
+            val locks = lockedAt.toMap()
+            val plans = VideoCheck.windows(stepStarts.toList(), duration)
+                .filter { (step, _, _) -> step.pose != null }
+                .map { (step, from, to) -> PosePlan(step, from, to, VideoCheck.readTimes(step, from, to, locks[step])) }
+                .filter { it.times.isNotEmpty() }
+            val total = plans.sumOf { it.times.size }
+            if (total == 0) return false
+            _state.value = _state.value.copy(framesRead = 0, framesTotal = total, poseRead = 1, posesToRead = plans.size, secondsToGo = null)
+
+            // Poses with nobody in view: the decoder stops on them, and their frames are counted as read.
+            val empty = java.util.concurrent.ConcurrentHashMap.newKeySet<VideoCheck.Step>()
             val photos = mutableMapOf<VideoCheck.Step, Bitmap>()
-            for ((step, from, to) in windows) {
-                val pose = step.pose ?: continue
-                // The pose is held in the second half of its time; the first is the turn into it.
-                val mid = from + (to - from) * 0.65
-                var best: Bitmap? = null
-                var bestScore = Double.NEGATIVE_INFINITY
-                var bestOk = false
-                var bestFull = false
-                for (t in VideoCheck.sampleTimes(from, to)) {
-                    done++
-                    if (done % 4 == 0) _state.value = _state.value.copy(framesRead = done, framesTotal = total)
-                    val frame = frameAt(retriever, t, rotation) ?: continue
-                    val read = reader.read(frame, t, heightCm, null)
-                    read.frame?.let { allFrames += it }
-                    if (read.joints.isEmpty()) {
-                        frame.recycle()
-                        continue
-                    }
-                    val ok = PoseMatcher.match(pose, read.joints).ok
-                    if (step == VideoCheck.Step.FRONT && ok && read.fullBody && frontExtras.size < FRONT_FRAMES) {
-                        frontExtras += frame.copy(Bitmap.Config.ARGB_8888, false)
-                    }
-                    val score = (if (ok) 2.0 else 0.0) + (if (read.fullBody) 1.0 else 0.0) -
-                        kotlin.math.abs(t - mid) / (to - from + 1).toDouble()
-                    if (score > bestScore) {
-                        best?.recycle()
-                        best = frame
-                        bestScore = score
-                        bestOk = ok
-                        bestFull = read.fullBody
-                        stepJoints[step] = read.joints
-                    } else {
-                        frame.recycle()
+            val best = plans.associate { it.step to Best() }
+            val seen = mutableMapOf<VideoCheck.Step, Int>()
+            val found = mutableMapOf<VideoCheck.Step, Int>()
+            var done = 0
+            var skipped = 0
+            val started = System.currentTimeMillis()
+
+            coroutineScope {
+                val frames = Channel<Sample>(capacity = 2)
+                launch(Dispatchers.IO) {
+                    try {
+                        for ((i, plan) in plans.withIndex()) {
+                            for (t in plan.times) {
+                                if (plan.step in empty) break
+                                frames.send(Sample(plan.step, i, t, frameAt(retriever, t, rotation)))
+                            }
+                        }
+                    } finally {
+                        frames.close()
                     }
                 }
-                best?.let { photos[step] = it }
-                stepFull[step] = bestFull
-                if (bestOk) posesHit++
+                for (sample in frames) {
+                    val plan = plans[sample.index]
+                    val frame = sample.frame
+                    if (plan.step in empty) {
+                        frame?.recycle()
+                        continue
+                    }
+                    done++
+                    val n = (seen[plan.step] ?: 0) + 1
+                    seen[plan.step] = n
+                    if (frame != null) {
+                        readFrame(plan, sample.ms, frame, reader, best.getValue(plan.step))?.let { found[plan.step] = (found[plan.step] ?: 0) + 1 }
+                    }
+                    // Nobody in the first frames of a pose the live outline did not lock in:
+                    // the rest of it is not read.
+                    if (n == EMPTY_PROBE && (found[plan.step] ?: 0) == 0 && plan.step !in locks) {
+                        empty += plan.step
+                        skipped += plan.times.size - n
+                    }
+                    val read = done + skipped
+                    val perFrame = (System.currentTimeMillis() - started).toDouble() / done
+                    _state.value = _state.value.copy(
+                        framesRead = read,
+                        poseRead = sample.index + 1,
+                        // The reads after the frames take a few seconds more.
+                        secondsToGo = if (done >= ETA_AFTER) (((total - read) * perFrame) / 1000.0 + AFTER_READ_S).toInt() else null,
+                    )
+                }
             }
-            _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total)
+
+            for (plan in plans) {
+                val b = best.getValue(plan.step)
+                b.frame?.let { photos[plan.step] = it }
+                stepFull[plan.step] = b.full
+                b.joints?.let { stepJoints[plan.step] = it }
+                if (b.ok) posesHit++
+            }
+            _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total, poseRead = plans.size)
+            Log.i(TAG, "Video read: $done frames of $total planned, ${skipped} skipped, ${System.currentTimeMillis() - started} ms")
             return photos[VideoCheck.Step.FRONT] != null
         } finally {
             runCatching { retriever.release() }
             runCatching { reader.close() }
         }
+    }
+
+    /** One pose's stretch of the video and the moments of it to read. */
+    private class PosePlan(val step: VideoCheck.Step, val from: Long, val to: Long, val times: List<Long>)
+
+    /** The best frame of a pose so far. */
+    private class Best {
+        var frame: Bitmap? = null
+        var score = Double.NEGATIVE_INFINITY
+        var ok = false
+        var full = false
+        var joints: Map<Int, Joint>? = null
+    }
+
+    /**
+     * Reads one frame: its outline for the girths, and whether it beats the pose's best frame.
+     * Takes the frame over: it is kept as the best, or recycled.
+     *
+     * @return the joints, or null when nobody was found
+     */
+    private fun readFrame(plan: PosePlan, t: Long, frame: Bitmap, reader: TurnFrameReader, best: Best): Map<Int, Joint>? {
+        val pose = plan.step.pose ?: run { frame.recycle(); return null }
+        val read = reader.read(frame, t, heightCm, null)
+        read.frame?.let { allFrames += it }
+        if (read.joints.isEmpty()) {
+            frame.recycle()
+            return null
+        }
+        val ok = PoseMatcher.match(pose, read.joints).ok
+        if (plan.step == VideoCheck.Step.FRONT && ok && read.fullBody && frontExtras.size < FRONT_FRAMES) {
+            frontExtras += frame.copy(Bitmap.Config.ARGB_8888, false)
+        }
+        // The pose is held in the second half of its time; the first is the turn into it.
+        val mid = lockedAt[plan.step]?.takeIf { it > plan.from && it <= plan.to }?.let { it - VideoCheck.Hold.HOLD_MS / 2 }
+            ?: (plan.from + (plan.to - plan.from) * 0.65).toLong()
+        val score = (if (ok) 2.0 else 0.0) + (if (read.fullBody) 1.0 else 0.0) -
+            kotlin.math.abs(t - mid) / (plan.to - plan.from + 1).toDouble()
+        if (score > best.score) {
+            best.frame?.recycle()
+            best.frame = frame
+            best.score = score
+            best.ok = ok
+            best.full = read.fullBody
+            best.joints = read.joints
+        } else {
+            frame.recycle()
+        }
+        return read.joints
     }
 
     /** One frame of the video, upright and in a size the readers handle quickly. */
@@ -510,6 +616,17 @@ class VideoCheckViewModel @Inject constructor(
 
         /** Front frames kept for body fat, and how many of them read the muscles. */
         const val FRONT_FRAMES = 5
+
+        /** Frames of a pose read before it is skipped when nobody is in them. */
+        const val EMPTY_PROBE = 2
+
+        /** Frames read before the time left is shown, so the first slow frame does not set it. */
+        const val ETA_AFTER = 4
+
+        /** About how long the reads after the frames take: girths, body fat and muscles. */
+        const val AFTER_READ_S = 4.0
+
+        const val TAG = "VideoCheck"
 
         /** Poses that must be clearly hit before the video is judged at all. */
         const val MIN_POSES = 3

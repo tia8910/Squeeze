@@ -255,12 +255,19 @@ interface PhysiqueCheckDao {
     @Query("SELECT * FROM physique_checks WHERE epochDay = :epochDay ORDER BY id ASC")
     suspend fun forDay(epochDay: Long): List<PhysiqueCheckEntity>
 
-    /** The latest day with a check before [epochDay], or null when there is none. */
-    @Query("SELECT MAX(epochDay) FROM physique_checks WHERE epochDay < :epochDay")
+    /** The latest day with check photos before [epochDay], or null when there is none. */
+    @Query("SELECT MAX(epochDay) FROM physique_checks WHERE epochDay < :epochDay AND pose != 'REPORT'")
     suspend fun dayBefore(epochDay: Long): Long?
 
     @Insert
     suspend fun insert(entry: PhysiqueCheckEntity)
+
+    /** Every row of one kind, newest first; used for the saved reports (see PhysiqueCheckEntity). */
+    @Query("SELECT * FROM physique_checks WHERE pose = :pose ORDER BY id DESC")
+    suspend fun withPose(pose: String): List<PhysiqueCheckEntity>
+
+    @Query("DELETE FROM physique_checks WHERE id = :id")
+    suspend fun removeById(id: Long)
 
     @Query("DELETE FROM physique_checks WHERE epochDay = :epochDay AND pose = :pose")
     suspend fun remove(epochDay: Long, pose: String)

@@ -97,6 +97,7 @@ fun InsightsScreen(
     onScan: () -> Unit,
     onSetGoal: () -> Unit,
     onOpenFuel: () -> Unit = {},
+    onOpenStory: (() -> Unit)? = null,
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -171,6 +172,20 @@ fun InsightsScreen(
         StrengthCard(input)
         ConsistencyCard(input)
         BalanceCard(log?.balance.orEmpty(), pro, onOpenPro, onScan)
+
+        if (onOpenStory != null) {
+            Row(
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable(onClick = onOpenStory).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PremiumIcon(LineIcons.Steps, size = 36.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Your story", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Every chapter from day one, ready to play and share", color = Soft, fontSize = 12.sp)
+                }
+                com.squeeze.app.ui.components.Chevron(Soft)
+            }
+        }
 
         Row(
             Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable(onClick = onOpenBody).padding(14.dp),

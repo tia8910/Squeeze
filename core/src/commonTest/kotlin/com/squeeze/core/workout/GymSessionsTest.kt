@@ -21,7 +21,9 @@ class GymSessionsTest {
         equipment: Set<Equipment> = Equipment.entries.toSet(),
     ) = HybridPlanner.plan(setOf(Discipline.GYM), days, goal, age, weakGroups = weak, equipment = equipment)
 
+    /** The gym sessions, with the power block left out: these tests are about the lifting. */
     private fun sessions(week: HybridWeek) = week.days.flatMap { it.sessions }.filter { it.discipline == Discipline.GYM }
+        .map { s -> s.copy(items = s.items.filterNot(PowerTraining::isPower)) }
 
     @Test
     fun `every gym day in a full gym is a real session`() {
@@ -33,7 +35,7 @@ class GymSessionsTest {
                 assertTrue(sets in GymSessions.MIN_SESSION_SETS..GymSessions.maxSessionSets(days), "$label: $sets sets")
                 assertEquals(s.items.size, s.items.map { it.name }.distinct().size, "$label repeats a move")
                 assertTrue(s.items.all { it.prescription!!.sets in 2..5 }, "$label has a move outside 2 to 5 sets")
-                assertTrue(s.minutes in 30..90, "$label: ${s.minutes} min")
+                assertTrue(s.minutes in 30..100, "$label: ${s.minutes} min")
                 assertTrue(s.items.first().compound, "$label starts with ${s.items.first().name}")
             }
         }

@@ -58,6 +58,12 @@ data class HomeActions(
     val onFormCoach: () -> Unit = {},
     val onCompare: () -> Unit = {},
     val onAwards: () -> Unit = {},
+    val onPhysiqueCheck: () -> Unit = {},
+    val onMachineScan: () -> Unit = {},
+    val onStopwatch: () -> Unit = {},
+    val onInsights: () -> Unit = {},
+    val onProgress: () -> Unit = {},
+    val onYourStory: () -> Unit = {},
     /** The signed in account icon on the home: opens the You tab. */
     val onAccount: () -> Unit = {},
 )

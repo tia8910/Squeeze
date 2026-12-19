@@ -80,7 +80,7 @@ class DeloadAndAgeTest {
         val sessions = deload.days.flatMap { it.sessions }
         assertTrue(sessions.all { it.why.startsWith("Lighter week") }, sessions.map { it.why }.toString())
         // The text on the card matches the numbers.
-        items(deload).forEach { item -> assertEquals(item.prescription!!.summary, item.detail) }
+        items(deload).filterNot(PowerTraining::isPower).forEach { item -> assertEquals(item.prescription!!.summary, item.detail) }
         val minutesBefore = normal.days.sumOf { d -> d.sessions.sumOf { it.minutes } }
         val minutesAfter = sessions.sumOf { it.minutes }
         assertTrue(minutesAfter < minutesBefore)

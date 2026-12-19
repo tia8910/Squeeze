@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.squeeze.core.timer.IntervalPhase
+import com.squeeze.core.timer.IntervalPlan
+import com.squeeze.core.timer.UNLIMITED_ROUNDS
 
 /*
  * The stopwatch and interval timer's session, kept apart from the screen so it keeps time with
@@ -20,51 +23,15 @@ import kotlinx.coroutines.flow.update
  * time and laps. A reboot pauses the session where it was last saved.
  */
 
-/** The get ready before the first round: long enough for the coach to count down from five. */
-internal const val LEAD_IN_MS = 4_500L
-
 enum class TimerMode { STOPWATCH, INTERVALS }
 
-enum class PhaseKind { READY, WORK, REST, DONE }
-
-/** Where an interval session is at one moment. */
-data class TimerPhase(val kind: PhaseKind, val round: Int, val index: Int, val lengthMs: Long, val leftMs: Long)
-
-/** Work, rest and rounds for an interval session. */
-data class IntervalPlan(val workS: Int, val restS: Int, val rounds: Int) {
-    val totalMs: Long get() = LEAD_IN_MS + rounds * workS * 1000L + (rounds - 1) * restS * 1000L
-
-    fun phaseAt(ms: Long): TimerPhase {
-        if (ms < LEAD_IN_MS) return TimerPhase(PhaseKind.READY, 1, 0, LEAD_IN_MS, LEAD_IN_MS - ms)
-        var t = ms - LEAD_IN_MS
-        var index = 1
-        for (r in 1..rounds) {
-            val work = workS * 1000L
-            if (t < work) return TimerPhase(PhaseKind.WORK, r, index, work, work - t)
-            t -= work
-            index++
-            if (r == rounds) break
-            val rest = restS * 1000L
-            if (rest > 0) {
-                if (t < rest) return TimerPhase(PhaseKind.REST, r, index, rest, rest - t)
-                t -= rest
-            }
-            index++
-        }
-        return TimerPhase(PhaseKind.DONE, rounds, Int.MAX_VALUE, 1, 0)
-    }
-}
-
-val INTERVAL_PRESETS = listOf(
-    "Tabata" to IntervalPlan(20, 10, 8),
-    "HIIT" to IntervalPlan(40, 20, 8),
-    "Circuit" to IntervalPlan(60, 30, 6),
-)
+/** The first plan a new user sees: a minute of work, a minute of break, until stopped. */
+val DEFAULT_PLAN = IntervalPlan(60, 60, UNLIMITED_ROUNDS)
 
 /** One stopwatch or interval session, and the switches that shape it. */
 data class TimerState(
     val mode: TimerMode = TimerMode.STOPWATCH,
-    val plan: IntervalPlan = IntervalPlan(40, 20, 8),
+    val plan: IntervalPlan = DEFAULT_PLAN,
     val running: Boolean = false,
     /** Time counted before the latest start. */
     val banked: Long = 0L,
@@ -82,11 +49,15 @@ data class TimerState(
     val started: Boolean get() = running || banked > 0L
 
     /** The interval phase, or null on the stopwatch or before a session starts. */
-    fun phase(now: Long = SystemClock.elapsedRealtime()): TimerPhase? =
+    fun phase(now: Long = SystemClock.elapsedRealtime()): IntervalPhase? =
         if (mode == TimerMode.INTERVALS && started) plan.phaseAt(elapsed(now)) else null
 
-    /** An interval session that has run all its rounds. */
-    val finished: Boolean get() = mode == TimerMode.INTERVALS && !running && banked >= plan.totalMs
+    /** An interval session that has run all its rounds. One without a set number never finishes. */
+    val finished: Boolean
+        get() {
+            val total = plan.totalMs ?: return false
+            return mode == TimerMode.INTERVALS && !running && banked >= total
+        }
 }
 
 object WorkoutTimer {
@@ -112,10 +83,11 @@ object WorkoutTimer {
         val p = prefs(context)
         val mode = runCatching { TimerMode.valueOf(p.getString("mode", null) ?: TimerMode.STOPWATCH.name) }
             .getOrDefault(TimerMode.STOPWATCH)
+        // The work and break the user last chose stay, so the next session starts with them.
         val plan = IntervalPlan(
-            p.getInt("work", 40).coerceIn(5, 600),
-            p.getInt("rest", 20).coerceIn(0, 300),
-            p.getInt("rounds", 8).coerceIn(1, 50),
+            p.getInt("work", DEFAULT_PLAN.workS).coerceIn(IntervalPlan.MIN_WORK_S, IntervalPlan.MAX_WORK_S),
+            p.getInt("rest", DEFAULT_PLAN.breakS).coerceIn(0, IntervalPlan.MAX_BREAK_S),
+            p.getInt("rounds", DEFAULT_PLAN.rounds).coerceIn(UNLIMITED_ROUNDS, IntervalPlan.MAX_ROUNDS),
         )
         var running = p.getBoolean("running", false)
         var banked = p.getLong("banked", 0L).coerceAtLeast(0L)
@@ -154,7 +126,7 @@ object WorkoutTimer {
         prefs(context).edit()
             .putString("mode", s.mode.name)
             .putInt("work", s.plan.workS)
-            .putInt("rest", s.plan.restS)
+            .putInt("rest", s.plan.breakS)
             .putInt("rounds", s.plan.rounds)
             .putBoolean("running", s.running)
             .putLong("banked", s.banked)
@@ -186,7 +158,19 @@ object WorkoutTimer {
 
     fun setMode(context: Context, mode: TimerMode) = update(context) { if (it.started) it else it.copy(mode = mode, line = "") }
 
-    fun setPlan(context: Context, plan: IntervalPlan) = update(context) { if (it.started) it else it.copy(plan = plan) }
+    fun setPlan(context: Context, plan: IntervalPlan) = update(context) {
+        if (it.started) {
+            it
+        } else {
+            it.copy(
+                plan = IntervalPlan(
+                    plan.workS.coerceIn(IntervalPlan.MIN_WORK_S, IntervalPlan.MAX_WORK_S),
+                    plan.breakS.coerceIn(0, IntervalPlan.MAX_BREAK_S),
+                    plan.rounds.coerceIn(UNLIMITED_ROUNDS, IntervalPlan.MAX_ROUNDS),
+                ),
+            )
+        }
+    }
 
     fun setVoice(context: Context, on: Boolean) {
         update(context) { it.copy(voiceOn = on) }

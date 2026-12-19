@@ -44,9 +44,9 @@ class HybridPlannerTest {
             setOf(Discipline.CALISTHENICS), 3, Goal.HYPERTROPHY, TrainingAge.INTERMEDIATE,
             weakGroups = listOf(MuscleGroup.SHOULDERS),
         )
-        val first = week.days.first { !it.rest }.sessions.first()
-        assertEquals(MuscleGroup.SHOULDERS, first.items.first().group)
-        assertTrue(first.items.first().weakPoint)
+        val first = week.days.first { !it.rest }.sessions.first().items.filterNot(PowerTraining::isPower)
+        assertEquals(MuscleGroup.SHOULDERS, first.first().group)
+        assertTrue(first.first().weakPoint)
     }
 
     @Test
