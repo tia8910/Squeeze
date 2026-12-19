@@ -51,6 +51,10 @@ class SecuritySettings @Inject constructor(context: Context) {
         fun lockEnabled(context: Context): Boolean =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LOCK, false)
 
+        /** [blockScreenshots] for a window outside MainActivity, such as the timer over the lock screen. */
+        fun blocksScreenshots(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_BLOCK_SCREENSHOTS, DEFAULT_BLOCK_SCREENSHOTS)
+
         fun setLockEnabled(context: Context, on: Boolean) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LOCK, on).apply()
         }

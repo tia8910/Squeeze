@@ -131,6 +131,20 @@
             android:theme="@style/Theme.Squeeze"
             tools:targetApi="27" />
 
+        <!-- The running stopwatch alone, over the lock screen, opened from its notification.
+             showWhenLocked here lets the notification open it without unlocking; the activity
+             turns it off again as soon as no session is under way, and it shows none of the
+             app's data, so the biometric lock in MainActivity still guards everything else. -->
+        <activity
+            android:name=".ui.stopwatch.TimerLockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:theme="@style/Theme.Squeeze"
+            tools:targetApi="27" />
+
         <service
             android:name=".notify.CoachAlarmService"
             android:exported="false"

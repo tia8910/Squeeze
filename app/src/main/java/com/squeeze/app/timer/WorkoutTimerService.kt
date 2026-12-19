@@ -23,16 +23,17 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.ServiceCompat
-import com.squeeze.app.MainActivity
 import com.squeeze.app.R
 import com.squeeze.app.audio.CoachTalk
 import com.squeeze.app.audio.GymSound
 import com.squeeze.app.audio.GymSounds
 import com.squeeze.app.audio.SoundPrefs
 import com.squeeze.app.i18n.tr
-import com.squeeze.app.notify.Reminders
 import com.squeeze.app.ui.scan.CoachLines
 import com.squeeze.app.ui.scan.VoiceGuide
+import com.squeeze.core.timer.CueKind
+import com.squeeze.core.timer.IntervalWords
+import com.squeeze.core.timer.PhaseKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,9 +47,19 @@ import kotlin.random.Random
 /**
  * Runs a stopwatch or interval session in the foreground, so it keeps time and keeps talking
  * with the screen off or the app closed: the coach speaks at the start, every minute, on a lap
- * or a new best lap, at each work and rest, on the last round and at the end. Short tones mark
- * every change and the last three seconds of each phase, with a buzz to match, so the phone can
- * stay face down. An ongoing notification shows the time with Pause, Lap and Stop.
+ * or a new best lap, at each work round, as each break starts ("Break. One minute."), calls the
+ * next round near the end of the break ("Get ready for round 3") and counts it in out loud,
+ * three, two, one, with a pip on each, before the bell for go. Short tones mark the last three
+ * seconds of work, with a buzz to match, so the phone can stay face down.
+ *
+ * The ongoing notification is public, so it shows on the lock screen: the phase and round, a
+ * live clock (counting down the phase in intervals), and Pause or Resume, Lap and Stop, which
+ * work without unlocking. Tapping it opens [com.squeeze.app.ui.stopwatch.TimerLockActivity],
+ * the timer alone over the lock screen, or the app when the phone is unlocked.
+ *
+ * Interval cues come from [com.squeeze.core.timer.IntervalPlan.cuesBetween], asked with the
+ * last moment checked and the moment now, so they follow the phone's elapsed clock and never
+ * drift with the checks.
  *
  * Service type: "health", the type Android gives fitness apps for a workout in progress (its
  * runtime condition is met by the install time HIGH_SAMPLING_RATE_SENSORS permission). Where the
@@ -170,7 +181,8 @@ class WorkoutTimerService : Service() {
         if (s.mode == TimerMode.STOPWATCH) {
             coach(lines.pick(if (fresh) CoachLines.Moment.START else CoachLines.Moment.RESUME))
         } else if (fresh) {
-            coach(LINE_COUNT)
+            // The count itself is said by the loop, from the clock: three, two, one, go.
+            WorkoutTimer.update(this) { it.copy(line = LINE_READY) }
         }
         refresh()
         runLoop()
@@ -222,15 +234,15 @@ class WorkoutTimerService : Service() {
             val first = state
             if (first.finished || (first.mode == TimerMode.INTERVALS && first.phase()?.kind == PhaseKind.DONE)) {
                 // Finished while nothing was keeping time: close it quietly.
-                WorkoutTimer.update(this@WorkoutTimerService) { it.copy(banked = it.plan.totalMs, running = false) }
+                WorkoutTimer.update(this@WorkoutTimerService) { it.copy(banked = it.plan.totalMs ?: it.elapsed(), running = false) }
                 end()
                 return@launch
             }
             var lastMinute = first.elapsed() / 60_000
-            var lastPhase = if (first.mode == TimerMode.INTERVALS) first.plan.phaseAt(first.elapsed()).index else -1
-            var lastSecond = -1L
             var lastTick = first.elapsed() / 1000
             var lastTen = first.elapsed() / 10_000
+            // The last moment the interval cues were checked up to; nothing before it plays.
+            var lastT = first.elapsed()
             while (isActive) {
                 val s = state
                 if (!s.running) break
@@ -256,58 +268,25 @@ class WorkoutTimerService : Service() {
                     }
                 } else {
                     val plan = s.plan
-                    val p = plan.phaseAt(t)
-                    if (p.index != lastPhase) {
-                        lastPhase = p.index
-                        lastSecond = -1L
-                        when (p.kind) {
-                            PhaseKind.WORK -> {
-                                if (s.soundOn) GymSounds.play(this@WorkoutTimerService, GymSound.BELL)
-                                buzz(strong = true)
-                                val halfway = plan.rounds >= 4 && p.round == plan.rounds / 2 + 1
-                                coach(
-                                    quietToo = p.round > 1 && plan.restS > 0,
-                                    text = lines.pick(
-                                        when {
-                                            p.round == plan.rounds && plan.rounds > 1 -> CoachLines.Moment.LAST
-                                            p.round == plan.rounds - 1 && plan.rounds >= 3 -> CoachLines.Moment.ALMOST
-                                            halfway -> CoachLines.Moment.HALF
-                                            else -> CoachLines.Moment.WORK
-                                        },
-                                    ),
-                                )
-                            }
-                            PhaseKind.REST -> {
-                                if (s.soundOn) GymSounds.play(this@WorkoutTimerService, GymSound.BELL)
-                                buzz(strong = true)
-                                coach(lines.pick(CoachLines.Moment.REST))
-                            }
-                            PhaseKind.DONE -> {
-                                WorkoutTimer.update(this@WorkoutTimerService) { it.copy(banked = plan.totalMs, running = false) }
-                                if (s.soundOn) GymSounds.play(this@WorkoutTimerService, GymSound.BELL_THREE)
-                                buzz(strong = true)
-                                coach(lines.pick(CoachLines.Moment.DONE))
-                                letGo()
-                                // The notification goes; the service waits for the last line to be said.
-                                runCatching { ServiceCompat.stopForeground(this@WorkoutTimerService, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-                                foreground = false
-                                handler.postDelayed(finish, DONE_LINGER_MS)
-                                break
-                            }
-                            PhaseKind.READY -> Unit
+                    // After a long stall (the phone held the process back), old cues are not
+                    // played late: only the end still counts, and the clock carries on from now.
+                    val cues = if (t - lastT > CATCH_UP_MS) {
+                        plan.cuesBetween(lastT, t).filter { it.kind == CueKind.DONE }
+                    } else {
+                        plan.cuesBetween(lastT, t)
+                    }
+                    lastT = t
+                    var done = false
+                    for (cue in cues) {
+                        if (playCue(cue, s)) {
+                            done = true
+                            break
                         }
                     }
+                    if (done) break
                     // Every ten seconds of work, a word from the coach, unless the round is about to end.
-                    if (tenDue && p.kind == PhaseKind.WORK && p.leftMs > 4_000) cheer(t)
-                    // The last three seconds of every phase: a pip each. On the get ready the coach is
-                    // already counting down out loud, so the pips only stand in when his voice is off.
-                    val second = (p.leftMs + 999) / 1000
-                    val counting = p.kind == PhaseKind.READY && s.voiceOn
-                    if (!counting && second in 1..3 && second != lastSecond) {
-                        lastSecond = second
-                        if (s.soundOn) beep.pip()
-                        buzz()
-                    }
+                    val p = plan.phaseAt(t)
+                    if (tenDue && p.kind == PhaseKind.WORK && p.leftMs > 4_000 && p.doneMs > 4_000) cheer(t)
                 }
                 delay((100L - t % 100L).coerceIn(20L, 100L))
             }
@@ -315,9 +294,69 @@ class WorkoutTimerService : Service() {
     }
 
     /**
+     * Plays one interval cue: the bell and a line for work, the break call, the round call, the
+     * count and the work's last pips. True when the session has ended.
+     */
+    private fun playCue(cue: com.squeeze.core.timer.Cue, s: TimerState): Boolean {
+        val plan = s.plan
+        when (cue.kind) {
+            CueKind.WORK -> {
+                if (s.soundOn) GymSounds.play(this, GymSound.BELL)
+                buzz(strong = true)
+                val r = cue.round
+                val halfway = !plan.unlimited && plan.rounds >= 4 && r == plan.rounds / 2 + 1
+                coach(
+                    quietToo = true,
+                    text = lines.pick(
+                        when {
+                            !plan.unlimited && r == plan.rounds && plan.rounds > 1 -> CoachLines.Moment.LAST
+                            !plan.unlimited && r == plan.rounds - 1 && plan.rounds >= 3 -> CoachLines.Moment.ALMOST
+                            halfway -> CoachLines.Moment.HALF
+                            else -> CoachLines.Moment.WORK
+                        },
+                    ),
+                )
+            }
+            CueKind.BREAK -> {
+                if (s.soundOn) GymSounds.play(this, GymSound.BELL)
+                buzz(strong = true)
+                coach(IntervalWords.breakLine(plan.breakS), quietToo = true)
+            }
+            CueKind.CALL -> coach(IntervalWords.callLine(cue.round), quietToo = true)
+            CueKind.COUNT -> {
+                if (s.soundOn) beep.pip()
+                buzz()
+                // The recorded "Three", "Two", "One"; the line on screen stays the round call.
+                if (s.voiceOn && SoundPrefs.mayPlay(this)) {
+                    spokeAt = SystemClock.elapsedRealtime()
+                    voice.say(cue.count.toString(), force = true)
+                }
+            }
+            CueKind.WARN -> {
+                if (s.soundOn) beep.pip()
+                buzz()
+            }
+            CueKind.DONE -> {
+                WorkoutTimer.update(this) { it.copy(banked = plan.totalMs ?: it.elapsed(), running = false) }
+                if (s.soundOn) GymSounds.play(this, GymSound.BELL_THREE)
+                buzz(strong = true)
+                coach(lines.pick(CoachLines.Moment.DONE))
+                letGo()
+                // The notification goes; the service waits for the last line to be said.
+                runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+                foreground = false
+                handler.postDelayed(finish, DONE_LINGER_MS)
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
      * The coach's line: always shown on screen and in the notification, and spoken when the
      * voice is on, the phone may play (silent mode keeps him to earbuds) and the Coach voice
-     * level allows it. On Quiet he speaks only for a new best and the end of a rest.
+     * level allows it. On Quiet he speaks only for a new best and the interval calls (go, break,
+     * the next round and its count), which are cues rather than chatter.
      */
     private fun coach(text: String, quietToo: Boolean = false) {
         WorkoutTimer.update(this) { it.copy(line = text) }
@@ -367,7 +406,8 @@ class WorkoutTimerService : Service() {
      */
     private fun hold() {
         val s = state
-        val ms = if (s.mode == TimerMode.INTERVALS) (s.plan.totalMs - s.elapsed()).coerceAtLeast(0L) + 60_000L else STOPWATCH_WAKE_MS
+        val total = s.plan.totalMs
+        val ms = if (s.mode == TimerMode.INTERVALS && total != null) (total - s.elapsed()).coerceAtLeast(0L) + 60_000L else STOPWATCH_WAKE_MS
         val lock = wake ?: getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "squeeze:workout-timer")
             ?.apply { setReferenceCounted(false) }
@@ -403,30 +443,30 @@ class WorkoutTimerService : Service() {
                 setShowBadge(false)
             },
         )
+        // The timer screen: over the lock screen while the phone is locked (only the timer, none
+        // of the app's data), or the app itself once it is unlocked.
         val open = PendingIntent.getActivity(
             this,
             REQUEST_OPEN,
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(Reminders.EXTRA_OPEN, "stopwatch"),
+            Intent(this, com.squeeze.app.ui.stopwatch.TimerLockActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val now = SystemClock.elapsedRealtime()
         val t = s.elapsed(now)
         val phase = s.phase(now)
+        val phaseName = phase?.let { phaseTitle(it, s.plan) }
         val title = when {
-            !s.running && s.started -> "Paused"
-            phase == null -> "Stopwatch"
-            phase.kind == PhaseKind.READY -> "Get ready"
-            phase.kind == PhaseKind.WORK -> "Work · round ${phase.round} of ${s.plan.rounds}"
-            phase.kind == PhaseKind.REST -> "Rest · round ${phase.round} of ${s.plan.rounds}"
-            else -> "Done"
+            !s.running && s.started ->
+                if (phase != null && phaseName != null && phase.kind != PhaseKind.DONE) tr("Paused") + " · " + phaseName else tr("Paused")
+            phaseName != null -> phaseName
+            else -> tr("Stopwatch")
         }
         val icon = Icon.createWithResource(this, R.drawable.ic_notification)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF1768FF.toInt())
-            .setContentTitle(tr(title))
+            .setContentTitle(title)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -444,15 +484,32 @@ class WorkoutTimerService : Service() {
             val shown = if (phase != null && phase.kind != PhaseKind.DONE) clock(phase.leftMs, roundUp = true) else clock(t, roundUp = false)
             builder.setShowWhen(false).setContentText("⁦$shown⁩")
         }
-        builder.addAction(
-            Notification.Action.Builder(icon, tr(if (s.running) "Pause" else "Resume"), action(ACTION_TOGGLE, REQUEST_TOGGLE)).build(),
-        )
+        builder.addAction(lockAction(icon, tr(if (s.running) "Pause" else "Resume"), action(ACTION_TOGGLE, REQUEST_TOGGLE)))
         if (s.running && s.mode == TimerMode.STOPWATCH) {
-            builder.addAction(Notification.Action.Builder(icon, tr("Lap"), action(ACTION_LAP, REQUEST_LAP)).build())
+            builder.addAction(lockAction(icon, tr("Lap"), action(ACTION_LAP, REQUEST_LAP)))
         }
-        builder.addAction(Notification.Action.Builder(icon, tr("Stop"), action(ACTION_STOP, REQUEST_STOP)).build())
+        builder.addAction(lockAction(icon, tr("Stop"), action(ACTION_STOP, REQUEST_STOP)))
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
+    }
+
+    /** "Work · Round 3 of 8", "Break · Round 3", "Get ready", "Done". */
+    private fun phaseTitle(p: com.squeeze.core.timer.IntervalPhase, plan: com.squeeze.core.timer.IntervalPlan): String {
+        val round = if (plan.unlimited) tr("Round {0}").replace("{0}", "${p.round}")
+        else tr("Round {0} of {1}").replace("{0}", "${p.round}").replace("{1}", "${plan.rounds}")
+        return when (p.kind) {
+            PhaseKind.READY -> tr("Get ready")
+            PhaseKind.WORK -> tr("Work") + " · " + round
+            PhaseKind.BREAK -> tr("Break") + " · " + round
+            PhaseKind.DONE -> tr("Done")
+        }
+    }
+
+    /** A notification button that works straight from the lock screen, without unlocking. */
+    private fun lockAction(icon: Icon, label: String, intent: PendingIntent): Notification.Action {
+        val b = Notification.Action.Builder(icon, label, intent)
+        if (Build.VERSION.SDK_INT >= 31) b.setAuthenticationRequired(false)
+        return b.build()
     }
 
     override fun onDestroy() {
@@ -482,7 +539,10 @@ class WorkoutTimerService : Service() {
         private const val REQUEST_STOP = 7724
 
         private const val LINE_PAUSE = "Quick break. Come back stronger."
-        private const val LINE_COUNT = "Five, four, three, two, one!"
+        private const val LINE_READY = "Get ready."
+
+        /** A gap between two checks longer than this is a stall: its cues are not played late. */
+        private const val CATCH_UP_MS = 3_000L
 
         /** The shortest time between the start of one coach line and a cheer. */
         private const val CHEER_GAP_MS = 4_500L
