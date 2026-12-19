@@ -171,6 +171,10 @@ class CoachRepository @Inject constructor(
             trainingTime = trainingTime(),
             fuel = nutrition?.plan?.let { if (trainingToday) it.trainingDay else it.restDay },
             trainingToday = trainingToday,
+            // The home's Today list: the same stores the Fuel tab reads.
+            eatenKcal = runCatching { mealsEatenToday().sumOf { it.calories } }.getOrNull(),
+            waterMl = runCatching { waterMlToday() }.getOrDefault(0),
+            waterLitres = nutrition?.plan?.waterLitres,
         )
     }
 
@@ -987,6 +991,12 @@ data class DashboardSummary(
     val fuel: com.squeeze.core.nutrition.Macros? = null,
     val trainingToday: Boolean = false,
     val trainingTime: TrainingTime? = null,
+    /** Calories of today's plan meals ticked as eaten; null when unknown. */
+    val eatenKcal: Int? = null,
+    /** Water drunk today, in ml. */
+    val waterMl: Int = 0,
+    /** Today's water target in litres; null without a meal plan. */
+    val waterLitres: Double? = null,
 )
 
 /** One muscle in the latest body read, and how far it moved since the first one. */

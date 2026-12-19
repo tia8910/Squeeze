@@ -143,42 +143,57 @@ fun CompositionScreen(
 
         Greeting(pro, actions.onAccount)
 
-        // The number first: where the body is, then the one thing worth doing now.
-        if (latest != null) {
-            HomeHero(
-                latest = latest,
-                startLevel = trend.first().level,
-                target = profile?.targetBodyFatPercent,
-                daysLeft = goalProgress?.daysRemaining,
-                weightKg = weightTrend.lastOrNull()?.level ?: latestWeight(measurements),
-                leanKg = leanMassTrend.lastOrNull()?.level,
-                daysSinceScan = daysSinceScan,
-                calibration = calibration,
-                teen = teen,
-                onScan = onStartScan,
-                // Parallax: the hero drifts a little slower than the list as it scrolls away.
-                // Read in the layer only, so scrolling never recomposes it.
-                modifier = Modifier.graphicsLayer {
-                    translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
-                },
-            )
+        // The living hero first: the number in its ring, the coach, and the one thing worth
+        // doing now. Before the first reading the ring waits empty and the button starts it.
+        LivingHero(
+            latest = latest,
+            startLevel = trend.firstOrNull()?.level,
+            target = profile?.targetBodyFatPercent,
+            goalProgress = goalProgress,
+            weightKg = weightTrend.lastOrNull()?.level ?: latestWeight(measurements),
+            leanKg = leanMassTrend.lastOrNull()?.level,
+            daysSinceScan = daysSinceScan,
+            calibration = calibration,
+            teen = teen,
+            actions = actions,
+            onStartScan = onStartScan,
+            emptyLine = if (latest == null) emptyHeroLine(measurements) else null,
+            // Parallax: the hero drifts a little slower than the list as it scrolls away.
+            // Read in the layer only, so scrolling never recomposes it.
+            modifier = Modifier.graphicsLayer {
+                translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
+            },
+        )
+
+        // The setup, while it is open: three connected steps in place of the old step card.
+        summary?.let {
+            com.squeeze.app.ui.components.SetupJourneyCard(it.journey, onStep, Modifier.entrance(1))
         }
 
-        // The one thing worth doing now, then the morning check, the week's story and, for a
-        // lapsed member, the way back.
-        // Before the first reading the journey card below is the one thing to do, so these
-        // wait: three cards all asking for the same scan read as noise, not guidance.
-        if (latest != null) {
-            SmartNowCard(
-                daysSinceScan = daysSinceScan,
-                actions = actions,
+        // Every Pro tool, live. Members open the tool; everyone else opens Pro.
+        CoachCarousel(actions, pro = pro, onOpenPro = onOpenPro, modifier = Modifier.entrance(2))
+
+        summary?.let {
+            // Today's session starts from here when the journey has one waiting.
+            TodayList(
+                summary = it,
+                onTraining = {
+                    if (it.journey.next?.id == com.squeeze.core.coach.StepId.TODAYS_SESSION) {
+                        onStep(com.squeeze.core.coach.StepId.TODAYS_SESSION)
+                    } else {
+                        onOpenTraining()
+                    }
+                },
+                onMeals = onOpenNutrition,
+                modifier = Modifier.entrance(3),
             )
+            com.squeeze.app.ui.components.FocusCard(it, onOpenScan = onStartScan, modifier = Modifier.entrance(3))
+            com.squeeze.app.ui.components.CoachTipCard(it.tips, Modifier.entrance(4))
         }
-        // Members get their coach one tap away, in the Pro look.
-        if (pro) ProCoachRow(actions)
+
+        // The morning check, the week's story and, for a lapsed member, the way back.
         if (latest != null) {
             RecoveryCheck()
-            TodayCard(summary)
             WeeklyStoryCard(actions.onStory)
         }
         if (!pro && lapsedPro) {
@@ -208,34 +223,22 @@ fun CompositionScreen(
             )
         }
 
-        summary?.let {
-            com.squeeze.app.ui.components.JourneyCard(
-                summary = it,
-                onStep = onStep,
-                onOpenTraining = onOpenTraining,
-                onOpenNutrition = onOpenNutrition,
-                onOpenScan = onStartScan,
-            )
-        }
-
         if (latest == null) {
-            EmptyState(
-                onStartScan = onStartScan,
-                onAddMeasurement = onAddMeasurement,
-                measurements = measurements,
-                showScan = summary?.journey?.next?.id != com.squeeze.core.coach.StepId.AI_SCAN,
-            )
+            // The hero above starts the scan; the tape stays one tap away.
+            androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Prefer a tape? Enter it here")
+            }
             if (measurements.isNotEmpty()) {
-                // Entries exist but none carries enough sites for an estimate — show them,
+                // Entries exist but none carries enough sites for an estimate: show them,
                 // so the user can see their data went somewhere and fix what is missing.
                 HistorySection(measurements, profile, loadPhoto, analysisFor, onDelete, physiqueFor)
             }
             return@Column
         }
 
-        // Directly under the hero, above everything else. It is the only card here that
-        // answers "so what": the number says where you are, this says whether that is
-        // enough and what to change if it is not.
+        // Under the day's cards, above the charts. It is the only card here that answers
+        // "so what": the hero's goal line says where you are against the date, this says
+        // whether that is enough and what to change if it is not.
         // Not for teens: no body fat or weight targets, and no dates to reach them by.
         if (!teen) goalProgress?.let { GoalCard(it, onEditGoal) }
 
@@ -482,80 +485,6 @@ private fun RecordTile(record: BodyRecord) {
 }
 
 /**
- * The member's home: every Pro tool, on steel tiles under a gold hairline. Gold is Pro's
- * colour, so it marks this card only.
- */
-@Composable
-private fun ProCoachRow(actions: HomeActions) {
-    val gold = com.squeeze.app.ui.components.Ink.gold
-    Column(
-        Modifier.homeCard(gold = true)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(14.dp))
-            androidx.compose.material3.Text(
-                com.squeeze.app.i18n.tr("YOUR PRO COACH"),
-                color = gold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-                modifier = Modifier.padding(start = 6.dp),
-            )
-        }
-        val icons = com.squeeze.app.ui.components.LineIcons
-        // Every Pro tool, four to a row: the steel tiles wrap rather than scroll, so each one
-        // stays in view and a full finger's width.
-        val tools = listOf(
-            Triple(icons.Mic, "Form coach", actions.onFormCoach),
-            Triple(icons.Train, "Your week", actions.onTrain),
-            Triple(icons.Fuel, "Meals", actions.onFuel),
-            Triple(icons.Film, "Video check", actions.onVideoCheck),
-            Triple(icons.Person, "Physique", actions.onPhysiqueCheck),
-            Triple(icons.Machine, "Machines", actions.onMachineScan),
-            Triple(icons.Sun, "Morning", actions.onMorning),
-            Triple(icons.Clock, "Stopwatch", actions.onStopwatch),
-            Triple(icons.Insights, "Insights", actions.onInsights),
-            Triple(icons.Award, "Records", actions.onProgress),
-            Triple(icons.Notebook, "Your story", actions.onYourStory),
-        )
-        tools.chunked(PRO_TOOLS_PER_ROW).forEachIndexed { row, chunk ->
-            Row(
-                Modifier.fillMaxWidth().padding(top = if (row == 0) 12.dp else 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                chunk.forEach { (icon, label, open) ->
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(SqueezeShape.Tile)
-                            .clickable(onClick = open)
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
-                // A short last row keeps the same column widths as the rows above it.
-                repeat(PRO_TOOLS_PER_ROW - chunk.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-private const val PRO_TOOLS_PER_ROW = 4
-
-/**
  * A 14dp sun (rays turning once a minute) or moon (a slow glow), for the greeting. Drawn in
  * the draw phase only; still with reduced motion.
  */
@@ -654,16 +583,7 @@ private fun Greeting(pro: Boolean = false, onAccount: () -> Unit = {}) {
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f).padding(top = 2.dp),
             )
-            if (pro) {
-                val gold = com.squeeze.app.ui.components.Ink.gold
-                Row(
-                    Modifier.clip(SqueezeShape.Pill).border(1.dp, gold, SqueezeShape.Pill).padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(com.squeeze.app.ui.components.LineIcons.Crown, contentDescription = null, tint = gold, modifier = Modifier.size(13.dp))
-                    androidx.compose.material3.Text("PRO", color = gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp, modifier = Modifier.padding(start = 6.dp))
-                }
-            }
+            if (pro) ProPill()
             // The signed in Google account, top right: its picture or initial; opens You.
             val backup: com.squeeze.app.ui.backup.BackupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
             val account by backup.status.collectAsState()
@@ -817,107 +737,19 @@ private fun entryFigures(entry: MeasurementEntity): String? {
 private const val HISTORY_LIMIT = 14
 
 /**
- * What a new user sees.
- *
- * Two concrete actions rather than an explanation of why the screen is blank. The tape
- * option is described as the more precise one because it is — the scan is the convenient
- * path, not the accurate one, and saying so up front sets an honest expectation.
+ * The empty hero's line when entries exist but none gives body fat: a scan saved some sites
+ * but not the ones the equation needs. It names the missing field instead of saying nothing
+ * is there. Null before any entry, when the hero's own first scan line stands.
  */
-@Composable
-private fun EmptyState(
-    onStartScan: () -> Unit,
-    onAddMeasurement: () -> Unit,
-    measurements: List<MeasurementEntity>,
-    /** False when the journey card above already offers the scan, so it is not asked twice. */
-    showScan: Boolean = true,
-) {
-    // Entries can exist while no estimate does, when a scan saved some sites but not the
-    // ones the equation needs. Saying "no measurements yet" then is simply false, and it
-    // hides the one thing worth telling the user: which field is missing.
-    val blocked = measurements.isNotEmpty()
+private fun emptyHeroLine(measurements: List<MeasurementEntity>): String? {
+    if (measurements.isEmpty()) return null
     val hasNeck = measurements.any { it.neckCm != null }
     val hasWaist = measurements.any { it.waistCm != null }
-
-    val subColour = if (LocalIsDarkTheme.current) Brand.DarkSub else Brand.Sub
-
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        BrandCard(Modifier.fillMaxWidth().entrance(1)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(9.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-            )
-                Text(
-                    text = "Body fat",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 8.dp),
-            )
-            }
-
-            if (!blocked) {
-                com.squeeze.app.ui.components.ScanPulse(
-                    size = 160.dp,
-                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 4.dp),
-            )
-            }
-
-            if (blocked) Row(
-                modifier = Modifier.padding(top = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Absolute.Left,
-            ) {
-                Text(
-                    text = "·",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-                Text(
-                    text = "%",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 10.dp, start = 3.dp),
-            )
-            }
-
-            Text(
-                text = when {
-                    !blocked -> "Your first scan sets your number."
-                    !hasNeck && !hasWaist ->
-                        "Saved. Add your waist and neck to see body fat."
-                    !hasNeck ->
-                        "Saved. Add your neck to see body fat."
-                    !hasWaist ->
-                        "Saved. Add your waist to see body fat."
-                    else ->
-                        "Saved. One value looks off. Check it in History."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = subColour,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            NoticePill(
-                text = if (blocked) "One measurement short" else "Your first scan starts here",
-            )
-        }
-
-        if (showScan) {
-            PrimaryButton(
-                text = "Scan now",
-                onClick = onStartScan,
-                leading = {
-                    Icon(Icons.Default.CameraAlt, contentDescription = null, Modifier.size(18.dp))
-                },
-            )
-        }
-        androidx.compose.material3.TextButton(onClick = onAddMeasurement, modifier = Modifier.fillMaxWidth()) {
-            Text("Prefer a tape? Enter it here")
-        }
+    return when {
+        !hasNeck && !hasWaist -> "Saved. Add your waist and neck to see body fat."
+        !hasNeck -> "Saved. Add your neck to see body fat."
+        !hasWaist -> "Saved. Add your waist to see body fat."
+        else -> "Saved. One value looks off. Check it in History."
     }
 }
 
