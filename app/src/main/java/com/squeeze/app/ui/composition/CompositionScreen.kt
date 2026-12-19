@@ -512,7 +512,7 @@ private fun ProCoachRow(actions: HomeActions) {
             Triple(icons.Fuel, "Meals", actions.onFuel),
             Triple(icons.Film, "Video check", actions.onVideoCheck),
             Triple(icons.Person, "Physique", actions.onPhysiqueCheck),
-            Triple(icons.Scan, "Machines", actions.onMachineScan),
+            Triple(icons.Machine, "Machines", actions.onMachineScan),
             Triple(icons.Sun, "Morning", actions.onMorning),
             Triple(icons.Clock, "Stopwatch", actions.onStopwatch),
             Triple(icons.Insights, "Insights", actions.onInsights),

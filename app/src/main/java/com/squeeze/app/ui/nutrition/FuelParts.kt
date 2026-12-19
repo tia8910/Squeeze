@@ -83,7 +83,8 @@ internal fun FuelPills(goal: String, pace: String) {
                 goal,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = Brand.Success,
+                // Brand.Success is 3.1:1 on the light ground; Ink.good reads in both themes.
+                color = com.squeeze.app.ui.components.Ink.good,
                 modifier = Modifier.padding(start = 5.dp),
             )
         }
@@ -318,7 +319,8 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
                         "Before and after training",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Brand.IconBlueLight,
+                        // #36A0FF is 2.7:1 on the white card; the theme accent reads in both.
+                        color = com.squeeze.app.ui.components.Ink.accent,
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -453,7 +455,7 @@ internal fun FoodPicker(
             "${picked.size} foods picked · meals tuned to them",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = Brand.Success,
+            color = com.squeeze.app.ui.components.Ink.good,
             modifier = Modifier.padding(start = 10.dp),
         )
     }

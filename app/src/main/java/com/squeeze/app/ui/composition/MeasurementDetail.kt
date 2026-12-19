@@ -118,7 +118,8 @@ fun MeasurementDetailDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = com.squeeze.app.i18n.tr("Close"))
+                    // The dialog is its own window, where LocalContentColor falls back to black.
+                    Icon(Icons.Default.Close, contentDescription = com.squeeze.app.i18n.tr("Close"), tint = MaterialTheme.colorScheme.onBackground)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(

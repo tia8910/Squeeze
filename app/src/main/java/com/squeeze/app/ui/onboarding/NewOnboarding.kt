@@ -224,15 +224,16 @@ private fun Cta(text: String, enabled: Boolean, quiet: Boolean = false, onClick:
         text,
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.SemiBold,
-        color = Color.White,
+        // Disabled reads as disabled but stays legible: white at 60% on a muted navy fill
+        // (6:1), not 40% white left on the blue (1.9:1).
+        color = if (enabled) Color.White else Color.White.copy(alpha = 0.6f),
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
             .clip(SqueezeShape.Tile)
-            .background(if (quiet) Card else Color(0xFF1768FF))
-            .border(1.dp, if (quiet) Line else Color(0xFF36A0FF), SqueezeShape.Tile)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+            .background(if (quiet) Card else if (enabled) Color(0xFF1768FF) else Color(0xFF1C2B4A))
+            .border(1.dp, if (quiet || !enabled) Line else Color(0xFF36A0FF), SqueezeShape.Tile)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 17.dp),
     )
@@ -414,7 +415,7 @@ private fun FeaturesSlide() {
         Triple(LineIcons.Film, "Video check", "Ten stage poses") to false,
         Triple(LineIcons.Train, "Your week", "Plan for your body") to false,
         Triple(LineIcons.Fuel, "Meals", "Foods you like") to false,
-        Triple(LineIcons.Camera, "Machine scan", "Learn any machine") to false,
+        Triple(LineIcons.Machine, "Machine scan", "Learn any machine") to false,
         Triple(LineIcons.Sun, "Morning", "Five coached minutes") to false,
     )
     // Three across and compact, so all eleven fit above the headline even on short phones.

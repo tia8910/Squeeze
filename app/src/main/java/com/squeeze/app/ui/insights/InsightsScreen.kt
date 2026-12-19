@@ -268,7 +268,8 @@ private fun ScoreCard(report: com.squeeze.core.insights.Report, span: Span, teen
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Text("${report.score}", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("OF 100", color = Color(0xFFB9D3FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    // Sits on the light end of the gradient: B9D3FF was 3.9:1 on 0757EA.
+                    Text("OF 100", color = Color(0xFFDCE8FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
             Column(Modifier.weight(1f).padding(start = 14.dp)) {

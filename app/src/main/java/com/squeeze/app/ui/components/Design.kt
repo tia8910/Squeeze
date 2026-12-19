@@ -264,17 +264,26 @@ fun PrimaryButton(
         ),
         elevation = null,
     ) {
+        val dark = LocalIsDarkTheme.current
+        // Disabled is a flat muted fill with a readable label, not the blue faded out: at 45%
+        // the white label on the washed blue fell to about 1.4:1 on a light ground.
+        val disabledFill = if (dark) Brand.DarkLine else Brand.Line
+        val label = if (enabled) Color.White else if (dark) Color.White.copy(alpha = 0.6f) else Brand.Sub
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Brand.IconBlueLight,
-                            MaterialTheme.colorScheme.primary,
-                            if (LocalIsDarkTheme.current) Brand.Blue else Brand.BlueDeep,
-                        ),
-                    ),
+                    if (enabled) {
+                        Brush.linearGradient(
+                            listOf(
+                                Brand.IconBlueLight,
+                                MaterialTheme.colorScheme.primary,
+                                if (dark) Brand.Blue else Brand.BlueDeep,
+                            ),
+                        )
+                    } else {
+                        androidx.compose.ui.graphics.SolidColor(disabledFill)
+                    },
                 )
                 .then(
                     if (enabled) {
@@ -290,7 +299,7 @@ fun PrimaryButton(
                             )
                         }
                     } else {
-                        Modifier.graphicsLayer { alpha = 0.45f }
+                        Modifier
                     },
                 ),
             contentAlignment = Alignment.Center,
@@ -300,7 +309,7 @@ fun PrimaryButton(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 leading?.invoke()
-                Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = label)
             }
         }
     }
