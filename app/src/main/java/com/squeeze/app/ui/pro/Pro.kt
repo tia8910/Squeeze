@@ -1028,7 +1028,7 @@ private val PRO_TOOLS = listOf(
     Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Form coach", "form_coach"),
     Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "physique_check"),
     Triple(com.squeeze.app.ui.components.LineIcons.Film, "Video check", "video_check"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Camera, "Machine scan", "machine"),
+    Triple(com.squeeze.app.ui.components.LineIcons.Machine, "Machine scan", "machine"),
     Triple(com.squeeze.app.ui.components.LineIcons.Sun, "Morning", "morning_routine"),
 )
 

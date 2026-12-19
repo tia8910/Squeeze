@@ -1,218 +1,258 @@
 package com.squeeze.app.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CenterFocusStrong
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.FitnessCenter
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.rounded.Restaurant
-import androidx.compose.material3.Icon
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
-import androidx.compose.ui.draw.drawBehind
-import com.squeeze.app.ui.motion.pressClickable
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.CenterFocusStrong
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.squeeze.app.ui.i18n.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.squeeze.app.data.DashboardSummary
+import com.squeeze.app.i18n.tr
+import com.squeeze.app.ui.composition.homeCard
+import com.squeeze.app.ui.i18n.Text
+import com.squeeze.app.ui.motion.pressClickable
+import com.squeeze.app.ui.motion.rememberReducedMotion
+import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.theme.LocalIsDarkTheme
+import com.squeeze.core.coach.Journey
 import com.squeeze.core.coach.JourneyStep
 import com.squeeze.core.coach.StepId
 
 /**
- * The top of the dashboard, in three short cards:
- *
- *  1. **Next step** — the one thing to do now, with one button. During setup it also shows how
- *     far along the user is, as a thin bar rather than a checklist.
- *  2. **Today** — one line each for training, food and the physique focus, each tappable.
- *  3. **Coach tips** — what today holds (session timing, rest day), then one for the goal.
- *
- * Everything else lives on its own tab; the dashboard's job is to say what to do and where.
+ * The setup, while it is still open: "YOUR SETUP · 1 OF 3" and the three steps as connected
+ * nodes, Scan to Sports to Foods. The current step glows blue, a finished one turns green with
+ * a check, and light runs along the link toward the step to do next. Tapping a node runs that
+ * step, as the old step card's button did. Nothing once all three are done.
  */
 @Composable
-fun JourneyCard(
-    summary: DashboardSummary,
-    onStep: (StepId) -> Unit,
-    onOpenTraining: () -> Unit,
-    onOpenNutrition: () -> Unit,
-    onOpenScan: () -> Unit,
-) {
-    val journey = summary.journey
-    val next = journey.next
-
-    if (next != null) {
-        HeroCard(Modifier.fillMaxWidth().entrance(0)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        if (journey.setupComplete) "NEXT UP" else "STEP ${journey.setupDone + 1} OF ${journey.setup.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.75f),
-                    )
-                    Text(next.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-                // Setup progress, or this week's sessions once set up.
-                val (done, total) = if (!journey.setupComplete) {
-                    journey.setupDone to journey.setup.size
-                } else {
-                    summary.sessionsDone to (summary.sessionsPlanned ?: 0)
-                }
-                if (total > 0) {
-                    ProgressRing(
-                        progress = done.toFloat() / total,
-                        size = 64.dp,
-                        stroke = 7.dp,
-                        track = Color.White.copy(alpha = 0.2f),
-                    ) {
-                        Text("$done/$total", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
+fun SetupJourneyCard(journey: Journey, onStep: (StepId) -> Unit, modifier: Modifier = Modifier) {
+    if (journey.setupComplete) return
+    val current = journey.setup.firstOrNull { !it.done } ?: return
+    val reduce = rememberReducedMotion()
+    val motion: Pair<State<Float>, State<Float>> = if (reduce) {
+        remember { mutableFloatStateOf(0.6f) } to remember { mutableFloatStateOf(0.5f) }
+    } else {
+        val t = rememberInfiniteTransition(label = "setup")
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(1_800, easing = LinearEasing)), label = "flow") to
+            t.animateFloat(0f, 1f, infiniteRepeatable(tween(1_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
+    }
+    val (flow, glow) = motion
+    Column(modifier.homeCard().padding(16.dp)) {
+        androidx.compose.material3.Text(
+            tr("YOUR SETUP · {0} OF {1}").replace("{0}", "⁦${journey.setupDone + 1}⁩").replace("{1}", "⁦${journey.setup.size}⁩"),
+            color = Ink.accent,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.4.sp,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(current.title, color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(current.detail, color = Ink.sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                next.detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.White.copy(alpha = 0.88f),
-                modifier = Modifier.padding(top = 8.dp, bottom = 14.dp),
+                current.action,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .padding(start = 10.dp)
+                    .heightIn(min = 48.dp)
+                    .pressClickable(shape = SqueezeShape.Pill, role = Role.Button) { onStep(current.id) }
+                    .background(Brush.linearGradient(listOf(Brand.Blue, Brand.IconBlueDeep)))
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
             )
-            if (!journey.setupComplete) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 14.dp)) {
-                    journey.setup.forEach { step ->
-                        Text(
-                            (if (step.done) "✓ " else "") + shortLabel(step.id),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (step.done || step.id == next.id) Color.White else Color.White.copy(alpha = 0.6f),
-                            modifier = Modifier
-                                .clip(com.squeeze.app.ui.components.SqueezeShape.Pill)
-                                .background(Color.White.copy(alpha = if (step.id == next.id) 0.22f else 0.1f))
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-            HeroButton(text = next.action, onClick = { onStep(next.id) })
         }
-    } else {
-        NoticePill("All done today ✓")
-    }
-
-    // Today, as tiles: what to eat, how much protein, and what the AI says to focus on —
-    // each one a door into its tab.
-    val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
-    val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
-    val fuel = summary.fuel
-    if (fuel != null || summary.todaysTraining != null) {
-        Row(Modifier.fillMaxWidth().entrance(1), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            fuel?.let {
-                MetricTile(
-                    icon = Icons.Rounded.Restaurant,
-                    label = if (summary.trainingToday) "EAT · TRAINING DAY" else "EAT TODAY",
-                    value = "%,d".format(it.calories),
-                    number = it.calories,
-                    unit = "kcal",
-                    detail = com.squeeze.app.i18n.tr("Carbs {0} g · fat {1} g").replace("{0}", "⁦${it.carbsG}⁩").replace("{1}", "⁦${it.fatG}⁩"),
-                    onClick = onOpenNutrition,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricTile(
-                    icon = Icons.Rounded.WaterDrop,
-                    label = "PROTEIN",
-                    value = it.proteinG.toString(),
-                    number = it.proteinG,
-                    unit = "g",
-                    detail = "spread over 4 meals",
-                    onClick = onOpenNutrition,
-                    modifier = Modifier.weight(1f),
-                )
-            } ?: summary.todaysTraining?.let { training ->
-                MetricTile(
-                    icon = Icons.Rounded.FitnessCenter,
-                    label = "TRAIN TODAY",
-                    value = summary.sessionsDone.toString(),
-                    number = summary.sessionsDone,
-                    unit = "/ ${summary.sessionsPlanned ?: 0} this week",
-                    detail = training,
-                    onClick = onOpenTraining,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-    if (summary.weakPoints.isNotEmpty() || summary.strengths.isNotEmpty()) {
-        BrandCard(Modifier.fillMaxWidth().entrance(2).pressClickable(onClick = onOpenScan), contentPadding = 14.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Rounded.CenterFocusStrong)
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-                    Text(
-                        listOfNotNull(
-                            summary.weakPoints.takeIf { it.isNotEmpty() }?.joinToString(" · "),
-                        ).joinToString().ifEmpty { "Balanced" },
-                        style = MaterialTheme.typography.titleSmall,
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.Top) {
+            journey.setup.forEachIndexed { i, step ->
+                SetupNode(i + 1, step, isCurrent = step.id == current.id, glow = glow, onClick = { onStep(step.id) })
+                if (i < journey.setup.lastIndex) {
+                    val nextStep = journey.setup[i + 1]
+                    SetupLink(
+                        done = step.done,
+                        lit = step.id == current.id || nextStep.id == current.id,
+                        flow = flow,
+                        modifier = Modifier.weight(1f).padding(top = 23.dp).height(6.dp),
                     )
-                    if (summary.strengths.isNotEmpty()) {
-                        Text("Strong: ${summary.strengths.joinToString()}", style = MaterialTheme.typography.bodySmall, color = muted)
-                    }
                 }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             }
         }
     }
-
-    if (summary.tips.isNotEmpty()) TipCarousel(summary.tips, Modifier.entrance(3))
 }
 
-/** A small number tile: icon and label, the value, one line under it. */
 @Composable
-private fun MetricTile(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String,
-    unit: String,
-    detail: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** When set, the value counts up to this (and from the old value when it changes). */
-    number: Int? = null,
-) {
-    val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
-    val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
-    BrandCard(modifier.pressClickable(onClick = onClick), contentPadding = 14.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(start = 6.dp), maxLines = 1)
-        }
-        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
-            if (number != null) {
-                com.squeeze.app.ui.motion.CountUpInt(number) { shown -> Text(shown, style = MaterialTheme.typography.headlineSmall) }
-            } else {
-                Text(value, style = MaterialTheme.typography.headlineSmall)
+private fun SetupNode(number: Int, step: JourneyStep, isCurrent: Boolean, glow: State<Float>, onClick: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    val good = Ink.good
+    val blue = Brand.IconBlueLight
+    val label = shortLabel(step.id)
+    Column(
+        Modifier
+            .width(64.dp)
+            .clip(SqueezeShape.Tile)
+            .clickable(role = Role.Button, onClickLabel = tr(step.action), onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = tr(label) + ". " + if (step.done) tr("Done") else tr(step.title)
             }
-            Text(" $unit", style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(bottom = 3.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val circle = Modifier
+            .size(36.dp)
+            .then(
+                if (isCurrent) {
+                    Modifier.drawBehind {
+                        val g = glow.value
+                        val reach = size.minDimension / 2f + 9.dp.toPx() * (0.6f + 0.4f * g)
+                        drawCircle(
+                            Brush.radialGradient(listOf(blue.copy(alpha = 0.45f * (0.5f + 0.5f * g)), Color.Transparent), center, reach),
+                            radius = reach,
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
+            .clip(CircleShape)
+        Box(
+            when {
+                step.done -> circle.background(good)
+                isCurrent -> circle.background(Brush.linearGradient(listOf(Brand.Blue, Brand.IconBlueDeep)))
+                else -> circle.border(1.5.dp, Ink.line, CircleShape)
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                step.done -> Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = if (dark) Color(0xFF04261A) else Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+                else -> androidx.compose.material3.Text(
+                    "$number",
+                    color = if (isCurrent) Color.White else Ink.mute,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            label,
+            color = if (isCurrent || step.done) Ink.text else Ink.mute,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+}
+
+/** The link between two nodes; [lit] runs a light along it toward the next step. */
+@Composable
+private fun SetupLink(done: Boolean, lit: Boolean, flow: State<Float>, modifier: Modifier) {
+    val base = if (done) Ink.good.copy(alpha = 0.75f) else Ink.line
+    val light = Brand.IconBlueLight
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier) {
+        val y = size.height / 2f
+        val w = 2.dp.toPx()
+        drawLine(base, Offset(0f, y), Offset(size.width, y), w, StrokeCap.Round)
+        if (!lit) return@Canvas
+        val p = flow.value
+        val x = if (rtl) size.width * (1f - p) else size.width * p
+        val tail = size.width * 0.35f
+        val from = if (rtl) x + tail else x - tail
+        val fade = (1f - kotlin.math.abs(p - 0.5f) * 2f).coerceIn(0f, 1f) * 0.6f + 0.4f
+        drawLine(
+            Brush.linearGradient(listOf(Color.Transparent, light.copy(alpha = 0.9f * fade)), start = Offset(from, y), end = Offset(x, y)),
+            Offset(from.coerceIn(0f, size.width), y),
+            Offset(x, y),
+            w * 1.4f,
+            StrokeCap.Round,
+        )
+        drawCircle(light.copy(alpha = 0.35f * fade), radius = 3.dp.toPx(), center = Offset(x, y))
+        drawCircle(Color.White.copy(alpha = fade), radius = 1.4.dp.toPx(), center = Offset(x, y))
+    }
+}
+
+/**
+ * What the latest body read says to work on, and what is already strong; a door to the scan.
+ * Nothing until a read names either.
+ */
+@Composable
+fun FocusCard(summary: DashboardSummary, onOpenScan: () -> Unit, modifier: Modifier = Modifier) {
+    if (summary.weakPoints.isEmpty() && summary.strengths.isEmpty()) return
+    val dark = LocalIsDarkTheme.current
+    val muted = if (dark) Brand.DarkMuted else Brand.Muted
+    BrandCard(modifier.fillMaxWidth().pressClickable(onClick = onOpenScan), contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Rounded.CenterFocusStrong)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+                Text(
+                    summary.weakPoints.takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "Balanced",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (summary.strengths.isNotEmpty()) {
+                    Text("Strong: ${summary.strengths.joinToString()}", style = MaterialTheme.typography.bodySmall, color = muted)
+                }
+            }
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+        }
     }
 }
 
@@ -221,7 +261,7 @@ private fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(com.squeeze.app.ui.components.SqueezeShape.Chip)
+            .clip(SqueezeShape.Chip)
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
     ) {
@@ -230,70 +270,70 @@ private fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
 }
 
 /**
- * One coach tip at a time, sliding to the next every few seconds or on a tap, with dots for
- * where it is in the set.
+ * One coach tip at a time, crossfading to the next every seven seconds or on a tap, timed by a
+ * hairline under it. With reduced motion the tips still change, without the fade or the line.
  */
 @Composable
-private fun TipCarousel(tips: List<String>, modifier: Modifier = Modifier) {
-    var index by androidx.compose.runtime.remember(tips) { androidx.compose.runtime.mutableIntStateOf(0) }
-    // Each tip stays seven seconds, timed by a hairline under it; a tap moves on and restarts
-    // the clock. The hairline is drawn from an Animatable, so it costs only draw passes.
-    val clock = androidx.compose.runtime.remember(tips) { androidx.compose.animation.core.Animatable(0f) }
-    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
+fun CoachTipCard(tips: List<String>, modifier: Modifier = Modifier) {
+    if (tips.isEmpty()) return
+    var index by remember(tips) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The hairline is drawn from an Animatable, so it costs only draw passes.
+    val clock = remember(tips) { androidx.compose.animation.core.Animatable(0f) }
+    val reduce = rememberReducedMotion()
     androidx.compose.runtime.LaunchedEffect(tips, index) {
         if (tips.size <= 1) return@LaunchedEffect
         clock.snapTo(0f)
         if (reduce) {
             kotlinx.coroutines.delay(TIP_MILLIS.toLong())
         } else {
-            clock.animateTo(1f, androidx.compose.animation.core.tween(TIP_MILLIS, easing = androidx.compose.animation.core.LinearEasing))
+            clock.animateTo(1f, tween(TIP_MILLIS, easing = LinearEasing))
         }
         index = (index + 1) % tips.size
     }
-    val shape = com.squeeze.app.ui.components.SqueezeShape.Panel
+    val accent = Ink.accent
     Row(
         modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-            .clickable { index = (index + 1) % tips.size }
+            .homeCard()
+            .clickable(role = Role.Button, onClickLabel = tr("Next tip")) { index = (index + 1) % tips.size }
+            .heightIn(min = 48.dp)
             .padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
             Modifier
-                .size(30.dp)
-                .clip(com.squeeze.app.ui.components.SqueezeShape.Chip)
-                .background(MaterialTheme.colorScheme.primary),
+                .size(32.dp)
+                .clip(SqueezeShape.Chip)
+                .background(Brush.linearGradient(listOf(Brand.Blue, Brand.IconBlueDeep))),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
         }
-        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.animation.AnimatedContent(
+        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Eyebrow("Coach tip", color = accent)
+            AnimatedContent(
                 targetState = index,
                 transitionSpec = {
-                    (androidx.compose.animation.slideInHorizontally { it / 3 } + androidx.compose.animation.fadeIn()) togetherWith
-                        (androidx.compose.animation.slideOutHorizontally { -it / 3 } + androidx.compose.animation.fadeOut())
+                    if (reduce) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(tween(500, delayMillis = 120)) togetherWith fadeOut(tween(320))
+                    }
                 },
                 label = "tip",
             ) { i ->
-                Text(tips[i.coerceIn(0, tips.lastIndex)], style = MaterialTheme.typography.bodyMedium)
+                Text(tips[i.coerceIn(0, tips.lastIndex)], color = Ink.text, style = MaterialTheme.typography.bodyMedium)
             }
-            if (tips.size > 1) {
-                PageDots(count = tips.size, current = index)
-                if (!reduce) {
-                    val line = MaterialTheme.colorScheme.primary
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .drawBehind {
-                                drawRect(line.copy(alpha = 0.14f))
-                                drawRect(line.copy(alpha = 0.55f), size = androidx.compose.ui.geometry.Size(size.width * clock.value, size.height))
-                            },
-                    )
-                }
+            if (tips.size > 1 && !reduce) {
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .drawBehind {
+                            drawRect(accent.copy(alpha = 0.16f))
+                            drawRect(accent.copy(alpha = 0.6f), size = androidx.compose.ui.geometry.Size(size.width * clock.value, size.height))
+                        },
+                )
             }
         }
     }
@@ -303,7 +343,7 @@ private const val TIP_MILLIS = 7_000
 
 /**
  * The hand-off at the end of a flow: what to do next, one tap away. Shown wherever a step
- * finishes so the user is never left wondering where to go.
+ * finishes so the user is left knowing where to go.
  */
 @Composable
 fun NextStepBanner(step: JourneyStep, onGo: () -> Unit, modifier: Modifier = Modifier) {

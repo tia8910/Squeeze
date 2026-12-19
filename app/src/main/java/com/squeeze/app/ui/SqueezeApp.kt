@@ -196,7 +196,7 @@ fun SqueezeApp(
     // fails after they have undressed and framed a photograph.
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
-            onComplete = { heightCm, birthYear, sex, goal, days, time, target ->
+            onComplete = { heightCm, birthYear, sex, goal, days, time, target, sports ->
                 firstScanPending = true
                 viewModel.updateProfile(
                     heightCm = heightCm,
@@ -208,6 +208,7 @@ fun SqueezeApp(
                     targetBodyFatPercent = target?.bodyFatPercent,
                     targetWeightKg = target?.weightKg,
                     targetEpochDay = target?.epochDay,
+                    disciplines = sports.joinToString(",") { it.name }.ifEmpty { null },
                 )
             },
             themeMode = viewModel.themeMode.collectAsStateWithLifecycle().value,

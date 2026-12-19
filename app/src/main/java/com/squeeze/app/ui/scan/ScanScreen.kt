@@ -1097,7 +1097,8 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
                     "{0}",
                     "⁦" + (if (down) "▼ " else "▲ ") + "%.1f%%".format(kotlin.math.abs(delta)) + "⁩",
                 ),
-                color = if (down) green else MaterialTheme.colorScheme.onSurfaceVariant,
+                // Ink.good, not the bright mint: #34D399 was 1.8:1 on the light card.
+                color = if (down) com.squeeze.app.ui.components.Ink.good else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.clip(SqueezeShape.Pill).background((if (down) green else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1106,7 +1107,9 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
         if (!teen && previous.isNotEmpty() && percent < previous.minOf { it.second }) {
             Row(
                 Modifier.fillMaxWidth().clip(SqueezeShape.Card)
-                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF2A1F06), card)))
+                    // Light theme takes a pale gold wash: the dark brown start left the navy
+                    // title at about 2.3:1 on a white card.
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(if (dark) Color(0xFF2A1F06) else Color(0xFFFFF4DA), card)))
                     .border(1.5.dp, gold, SqueezeShape.Card).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1116,7 +1119,7 @@ private fun ResultProgress(percent: Double, previous: List<Pair<Long, Double>>, 
                     contentAlignment = Alignment.Center,
                 ) { Icon(com.squeeze.app.ui.components.LineIcons.Award, contentDescription = null, tint = Color(0xFF1A1408), modifier = Modifier.size(20.dp)) }
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("NEW RECORD", color = gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                    Text("NEW RECORD", color = com.squeeze.app.ui.components.Ink.gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                     Text("Your lowest body fat yet", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                 }
             }

@@ -630,13 +630,30 @@ private fun toneOf(d: Development) = when (d) {
     Development.LAGGING -> Tone("Focus", FocusAmber)
 }
 
+/**
+ * A tone colour as text. The tones are bright enough for dark cards, but on the light card
+ * amber, green and the light blue are 2 to 3:1, so light theme takes a deeper shade of each.
+ */
+@Composable
+private fun toneInk(color: Color): Color =
+    if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) {
+        color
+    } else {
+        when (color) {
+            FocusAmber -> Color(0xFFB45309)
+            StrongGreen -> Color(0xFF0E7A4C)
+            BalancedBlue -> Color(0xFF0F5BE0)
+            else -> color
+        }
+    }
+
 @Composable
 private fun StatusTag(text: String, color: Color) {
     Text(
         text,
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
-        color = color,
+        color = toneInk(color),
         maxLines = 1,
         modifier = Modifier
             .clip(SqueezeShape.Small)
@@ -747,7 +764,7 @@ fun PhysiqueCard(
                             "${(score.score * 100).toInt()}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold,
-                            color = tone.color,
+                            color = toneInk(tone.color),
                             modifier = Modifier.width(34.dp).padding(start = 8.dp),
                         )
                         Column(Modifier.width(84.dp).padding(start = 4.dp), horizontalAlignment = Alignment.End) {
@@ -860,7 +877,7 @@ fun PhysiqueCard(
             } else {
                 notable.forEach { finding ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Text("!", color = FocusAmber, fontWeight = FontWeight.ExtraBold)
+                        Text("!", color = toneInk(FocusAmber), fontWeight = FontWeight.ExtraBold)
                         Text(finding.interpretation, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                     }
                 }

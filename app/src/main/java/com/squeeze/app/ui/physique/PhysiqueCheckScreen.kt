@@ -927,7 +927,8 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     color = Color.White,
                     textAlign = TextAlign.Center,
                 )
-                TextButton(onClick = camera::request) { Text(if (camera.blocked) "Open settings" else "Allow camera") }
+                // Fixed light blue: the theme primary is 3.9:1 on this fixed dark ground in light mode.
+                TextButton(onClick = camera::request) { Text(if (camera.blocked) "Open settings" else "Allow camera", color = Color(0xFF8DB3FF)) }
             }
         }
 

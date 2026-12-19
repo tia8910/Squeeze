@@ -93,19 +93,50 @@ object ReadinessStore {
  * The one thing worth doing now, by the time of day: the morning activation, the body
  * analysis when one is due, today's session, then the next meal.
  */
+/** The one next action: what it is, a short call to act, and where it goes. */
+internal data class NextPick(
+    val icon: ImageVector,
+    val kicker: String,
+    val title: String,
+    val line: String,
+    /** The words on the home hero's button. */
+    val cta: String,
+    val action: () -> Unit,
+)
+
+/**
+ * The next action by the time of day, shared by [SmartNowCard] and the home hero. A scan that
+ * is due comes first: it is what every other number here is built from.
+ */
+internal fun nextPick(daysSinceScan: Long?, actions: HomeActions, hour: Int = LocalTime.now().hour): NextPick {
+    val scanDue = daysSinceScan == null || daysSinceScan >= 7
+    return when {
+        daysSinceScan == null -> NextPick(LineIcons.Scan, "YOUR FIRST SCAN", "Your body fat in one minute", "One photo and your weight", "Start your first scan", actions.onScan)
+        scanDue -> NextPick(LineIcons.Scan, "BODY ANALYSIS DUE", "See what changed this week", "Same spot and light, one minute", "Scan now", actions.onScan)
+        hour in 5..9 -> NextPick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", "Start morning activation", actions.onMorning)
+        hour in 10..19 -> NextPick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", "Open today's training", actions.onTrain)
+        else -> NextPick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", "See your next meal", actions.onFuel)
+    }
+}
+
+/** True once the next action was tapped today, so its nudge rests; and the way to mark it. */
+@Composable
+internal fun rememberNextActionTapped(): Pair<Boolean, () -> Unit> {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE) }
+    val today = LocalDate.now().toEpochDay()
+    var tappedToday by remember(today) { mutableStateOf(prefs.getLong("next_action_tapped_day", -1L) == today) }
+    return tappedToday to {
+        if (!tappedToday) {
+            prefs.edit().putLong("next_action_tapped_day", today).apply()
+            tappedToday = true
+        }
+    }
+}
+
 @Composable
 internal fun SmartNowCard(daysSinceScan: Long?, actions: HomeActions) {
-    val now = LocalTime.now()
-    val scanDue = daysSinceScan == null || daysSinceScan >= 7
-    data class Pick(val icon: ImageVector, val kicker: String, val title: String, val line: String, val action: () -> Unit)
-    // A scan that is due comes first: it is what every other number here is built from.
-    val pick = when {
-        daysSinceScan == null -> Pick(LineIcons.Scan, "YOUR FIRST SCAN", "Your body fat in one minute", "One photo and your weight", actions.onScan)
-        scanDue -> Pick(LineIcons.Scan, "BODY ANALYSIS DUE", "See what changed this week", "Same spot and light, one minute", actions.onScan)
-        now.hour in 5..9 -> Pick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", actions.onMorning)
-        now.hour in 10..19 -> Pick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", actions.onTrain)
-        else -> Pick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", actions.onFuel)
-    }
+    val pick = nextPick(daysSinceScan, actions)
     val shape = SqueezeShape.Card
     // A gentle nudge every few seconds until the card is tapped once today.
     val context = LocalContext.current
@@ -230,7 +261,8 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
-            Text("WELCOME BACK", color = Gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
+            // A paler gold: the brand gold is under 4:1 on the bright blue end of this card.
+            Text("WELCOME BACK", color = Color(0xFFFFE3A3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
             Text(
                 "✕",
                 color = Color(0xFFC9D6F0),

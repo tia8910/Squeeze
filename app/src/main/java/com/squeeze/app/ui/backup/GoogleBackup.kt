@@ -311,7 +311,7 @@ fun GoogleBackupCard(compact: Boolean, modifier: Modifier = Modifier, viewModel:
                     } else {
                         com.squeeze.app.ui.components.SecondaryButton("Back up now", { activity?.let(viewModel::backupNow) }, Modifier.weight(1f), enabled = !ui.busy)
                     }
-                    TextButton(onClick = viewModel::signOut, enabled = !ui.busy) { Text("Sign out") }
+                    TextButton(onClick = viewModel::signOut, enabled = !ui.busy, colors = com.squeeze.app.ui.components.readableTextButtonColors()) { Text("Sign out") }
                 }
             }
         }
@@ -396,7 +396,7 @@ private fun BackupPasswordSection(viewModel: BackupViewModel, ui: BackupUi) {
                 Modifier.weight(1f),
                 enabled = !ui.busy,
             )
-            if (on) TextButton(onClick = { confirmOff = true }, enabled = !ui.busy) { Text("Turn off") }
+            if (on) TextButton(onClick = { confirmOff = true }, enabled = !ui.busy, colors = com.squeeze.app.ui.components.readableTextButtonColors()) { Text("Turn off") }
         }
         ui.passwordNote?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -463,7 +463,7 @@ private fun SetPasswordDialog(changing: Boolean, onSave: (String) -> Unit, onDis
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(first) }, enabled = longEnough && matches) { Text("Save") }
+            TextButton(onClick = { onSave(first) }, enabled = longEnough && matches, colors = com.squeeze.app.ui.components.readableTextButtonColors()) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -517,7 +517,7 @@ private fun UnlockBackupDialog(ui: BackupUi, onRestore: (String) -> Unit, onCanc
                 enabled = password.isNotEmpty() && !ui.busy,
             ) { Text("Restore") }
         },
-        dismissButton = { TextButton(onClick = onCancel, enabled = !ui.busy) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onCancel, enabled = !ui.busy, colors = com.squeeze.app.ui.components.readableTextButtonColors()) { Text("Cancel") } },
     )
 }
 
@@ -558,9 +558,9 @@ private fun SignedInDialog(status: com.squeeze.app.data.backup.BackupStatus, onD
                     )
                 }
             }
-            Text("You're signed in", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text("You're signed in", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             status.name?.let {
-                androidx.compose.material3.Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                androidx.compose.material3.Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             }
             status.email?.takeIf { '@' in it }?.let {
                 androidx.compose.material3.Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

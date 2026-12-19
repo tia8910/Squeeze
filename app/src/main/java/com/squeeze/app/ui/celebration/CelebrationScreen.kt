@@ -259,7 +259,8 @@ private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 32.dp, gold = true)
-            Text("SQUEEZE PRO", color = gold, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+            // A paler gold: the brand gold is under 4:1 on the bright blue corner it sits on.
+            Text("SQUEEZE PRO", color = Color(0xFFFFE3A3), style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
         }
         Text(
             if (now != null && target != null && now > target) {

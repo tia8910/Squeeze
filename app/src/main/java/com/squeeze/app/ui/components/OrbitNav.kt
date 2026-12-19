@@ -126,6 +126,8 @@ object LineIcons {
     val Drop = icon("drop", "M12 3.5c3 4 5.5 7 5.5 10.2a5.5 5.5 0 0 1-11 0C6.5 10.5 9 7.5 12 3.5z")
     val Lock = icon("lock", "M6 10.5h12v10H6z", "M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3")
     val Notebook = icon("notebook", "M6 3.5h11.5v17H6z", "M9.5 3.5v17M12.5 8h3M12.5 11.5h3")
+    /** A cable machine: frame, pulley cable, weight stack and bench. */
+    val Machine = icon("machine", "M5 20.5V3.5h14v17", "M12 3.5v4", "M10 7.5h4v6.5h-4z", "M10 10.5h4", "M3 20.5h18", "M8 17h8")
     val Camera = icon("camera", "M3.5 7.5h4l1.5-2.5h6l1.5 2.5h4v12h-17z", circle(12f, 13f, 3.5f))
     val Bulb = icon("bulb", "M9 17.5h6M10 20.5h4", "M12 3.5a6 6 0 0 0-3.5 10.9V16h7v-1.6A6 6 0 0 0 12 3.5z")
     val Bed = icon("bed", "M3.5 18.5V6.5M3.5 14.5h17v4M20.5 14.5v-2.5a3 3 0 0 0-3-3h-7v5.5", circle(7f, 11.5f, 1.8f))

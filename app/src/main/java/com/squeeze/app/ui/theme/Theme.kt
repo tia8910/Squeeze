@@ -322,11 +322,20 @@ fun SqueezeTheme(
         androidx.compose.ui.platform.LocalLayoutDirection provides
             if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
     ) {
+        val colors = if (dark) DarkColors else LightColors
         MaterialTheme(
-            colorScheme = if (dark) DarkColors else LightColors,
+            colorScheme = colors,
             typography = if (arabic) ArabicTypography else SqueezeTypography,
-            content = content,
-        )
+        ) {
+            // MaterialTheme does not set the content colour, so a Text with no colour of its own
+            // took whatever an outer Surface left behind: navy from the light app inside an
+            // always-dark screen, or black in an activity or window with no Surface at all.
+            // The theme's own ink is the right default for everything drawn on its ground.
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides colors.onBackground,
+                content = content,
+            )
+        }
     }
 }
 
