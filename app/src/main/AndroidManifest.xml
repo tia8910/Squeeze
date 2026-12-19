@@ -43,9 +43,6 @@
          off, held only while a session runs; VIBRATE buzzes each round change. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
-    <!-- Android 16 and later: the running timer may show as a Live Update (the status bar chip
-         and, on Samsung, the Now Bar on the lock screen). A normal permission, no prompt. -->
-    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
