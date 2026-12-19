@@ -262,6 +262,11 @@ data class MealLogEntity(
  *
  * The photo itself lives in [com.squeeze.app.data.photo.ScanPhotoStore], encrypted; this row
  * only says which pose it is and which day it was taken, so two checks can be put side by side.
+ *
+ * A finished check's report is kept in the same table, so no new table is needed: [pose] is
+ * [REPORT] and [photoId] holds the report's numbers as text
+ * ([com.squeeze.core.physique.PhysiqueCheckReports.encode]), not a photo. Code that treats rows
+ * as photos skips those.
  */
 @Entity(tableName = "physique_checks", indices = [Index("epochDay")])
 data class PhysiqueCheckEntity(
@@ -269,4 +274,9 @@ data class PhysiqueCheckEntity(
     val epochDay: Long,
     val pose: String,
     val photoId: String,
-)
+) {
+    companion object {
+        /** The [pose] of a row that holds a finished check's report. */
+        const val REPORT = "REPORT"
+    }
+}

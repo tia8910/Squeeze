@@ -57,3 +57,49 @@ class VideoCheckTest {
         assertEquals(4, VideoCheck.videosToDrop(checks, keep = 0).size)
     }
 }
+
+class VideoCheckReadPlanTest {
+
+    private fun fullRecording(): List<Triple<VideoCheck.Step, Long, Long>> {
+        val starts = VideoCheck.steps.mapIndexed { i, s -> s to i * VideoCheck.POSE_MS }
+        return VideoCheck.windows(starts, VideoCheck.steps.size * VideoCheck.POSE_MS)
+    }
+
+    @Test
+    fun `a full recording reads far fewer frames than every quarter second`() {
+        val windows = fullRecording()
+        val before = windows.sumOf { (_, from, to) -> VideoCheck.sampleTimes(from, to).size }
+        val after = VideoCheck.readCount(windows)
+        assertEquals(240, before)
+        assertEquals(75, after)
+        val locked = VideoCheck.readCount(windows, VideoCheck.steps.associateWith { s ->
+            VideoCheck.steps.indexOf(s) * VideoCheck.POSE_MS + 5_000L
+        })
+        assertEquals(69, locked)
+    }
+
+    @Test
+    fun `a held pose is read in its held part only`() {
+        val times = VideoCheck.readTimes(VideoCheck.Step.FRONT_DOUBLE_BICEPS, 10_000, 16_000)
+        assertEquals(VideoCheck.STEADY_FRAMES, times.size)
+        assertTrue(times.all { it >= 12_500 && it < 16_000 }, "$times")
+        assertEquals(times.sorted(), times)
+    }
+
+    @Test
+    fun `a quarter turn is read through the turn for the girths`() {
+        val times = VideoCheck.readTimes(VideoCheck.Step.RIGHT, 0, 6_000)
+        assertTrue(times.count { it < 3_600 } >= 12, "$times")
+        assertTrue(times.any { it > 4_000 })
+    }
+
+    @Test
+    fun `a pose locked in live is read where it was held`() {
+        val times = VideoCheck.readTimes(VideoCheck.Step.SIDE_CHEST, 0, 6_000, lockedAtMs = 4_500)
+        assertEquals(VideoCheck.LOCKED_FRAMES, times.size)
+        assertTrue(times.all { it in 1_500..4_500 }, "$times")
+        // A lock outside the stretch is ignored.
+        assertEquals(VideoCheck.STEADY_FRAMES, VideoCheck.readTimes(VideoCheck.Step.SIDE_CHEST, 0, 6_000, lockedAtMs = 9_000).size)
+        assertTrue(VideoCheck.readTimes(VideoCheck.Step.FRONT, 5_000, 5_000).isEmpty())
+    }
+}

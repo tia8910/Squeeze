@@ -34,6 +34,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +44,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
@@ -81,7 +82,6 @@ import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.db.PhysiqueCheckDao
 import com.squeeze.app.data.db.PhysiqueCheckEntity
 import com.squeeze.app.data.photo.ScanPhotoStore
-import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.form.CoachGhost
 import com.squeeze.app.ui.form.CoachPhoto
 import com.squeeze.app.ui.form.CoachView
@@ -130,6 +130,7 @@ class PhysiqueCheckViewModel @Inject constructor(
     private val coach: com.squeeze.app.data.CoachRepository,
     private val profiles: com.squeeze.app.data.db.ProfileDao,
     private val deferred: com.squeeze.app.data.DeferredDeletes,
+    private val measurements: com.squeeze.app.data.db.MeasurementDao,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PhysiqueState())
@@ -198,6 +199,174 @@ class PhysiqueCheckViewModel @Inject constructor(
 
     private val today get() = LocalDate.now().toEpochDay()
 
+    /** One pose of this check as it was captured: its steady reading and the muscle read then. */
+    private class PoseCapture(
+        val metrics: com.squeeze.core.physique.LiveMetrics?,
+        val scores: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+        val flexed: Boolean,
+    )
+
+    /** This check's readings while each pose was held, and each pose as it was captured. */
+    private val heldFrames = mutableMapOf<PhysiquePose, MutableList<com.squeeze.core.physique.LiveMetrics>>()
+    private val captured = mutableMapOf<PhysiquePose, PoseCapture>()
+    private var finished = false
+
+    /** The report of the check just finished; null until it is ready, or when nothing was captured. */
+    private val _report = MutableStateFlow<com.squeeze.core.physique.PhysiqueCheckReport?>(null)
+    val report: StateFlow<com.squeeze.core.physique.PhysiqueCheckReport?> = _report.asStateFlow()
+
+    /** Every saved report, newest first. */
+    private val _reports = MutableStateFlow<List<SavedPhysiqueReport>?>(null)
+    val reports: StateFlow<List<SavedPhysiqueReport>?> = _reports.asStateFlow()
+
+    /** A new check starts with nothing read. */
+    fun startSession() {
+        heldFrames.clear()
+        captured.clear()
+        finished = false
+        _report.value = null
+    }
+
+    /** One frame of [pose] held: its reading counts toward the pose's steady reading. */
+    fun noteHeld(pose: PhysiquePose, metrics: com.squeeze.core.physique.LiveMetrics) {
+        val frames = heldFrames.getOrPut(pose) { mutableListOf() }
+        if (frames.size < MAX_HELD_FRAMES) frames += metrics
+    }
+
+    /** The photo of [pose] took itself: the pose's reading and muscle read are kept for the report. */
+    fun noteCaptured(pose: PhysiquePose, flexed: Boolean) {
+        captured[pose] = PoseCapture(
+            com.squeeze.core.physique.PhysiqueCheckReports.steady(heldFrames[pose].orEmpty()),
+            _live.value,
+            flexed,
+        )
+        heldFrames.remove(pose)
+    }
+
+    /**
+     * The check is over: builds its report from every captured pose, compares it with the last
+     * saved report, and saves it. Photos stay where they are, encrypted on this phone.
+     */
+    fun finish() {
+        if (finished) return
+        finished = true
+        val shots = captured.toMap()
+        if (shots.isEmpty()) {
+            _report.value = null
+            return
+        }
+        viewModelScope.launch {
+            val (profile, bodyFat) = withContext(Dispatchers.IO) { profiles.get() to latestBodyFat() }
+            val goal = profile?.goal?.let { runCatching { com.squeeze.core.model.Goal.valueOf(it) }.getOrNull() }
+                ?: com.squeeze.core.model.Goal.HYPERTROPHY
+            val front = shots[PhysiquePose.FRONT]
+            val back = shots[PhysiquePose.BACK]
+            val scores = buildMap<com.squeeze.core.scan.MuscleGroup, Double> {
+                back?.scores?.let { putAll(it) }
+                // The front shows most groups best; back width shows most from behind.
+                front?.scores?.let { putAll(it) }
+                back?.scores?.get(com.squeeze.core.scan.MuscleGroup.V_TAPER)?.let { put(com.squeeze.core.scan.MuscleGroup.V_TAPER, it) }
+            }
+            val square = listOfNotNull(front?.metrics, back?.metrics)
+            val result = com.squeeze.core.physique.PhysiqueCheckResult(
+                recordedAt = System.currentTimeMillis(),
+                goal = goal,
+                female = profile?.sex == com.squeeze.core.model.Sex.FEMALE.name,
+                flexed = (front ?: back ?: shots.values.first()).flexed,
+                posesCaptured = shots.size,
+                posesTotal = PhysiquePose.entries.size,
+                scores = scores,
+                symmetry = square.mapNotNull { it.symmetry }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
+                // From the front only: seen from behind, left and right swap.
+                shoulderTiltDegrees = front?.metrics?.shoulderTiltDegrees,
+                shoulderToHip = front?.metrics?.shoulderToHip ?: back?.metrics?.shoulderToHip,
+                poseMatch = shots.values.mapNotNull { it.metrics?.match }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
+                bodyFatPercent = bodyFat,
+            )
+            val previous = withContext(Dispatchers.IO) {
+                val before = runCatching {
+                    checks.withPose(PhysiqueCheckEntity.REPORT).firstNotNullOfOrNull { com.squeeze.core.physique.PhysiqueCheckReports.decode(it.photoId) }
+                }.getOrNull()
+                runCatching {
+                    checks.insert(
+                        PhysiqueCheckEntity(
+                            epochDay = today,
+                            pose = PhysiqueCheckEntity.REPORT,
+                            photoId = com.squeeze.core.physique.PhysiqueCheckReports.encode(result),
+                        ),
+                    )
+                }
+                before
+            }
+            _report.value = com.squeeze.core.physique.PhysiqueCheckReports.build(result, previous)
+        }
+    }
+
+    /** The latest known body fat: a lab result first, else the photo estimates. */
+    private suspend fun latestBodyFat(): Double? = runCatching {
+        measurements.since(Long.MIN_VALUE)
+            .sortedByDescending { it.epochDay }
+            .firstNotNullOfOrNull { m ->
+                m.referenceBodyFatPercent ?: listOfNotNull(m.visualBodyFatPercent, m.shapeBodyFatPercent)
+                    .filter { it in 3.0..60.0 }
+                    .takeIf { it.isNotEmpty() }
+                    ?.average()
+            }
+    }.getOrNull()
+
+    /** Loads every saved report, each compared with the one before it. */
+    fun loadReports() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                val rows = runCatching { checks.withPose(PhysiqueCheckEntity.REPORT) }.getOrDefault(emptyList())
+                val decoded = rows.mapNotNull { row -> com.squeeze.core.physique.PhysiqueCheckReports.decode(row.photoId)?.let { row to it } }
+                val thumbs = mutableMapOf<Long, Bitmap?>()
+                decoded.mapIndexed { i, (row, result) ->
+                    val thumb = if (i < MAX_THUMBS) {
+                        if (row.epochDay !in thumbs) {
+                            thumbs[row.epochDay] = checks.forDay(row.epochDay)
+                                .firstOrNull { it.pose == PhysiquePose.FRONT.name }
+                                ?.let { photos.load(it.photoId, THUMB_EDGE) }
+                        }
+                        thumbs[row.epochDay]
+                    } else {
+                        null
+                    }
+                    SavedPhysiqueReport(
+                        id = row.id,
+                        report = com.squeeze.core.physique.PhysiqueCheckReports.build(result, decoded.getOrNull(i + 1)?.second),
+                        thumb = thumb,
+                    )
+                }
+            }
+            _reports.value = list
+        }
+    }
+
+    /** The report taken out by [deleteReport], kept for its Undo. */
+    private var removedReport: PhysiqueCheckEntity? = null
+
+    /** Deletes one saved report; its photos stay. */
+    fun deleteReport(id: Long) {
+        viewModelScope.launch {
+            val row = withContext(Dispatchers.IO) {
+                checks.withPose(PhysiqueCheckEntity.REPORT).firstOrNull { it.id == id }?.also { checks.removeById(id) }
+            } ?: return@launch
+            removedReport = row
+            _reports.value = _reports.value?.filter { it.id != id }
+        }
+    }
+
+    /** Undo for [deleteReport]. */
+    fun undoDeleteReport() {
+        val row = removedReport ?: return
+        removedReport = null
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { checks.insert(row) }
+            withContext(Dispatchers.Main) { loadReports() }
+        }
+    }
+
     /** Saves one pose, replacing today's photo of the same pose if there is one. */
     fun save(pose: PhysiquePose, photo: Bitmap) {
         viewModelScope.launch {
@@ -234,7 +403,8 @@ class PhysiqueCheckViewModel @Inject constructor(
      */
     fun deleteToday() {
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { checks.forDay(today) }
+            // Today's report is numbers, not a photo: it stays.
+            val rows = withContext(Dispatchers.IO) { checks.forDay(today).filter { it.pose != PhysiqueCheckEntity.REPORT } }
             val marks = rows.map { com.squeeze.app.data.DeferredDeletes.PHOTO_KEY + it.photoId }.toSet()
             deferred.hold(marks)
             withContext(Dispatchers.IO) { rows.forEach { checks.remove(it.epochDay, it.pose) } }
@@ -274,7 +444,21 @@ class PhysiqueCheckViewModel @Inject constructor(
         }.toMap()
 }
 
-private enum class Stage { INTRO, LIVE, DONE }
+/** One saved physique check report, with the day's front photo when it is still kept. */
+data class SavedPhysiqueReport(
+    val id: Long,
+    val report: com.squeeze.core.physique.PhysiqueCheckReport,
+    val thumb: Bitmap?,
+)
+
+/** Readings kept per pose while it is held: about ten seconds of frames. */
+private const val MAX_HELD_FRAMES = 300
+
+/** Saved reports that show the day's front photo in the list, and its size there. */
+private const val MAX_THUMBS = 24
+private const val THUMB_EDGE = 320
+
+private enum class Stage { INTRO, LIVE, DONE, REPORTS }
 
 /**
  * The weekly physique check: four set poses, each led by the coach figure standing in the camera
@@ -288,24 +472,48 @@ private enum class Stage { INTRO, LIVE, DONE }
 fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewModel = hiltViewModel()) {
     com.squeeze.app.ui.components.SecureScreen()
     var stage by remember { mutableStateOf(Stage.INTRO) }
+    // Where the saved reports go back to.
+    var reportsFrom by remember { mutableStateOf(Stage.INTRO) }
     val context = LocalContext.current
     LaunchedEffect(stage) { if (stage != Stage.LIVE) viewModel.load() }
     when (stage) {
-        Stage.INTRO -> IntroStep(onStart = { stage = Stage.LIVE }, onClose = onDone)
+        Stage.INTRO -> IntroStep(
+            onStart = {
+                viewModel.startSession()
+                stage = Stage.LIVE
+            },
+            onClose = onDone,
+            onReports = {
+                reportsFrom = Stage.INTRO
+                stage = Stage.REPORTS
+            },
+        )
         Stage.LIVE -> LiveStep(
             viewModel = viewModel,
             onCaptured = { pose, photo ->
                 viewModel.save(pose, photo)
                 com.squeeze.app.notify.Reminders.notePhysiqueCheck(context)
             },
-            onFinish = { stage = Stage.DONE },
+            onFinish = {
+                viewModel.finish()
+                stage = Stage.DONE
+            },
         )
         Stage.DONE -> {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val report by viewModel.report.collectAsStateWithLifecycle()
             val notice = com.squeeze.app.ui.components.LocalNotice.current
             DoneStep(
                 state = state,
-                onRetake = { stage = Stage.LIVE },
+                report = report,
+                onReports = {
+                    reportsFrom = Stage.DONE
+                    stage = Stage.REPORTS
+                },
+                onRetake = {
+                    viewModel.startSession()
+                    stage = Stage.LIVE
+                },
                 onDelete = {
                     viewModel.deleteToday()
                     notice.show(
@@ -318,6 +526,7 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
                 onDone = onDone,
             )
         }
+        Stage.REPORTS -> PhysiqueReportsStep(viewModel = viewModel, onBack = { stage = reportsFrom })
     }
 }
 
@@ -332,7 +541,7 @@ private fun PhysiquePose.shown(): String = if (this == PhysiquePose.BACK) "Back 
  * of that read over him, the three things it does, the four poses and the one-time setup.
  */
 @Composable
-private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
+private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit, onReports: () -> Unit) {
     val glass = Color(0x14FFFFFF)
     val line = Color(0x1FFFFFFF)
     Box(
@@ -470,6 +679,15 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit) {
                     .padding(vertical = 16.dp),
                 contentAlignment = Alignment.Center,
             ) { Text("Start", color = Color(0xFF0B1B3F), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold) }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(SqueezeShape.Panel)
+                    .border(1.dp, Color(0x33FFFFFF), SqueezeShape.Panel)
+                    .clickable(onClick = onReports)
+                    .padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text("Past reports", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
             Text(
                 "Photos are encrypted and stay on this phone.",
                 color = Color(0xFF93A3C4),
@@ -587,6 +805,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (now < listenFrom) return@LaunchedEffect
         val m = PoseMatcher.match(pose, joints)
         match = m
+        if (m.ok) viewModel.noteHeld(pose, com.squeeze.core.physique.LiveRead.metrics(joints, poseHeld = true))
         if (!m.ok) {
             holdFrom = null
             count = 0
@@ -607,6 +826,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (now - start >= HOLD_SECONDS * 1000L) {
             captured = true
             takePhoto()
+            viewModel.noteCaptured(pose, flexed)
             if (pose == PhysiquePose.FRONT && !flexed) viewModel.keepFrontRead()
             voice.say(if (index < PhysiquePose.entries.lastIndex) "Got it." else "Got it. That is all four.", force = true)
         }
@@ -954,37 +1174,49 @@ private fun LiveTile(value: String, label: String, colour: Color, modifier: Modi
     }
 }
 
+/**
+ * Right after the check: its report on top, then the day's photos, side by side with the last
+ * check's when asked.
+ */
 @Composable
-private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () -> Unit, onDone: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+private fun DoneStep(
+    state: PhysiqueState,
+    report: com.squeeze.core.physique.PhysiqueCheckReport?,
+    onReports: () -> Unit,
+    onRetake: () -> Unit,
+    onDelete: () -> Unit,
+    onDone: () -> Unit,
+) {
     var comparing by remember { mutableStateOf(false) }
     val format = remember { DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
+    val muted = Color(0xFF93A3C4)
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        Modifier
+            .fillMaxSize()
+            .background(ReportInk)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(SqueezeShape.Card)
-                .background(Brush.linearGradient(listOf(Color(0xFF2F8CFF), Color(0xFF0E4BD8), Color(0xFF081C45))))
-                .padding(18.dp),
-        ) {
-            Text("PHYSIQUE CHECK · TODAY", color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        Text("PHYSIQUE CHECK · TODAY", color = Color(0xFF8DB3FF), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+        if (report != null) {
+            PhysiqueReportBody(report)
+        } else {
             Text(
                 if (state.today.isEmpty()) "No poses saved" else if (state.today.size == 1) "1 pose captured" else "${state.today.size} poses captured",
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
-            Text(
-                "Same poses, same distance, every week.",
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 13.sp,
-            )
+            Text("Same poses, same distance, every week.", color = muted, fontSize = 13.sp)
         }
 
+        if (state.today.isNotEmpty()) {
+            Text("TODAY'S PHOTOS", color = muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 6.dp))
+        }
         if (state.beforeDay != null && state.today.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(false to "Today", true to "Compare with ${state.beforeDay.format(format)}").forEach { (value, label) ->
@@ -993,13 +1225,13 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
                         label,
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
-                        color = if (on) Color.White else MaterialTheme.colorScheme.onSurface,
+                        color = if (on) ReportInk else Color.White,
                         modifier = Modifier
                             .clip(SqueezeShape.Pill)
-                            .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Pill)
+                            .background(if (on) Color.White else Color(0x14FFFFFF))
+                            .border(1.dp, Color(0x33FFFFFF), SqueezeShape.Pill)
                             .clickable { comparing = value }
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                 }
             }
@@ -1008,7 +1240,7 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
         val shown = PhysiquePose.entries.filter { it in state.today }
         if (comparing) {
             shown.forEach { pose ->
-                Text(pose.shown().uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
+                Text(pose.shown().uppercase(), color = muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PhotoTile(state.before[pose], state.beforeDay?.format(format) ?: "Before", Modifier.weight(1f))
                     PhotoTile(state.today[pose], "Today", Modifier.weight(1f))
@@ -1027,21 +1259,23 @@ private fun DoneStep(state: PhysiqueState, onRetake: () -> Unit, onDelete: () ->
             Modifier
                 .fillMaxWidth()
                 .clip(SqueezeShape.Tile)
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                .background(Color(0x14FFFFFF))
+                .border(1.dp, Color(0x1FFFFFFF), SqueezeShape.Tile)
                 .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(com.squeeze.app.ui.components.LineIcons.Lock, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(18.dp))
-            Text("Encrypted on this phone. Only you can see them.", style = MaterialTheme.typography.bodySmall)
+            Icon(com.squeeze.app.ui.components.LineIcons.Lock, contentDescription = null, tint = Color(0xFF8DB3FF), modifier = Modifier.size(18.dp))
+            Text("Photos are encrypted on this phone. Only you can see them.", color = Color.White, fontSize = 12.5.sp)
         }
 
-        PrimaryButton(text = "Done", onClick = onDone)
-        OutlinedButton(onClick = onRetake, modifier = Modifier.fillMaxWidth()) { Text("Retake") }
+        ReportButton("Done", onDone, filled = true)
+        ReportButton("Past reports", onReports)
+        ReportButton("Retake", onRetake)
         if (state.today.isNotEmpty()) {
             // One tap: Undo in the notice brings them back.
             TextButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-                Text("Delete today's photos", color = MaterialTheme.colorScheme.error)
+                Text("Delete today's photos", color = Color(0xFFF87171))
             }
         }
     }
