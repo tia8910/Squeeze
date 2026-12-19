@@ -124,6 +124,10 @@ data class WorkoutLogUiState(
     val message: String? = null,
     /** Today's workout against last time, shown when the workout is finished. */
     val summary: com.squeeze.core.workout.WorkoutSummary? = null,
+    /** Calories burned by the session just saved, for the summary. */
+    val kcal: Int? = null,
+    /** What to aim for next session on each exercise just trained, by name: "40 kg × 8 to 12". */
+    val nextTargets: Map<String, String> = emptyMap(),
     /** True from the tap on Finish or Save until the session is stored; more taps are ignored. */
     val finishing: Boolean = false,
     /** A tired morning: one set fewer, a lighter load and one more rep in the tank. */
@@ -476,6 +480,23 @@ class WorkoutLogViewModel @Inject constructor(
     private fun markFinished(newestId: Long) = FinishMarks.mark(context, newestId)
 
     /**
+     * Next session's target on each exercise trained today, from today's sets and its plan: the
+     * same progression the log suggests when that exercise is opened next time.
+     */
+    private fun nextTargets(today: List<LoggedSetEntity>): Map<String, String> {
+        val byName = today.filter { it.reps > 0 }.groupBy { it.exerciseName }
+        return _state.value.exercises.mapNotNull { e ->
+            val sets = byName[e.name] ?: return@mapNotNull null
+            val next = Coaching.next(sets.map { LoggedSet(it.weightKg, it.reps, it.rir) }, e.prescription, e.compound, e.lowerBody)
+            val unit = if (e.hold) "s" else "reps"
+            val reps = next.reps
+            val range = if (reps.first == reps.last) "${reps.first}" else "${reps.first} to ${reps.last}"
+            val w = next.weightKg
+            e.name to if (w != null && w > 0.0) "${fmtKg(w)} kg × $range" else "$range $unit"
+        }.toMap()
+    }
+
+    /**
      * The session's minutes for calories: from the first to the last set logged here plus a
      * warm up and the last rest, when sets were logged on this screen; otherwise the clock,
      * kept under twice the plan; the plan's minutes when it was logged afterwards. Never
@@ -665,12 +686,16 @@ class WorkoutLogViewModel @Inject constructor(
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
-            val sets = coach.todaysSets().size
+            val today = coach.todaysSets()
+            val sets = today.size
+            val targets = nextTargets(today)
             _state.update {
                 it.copy(
                     minutes = minutes,
                     message = "Saved. $sets sets, about $kcal kcal. Your meals and weekly volume are updated.",
                     summary = summary,
+                    kcal = kcal,
+                    nextTargets = targets,
                     finishing = false,
                 )
             }

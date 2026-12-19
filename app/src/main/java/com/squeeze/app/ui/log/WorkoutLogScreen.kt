@@ -95,7 +95,7 @@ fun WorkoutLogScreen(
 
         state.message?.let { message ->
             // The workout, summarised against last time, before leaving the screen.
-            state.summary?.let { com.squeeze.app.ui.progress.WorkoutSummaryCard(it) }
+            state.summary?.let { com.squeeze.app.ui.progress.WorkoutSummaryCard(it, kcal = state.kcal, next = state.nextTargets) }
             com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(message, style = MaterialTheme.typography.bodyMedium)

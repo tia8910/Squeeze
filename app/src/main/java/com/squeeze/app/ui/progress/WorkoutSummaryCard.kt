@@ -19,18 +19,31 @@ import com.squeeze.core.workout.WorkoutSummary
 import kotlin.math.roundToInt
 
 /**
- * Today's workout at a glance: sets, volume, records, and every exercise against the last
- * time it was trained — the answer to "did I beat last time?".
+ * Today's workout at a glance: sets, calories burned, records, and every exercise against the
+ * last time it was trained, with what to aim for next time.
+ *
+ * @param kcal calories the session burned, when known; otherwise the number of exercises shows
+ * @param next next session's target on each exercise, by name
  */
 @Composable
-fun WorkoutSummaryCard(summary: WorkoutSummary, modifier: Modifier = Modifier) {
+fun WorkoutSummaryCard(
+    summary: WorkoutSummary,
+    modifier: Modifier = Modifier,
+    kcal: Int? = null,
+    next: Map<String, String> = emptyMap(),
+) {
     if (summary.exercises.isEmpty()) return
     BrandCard(modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("TODAY'S WORKOUT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             StatRow {
                 StatTile("${summary.totalSets}", "Sets", Modifier.weight(1f))
-                StatTile("%,d kg".format(summary.totalVolume.roundToInt()), "Volume", Modifier.weight(1f), tinted = true)
+                if (kcal != null) {
+                    StatTile("$kcal", "kcal burned", Modifier.weight(1f), tinted = true)
+                } else {
+                    val n = summary.exercises.size
+                    StatTile("$n", if (n == 1) "Exercise" else "Exercises", Modifier.weight(1f), tinted = true)
+                }
                 // A lift logged for the first time has nothing to beat yet: count it as new, not as no record.
                 val firsts = summary.exercises.count { it.previous == null }
                 if (summary.records.isEmpty() && firsts > 0) {
@@ -41,14 +54,14 @@ fun WorkoutSummaryCard(summary: WorkoutSummary, modifier: Modifier = Modifier) {
             }
             summary.exercises.forEachIndexed { i, ex ->
                 if (i > 0) HorizontalDivider()
-                ExerciseLine(ex)
+                ExerciseLine(ex, next[ex.exercise])
             }
         }
     }
 }
 
 @Composable
-private fun ExerciseLine(ex: ExerciseSummary) {
+private fun ExerciseLine(ex: ExerciseSummary, next: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row {
             Text(ex.exercise, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
@@ -62,12 +75,20 @@ private fun ExerciseLine(ex: ExerciseSummary) {
                 ex.maxChangePercent.signed(),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text(
-            "Volume %,d kg".format(ex.today.volume.roundToInt()) + ex.volumeChangePercent.signed() +
-                (ex.previous?.let { " vs last time" } ?: " · first time logged"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (next != null) {
+            Text(
+                "Next time: $next",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        } else {
+            Text(
+                if (ex.previous != null) "Compared with last time" else "First time logged",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
