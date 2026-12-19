@@ -339,6 +339,9 @@ fun SecondaryButton(
         ),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = MaterialTheme.colorScheme.primary,
+            // Material's default is the ink at 38%, about 2.3:1. Muted grey still reads as
+            // disabled beside the blue label, and passes on either ground.
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     ) {
         Row(

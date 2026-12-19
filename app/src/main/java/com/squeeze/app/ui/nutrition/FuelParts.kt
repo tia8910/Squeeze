@@ -423,7 +423,8 @@ internal fun FoodPicker(
                     (if (on) "✓ " else "") + tr(name),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (on) Brand.Success else fuelMuted(),
+                    // Ink.good: Brand.Success on its own 16% tint is 2.9:1 in light theme.
+                    color = if (on) com.squeeze.app.ui.components.Ink.good else fuelMuted(),
                     modifier = Modifier
                         .clip(SqueezeShape.Pill)
                         .background(if (on) Brand.Success.copy(alpha = 0.16f) else Color.Transparent)

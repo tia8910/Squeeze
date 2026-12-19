@@ -68,9 +68,10 @@ import com.squeeze.core.model.Sex
 private val Gold = Color(0xFFF5C55E)
 /** Selection and progress. */
 private val Blue = Color(0xFF36A0FF)
-private val Ice = Color(0xFFB9D3FF)
-private val Soft = Color(0xFFC9D6F0)
-private val Green = Color(0xFF34D399)
+// Lifted from B9D3FF and C9D6F0: the passport's small labels sit near the bright 1F5FD6
+// centre of its gradient, where those were 3.8 to 3.9:1. These are 4.6:1 or better there.
+private val Ice = Color(0xFFDCE8FF)
+private val Soft = Color(0xFFE1E8F7)
 
 /**
  * The body passport: the level earned by showing up, and the three numbers the plan is built
@@ -139,7 +140,8 @@ internal fun Passport(
             }
             Text(
                 if (saved) "✓ Saved" else "Tap any number to change it",
-                color = if (saved) Green else Soft,
+                // A pale mint: #34D399 is 3:1 on the card's bright blue centre.
+                color = if (saved) Color(0xFFA7F3D0) else Soft,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (saved) FontWeight.ExtraBold else FontWeight.Normal,
                 textAlign = TextAlign.Center,
