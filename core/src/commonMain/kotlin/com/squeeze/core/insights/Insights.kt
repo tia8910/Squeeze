@@ -45,7 +45,7 @@ data class Report(
     val leanChange: Double?,
 )
 
-/** When the trend reaches the target, if it is heading there at all. */
+/** When the trend reaches the target, if it is heading there at all; [perWeek] is 0 before a pace shows. */
 data class Forecast(val current: Double, val target: Double, val perWeek: Double, val reachDay: Long?)
 
 enum class FindingKind { PROTEIN, STRENGTH, SKILL, MISSED_DAY, STREAK, STALL }
@@ -108,7 +108,8 @@ object Insights {
     fun forecast(input: InsightInput): Forecast? {
         val current = input.bodyFat.lastOrNull()?.second ?: return null
         val target = input.targetBodyFat ?: return null
-        val rate = input.bodyFatPerWeek ?: return null
+        // No pace yet (the trend cannot tell one from noise): the goal stands, with no date.
+        val rate = input.bodyFatPerWeek ?: 0.0
         val toGo = current - target
         val reach = when {
             abs(toGo) < 0.1 -> input.today
