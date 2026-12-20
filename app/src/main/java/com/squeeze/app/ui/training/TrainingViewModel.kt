@@ -62,7 +62,7 @@ data class TrainingUiState(
     val plannedKcalPerDay: Int? = null,
     /** When the user usually trains; times meals and tips. */
     val trainingTime: com.squeeze.core.coach.TrainingTime? = null,
-    /** Sessions logged since Monday. */
+    /** Days trained since Monday, the same count as the home card. */
     val sessionsDone: Int = 0,
     /** Days this week (0 is Monday) with at least one session logged. */
     val doneDays: Set<Int> = emptySet(),
@@ -189,7 +189,9 @@ class TrainingViewModel @Inject constructor(
         run {
             val week = coach.week()
             val cali = runCatching { coach.caliState() }.getOrNull()
-            val weight = measurementDao.latestWeightKg() ?: 75.0
+            // The weight Fuel prices the planned week with (the smoothed trend), so the burn shown
+            // here is the burn the nutrition plan adds.
+            val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
             val today = java.time.LocalDate.now()
             val monday = today.with(java.time.DayOfWeek.MONDAY).toEpochDay()
             val logged = coach.recentSessions((today.dayOfWeek.value - 1).toLong())
@@ -199,7 +201,9 @@ class TrainingViewModel @Inject constructor(
             val goal = storedGoal()
             _state.update {
                 it.copy(
-                    sessionsDone = logged.size,
+                    // Days trained, like the home card: the header reads it against training
+                    // days, so a run and a gym session on one day count once.
+                    sessionsDone = logged.map { s -> s.epochDay }.distinct().size,
                     doneDays = logged.map { s -> (s.epochDay - monday).toInt() }.toSet(),
                     week = week,
                     cali = cali,
