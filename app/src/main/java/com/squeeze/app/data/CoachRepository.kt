@@ -868,8 +868,13 @@ class CoachRepository @Inject constructor(
             null
         }
         val aiScanned = measurements.any { it.visualBodyFatPercent != null }
-        val logged = recentSessions(14)
+        // Exactly the last 14 days, today included: "since today - 14" held 15 days of sessions
+        // and divided them by 14, about 7% more exercise than was done.
+        val logged = activityDao.since(today - (LOGGED_WINDOW_DAYS - 1))
         val week = week()
+        // The trend correction the last check-in settled on, so the loop remembers it.
+        val storedAdjustment = fuelPrefs.takeIf { it.contains(KEY_ADJUSTMENT) }?.getInt(KEY_ADJUSTMENT, 0)
+        val adjustmentDay = fuelPrefs.getLong(KEY_ADJUSTMENT_DAY, today)
 
         val chosenDays = com.squeeze.app.ui.settings.TrainingDays.load(context)
         val dayFlags = week?.days?.map { it.sessions.isNotEmpty() }
@@ -894,7 +899,7 @@ class CoachRepository @Inject constructor(
             priorityGroups = aiWeakGroupNames(profile.goal),
             favouriteFoods = favouriteFoods(),
             trainingTime = trainingTime(),
-            loggedExerciseKcalPerDay = logged.takeIf { it.isNotEmpty() }?.let { s -> s.sumOf { it.netKcal } / 14.0 },
+            loggedExerciseKcalPerDay = logged.takeIf { it.isNotEmpty() }?.let { s -> s.sumOf { it.netKcal } / LOGGED_WINDOW_DAYS.toDouble() },
             loggedSessions = logged.size,
             plannedExerciseKcalPerDay = week?.netKcalPerDay(weightTrend.lastOrNull()?.level ?: latestWeight.weightKg!!),
             plannedSummary = week?.let { w ->
@@ -904,9 +909,20 @@ class CoachRepository @Inject constructor(
             // Meals follow the planned week's training days, Monday first, or the weekdays
             // picked in onboarding before there is a programme.
             trainingDays = dayFlags,
+            // The lean mass the Body tab, Insights and Your story show, so Fuel shows it too.
+            leanMassKg = snapshot.leanMassTrend.lastOrNull()?.level,
+            previousAdjustmentKcal = storedAdjustment,
+            previousAdjustmentDaysAgo = storedAdjustment?.let { today - adjustmentDay },
         )
+        val plan = NutritionPlanner.plan(input, teen = teen)
+        // A check-in moved the correction: remember it and when, so the next check-in builds
+        // on it a week later instead of starting again from the formula. Without this the
+        // correction vanished as soon as the trend was back on plan, and the weight drifted again.
+        if (plan.adjustmentKcal != (storedAdjustment ?: 0)) {
+            fuelPrefs.edit().putInt(KEY_ADJUSTMENT, plan.adjustmentKcal).putLong(KEY_ADJUSTMENT_DAY, today).apply()
+        }
         return NutritionContext(
-            plan = NutritionPlanner.plan(input, teen = teen),
+            plan = plan,
             goal = profile.goal,
             trainingDaysPerWeek = input.trainingDaysPerWeek,
             favourites = input.favouriteFoods,
@@ -952,6 +968,11 @@ class CoachRepository @Inject constructor(
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
+
+        /** Days of logged sessions the nutrition plan averages, today included. */
+        const val LOGGED_WINDOW_DAYS = 14L
+        const val KEY_ADJUSTMENT = "trend_adjustment_kcal"
+        const val KEY_ADJUSTMENT_DAY = "trend_adjustment_day"
 
         /** How far back the current training block and a stall are looked for. */
         const val BLOCK_LOOKBACK_DAYS = 120L
