@@ -163,10 +163,6 @@ fun SqueezeApp(
     val renderingDark = LocalIsDarkTheme.current
     val toggleTheme = { viewModel.setThemeMode(if (renderingDark) ThemeMode.LIGHT else ThemeMode.DARK) }
 
-    // Set when onboarding finishes: the first scan opens straight away, and the plan offer waits
-    // until that scan is saved (or until a Pro feature is first opened, for a user who skips it).
-    var firstScanPending by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-
     if (!landingSeen) {
         val introSound by viewModel.introSound.collectAsStateWithLifecycle()
         LandingScreen(
@@ -197,7 +193,6 @@ fun SqueezeApp(
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
             onComplete = { heightCm, birthYear, sex, goal, days, time, target, sports ->
-                firstScanPending = true
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
@@ -431,20 +426,12 @@ fun SqueezeApp(
             }
         }
 
-        // Right after onboarding: the first scan, before anything is offered.
-        LaunchedEffect(firstScanPending, backStackEntry != null) {
-            if (firstScanPending && backStackEntry != null) {
-                firstScanPending = false
-                runCatching { navController.navigate(ROUTE_SCAN) { launchSingleTop = true } }
-            }
-        }
-
-        // The plan offer, once and never to Pro: back on Body after the first scan is saved (the
-        // celebration returns there), or, for someone who skipped the scan, the first time they
-        // open a Pro feature.
+        // After onboarding the user lands on Home; the first scan is theirs to start. The plan
+        // offer, once and never to Pro: back on Body after the first scan is saved (the
+        // celebration returns there), or the first time they open a Pro feature.
         val hasScan = state.measurements.isNotEmpty()
-        LaunchedEffect(isPro, paywallSeen, currentRoute, hasScan, firstScanPending) {
-            if (isPro || paywallSeen || firstScanPending) return@LaunchedEffect
+        LaunchedEffect(isPro, paywallSeen, currentRoute, hasScan) {
+            if (isPro || paywallSeen) return@LaunchedEffect
             val afterFirstScan = hasScan && currentRoute == Destination.COMPOSITION.route
             val atProFeature = currentRoute != null && currentRoute in PRO_ROUTES
             if (afterFirstScan || atProFeature) {
