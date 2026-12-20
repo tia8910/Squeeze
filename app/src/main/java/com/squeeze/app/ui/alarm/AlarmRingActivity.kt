@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import com.squeeze.app.ui.theme.drawEdgeToEdge
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Row
@@ -93,6 +94,9 @@ internal val ALARM_LINES = mapOf(
 class AlarmRingActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge to edge on every Android version, like the rest of the app: the screen already
+        // pads itself clear of the status and navigation bars.
+        drawEdgeToEdge(darkBars = true)
         super.onCreate(savedInstanceState)
         // Android resets the default locale as the screen is created; set the app's again.
         // Before the first unlock after a reboot the setting cannot be read, so English stays.
