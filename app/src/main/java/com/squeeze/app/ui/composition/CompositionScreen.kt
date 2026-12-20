@@ -185,6 +185,10 @@ fun CompositionScreen(
                     }
                 },
                 onMeals = onOpenNutrition,
+                onPlan = {
+                    com.squeeze.app.ui.nutrition.NutritionTabs.request(com.squeeze.app.ui.nutrition.NutritionTabs.PLAN)
+                    onOpenNutrition()
+                },
                 modifier = Modifier.entrance(3),
             )
             com.squeeze.app.ui.components.FocusCard(it, onOpenScan = onStartScan, modifier = Modifier.entrance(3))

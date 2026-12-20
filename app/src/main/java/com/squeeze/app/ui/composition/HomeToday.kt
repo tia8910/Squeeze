@@ -28,7 +28,8 @@ import com.squeeze.app.ui.i18n.Text
 
 /**
  * Today in one card: training (today's session or rest), meals eaten against the day's
- * calories, and water against its target, each with a small ring and each a door to its tab.
+ * calories, water against its target, each with a small ring and each a door to its tab, and
+ * a shortcut to the nutrition plan itself.
  */
 @Composable
 internal fun TodayList(
@@ -36,11 +37,12 @@ internal fun TodayList(
     onTraining: () -> Unit,
     onMeals: () -> Unit,
     modifier: Modifier = Modifier,
+    onPlan: (() -> Unit)? = null,
 ) {
     val fuel = summary.fuel
     val training = summary.todaysTraining
     val water = summary.waterLitres?.takeIf { it > 0.0 }
-    if (training == null && fuel == null && water == null) return
+    if (training == null && fuel == null && water == null && onPlan == null) return
 
     Column(modifier.homeCard().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,6 +91,19 @@ internal fun TodayList(
                 detail = null,
                 fraction = (drunk / water).toFloat(),
                 onClick = onMeals,
+                divider = !first,
+            )
+            first = false
+        }
+        if (onPlan != null) {
+            TodayRow(
+                icon = LineIcons.Target,
+                label = "Nutrition plan",
+                value = fuel?.let { tr("{0} kcal a day for your goal").replace("{0}", "⁦%,d⁩".format(it.calories)) }
+                    ?: tr("Calories and macros for your goal"),
+                detail = tr("How it is worked out, your foods and shopping list"),
+                fraction = null,
+                onClick = onPlan,
                 divider = !first,
             )
         }

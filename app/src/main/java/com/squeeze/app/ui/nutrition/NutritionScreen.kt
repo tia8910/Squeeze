@@ -86,7 +86,7 @@ fun NutritionScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(state.context?.favourites) { onPlanChanged() }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(NutritionTabs.take() ?: 0) }
 
     Column(
         modifier = Modifier
@@ -746,4 +746,16 @@ private fun MicroGapsCard(gaps: List<com.squeeze.core.nutrition.MicroCoverage>) 
             }
         }
     }
+}
+
+/** A tab for Fuel to open on, asked for by a shortcut elsewhere; taken once. */
+object NutritionTabs {
+    const val PLAN = 2
+    private var pending: Int? = null
+
+    fun request(tab: Int) {
+        pending = tab
+    }
+
+    fun take(): Int? = pending.also { pending = null }
 }
