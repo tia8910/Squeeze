@@ -255,7 +255,9 @@ class WorkoutLogViewModel @Inject constructor(
                 bestE1rm = e1rm
                 bestReps = reps
             }
-            val weight = measurementDao.latestWeightKg() ?: 75.0
+            // The weight logSession saves calories with (the smoothed trend), so the calories on
+            // Finish and on the sport tab are the calories that get saved.
+            val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
             loaded.complete(Unit)
             // Read first, then update the state as it is now.
             _state.update {
