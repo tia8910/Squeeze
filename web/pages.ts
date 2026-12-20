@@ -197,7 +197,7 @@ export function homePage(): string {
       ${BADGE}
       <a class="btn ghost" href="/accuracy">See how accurate</a>
     </div>
-    <div class="trust"><span>Free body fat scan</span><span>No account</span><span>No ads</span></div>
+    <div class="trust"><span>Free body fat scan</span><span>Works in airplane mode</span></div>
   </div>
 
   <div class="stage">
@@ -271,7 +271,7 @@ export function homePage(): string {
         <div class="kicker">Private by design</div>
         <h3 style="font-size:30px;margin-top:10px">Your photos stay on your phone.</h3>
         <p>The scan, the coach and every calculation run inside the app. Photos are encrypted with a key in your phone's secure hardware. It works in airplane mode.</p>
-        <div class="zero">0<small>photos sent anywhere. No ads, no analytics, no account.</small></div>
+        <div class="zero">0<small>photos sent anywhere.</small></div>
       </div>
       <div class="vault">
         <div class="orbit b"><i></i></div><div class="orbit"><i></i></div>
