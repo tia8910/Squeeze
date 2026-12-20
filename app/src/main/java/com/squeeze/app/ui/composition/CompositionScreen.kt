@@ -639,41 +639,50 @@ private fun HistorySection(
             },
         )
 
-        measurements.take(HISTORY_LIMIT).forEach { entry ->
-            BrandRow(onClick = { selected = entry }) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = formatDate(entry.epochDay),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        // How the row was measured, lifted out of the summary line and given
-                        // a chip. It is the single most important thing about an entry after
-                        // its date — a tape reading and a front-only photo estimate are not
-                        // the same claim, and buried mid-sentence between a waist and a
-                        // weight it read as one more measurement rather than as their
-                        // provenance.
-                        BandChip(sourceLabel(entry))
-                    }
-                    entryFigures(entry)?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = com.squeeze.app.i18n.tr("Open"),
-                    tint = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted,
-            )
+        // One record style across the app: the date tile, how it was measured, its numbers and
+        // the change in weight against the entry before it, grouped by month.
+        val shown = measurements.take(HISTORY_LIMIT)
+        val monthFormat = remember { java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", com.squeeze.app.i18n.Translator.formatLocale()) }
+        var lastMonth: String? = null
+        shown.forEachIndexed { i, entry ->
+            val month = java.time.LocalDate.ofEpochDay(entry.epochDay).format(monthFormat)
+            if (month != lastMonth) {
+                com.squeeze.app.ui.components.RecordGroup(month)
+                lastMonth = month
             }
+            // The next older entry that has a weight, for the change.
+            val before = measurements.drop(i + 1).firstOrNull { it.weightKg != null }?.weightKg
+            val change = entry.weightKg?.let { w -> before?.let { w - it } }
+            val photo = entry.source.startsWith("PHOTO")
+            com.squeeze.app.ui.components.RecordRow(
+                epochDay = entry.epochDay,
+                title = entry.weightKg?.let { "%.1f kg".format(it) } ?: sourceLabel(entry),
+                icon = if (photo) com.squeeze.app.ui.components.LineIcons.Camera else com.squeeze.app.ui.components.LineIcons.Ruler,
+                chips = buildList {
+                    add(com.squeeze.app.ui.components.RecordChip(sourceLabel(entry), com.squeeze.app.ui.components.ChipKind.BLUE))
+                    entry.referenceBodyFatPercent?.let { add(com.squeeze.app.ui.components.RecordChip("DEXA %.1f%%".format(it))) }
+                    if (!photo) {
+                        entry.waistCm?.let { add(com.squeeze.app.ui.components.RecordChip("waist %.1f cm".format(it))) }
+                        entry.neckCm?.let { add(com.squeeze.app.ui.components.RecordChip("neck %.1f cm".format(it))) }
+                    }
+                    // The lowest weight on record, in gold: a real best.
+                    val low = measurements.mapNotNull { it.weightKg }.minOrNull()
+                    if (entry.weightKg != null && entry.weightKg == low && measurements.count { it.weightKg != null } > 2) {
+                        add(com.squeeze.app.ui.components.RecordChip("★ Lowest yet", com.squeeze.app.ui.components.ChipKind.GOLD))
+                    }
+                },
+                trailing = change?.takeIf { kotlin.math.abs(it) >= 0.05 }?.let { c ->
+                    {
+                        androidx.compose.material3.Text(
+                            (if (c < 0) "▼" else "▲") + "%.1f".format(kotlin.math.abs(c)),
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = com.squeeze.app.ui.components.Ink.sub,
+                        )
+                    }
+                },
+                onClick = { selected = entry },
+            )
         }
 
         if (measurements.size > HISTORY_LIMIT) {

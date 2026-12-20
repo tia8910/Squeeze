@@ -1,6 +1,10 @@
 package com.squeeze.app.ui.progress
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,6 +99,8 @@ fun ProgressScreen(onLog: () -> Unit, viewModel: ProgressViewModel = hiltViewMod
             return@Column
         }
 
+        PersonalRecords(state.exercises)
+
         val stalled = state.exercises.count { it.trend == Trend.STALLED || it.trend == Trend.REGRESSING }
         SectionHeader(
             title = "Progressive overload",
@@ -146,3 +152,85 @@ private fun ExerciseCard(p: ExerciseProgress) {
         }
     }
 }
+
+/**
+ * Personal records, in the app's record style: how many there are, how many this month and the
+ * average strength gain, then the newest on top in a dark card and the rest as rows. A lift's
+ * first session is its starting point, not a record: a record has to beat it.
+ */
+@Composable
+private fun PersonalRecords(exercises: List<ExerciseProgress>) {
+    // Bodyweight lifts are judged by reps, loaded ones by estimated max.
+    fun bodyweight(p: ExerciseProgress) = p.sessions.all { it.bestSet.weightKg <= 0.0 }
+    fun score(p: ExerciseProgress, s: com.squeeze.core.workout.ExerciseSession) =
+        if (bodyweight(p)) s.bestSet.reps.toDouble() else s.estimatedMax
+    val records = exercises.mapNotNull { p ->
+        if (p.sessions.size < 2) return@mapNotNull null
+        val best = p.sessions.maxBy { score(p, it) }
+        if (best === p.sessions.first() || score(p, best) <= score(p, p.sessions.first())) null else p to best
+    }.sortedByDescending { it.second.epochDay }
+    if (records.isEmpty()) return
+    val monthStart = LocalDate.now().withDayOfMonth(1).toEpochDay()
+    val gains = exercises.mapNotNull { it.changePercent }
+    com.squeeze.app.ui.components.Eyebrow("Your records")
+    Text("Personal records", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+    com.squeeze.app.ui.components.SummaryTiles(
+        listOf(
+            "${records.size}" to "Records",
+            "${records.count { it.second.epochDay >= monthStart }}" to "This month",
+            (gains.takeIf { it.isNotEmpty() }?.average()?.let { (if (it >= 0) "+" else "") + "${it.roundToInt()}%" } ?: "0%") to "Strength",
+        ),
+        highlight = 2,
+    )
+    records.forEachIndexed { i, (p, best) ->
+        val bw = bodyweight(p)
+        val record = if (bw) "★ ${best.bestSet.reps} reps" else "★ est. max ${best.estimatedMax.roundToInt()} kg"
+        val set = if (bw) "bodyweight" else "${kg(best.bestSet.weightKg)} kg × ${best.bestSet.reps}"
+        val gain = p.changePercent?.let { (if (it >= 0) "+" else "") + "${it.roundToInt()}%" }
+        if (i == 0) {
+            // The newest record, on navy, with its star tile in gold.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navyCard()
+                    .padding(12.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.Text(
+                    "★",
+                    fontSize = 22.sp,
+                    color = androidx.compose.ui.graphics.Color(0xFF2A1C05),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFF0B8), androidx.compose.ui.graphics.Color(0xFFE0A93A))))
+                        .padding(top = 9.dp),
+                )
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text(p.exercise, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        com.squeeze.app.ui.components.RecordChipView(com.squeeze.app.ui.components.RecordChip(record.removePrefix("★ "), com.squeeze.app.ui.components.ChipKind.GOLD))
+                        Text(set, color = androidx.compose.ui.graphics.Color(0xFFD6E4FF), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+                gain?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFF7CF0A8), fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge) }
+            }
+        } else {
+            com.squeeze.app.ui.components.RecordRow(
+                epochDay = best.epochDay,
+                title = p.exercise,
+                chips = listOf(
+                    com.squeeze.app.ui.components.RecordChip(record, com.squeeze.app.ui.components.ChipKind.GOLD),
+                    com.squeeze.app.ui.components.RecordChip(set),
+                ),
+                trailing = gain?.let { g -> { Text(g, color = com.squeeze.app.ui.theme.Brand.Success, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge) } },
+            )
+        }
+    }
+}
+
+/** The navy card behind the newest record. */
+private fun Modifier.navyCard(): Modifier = this
+    .clip(com.squeeze.app.ui.components.SqueezeShape.Card)
+    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF0B1F4D), androidx.compose.ui.graphics.Color(0xFF081C45))))

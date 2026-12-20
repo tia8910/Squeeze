@@ -299,7 +299,15 @@ internal fun ExerciseAccordion(
                 Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
                     if (todays.isNotEmpty()) {
-                        com.squeeze.app.i18n.tr("{0} of {1} sets").replace("{0}", "⁦${todays.size}⁩").replace("{1}", "⁦${p.sets}⁩")
+                        // Beyond the plan reads as extra sets, not "3 of 2".
+                        val extra = todays.size - p.sets
+                        if (extra > 0) {
+                            com.squeeze.app.i18n.tr("{0} sets · {1} extra").replace("{0}", "⁦${todays.size}⁩").replace("{1}", "⁦$extra⁩")
+                        } else {
+                            com.squeeze.app.i18n.tr("{0} of {1} sets").replace("{0}", "⁦${todays.size}⁩").replace("{1}", "⁦${p.sets}⁩")
+                        } + (todays.maxByOrNull { it.weightKg * (1 + it.reps / 30.0) }?.takeIf { it.weightKg > 0 }?.let { b ->
+                            " · " + com.squeeze.app.i18n.tr("best") + " ⁦${if (b.weightKg % 1.0 == 0.0) b.weightKg.toInt() else b.weightKg} kg × ${b.reps}⁩"
+                        } ?: "")
                     } else {
                         "⁦${p.sets} × ${p.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${p.reps.last}$unit⁩" + (exercise.lastSets.takeIf { it.isNotEmpty() }?.let { " · " + com.squeeze.app.i18n.tr("last") + " ⁦" + it.joinToString(", ") { s -> "${s.reps}$unit" } + "⁩" } ?: "")
                     },

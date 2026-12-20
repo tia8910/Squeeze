@@ -5,6 +5,12 @@ import com.squeeze.core.text.latinDigits
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -107,32 +113,7 @@ fun WorkoutLogScreen(
 
         if (state.strength) StrengthLog(state, viewModel, onScanMachine) else SportLog(state, viewModel)
 
-        if (state.recent.isNotEmpty()) {
-            Text("Last two weeks", style = MaterialTheme.typography.titleSmall)
-            // Delete is one tap, with Undo in the notice that follows.
-            val notice = com.squeeze.app.ui.components.LocalNotice.current
-            val haptics = com.squeeze.app.ui.components.rememberHaptics()
-            val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
-            state.recent.forEach { session ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "${java.time.LocalDate.ofEpochDay(session.epochDay).format(dateFormat)} · ${session.title} · " +
-                            "${session.minutes} min · ${session.netKcal} kcal",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(
-                        onClick = {
-                            haptics.reject()
-                            viewModel.deleteSession(session)
-                            notice.show("Session deleted", "Undo", onAction = { viewModel.restoreSession(session) })
-                        },
-                    ) {
-                        Text("Delete")
-                    }
-                }
-            }
-        }
+        if (state.recent.isNotEmpty()) SessionHistory(state, viewModel)
     }
     if (showFinish) FinishBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
     WorkoutFinishedOverlay(visible = celebrate, onDismiss = { celebrate = false })
@@ -154,9 +135,19 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
     ) {
         // Live only for sets a Finish has not saved yet: a reopened log cannot save them twice.
         val ready = state.unsavedSets > 0
+        // Saved already, with nothing new since: say so plainly rather than a faded button.
+        val saved = !ready && state.todaysSets.isNotEmpty()
         Text(
-            com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩"),
-            color = if (ready) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            if (saved) {
+                com.squeeze.app.i18n.tr("Workout saved ✓ · log a set to add more")
+            } else {
+                com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩")
+            },
+            color = when {
+                ready -> androidx.compose.ui.graphics.Color.White
+                saved -> com.squeeze.app.ui.theme.Brand.Success
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
             fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
@@ -164,7 +155,8 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
                     if (ready) {
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep))
                     } else {
-                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.surfaceVariant))
+                        val c = if (saved) com.squeeze.app.ui.theme.Brand.Success.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
+                        androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c))
                     },
                 )
                 .clickable(enabled = ready, role = androidx.compose.ui.semantics.Role.Button) { haptics.confirm(); viewModel.finishStrength() }
@@ -312,24 +304,47 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        label = { Text("Search or type an exercise") },
+        placeholder = { Text("Search or type an exercise") },
+        leadingIcon = {
+            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null)
+        },
         singleLine = true,
+        shape = com.squeeze.app.ui.components.SqueezeShape.Tile,
         modifier = Modifier.fillMaxWidth(),
     )
     if (!calisthenics) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = muscle == null, onClick = { muscle = null }, label = { Text("All") })
-            groups.forEach { (label, _) ->
-                FilterChip(selected = muscle == label, onClick = { muscle = if (muscle == label) null else label }, label = { Text(label) })
+            val available = pool.filter { (name, _) -> state.exercises.none { it.name == name } }
+            FilterChip(selected = muscle == null, onClick = { muscle = null }, label = { Text(com.squeeze.app.i18n.tr("All") + " ${available.size}") })
+            groups.forEach { (label, set) ->
+                val n = available.count { it.second in set }
+                FilterChip(selected = muscle == label, onClick = { muscle = if (muscle == label) null else label }, label = { Text(com.squeeze.app.i18n.tr(label) + " $n") })
             }
         }
     }
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        shown.forEach { (name, group) ->
-            FilterChip(selected = false, onClick = { viewModel.addExercise(name, group); query = "" }, label = { Text(name) })
+    // In today's plan and not added yet: photo cards up top, one tap to add.
+    val planned = state.plan.firstOrNull { it.session.title == state.title }?.session?.items.orEmpty()
+        .map { it.name }.filter { n -> state.exercises.none { it.name == n } && pool.any { it.first == n } }
+    if (planned.isNotEmpty() && query.isBlank() && muscle == null) {
+        com.squeeze.app.ui.components.Eyebrow("In your plan")
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            planned.forEach { name ->
+                val group = pool.firstOrNull { it.first == name }?.second
+                PickCard(name) { viewModel.addExercise(name, group) }
+            }
+        }
+    }
+    // Every other exercise as a row, under its muscle: photo, what it trains and with what, and +.
+    val byGroup = if (calisthenics || muscle != null || query.isNotBlank()) {
+        listOf("" to shown)
+    } else {
+        groups.map { (label, set) -> label to shown.filter { it.second in set } }.filter { it.second.isNotEmpty() } +
+            listOf("Other" to shown.filter { s -> groups.none { s.second in it.second } }).filter { it.second.isNotEmpty() }
+    }
+    byGroup.forEach { (label, list) ->
+        if (label.isNotEmpty()) com.squeeze.app.ui.components.RecordGroup(label)
+        list.forEach { (name, group) ->
+            PickRow(name, group) { viewModel.addExercise(name, group); query = "" }
         }
     }
     val typed = query.trim()
@@ -390,3 +405,162 @@ private fun NumberField(label: String, value: String, modifier: Modifier = Modif
 }
 
 private fun fmt(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg)
+
+
+/**
+ * The last two weeks of sessions, in the app's record style: a summary, the last seven days as
+ * bars, then each session with its date tile and chips, grouped by today, this week and earlier.
+ * Swipe a session left, or use its ⋯ menu, to delete it; Undo follows.
+ */
+@Composable
+private fun SessionHistory(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
+    val notice = com.squeeze.app.ui.components.LocalNotice.current
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    val today = java.time.LocalDate.now().toEpochDay()
+    val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+    val sessions = state.recent.sortedByDescending { it.epochDay }
+    val minutes = sessions.sumOf { it.minutes }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.squeeze.app.ui.components.Eyebrow("Your sessions")
+        Text("Last two weeks", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        com.squeeze.app.ui.components.SummaryTiles(
+            listOf(
+                "${sessions.size}" to "Sessions",
+                (if (minutes >= 60) "${minutes / 60} h ${minutes % 60}" else "$minutes min") to "Trained",
+                "%,d".format(sessions.sumOf { it.netKcal }) to "kcal",
+            ),
+        )
+        val week = (6 downTo 0).map { back -> today - back }
+        com.squeeze.app.ui.components.WeekBars(
+            values = week.map { d -> sessions.filter { it.epochDay == d }.sumOf { it.minutes }.toFloat() },
+            labels = week.map { d -> java.time.LocalDate.ofEpochDay(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, com.squeeze.app.i18n.Translator.formatLocale()) },
+        )
+        val groups = sessions.groupBy {
+            when {
+                it.epochDay == today -> "Today"
+                it.epochDay >= monday -> "This week"
+                else -> "Earlier"
+            }
+        }
+        listOf("Today", "This week", "Earlier").forEach { g ->
+            val list = groups[g] ?: return@forEach
+            com.squeeze.app.ui.components.RecordGroup(g)
+            list.forEach { session ->
+                androidx.compose.runtime.key(session.id) {
+                    com.squeeze.app.ui.components.RecordRow(
+                        epochDay = session.epochDay,
+                        title = session.title,
+                        chips = listOf(
+                            com.squeeze.app.ui.components.RecordChip("${session.minutes} min"),
+                            com.squeeze.app.ui.components.RecordChip("${session.netKcal} kcal"),
+                        ) + (session.distanceKm?.let { listOf(com.squeeze.app.ui.components.RecordChip("%.1f km".format(it))) } ?: emptyList()),
+                        onDelete = {
+                            haptics.reject()
+                            viewModel.deleteSession(session)
+                            notice.show("Session deleted", "Undo", onAction = { viewModel.restoreSession(session) })
+                        },
+                    )
+                }
+            }
+        }
+        Text(
+            "Swipe a session left to delete it, or tap ⋯.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** An exercise's photo, from its demo, or a steel icon when it has none. */
+@Composable
+private fun ExerciseThumb(name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val frame = com.squeeze.app.ui.components.DemoFrames.forName(name)?.first
+    if (frame != null) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(frame),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = modifier.size(size).clip(com.squeeze.app.ui.components.SqueezeShape.Tile),
+        )
+    } else {
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Train, modifier, size = size)
+    }
+}
+
+/** What an exercise trains and with what, from the library: "Chest", "Dumbbells". */
+private fun exerciseChips(name: String, group: MuscleGroup?): List<com.squeeze.app.ui.components.RecordChip> {
+    val e = ExerciseLibrary.ALL.firstOrNull { it.name == name }
+    val muscle = (e?.primary ?: group)?.name?.lowercase()?.replaceFirstChar { it.uppercase() }
+    val kit = when (e?.equipment) {
+        com.squeeze.core.program.Equipment.BARBELL -> "Barbell"
+        com.squeeze.core.program.Equipment.DUMBBELL -> "Dumbbells"
+        com.squeeze.core.program.Equipment.MACHINE -> "Machine"
+        com.squeeze.core.program.Equipment.CABLE -> "Cable"
+        com.squeeze.core.program.Equipment.BODYWEIGHT -> "Bodyweight"
+        null -> null
+    }
+    return listOfNotNull(muscle, kit).map { com.squeeze.app.ui.components.RecordChip(it) }
+}
+
+/** One exercise to add: its photo, its chips and a blue + that adds it to today. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PickRow(name: String, group: MuscleGroup?, onAdd: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(com.squeeze.app.ui.components.SqueezeShape.Card)
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClickLabel = com.squeeze.app.i18n.tr("Add"), onClick = onAdd)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExerciseThumb(name, 54.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, maxLines = 2)
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(top = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) { exerciseChips(name, group).forEach { com.squeeze.app.ui.components.RecordChipView(it) } }
+        }
+        androidx.compose.material3.Text(
+            "+",
+            color = androidx.compose.ui.graphics.Color.White,
+            fontSize = 22.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .size(38.dp)
+                .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
+                .background(com.squeeze.app.ui.theme.Brand.Blue)
+                .padding(top = 2.dp),
+        )
+    }
+}
+
+/** A planned exercise as a photo card, tapped to add it. */
+@Composable
+private fun PickCard(name: String, onAdd: () -> Unit) {
+    Column(
+        Modifier
+            .width(120.dp)
+            .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClickLabel = com.squeeze.app.i18n.tr("Add"), onClick = onAdd),
+    ) {
+        Box {
+            ExerciseThumb(name, 120.dp, Modifier.height(86.dp))
+            androidx.compose.material3.Text(
+                "+",
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 18.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(28.dp)
+                    .clip(com.squeeze.app.ui.components.SqueezeShape.Pill).background(com.squeeze.app.ui.theme.Brand.Blue),
+            )
+        }
+        Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, maxLines = 2, modifier = Modifier.padding(8.dp))
+    }
+}
