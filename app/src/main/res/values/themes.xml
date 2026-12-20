@@ -5,7 +5,5 @@
     <style name="Theme.Squeeze" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/squeeze_night</item>
         <item name="android:colorBackground">@color/squeeze_night</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>
