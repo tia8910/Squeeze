@@ -22,6 +22,16 @@ class InsightsTest {
     ) = InsightInput(today, trained, 4, protein, 140, bodyFat, perWeek, lean, target, lifts)
 
     @Test
+    fun `a goal with no pace yet gets a forecast without a date`() {
+        // The pace is passed only once the trend can tell it from noise. Before that the goal
+        // is still set: the card must not ask for a goal, it has no date to give yet.
+        val f = Insights.forecast(input(bodyFat = listOf(today - 7 to 20.0, today to 19.9), perWeek = null, target = 15.0))
+        assertNotNull(f)
+        assertNull(f.reachDay)
+        assertEquals(15.0, f.target)
+    }
+
+    @Test
     fun `a full week scores high and says so`() {
         val week = (today - 6..today).toList()
         val r = Insights.report(

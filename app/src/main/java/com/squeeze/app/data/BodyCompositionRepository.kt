@@ -101,10 +101,14 @@ class BodyCompositionRepository @Inject constructor(
             )
         }
 
+        // Each weigh-in is split with the most accurate body fat read of its day. It took the
+        // first read of the day, whichever row that was, so a weight-only row's BMI estimate
+        // could split a scan's weight, and the lean trend moved with the order rows were saved.
+        val bestByDay = estimates.groupBy { it.first }
+            .mapValues { (_, day) -> day.minBy { it.second.standardErrorPercent }.second }
         val leanObservations = measurements.mapNotNull { entity ->
             val weight = entity.weightKg ?: return@mapNotNull null
-            val estimate = estimates.firstOrNull { it.first == entity.epochDay }?.second
-                ?: return@mapNotNull null
+            val estimate = bestByDay[entity.epochDay] ?: return@mapNotNull null
             val partition = BodyFatCalculator.partition(weight, estimate.percent)
             Observation(
                 epochDay = entity.epochDay,

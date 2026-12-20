@@ -66,8 +66,14 @@ object Deload {
     fun weekInBlock(firstTrainingEpochDay: Long, todayEpochDay: Long, restartEpochDay: Long? = null): Int {
         val start = if (restartEpochDay != null && restartEpochDay > firstTrainingEpochDay) restartEpochDay else firstTrainingEpochDay
         if (todayEpochDay < start) return 1
-        return ((todayEpochDay - start) / 7).toInt() + 1
+        // Counted in calendar weeks, Monday to Sunday, like the planned week itself: counted from
+        // the first day trained, a block begun on a Thursday turned into a deload on a Thursday,
+        // halfway through a week already planned.
+        return ((monday(todayEpochDay) - monday(start)) / 7).toInt() + 1
     }
+
+    /** The Monday of [epochDay]'s week. Epoch day 0 was a Thursday. */
+    private fun monday(epochDay: Long): Long = epochDay - (epochDay + 3).mod(7L)
 
     /**
      * The first day of the current run of training: the earliest logged day that is not cut off

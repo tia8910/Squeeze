@@ -103,19 +103,30 @@ object Achievements {
     fun currentWeekStreak(workoutDays: Collection<Long>, today: Long, perWeek: Int = 1): Int {
         val need = perWeek.coerceAtLeast(1)
         val days = workoutDays.toSet()
-        fun done(end: Long) = days.count { it in (end - 6)..end }
+        // Calendar weeks, Monday to Sunday, the week the home card and Train call "this week".
+        // Seven days back from today drew a different week every day, so the streak could
+        // change without any training, and count last Saturday as part of this week.
+        fun done(monday: Long) = days.count { it in monday..(monday + 6) }
+        val thisWeek = mondayOf(today)
         var n = 0
-        var end = today - 7
+        var start = thisWeek - 7
         while (n < 104) {
-            if (done(end) < need) break
+            if (done(start) < need) break
             n++
-            end -= 7
+            start -= 7
         }
-        return n + if (done(today) >= need) 1 else 0
+        return n + if (done(thisWeek) >= need) 1 else 0
     }
 
+    /** The Monday of [epochDay]'s week. Epoch day 0 was a Thursday. */
+    private fun mondayOf(epochDay: Long): Long = epochDay - (epochDay + 3).mod(7L)
+
+    /** Calendar week number, counted in Monday to Sunday weeks. */
+    private fun weekOf(epochDay: Long): Long = (epochDay + 3).floorDiv(7L)
+
     /**
-     * Consecutive training weeks, counted in 7-day blocks from the epoch. For the badges'
+     * Consecutive training weeks, Monday to Sunday (seven day blocks from the epoch began on a
+     * Thursday, so a Wednesday and the next Friday counted as two weeks apart). For the badges'
      * earned days; the streak to show is [currentWeekStreak].
      *
      * @return the day each streak length was first reached (index 0 for 1 week), and the
@@ -123,7 +134,7 @@ object Achievements {
      */
     fun weekStreakDays(workoutDays: List<Long>): Pair<List<Long>, Int> {
         if (workoutDays.isEmpty()) return emptyList<Long>() to 0
-        val firstDayOfWeek = workoutDays.groupBy { it.floorDiv(7L) }.mapValues { (_, d) -> d.min() }
+        val firstDayOfWeek = workoutDays.groupBy { weekOf(it) }.mapValues { (_, d) -> d.min() }
         val weeks = firstDayOfWeek.keys.sorted()
         val reachedOn = mutableListOf<Long>()
         var run = 0

@@ -149,8 +149,12 @@ object YourStory {
             .flatMap { (exercise, rows) ->
                 var best = 0.0
                 rows.groupBy { it.epochDay }.entries.sortedBy { it.key }.mapNotNull { (day, daySets) ->
-                    val top = daySets.maxOf { it.weightKg * (1 + it.reps / 30.0) }
-                    val beat = best > 0.0 && top > best
+                    // The one estimate every screen uses (a single is its weight, reps capped
+                    // at twelve), so the story names the same records as Progress and the log.
+                    val top = daySets.maxOf {
+                        com.squeeze.core.workout.Coaching.estimatedOneRepMax(com.squeeze.core.workout.LoggedSet(it.weightKg, it.reps))
+                    }
+                    val beat = best > 0.0 && top > best + 1e-9
                     if (top > best) best = top
                     if (beat) StoryRecord(day, exercise) else null
                 }

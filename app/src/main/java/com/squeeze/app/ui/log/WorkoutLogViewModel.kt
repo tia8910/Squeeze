@@ -44,6 +44,7 @@ data class ExerciseEntry(
     val lastSets: List<LoggedSet>,
     val weakPoint: Boolean,
     val compound: Boolean = false,
+    /** Loads in the big lower body steps (a bar, stack or sled); false for a dumbbell leg move. */
     val lowerBody: Boolean = false,
     /** The best estimated one-rep max ever logged before today, for a loaded move. */
     val bestE1rm: Double? = null,
@@ -255,7 +256,9 @@ class WorkoutLogViewModel @Inject constructor(
                 bestE1rm = e1rm
                 bestReps = reps
             }
-            val weight = measurementDao.latestWeightKg() ?: 75.0
+            // The weight logSession saves calories with (the smoothed trend), so the calories on
+            // Finish and on the sport tab are the calories that get saved.
+            val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
             loaded.complete(Unit)
             // Read first, then update the state as it is now.
             _state.update {
@@ -509,13 +512,16 @@ class WorkoutLogViewModel @Inject constructor(
         val planned = _state.value.minutes
         val measured = when {
             first != null && last != null && last >= first -> ((last - first) / 60_000L).toInt() + WARM_UP_AND_REST_MIN
+            // After a Finish the clock belongs to the saved session; later sets count by themselves.
+            savedState.get<Boolean>(KEY_FINISHED) == true -> 0
             sessionSeconds() >= 300 -> (sessionSeconds() / 60).coerceAtMost((planned * 2).coerceAtLeast(30))
             else -> planned
         }
         // Sets typed in after the workout arrive seconds apart, so the clock alone would call an
         // hour's training a few minutes. Every set takes its work and rest, whenever it is logged.
         val sets = _state.value.unsavedSets
-        val fromSets = (sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
+        // Rounded up: three sets are at least 7.5 minutes, so 8, not 7.
+        val fromSets = kotlin.math.ceil(sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
         return maxOf(measured, fromSets).coerceIn(1, MAX_MINUTES)
     }
 
@@ -554,7 +560,9 @@ class WorkoutLogViewModel @Inject constructor(
         val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
-        val lowerBody = group in LOWER
+        // Lower body load steps only for a whole bar, stack or sled: a dumbbell is logged as one
+        // dumbbell, so a dumbbell leg move goes up by a dumbbell step, not five kilos a hand.
+        val lowerBody = Coaching.usesLowerBodySteps(group in LOWER, name)
         val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
@@ -683,6 +691,11 @@ class WorkoutLogViewModel @Inject constructor(
             val s = _state.value
             markFinished(s.todaysSets.maxOfOrNull { it.id } ?: 0L)
             val minutes = finishMinutes()
+            // The saved session owns these minutes: a set logged after Finish is timed from
+            // itself, not from this session's first set, so its quiet save cannot count them again.
+            savedState.remove<Long>(KEY_FIRST_SET)
+            savedState.remove<Long>(KEY_LAST_SET)
+            savedState[KEY_FINISHED] = true
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
@@ -765,6 +778,7 @@ class WorkoutLogViewModel @Inject constructor(
         const val KEY_STARTED_AT = "session_started_at"
         const val KEY_FIRST_SET = "session_first_set"
         const val KEY_LAST_SET = "session_last_set"
+        const val KEY_FINISHED = "session_finished"
 
         /** Days away after which the loads ease in. */
         const val EASE_IN_DAYS = 8
