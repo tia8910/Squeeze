@@ -783,7 +783,10 @@ class CoachRepository @Inject constructor(
         return PhysiqueAnalysis.report(
             scores, goal, decodeHidden(entity), strong, weak,
             readsBlended = reads,
-            bodyFatPercent = all.sortedByDescending { it.epochDay }.firstNotNullOfOrNull { it.bodyFatPercent() },
+            // Where the user is now, as the Body tab's hero says it: the calibrated trend. The last
+            // photo's own estimate could put a different figure in "At X% body fat, abs don't show yet".
+            bodyFatPercent = profile?.let { p -> runCatching { composition.snapshot(p.toDomain()).latest?.level }.getOrNull() }
+                ?: all.sortedByDescending { it.epochDay }.firstNotNullOfOrNull { it.bodyFatPercent() },
             female = profile?.sex == Sex.FEMALE.name,
             measuredFromPhoto = latest?.fromPhoto() ?: false,
         )
