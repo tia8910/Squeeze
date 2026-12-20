@@ -126,7 +126,7 @@ class MachineScanViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 exercise = exercise,
                 prescription = prescription,
-                suggestion = Coaching.next(last, prescription, exercise.compound, exercise.lowerBody),
+                suggestion = Coaching.next(last, prescription, exercise.compound, Coaching.usesLowerBodySteps(exercise.lowerBody, exercise.name)),
                 lastSets = last,
                 weakPoint = weak,
             )
@@ -148,11 +148,26 @@ class MachineScanViewModel @Inject constructor(
         viewModelScope.launch { coach.deleteSet(set); refreshLog() }
     }
 
+    private var finishing = false
+
     /** Closes the session so its calories reach the nutrition plan. */
     fun finish(minutes: Int, intensity: Intensity = Intensity.MODERATE) {
         val guide = _state.value.selected ?: return
+        // One save per tap: a second tap while this one is stored is ignored.
+        if (finishing) return
+        finishing = true
         viewModelScope.launch {
-            val kcal = coach.logSession(guide.sport, guide.name, minutes, intensity, null)
+            val kcal = try {
+                coach.logSession(guide.sport, guide.name, minutes, intensity, null).also {
+                    // The sets logged here are now a saved session: the workout log must not
+                    // offer them to Finish again, or save them quietly as a second session.
+                    if (guide.sport == com.squeeze.core.workout.Sport.STRENGTH) {
+                        com.squeeze.app.ui.log.FinishMarks.mark(context, coach.todaysSets().maxOfOrNull { it.id } ?: 0L)
+                    }
+                }
+            } finally {
+                finishing = false
+            }
             _state.value = _state.value.copy(saved = "Saved · $minutes min · about $kcal kcal. Your plan and progress are updated.")
             refreshLog()
         }

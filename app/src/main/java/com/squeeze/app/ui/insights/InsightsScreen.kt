@@ -114,7 +114,9 @@ fun InsightsScreen(
         proteinByDay = log?.proteinByDay.orEmpty(),
         proteinTarget = log?.proteinTarget,
         bodyFat = if (teen) emptyList() else bodyFat.map { it.epochDay to it.level },
-        bodyFatPerWeek = if (teen) null else bodyFat.lastOrNull()?.weeklyChange,
+        // Only a pace the trend can tell from noise, the same rule as the goal card on Body:
+        // otherwise Insights dated the goal while Body said the pace had not appeared yet.
+        bodyFatPerWeek = if (teen) null else bodyFat.lastOrNull()?.takeIf { it.isChangeSignificant }?.weeklyChange,
         lean = lean.map { it.epochDay to it.level },
         targetBodyFat = if (teen) null else targetBodyFat,
         lifts = log?.lifts.orEmpty(),

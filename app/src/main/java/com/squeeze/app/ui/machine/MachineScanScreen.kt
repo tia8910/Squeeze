@@ -465,7 +465,8 @@ private fun WorkoutOnMachine(
                             lastSets = state.lastSets,
                             todaysSets = state.todaysSets,
                             compound = ex.compound,
-                            lowerBody = ex.lowerBody,
+                            // A dumbbell leg move steps like a dumbbell: its weight is one dumbbell.
+                            lowerBody = com.squeeze.core.workout.Coaching.usesLowerBodySteps(ex.lowerBody, ex.name),
                             onLog = viewModel::logSet,
                             onDelete = viewModel::deleteSet,
                         )

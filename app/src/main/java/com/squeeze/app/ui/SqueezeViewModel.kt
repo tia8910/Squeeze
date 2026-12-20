@@ -54,6 +54,11 @@ data class SqueezeUiState(
     val goalProgress: GoalProgress? = null,
     /** The journey and a line from every feature, for the top of the dashboard. */
     val summary: com.squeeze.app.data.DashboardSummary? = null,
+    /**
+     * Each record's body fat by row id, with the user's correction for its method applied: the
+     * figure the scan result printed and Health Connect receives, so a record opens on it too.
+     */
+    val rowBodyFat: Map<Long, Double> = emptyMap(),
     val loading: Boolean = true,
 )
 
@@ -246,6 +251,7 @@ class SqueezeViewModel @Inject constructor(
                 // Teens get no body fat or weight target and no ETA.
                 goalProgress = if (coach.isTeen()) null else goalProgress(profile, snapshot, measurements),
                 summary = coach.dashboard(),
+                rowBodyFat = runCatching { repository.bodyFatByRow(profile) }.getOrDefault(emptyMap()),
                 loading = false,
             )
         }
@@ -308,7 +314,9 @@ class SqueezeViewModel @Inject constructor(
                 armCm = entity.armCm,
                 calfCm = entity.calfCm,
             ),
-            bodyFatPercent = repository.estimate(profile, entity)?.percent,
+            // Calibrated like the scan result and the trend: uncorrected, a record opened on a
+            // different figure from the one its scan printed once a lab result was entered.
+            bodyFatPercent = _state.value.rowBodyFat[entity.id] ?: repository.estimate(profile, entity)?.percent,
             weightKg = entity.weightKg,
             currentYear = LocalDate.now().year,
             girthsFromPhoto = entity.source.startsWith("PHOTO"),
