@@ -418,5 +418,19 @@ object Coaching {
     /** The most reps the one-rep max estimate reads. */
     const val EPLEY_MAX_REPS = 12
 
+    /** True for a move held for time, whose "reps" are seconds: a plank, an L-sit, a hang. */
+    fun isHold(exercise: String): Boolean =
+        Calisthenics.find(exercise)?.hold == true || exercise.contains("hold", ignoreCase = true)
+
+    /**
+     * The strength a set shows, for records and strength lines: the estimated one-rep max of
+     * a lift. A weighted hold's seconds are not reps, so it is read by its load, with the
+     * seconds only breaking a tie: 20 kg for 30 s is not a 40 kg max.
+     */
+    fun strengthOf(exercise: String, set: LoggedSet): Double =
+        if (isHold(exercise)) set.weightKg + set.reps.coerceAtLeast(0) / HOLD_SECONDS_TIEBREAK else estimatedOneRepMax(set)
+
+    private const val HOLD_SECONDS_TIEBREAK = 100_000.0
+
     private fun fmt(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else ((kg * 10).roundToInt() / 10.0).toString()
 }

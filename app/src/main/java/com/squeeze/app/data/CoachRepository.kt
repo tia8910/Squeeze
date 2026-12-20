@@ -392,9 +392,9 @@ class CoachRepository @Inject constructor(
         val week = runCatching { week() }.getOrNull()
         val lifts = sets.filter { it.weightKg > 0 && it.reps > 0 }
             .groupBy { it.exerciseName }
-            .mapValues { (_, rows) ->
+            .mapValues { (name, rows) ->
                 rows.groupBy { it.epochDay }.toSortedMap().map { (day, daySets) ->
-                    day to daySets.maxOf { com.squeeze.core.workout.Coaching.estimatedOneRepMax(LoggedSet(it.weightKg, it.reps, it.rir)) }
+                    day to daySets.maxOf { com.squeeze.core.workout.Coaching.strengthOf(name, LoggedSet(it.weightKg, it.reps, it.rir)) }
                 }
             }
         val reads = physiqueDao.all().filter { it.calibrated() }
@@ -458,10 +458,10 @@ class CoachRepository @Inject constructor(
 
     // ── The log ──────────────────────────────────────────────────────────────────────────
 
-    suspend fun logSet(exercise: String, group: TrainingGroup?, set: LoggedSet) {
+    suspend fun logSet(exercise: String, group: TrainingGroup?, set: LoggedSet, epochDay: Long = LocalDate.now().toEpochDay()) {
         workoutDao.insert(
             LoggedSetEntity(
-                epochDay = LocalDate.now().toEpochDay(),
+                epochDay = epochDay,
                 exerciseName = exercise,
                 muscleGroup = group?.name ?: "OTHER",
                 weightKg = set.weightKg,
@@ -492,17 +492,27 @@ class CoachRepository @Inject constructor(
 
     suspend fun todaysSets(): List<LoggedSetEntity> = workoutDao.since(LocalDate.now().toEpochDay())
 
+    /** The sets of a workout that began on [epochDay], so one that runs past midnight stays one workout. */
+    suspend fun setsSince(epochDay: Long): List<LoggedSetEntity> = workoutDao.since(epochDay)
+
     /** The last time this exercise was trained, and what to do today because of it. */
     suspend fun lastSession(exercise: String): List<LoggedSet> =
         workoutDao.lastSession(exercise, LocalDate.now().toEpochDay())
             .map { LoggedSet(it.weightKg, it.reps, it.rir) }
 
-    suspend fun logSession(sport: Sport, title: String, minutes: Int, intensity: Intensity, distanceKm: Double?): Int {
+    suspend fun logSession(
+        sport: Sport,
+        title: String,
+        minutes: Int,
+        intensity: Intensity,
+        distanceKm: Double?,
+        epochDay: Long = LocalDate.now().toEpochDay(),
+    ): Int {
         val weight = trendWeightKg() ?: DEFAULT_WEIGHT_KG
         val kcal = ActivityCalories.netKcal(sport, intensity, minutes, weight)
         activityDao.insert(
             ActivitySessionEntity(
-                epochDay = LocalDate.now().toEpochDay(),
+                epochDay = epochDay,
                 sport = sport.name,
                 title = title,
                 minutes = minutes,
@@ -570,11 +580,11 @@ class CoachRepository @Inject constructor(
         // A lift sets a record on a day its best estimated one-rep max beats every earlier day.
         val recordDays = sets.filter { it.reps > 0 }
             .groupBy { it.exerciseName }
-            .flatMap { (_, rows) ->
+            .flatMap { (name, rows) ->
                 var best = 0.0
                 rows.groupBy { it.epochDay }.toSortedMap().mapNotNull { (day, daySets) ->
                     // The estimate every other screen uses, so the badge and Progress agree.
-                    val top = daySets.maxOf { com.squeeze.core.workout.Coaching.estimatedOneRepMax(LoggedSet(it.weightKg, it.reps, it.rir)) }
+                    val top = daySets.maxOf { com.squeeze.core.workout.Coaching.strengthOf(name, LoggedSet(it.weightKg, it.reps, it.rir)) }
                     val beat = best > 0.0 && top > best + 1e-9
                     if (top > best) best = top
                     day.takeIf { beat }
@@ -803,6 +813,13 @@ class CoachRepository @Inject constructor(
     /** Remembers the programme's settings so nutrition and settings see the same ones. */
     suspend fun saveTrainingChoices(goal: Goal, trainingAge: TrainingAge, daysPerWeek: Int) {
         val existing = profileDao.get() ?: return
+        // The weekdays picked in onboarding follow the new count, so Train, Fuel and the
+        // reminders agree on which days are training days.
+        val picked = com.squeeze.app.ui.settings.TrainingDays.load(context)
+        if (picked.isNotEmpty() && picked.size != daysPerWeek) {
+            val resized = com.squeeze.core.program.WeekdayPicker.resize(picked.map { it.value - 1 }, daysPerWeek)
+            com.squeeze.app.ui.settings.TrainingDays.save(context, resized.map { java.time.DayOfWeek.of(it + 1) }.toSet())
+        }
         profileDao.upsert(
             existing.copy(
                 goal = goal.name,
@@ -876,6 +893,12 @@ class CoachRepository @Inject constructor(
         val logged = activityDao.since(today - (LOGGED_WINDOW_DAYS - 1))
         val week = week()
         // The trend correction the last check-in settled on, so the loop remembers it.
+        // It holds only for the history and goal it was learnt from: weigh-ins deleted, a
+        // backup restored or a new goal start the loop again from the formula.
+        val basis = "${measurements.lastOrNull { it.weightKg != null }?.epochDay}|${profile.goal}"
+        if (fuelPrefs.contains(KEY_ADJUSTMENT) && fuelPrefs.getString(KEY_ADJUSTMENT_BASIS, null) != basis) {
+            fuelPrefs.edit().remove(KEY_ADJUSTMENT).remove(KEY_ADJUSTMENT_DAY).remove(KEY_ADJUSTMENT_BASIS).apply()
+        }
         val storedAdjustment = fuelPrefs.takeIf { it.contains(KEY_ADJUSTMENT) }?.getInt(KEY_ADJUSTMENT, 0)
         val adjustmentDay = fuelPrefs.getLong(KEY_ADJUSTMENT_DAY, today)
 
@@ -922,7 +945,8 @@ class CoachRepository @Inject constructor(
         // on it a week later instead of starting again from the formula. Without this the
         // correction vanished as soon as the trend was back on plan, and the weight drifted again.
         if (plan.adjustmentKcal != (storedAdjustment ?: 0)) {
-            fuelPrefs.edit().putInt(KEY_ADJUSTMENT, plan.adjustmentKcal).putLong(KEY_ADJUSTMENT_DAY, today).apply()
+            fuelPrefs.edit().putInt(KEY_ADJUSTMENT, plan.adjustmentKcal).putLong(KEY_ADJUSTMENT_DAY, today)
+                .putString(KEY_ADJUSTMENT_BASIS, basis).apply()
         }
         return NutritionContext(
             plan = plan,
@@ -976,6 +1000,8 @@ class CoachRepository @Inject constructor(
         const val LOGGED_WINDOW_DAYS = 14L
         const val KEY_ADJUSTMENT = "trend_adjustment_kcal"
         const val KEY_ADJUSTMENT_DAY = "trend_adjustment_day"
+        /** The first weigh-in day and goal the correction was learnt from. */
+        const val KEY_ADJUSTMENT_BASIS = "trend_adjustment_basis"
 
         /** How far back the current training block and a stall are looked for. */
         const val BLOCK_LOOKBACK_DAYS = 120L

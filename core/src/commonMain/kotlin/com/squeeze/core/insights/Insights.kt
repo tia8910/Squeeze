@@ -60,22 +60,30 @@ object Insights {
 
     private val DAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
-    /** Days in [span] ending today, never before the first thing ever logged. */
+    /**
+     * Days in [span] ending today, never before the first thing ever logged. The week is this
+     * calendar week, Monday to today, the same week Train, Home and the streak count.
+     */
     private fun window(input: InsightInput, span: Span): LongRange {
         val first = listOfNotNull(
             input.trainedDays.minOrNull(),
             input.proteinByDay.keys.minOrNull(),
             input.bodyFat.firstOrNull()?.first,
         ).minOrNull() ?: input.today
-        val start = max(input.today - span.days + 1, min(first, input.today))
+        val from = if (span == Span.WEEK) monday(input.today) else input.today - span.days + 1
+        val start = max(from, min(first, input.today))
         return start..input.today
     }
+
+    /** The Monday of [day]'s week. Epoch day 0 was a Thursday. */
+    private fun monday(day: Long): Long = day - ((day % 7 + 7 + 3) % 7)
 
     fun report(input: InsightInput, span: Span): Report {
         val range = window(input, span)
         val days = (range.last - range.first + 1).toInt()
         val sessions = input.trainedDays.count { it in range }
-        val planned = max(1, (input.plannedPerWeek * days / 7.0).roundToInt())
+        // This week is judged against the whole week's plan: "2 of 3" on a Wednesday, as Train shows.
+        val planned = if (span == Span.WEEK) max(1, input.plannedPerWeek) else max(1, (input.plannedPerWeek * days / 7.0).roundToInt())
         val target = input.proteinTarget
         val logged = input.proteinByDay.filterKeys { it in range }
         val proteinDays = if (target == null) 0 else logged.count { (_, g) -> g >= target * 0.9 }
@@ -120,15 +128,20 @@ object Insights {
         return Forecast(current, target, rate, reach)
     }
 
-    /** The last [weeks] weeks, oldest first, each a list of seven days: trained or not. */
+    /**
+     * The last [weeks] calendar weeks, oldest first, each Monday to Sunday: trained or not. The
+     * days of this week still to come are not trained yet.
+     */
     fun consistency(input: InsightInput, weeks: Int = 12): List<List<Boolean>> {
-        val start = input.today - weeks * 7 + 1
-        return (0 until weeks).map { w -> (0 until 7).map { d -> (start + w * 7 + d) in input.trainedDays } }
+        val start = gridStart(input.today, weeks)
+        return (0 until weeks).map { w -> (0 until 7).map { d -> (start + w * 7 + d).let { it <= input.today && it in input.trainedDays } } }
     }
 
-    /** Share of planned sessions done over the last [weeks] weeks. */
+    private fun gridStart(today: Long, weeks: Int) = monday(today) - (weeks - 1) * 7L
+
+    /** Share of planned sessions done over the last [weeks] calendar weeks. */
     fun consistencyPercent(input: InsightInput, weeks: Int = 12): Int {
-        val start = input.today - weeks * 7 + 1
+        val start = gridStart(input.today, weeks)
         val first = input.trainedDays.minOrNull() ?: return 0
         val from = max(start, first)
         val days = (input.today - from + 1).coerceAtLeast(1)
@@ -150,7 +163,8 @@ object Insights {
         val target = input.proteinTarget
         if (target != null && input.lean.size >= 3) {
             val weeks = input.lean.zipWithNext().map { (a, b) ->
-                val good = input.proteinByDay.count { (d, g) -> d in a.first..b.first && g >= target * 0.9 }
+                // From one reading up to the day before the next: the day they share counts once.
+                val good = input.proteinByDay.count { (d, g) -> d >= a.first && d < b.first && g >= target * 0.9 }
                 good to (b.second - a.second)
             }
             val high = weeks.filter { it.first >= 5 }.map { it.second }

@@ -81,4 +81,42 @@ class InsightsTest {
         assertTrue(f.any { it.kind == FindingKind.STREAK })
         assertEquals(12, Insights.consistency(input(trained = trained)).size)
     }
+
+    @Test
+    fun `the week is Monday to today against the whole week's plan`() {
+        // A Wednesday: last Sunday's session belongs to last week.
+        val wednesday = today + 3
+        val r = Insights.report(
+            InsightInput(wednesday, setOf(today, wednesday - 1), 4, emptyMap(), 140, emptyList(), null, emptyList(), null, emptyMap()),
+            Span.WEEK,
+        )
+        assertEquals(1, r.sessions)
+        assertEquals(4, r.sessionsPlanned)
+        assertEquals(3, r.days)
+    }
+
+    @Test
+    fun `the consistency grid runs Monday to Sunday`() {
+        val wednesday = today + 3
+        val monday = today + 1
+        val grid = Insights.consistency(
+            InsightInput(wednesday, setOf(monday, today), 4, emptyMap(), 140, emptyList(), null, emptyList(), null, emptyMap()),
+        )
+        assertEquals(12, grid.size)
+        // This week: Monday trained, the days still to come are not.
+        assertEquals(listOf(true, false, false, false, false, false, false), grid.last())
+        // Last week: its Sunday.
+        assertTrue(grid[10][6])
+    }
+
+    @Test
+    fun `a protein day shared by two readings counts once`() {
+        // Readings a week apart; the boundary day is the first day of the second stretch only.
+        val d0 = today - 21
+        val lean = listOf(d0 to 60.0, d0 + 7 to 60.3, d0 + 14 to 60.2)
+        // Four good days inside the first stretch plus its end day: four, not five.
+        val protein = ((d0 + 3)..(d0 + 7)).associateWith { 150 }
+        val f = Insights.findings(input(protein = protein, lean = lean))
+        assertTrue(f.none { it.kind == FindingKind.PROTEIN })
+    }
 }
