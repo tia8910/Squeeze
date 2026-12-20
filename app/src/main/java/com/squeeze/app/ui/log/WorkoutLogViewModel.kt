@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,7 +62,7 @@ data class ExerciseEntry(
         if (reps <= 0) return false
         return if (weightKg > 0.0) {
             val best = bestE1rm ?: return false
-            Coaching.estimatedOneRepMax(LoggedSet(weightKg, reps)) > best + 1e-6
+            Coaching.strengthOf(name, LoggedSet(weightKg, reps)) > best + 1e-6
         } else {
             val best = bestReps ?: return false
             reps > best
@@ -80,25 +81,29 @@ internal object FinishMarks {
 
     private fun store(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The newest set id a saved session covers today, or 0. */
-    fun through(context: Context): Long =
-        store(context).getLong(KEY + java.time.LocalDate.now().toEpochDay(), 0L)
+    private fun today() = java.time.LocalDate.now().toEpochDay()
 
-    /** Marks today's sets up to [newestId] as saved; older days are dropped. */
-    fun mark(context: Context, newestId: Long) {
-        val today = java.time.LocalDate.now().toEpochDay()
+    /** The newest set id a saved session covers on [day] (today by default), or 0. */
+    fun through(context: Context, day: Long = today()): Long =
+        store(context).getLong(KEY + day, 0L)
+
+    /**
+     * Marks [day]'s sets up to [newestId] as saved. Yesterday's mark is kept too, so a workout
+     * that runs past midnight still knows what its Finish saved; older days are dropped.
+     */
+    fun mark(context: Context, newestId: Long, day: Long = today()) {
         val prefs = store(context)
-        val stale = prefs.all.keys.filter { it.startsWith(KEY) && it != KEY + today }
+        val keep = setOf(KEY + day, KEY + today(), KEY + (today() - 1))
+        val stale = prefs.all.keys.filter { it.startsWith(KEY) && it !in keep }
         prefs.edit()
             .apply { stale.forEach { remove(it) } }
-            .putLong(KEY + today, maxOf(newestId, through(context)))
+            .putLong(KEY + day, maxOf(newestId, through(context, day)))
             .apply()
     }
 }
 
 /** True for a move held for time: its "reps" are seconds. */
-internal fun isHold(name: String): Boolean =
-    com.squeeze.core.workout.Calisthenics.find(name)?.hold == true || name.contains("hold", ignoreCase = true)
+internal fun isHold(name: String): Boolean = Coaching.isHold(name)
 
 /**
  * A one-shot signal from the log to the app: true once a workout left with Back was saved
@@ -250,7 +255,7 @@ class WorkoutLogViewModel @Inject constructor(
                 val reps = mutableMapOf<String, Int>()
                 all.forEach { p ->
                     val before = p.sessions.filter { it.epochDay < today }.flatMap { it.sets }.filter { it.reps > 0 }
-                    before.filter { it.weightKg > 0.0 }.maxOfOrNull { Coaching.estimatedOneRepMax(it) }?.let { e1rm[p.exercise] = it }
+                    before.filter { it.weightKg > 0.0 }.maxOfOrNull { Coaching.strengthOf(p.exercise, it) }?.let { e1rm[p.exercise] = it }
                     before.filter { it.weightKg <= 0.0 }.maxOfOrNull { it.reps }?.let { reps[p.exercise] = it }
                 }
                 bestE1rm = e1rm
@@ -464,13 +469,14 @@ class WorkoutLogViewModel @Inject constructor(
         if (!s.finishing && s.todaysSets.any { it.id > saved }) {
             val minutes = finishMinutes()
             val title = s.title
+            val day = workoutDay()
             val newest = s.todaysSets.maxOfOrNull { it.id } ?: 0L
             markFinished(newest)
             // The screen the user lands on says so: the workout was not lost.
             WorkoutLogEvents.quietlySaved.value = true
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
                 runCatching {
-                    coach.logSession(Sport.STRENGTH, title, minutes, Intensity.MODERATE, null)
+                    coach.logSession(Sport.STRENGTH, title, minutes, Intensity.MODERATE, null, day)
                     coach.celebrateRecords(coach.workoutSummary().records)
                 }
             }
@@ -478,9 +484,23 @@ class WorkoutLogViewModel @Inject constructor(
         super.onCleared()
     }
 
-    private fun finishedThrough(): Long = FinishMarks.through(context)
+    private fun finishedThrough(): Long = FinishMarks.through(context, workoutDay())
 
-    private fun markFinished(newestId: Long) = FinishMarks.mark(context, newestId)
+    private fun markFinished(newestId: Long) = FinishMarks.mark(context, newestId, workoutDay())
+
+    /**
+     * The day this workout belongs to: the day its first set was logged. A workout that runs
+     * past midnight stays on the day it began, so its sets, its session and its Finish mark
+     * all agree instead of splitting the workout or saving it twice. A day older than
+     * yesterday is a log left open, and today starts afresh.
+     */
+    private fun workoutDay(): Long {
+        val today = java.time.LocalDate.now().toEpochDay()
+        return savedState.get<Long>(KEY_DAY)?.takeIf { it in (today - 1)..today } ?: today
+    }
+
+    /** Sets still being written: Finish waits for them so none is left out of the session. */
+    private val pendingSets = mutableListOf<kotlinx.coroutines.Job>()
 
     /**
      * Next session's target on each exercise trained today, from today's sets and its plan: the
@@ -631,6 +651,11 @@ class WorkoutLogViewModel @Inject constructor(
         val now = SystemClock.elapsedRealtime()
         if (savedState.get<Long>(KEY_FIRST_SET)?.takeIf { it <= now } == null) savedState[KEY_FIRST_SET] = now
         savedState[KEY_LAST_SET] = now
+        // The workout's day is fixed by its first set, so one past midnight stays one workout.
+        if (savedState.get<Long>(KEY_DAY) == null || workoutDay() != savedState.get<Long>(KEY_DAY)) {
+            savedState[KEY_DAY] = java.time.LocalDate.now().toEpochDay()
+        }
+        val day = workoutDay()
         // Every set: plates onto the bar. A set past the all time best: the gym cheers too,
         // once per exercise, so the cheer still means something on the third good set.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
@@ -653,14 +678,16 @@ class WorkoutLogViewModel @Inject constructor(
             then = if (done && !planDone) nextUp(exercise.name) else null,
         )
         val safeRir = if (teen) rir?.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR) else rir
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
-                coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, safeRir))
+                coach.logSet(exercise.name, exercise.group, LoggedSet(weightKg, reps, safeRir), day)
                 refresh()
             } finally {
                 inFlight -= exercise.name
             }
         }
+        pendingSets += job
+        job.invokeOnCompletion { viewModelScope.launch { pendingSets -= job } }
     }
 
     /** Deletes and their Undo run one after another, so an Undo never lands before its delete. */
@@ -688,7 +715,12 @@ class WorkoutLogViewModel @Inject constructor(
         // The workout is done: the kettlebell goes down.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.KETTLEBELL)
         viewModelScope.launch {
+            // A set still being written when Finish was tapped belongs to this session: wait
+            // for it, so it is not left unmarked and saved later as a small session of its own.
+            pendingSets.toList().joinAll()
+            refresh()
             val s = _state.value
+            val day = workoutDay()
             markFinished(s.todaysSets.maxOfOrNull { it.id } ?: 0L)
             val minutes = finishMinutes()
             // The saved session owns these minutes: a set logged after Finish is timed from
@@ -696,10 +728,10 @@ class WorkoutLogViewModel @Inject constructor(
             savedState.remove<Long>(KEY_FIRST_SET)
             savedState.remove<Long>(KEY_LAST_SET)
             savedState[KEY_FINISHED] = true
-            val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
+            val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null, day)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
-            val today = coach.todaysSets()
+            val today = coach.setsSince(day)
             val sets = today.size
             val targets = nextTargets(today)
             _state.update {
@@ -746,7 +778,7 @@ class WorkoutLogViewModel @Inject constructor(
     private suspend fun refresh() {
         // Read first, then update the state as it is now. Copying first captured the state
         // from before these reads, so exercises added meanwhile were overwritten.
-        val sets = coach.todaysSets()
+        val sets = coach.setsSince(workoutDay())
         val recent = coach.recentSessions(14)
         val newest = sets.maxOfOrNull { it.id } ?: 0L
         val seen = newestSeenId
@@ -779,6 +811,7 @@ class WorkoutLogViewModel @Inject constructor(
         const val KEY_FIRST_SET = "session_first_set"
         const val KEY_LAST_SET = "session_last_set"
         const val KEY_FINISHED = "session_finished"
+        const val KEY_DAY = "session_day"
 
         /** Days away after which the loads ease in. */
         const val EASE_IN_DAYS = 8

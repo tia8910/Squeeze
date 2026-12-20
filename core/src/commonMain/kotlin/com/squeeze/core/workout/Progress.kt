@@ -82,16 +82,16 @@ object ProgressAnalysis {
     fun sessions(sets: List<DatedSet>): Map<String, List<ExerciseSession>> =
         sets.filter { it.set.reps > 0 }
             .groupBy { it.exercise }
-            .mapValues { (_, rows) ->
+            .mapValues { (exercise, rows) ->
                 rows.groupBy { it.epochDay }.entries.sortedBy { it.key }.map { (day, daySets) ->
                     val s = daySets.map { it.set }
-                    val best = s.maxWith(compareBy<LoggedSet> { Coaching.estimatedOneRepMax(it) }.thenBy { it.reps })
+                    val best = s.maxWith(compareBy<LoggedSet> { Coaching.strengthOf(exercise, it) }.thenBy { it.reps })
                     ExerciseSession(
                         epochDay = day,
                         sets = s,
                         volume = s.sumOf { it.weightKg * it.reps },
                         bestSet = best,
-                        estimatedMax = Coaching.estimatedOneRepMax(best),
+                        estimatedMax = Coaching.strengthOf(exercise, best),
                     )
                 }
             }
@@ -154,7 +154,7 @@ object ProgressAnalysis {
                 exercise = exercise,
                 today = today,
                 previous = before.lastOrNull(),
-                personalRecord = before.isNotEmpty() && today.sets.any { isAllTimeBest(before.flatMap { it.sets }, it) },
+                personalRecord = before.isNotEmpty() && today.sets.any { isAllTimeBest(before.flatMap { it.sets }, it, exercise) },
             )
         }
         return WorkoutSummary(exercises)
@@ -169,7 +169,7 @@ object ProgressAnalysis {
      * For the workout log's "new best" moment: pass every set logged before this one, from
      * earlier sessions and from today.
      */
-    fun isAllTimeBest(history: List<LoggedSet>, set: LoggedSet): Boolean {
+    fun isAllTimeBest(history: List<LoggedSet>, set: LoggedSet, exercise: String = ""): Boolean {
         if (set.reps <= 0) return false
         val earlier = history.filter { it.reps > 0 }
         if (earlier.isEmpty()) return false
@@ -178,13 +178,13 @@ object ProgressAnalysis {
             bodyweight.isNotEmpty() && earlier.none { it.weightKg > 0.0 } && set.reps > bodyweight.maxOf { it.reps }
         } else {
             val loaded = earlier.filter { it.weightKg > 0.0 }
-            loaded.isNotEmpty() && Coaching.estimatedOneRepMax(set) > loaded.maxOf { Coaching.estimatedOneRepMax(it) } + 1e-9
+            loaded.isNotEmpty() && Coaching.strengthOf(exercise, set) > loaded.maxOf { Coaching.strengthOf(exercise, it) } + 1e-9
         }
     }
 
     /** [isAllTimeBest] from the dated log: every set of [exercise] logged before [day], plus [today]. */
     fun isAllTimeBest(log: List<DatedSet>, exercise: String, day: Long, today: List<LoggedSet>, set: LoggedSet): Boolean =
-        isAllTimeBest(log.filter { it.exercise == exercise && it.epochDay < day }.map { it.set } + today, set)
+        isAllTimeBest(log.filter { it.exercise == exercise && it.epochDay < day }.map { it.set } + today, set, exercise)
 
     private fun pct(now: Double, then: Double) = ((then - now) / then * 100).roundToInt()
 }

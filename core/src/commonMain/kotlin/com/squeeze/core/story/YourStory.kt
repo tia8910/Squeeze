@@ -152,7 +152,7 @@ object YourStory {
                     // The one estimate every screen uses (a single is its weight, reps capped
                     // at twelve), so the story names the same records as Progress and the log.
                     val top = daySets.maxOf {
-                        com.squeeze.core.workout.Coaching.estimatedOneRepMax(com.squeeze.core.workout.LoggedSet(it.weightKg, it.reps))
+                        com.squeeze.core.workout.Coaching.strengthOf(exercise, com.squeeze.core.workout.LoggedSet(it.weightKg, it.reps))
                     }
                     val beat = best > 0.0 && top > best + 1e-9
                     if (top > best) best = top
