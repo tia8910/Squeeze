@@ -77,6 +77,12 @@ data class NutritionInputs(
      * days match the week. Null lays [trainingDaysPerWeek] out on the default days.
      */
     val trainingDays: List<Boolean>? = null,
+    /**
+     * The lean mass trend's current level, kg: the figure the Body tab and Insights show. When
+     * given (and plausible for [weightKg]) it is the lean mass the plan uses, so every screen
+     * agrees on one number; null works it out from [weightKg] and [bodyFatPercent].
+     */
+    val leanMassKg: Double? = null,
 )
 
 data class Macros(val calories: Int, val proteinG: Int, val carbsG: Int, val fatG: Int)
@@ -228,7 +234,12 @@ object NutritionPlanner {
                 "updates it and the plan recalculates."
         }
 
-        val leanMass = input.bodyFatPercent?.takeIf { it in 3.0..60.0 }?.let { w * (1 - it / 100.0) }
+        // The lean mass trend when the app passes it, so Fuel and the Body tab show one figure;
+        // otherwise weight and body fat. A trend value that cannot belong to this weight (under
+        // 40% or over 97% of it) is ignored.
+        val leanMass = input.bodyFatPercent?.takeIf { it in 3.0..60.0 }?.let { bf ->
+            input.leanMassKg?.takeIf { it in (0.4 * w)..(0.97 * w) } ?: (w * (1 - bf / 100.0))
+        }
         val bmr = if (leanMass != null) {
             reasoning += "Body fat ${input.bodyFatPercent!!.fixed(1)}% and lean mass " +
                 "${leanMass.fixed(1)} kg. Your resting burn is worked out from it."
@@ -356,9 +367,14 @@ object NutritionPlanner {
         // same weekly total.
         // Rest days keep 80% of the average and training days take the rest of the week's
         // carbohydrate, so a rest day is never left without carbs however many days are trained.
-        val (trainingCarbs, restCarbs) = if (days in 1..6) {
+        // Split over the days the week of meals really trains (the planned week's own days when
+        // given), not the logged session count: split over five days and laid on three, the
+        // week ate less than its target.
+        val flags = input.trainingDays?.takeIf { it.size == 7 }
+        val mealDays = flags?.count { it } ?: days
+        val (trainingCarbs, restCarbs) = if (mealDays in 1..6) {
             val offDays = carbs * 0.8
-            max(carbs, (carbs * 7 - offDays * (7 - days)) / days) to offDays
+            max(carbs, (carbs * 7 - offDays * (7 - mealDays)) / mealDays) to offDays
         } else {
             carbs to carbs
         }
@@ -381,8 +397,7 @@ object NutritionPlanner {
         // supply on an average day of it.
         // The week's own days stay the training days even once logged sessions set the burn,
         // so the meals, the home card and the Fuel tab agree on which day trains.
-        val flags = input.trainingDays?.takeIf { it.size == 7 }
-        val week = MealBuilder.week(trainingDay, restDay, days, input.favouriteFoods, input.trainingTime, flags)
+        val week = MealBuilder.week(trainingDay, restDay, mealDays, input.favouriteFoods, input.trainingTime, flags)
         val meals = week.firstOrNull { "training" in it.name }?.meals ?: week.first().meals
         val microTargets = MicroTargets.targets(input.sex, input.ageYears, days, calories, teen)
         val micros = microTargets.map { (nutrient, target) ->
