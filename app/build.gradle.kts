@@ -159,6 +159,13 @@ android {
         }
     }
 
+    lint {
+        // Lint 9.0 crashes reading the Kotlin build scripts ("findFirCompiledSymbol only works
+        // on compiled declarations"), a bug in lint itself, which failed every release build.
+        // The vital release pass is off until a lint release fixes it; the app is unchanged.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
