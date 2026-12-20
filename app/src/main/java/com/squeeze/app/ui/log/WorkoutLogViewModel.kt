@@ -512,6 +512,8 @@ class WorkoutLogViewModel @Inject constructor(
         val planned = _state.value.minutes
         val measured = when {
             first != null && last != null && last >= first -> ((last - first) / 60_000L).toInt() + WARM_UP_AND_REST_MIN
+            // After a Finish the clock belongs to the saved session; later sets count by themselves.
+            savedState.get<Boolean>(KEY_FINISHED) == true -> 0
             sessionSeconds() >= 300 -> (sessionSeconds() / 60).coerceAtMost((planned * 2).coerceAtLeast(30))
             else -> planned
         }
@@ -689,6 +691,11 @@ class WorkoutLogViewModel @Inject constructor(
             val s = _state.value
             markFinished(s.todaysSets.maxOfOrNull { it.id } ?: 0L)
             val minutes = finishMinutes()
+            // The saved session owns these minutes: a set logged after Finish is timed from
+            // itself, not from this session's first set, so its quiet save cannot count them again.
+            savedState.remove<Long>(KEY_FIRST_SET)
+            savedState.remove<Long>(KEY_LAST_SET)
+            savedState[KEY_FINISHED] = true
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
@@ -771,6 +778,7 @@ class WorkoutLogViewModel @Inject constructor(
         const val KEY_STARTED_AT = "session_started_at"
         const val KEY_FIRST_SET = "session_first_set"
         const val KEY_LAST_SET = "session_last_set"
+        const val KEY_FINISHED = "session_finished"
 
         /** Days away after which the loads ease in. */
         const val EASE_IN_DAYS = 8
