@@ -57,7 +57,8 @@ function layout(opts: {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(opts.title)}</title>
 <meta name="description" content="${esc(opts.description)}">
-<meta name="theme-color" content="#081c45">
+<meta name="theme-color" content="#050b18">
+<meta name="color-scheme" content="dark">
 ${indexing}
 <meta property="og:site_name" content="${NAME}">
 <meta property="og:type" content="website">
@@ -77,26 +78,24 @@ ${opts.head ?? ""}
 <style>${CSS}</style>
 </head>
 <body>
+<div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grain"></div></div>
 <header>
   <div class="wrap bar">
     <a class="brand" href="/">
-      <picture>
-        <source srcset="/static/logo-dark-68.png" media="(prefers-color-scheme: dark)">
-        <img src="/static/logo-68.png" alt="" width="34" height="34">
-      </picture>
+      <img src="/static/logo-68.png" alt="" width="40" height="40">
       <span>squeeze<i>.fit</i></span>
     </a>
     <nav>
-      <a class="hide-sm" href="/#features">Features</a>
-      <a class="hide-sm" href="/accuracy">Accuracy</a>
-      <a href="/privacy">Privacy</a>
-      <a href="${PLAY_URL}" rel="noopener">Get the app</a>
+      <a class="hide" href="/#features">Features</a>
+      <a class="hide" href="/accuracy">Accuracy</a>
+      <a class="hide" href="/privacy">Privacy</a>
+      <a class="pill" href="${PLAY_URL}" rel="noopener">Get the app</a>
     </nav>
   </div>
 </header>
 ${opts.body}
 <footer>
-  <div class="wrap footrow">
+  <div class="wrap">
     <div>
       <a href="/">Home</a>
       <a href="/accuracy">Accuracy</a>
@@ -105,27 +104,18 @@ ${opts.body}
       <a href="${REPO}" rel="noopener">Source code</a>
       <a href="mailto:${CONTACT_EMAIL}">Contact</a>
     </div>
-    <div class="copy">${NAME} for Android · photos stay on your phone.</div>
+    <div>${NAME} for Android · photos stay on your phone</div>
   </div>
 </footer>
 </body>
 </html>`;
 }
 
-/** Feature glyphs, line icons in the brand sheet's style. */
-const GLYPHS = {
-  scan: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></svg>`,
-  physique:
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><path d="M5 10l7-2 7 2M12 8v7M8 21l4-6 4 6"/></svg>`,
-  plan:
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>`,
-  coach:
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>`,
-  meals:
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10"/></svg>`,
-  privacy:
-    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9-4.6-.4-8-4-8-9V7l8-4z"/><rect x="9" y="10" width="6" height="5" rx="1"/><path d="M10 10V9a2 2 0 014 0v1"/></svg>`,
-};
+/**
+ * The Google Play badge: black, a light border, and Google's own Play logo and wordmark
+ * (vector artwork, the wordmark set white as on the official dark badge).
+ */
+const BADGE = `<a class="gp" href="${PLAY_URL}" rel="noopener" aria-label="Get it on Google Play"><svg viewBox="0 0 512 101" aria-hidden="true"><path fill="#ffffff" d="m502.725 42.462l-9.464 24.101h-.284l-9.874-24.101h-8.927l14.795 33.691l-8.454 18.739h8.675L512 42.462zm-66.878-20h-8.265v55.584h8.265zm-31.105 0h-19.874v55.584h8.328V57.005h11.577a17.635 17.635 0 0 0 18.234-17.256a17.666 17.666 0 0 0-18.265-17.288m.22 26.782h-11.766V30.316h11.798a9.464 9.464 0 0 1 0 18.928zm51.264-7.981a15.58 15.58 0 0 0-14.796 8.517l7.382 3.155a7.82 7.82 0 0 1 7.572-4.038a7.95 7.95 0 0 1 8.706 7.161v.568a18.1 18.1 0 0 0-8.612-2.177c-7.918 0-15.994 4.354-15.994 12.619c0 7.445 6.467 12.24 13.786 12.24a11.55 11.55 0 0 0 10.536-5.426h.316v4.29h8.076V56.784c0-9.874-7.382-15.363-16.91-15.363zm-.978 30.474c-2.713 0-6.499-1.388-6.499-4.732c0-4.29 4.7-5.93 8.802-5.93c2.645-.072 5.26.571 7.57 1.86a10.06 10.06 0 0 1-9.873 8.802m-299.124 7.508c-16.336.054-29.679-13.036-29.938-29.37c.26-16.334 13.602-29.424 29.938-29.37a28.1 28.1 0 0 1 20.221 8.108l-5.71 5.647a20.54 20.54 0 0 0-14.511-5.868c-11.795 0-21.357 9.562-21.357 21.357s9.562 21.357 21.357 21.357a19.72 19.72 0 0 0 14.89-5.9a16.6 16.6 0 0 0 4.385-10.094h-19.275V47.32h27.13c.296 1.655.433 3.334.41 5.016a26.4 26.4 0 0 1-6.972 18.928a27.04 27.04 0 0 1-20.568 7.98m69.497-18.928a18.739 18.739 0 1 1-37.446 0a18.739 18.739 0 1 1 37.446 0m-8.202 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.042 0m50.159 0c0 10.332-8.376 18.707-18.707 18.707s-18.708-8.375-18.708-18.707s8.376-18.707 18.708-18.707s18.707 8.375 18.707 18.707m-8.17 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.041 0m49.117-17.76v33.975c0 13.943-8.297 19.685-18.076 19.685a18.14 18.14 0 0 1-16.846-11.041l7.161-3.155a10.5 10.5 0 0 0 9.464 6.72c6.31 0 10.158-3.88 10.158-11.105v-2.713h-.315a13 13 0 0 1-9.843 4.322c-10.454 0-18.928-8.474-18.928-18.928s8.474-18.928 18.928-18.928a13.2 13.2 0 0 1 9.969 4.227h.315v-3.154h8.013zm-7.35 17.855a10.694 10.694 0 0 0-10.127-11.546a10.98 10.98 0 0 0-10.6 11.546a10.884 10.884 0 0 0 10.6 11.388a10.57 10.57 0 0 0 10.127-11.388m21.956-37.888v55.554h-8.328V22.524zm32.808 44.04l6.499 4.29a18.93 18.93 0 0 1-15.773 8.39a18.33 18.33 0 0 1-18.581-18.927c-.765-8.82 5.21-16.81 13.888-18.57c8.676-1.76 17.292 3.271 20.024 11.693l.852 2.177l-25.237 10.441a9.685 9.685 0 0 0 9.211 5.742a10.85 10.85 0 0 0 9.117-5.237m-19.905-6.815l16.972-7.003a7.38 7.38 0 0 0-7.067-4.007a10.38 10.38 0 0 0-9.905 11.01"/><path fill="#ea4335" d="M42.714 48.203L.38 92.557a11.483 11.483 0 0 0 16.814 6.815l47.635-27.13z"/><path fill="#fbbc04" d="m85.523 40.663l-20.6-11.798l-23.187 20.348l23.281 22.965L85.46 60.506a11.199 11.199 0 0 0 0-19.843z"/><path fill="#4285f4" d="M.379 8.391A11 11 0 0 0 0 11.294v78.361c.003.98.13 1.955.379 2.902L44.165 49.34z"/><path fill="#34a853" d="m43.03 50.474l21.893-21.609L17.35 1.61A11.74 11.74 0 0 0 11.45 0A11.48 11.48 0 0 0 .38 8.36z"/></svg><span>GET IT ON</span></a>`;
 
 function homeJsonLd(): string {
   return jsonLd({
@@ -197,83 +187,182 @@ function faqSection(): string {
 export function homePage(): string {
   const body = `
 <main>
-  <div class="wrap hero">
-    <picture>
-      <source srcset="/static/logo-dark.webp" media="(prefers-color-scheme: dark)">
-      <img class="mark" src="/static/logo.webp" alt="${NAME} logo" width="132" height="132" fetchpriority="high">
-    </picture>
-    <h1>Body fat from a photo. <i>Your coach does the rest.</i></h1>
-    <p class="lede">
-      ${NAME} measures your body fat from one photo, checks your physique, plans your workouts,
-      counts your reps and builds your meals. It all runs on your phone, so your photos stay on
-      your phone.
-    </p>
+<div class="wrap hero">
+  <div>
+    <img class="mark" src="/static/logo.webp" alt="${NAME} logo" width="84" height="84" fetchpriority="high">
+    <span class="eyebrow"><span class="dot"></span>Runs on your phone</span>
+    <h1>Body fat from a photo.<br><span class="shine">Your coach</span> does the rest.</h1>
+    <p class="lede">Body fat from one photo. A physique check, a weekly plan, a coach that counts every rep and meals built around your training. All on your phone.</p>
     <div class="cta">
-      <a class="btn primary" href="${PLAY_URL}" rel="noopener">Get it on Google Play</a>
-      <a class="btn secondary" href="/accuracy">How accurate is it?</a>
+      ${BADGE}
+      <a class="btn ghost" href="/accuracy">See how accurate</a>
     </div>
+    <div class="trust"><span>Free body fat scan</span><span>Works in airplane mode</span></div>
   </div>
 
-  <section class="wrap" id="features">
-    <h2>Body fat scan, workout planner, form coach and meal plan</h2>
-    <p class="sub">One app for Android, from the first photo to the last rep.</p>
-    <div class="grid three">
-      <div class="card">${GLYPHS.scan}<h3>Body fat scan from photos</h3><p>One front photo, your height and weight. Add a side photo or a 360 turn for more measured depth. Every reading shows its range.</p></div>
-      <div class="card">${GLYPHS.physique}<h3>Physique check</h3><p>Shoulders, arms, chest, back, abs and legs, and what to bring up next, matched to your goal.</p></div>
-      <div class="card">${GLYPHS.plan}<h3>Workout planner</h3><p>A week built for your goal and your days: gym, calisthenics, running, Pilates, yoga. Gym exercises with demos, a training log and a rest timer.</p></div>
-      <div class="card">${GLYPHS.coach}<h3>Form coach and video check</h3><p>Point your camera. The coach counts your reps out loud, calls your pace and sums up each set. Record a video check and keep it on your phone.</p></div>
-      <div class="card">${GLYPHS.meals}<h3>Macros and meal plan</h3><p>Calories and macros from your body and goal, meals from foods you like, timed around training. 11 micronutrients tracked.</p></div>
-      <div class="card">${GLYPHS.privacy}<h3>Photos stay on your phone</h3><p>Analysed on your phone, photos stored encrypted, works in airplane mode. No ads, no analytics, no account.</p></div>
+  <div class="stage">
+    <div class="halo"></div>
+    <div class="phone"><div class="screen video"><video preload="auto" src="/static/intro.mp4" poster="/static/intro-poster.webp" autoplay muted loop playsinline></video><div class="scanline"></div></div></div>
+    <div class="chip c1">📷 Front + side<small>Within ~4 pts of DEXA</small></div>
+    <div class="chip c2">🔒 Photos stay<small>on your phone</small></div>
+    <div class="chip c3 gold">★ New record<small>Bench 100 kg × 5</small></div>
+  </div>
+</div>
+
+<div class="marquee"><div class="track">
+  <span><b>±0.6</b>points between repeat scans</span><span><b>~4</b>points from DEXA</span><span><b>81</b>exercises with how to guides</span><span><b>11</b>micronutrients tracked</span><span><b>6</b>training splits</span><span><b>0</b>photos uploaded</span>
+  <span><b>±0.6</b>points between repeat scans</span><span><b>~4</b>points from DEXA</span><span><b>81</b>exercises with how to guides</span><span><b>11</b>micronutrients tracked</span><span><b>6</b>training splits</span><span><b>0</b>photos uploaded</span>
+</div></div>
+
+<section class="wrap" id="features">
+  <div class="kicker">Everything in one app</div>
+  <h2>From the first photo<br>to the last rep.</h2>
+  <p class="sub">Each number feeds the next. Your scan sets your calories, your training days set your carbs, your sets set next week's weights.</p>
+  <div class="bento">
+    <div class="tile t-scan" id="scan">
+      <h3>Body fat scan and a trend you can trust</h3>
+      <p>One photo, your height and weight. The trend separates real change from day to day noise.</p>
+      <div class="big">14.8%<small>▼ 0.9 in 4 weeks</small></div>
+      <div class="trend"><svg viewBox="0 0 600 220" preserveAspectRatio="none">
+        <defs><linearGradient id="ar" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#36a0ff" stop-opacity=".35"/><stop offset="1" stop-color="#36a0ff" stop-opacity="0"/></linearGradient></defs>
+        <g stroke="rgba(140,170,255,.12)"><line x1="0" x2="600" y1="55" y2="55"/><line x1="0" x2="600" y1="110" y2="110"/><line x1="0" x2="600" y1="165" y2="165"/></g>
+        <path class="area" d="M0 60 C80 70 120 50 180 85 S300 95 360 120 S480 150 600 165 L600 220 L0 220Z" fill="url(#ar)"/>
+        <path class="path" d="M0 60 C80 70 120 50 180 85 S300 95 360 120 S480 150 600 165" fill="none" stroke="#36a0ff" stroke-width="4" stroke-linecap="round"/>
+        <g fill="#9fd0ff"><circle cx="60" cy="58" r="4"/><circle cx="150" cy="70" r="4"/><circle cx="240" cy="92" r="4"/><circle cx="330" cy="108" r="4"/><circle cx="420" cy="130" r="4"/><circle cx="510" cy="150" r="4"/></g>
+        <circle cx="600" cy="165" r="7" fill="#fff"/><circle class="pulse" cx="600" cy="165" r="5" fill="none" stroke="#36a0ff" stroke-width="2"/>
+      </svg></div>
     </div>
-  </section>
 
-  <section class="wrap">
-    <h2>A coach on your side</h2>
-    <p class="sub">A coach voice that calls your next exercise and your rest, with Quiet, Normal or Hype levels. A coach alarm, a stopwatch with laps and intervals, and a daily tip.</p>
-  </section>
+    <div class="tile t-coach">
+      <h3>Form coach</h3>
+      <p>Point your camera. It counts every rep out loud.</p>
+      <div class="reps"><div class="count"><div>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>1</div></div><small>REPS</small></div>
+      <div class="cue"><span>Slow it down on the way up</span></div>
+      <div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
 
-  <section class="wrap" id="accuracy">
-    <h2>How accurate is body fat from a photo?</h2>
-    <div class="grid two">
-      <div class="card">
-        <h3>About 4 points from DEXA for one reading</h3>
-        <p>A front and side photo scan usually lands within about 4 body fat points of a DEXA scan. Most of that gap is a steady personal offset, and one DEXA result entered in the app removes it.</p>
+    <div class="tile t-phys">
+      <h3>Physique check</h3>
+      <p>Muscle by muscle, matched to your goal.</p>
+      <div class="bars">
+        <div>Shoulders<em style="--w:82%"></em>82</div>
+        <div>Chest<em style="--w:74%"></em>74</div>
+        <div>Back<em style="--w:68%"></em>68</div>
+        <div>Legs<em style="--w:58%"></em>58</div>
       </div>
-      <div class="card">
-        <h3>About 0.6 points between repeat readings</h3>
-        <p>Repeat scans of the same body agree closely, so the trend shows real change. The app says &ldquo;no confirmed change yet&rdquo; until the movement is bigger than your own scatter.</p>
+    </div>
+
+    <div class="tile t-meal">
+      <h3>Macros and meal plan</h3>
+      <p>Built from foods you like, timed around training.</p>
+      <div class="macros"><div class="mac m1"></div><div class="mac m2"></div><div class="mac m3"></div></div>
+      <div class="macl"><span>PROTEIN</span><span>CARBS</span><span>FAT</span></div>
+    </div>
+
+    <div class="tile t-rec">
+      <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span>
+      <div class="kick">★ NEW RECORD</div>
+      <div class="lift">100 kg × 5</div>
+      <p>Records caught on every set. Next time: 102.5 kg × 4 to 6.</p>
+    </div>
+
+    <div class="tile t-priv">
+      <div>
+        <div class="kicker">Private by design</div>
+        <h3 style="font-size:30px;margin-top:10px">Your photos stay on your phone.</h3>
+        <p>The scan, the coach and every calculation run inside the app. Photos are encrypted with a key in your phone's secure hardware. It works in airplane mode.</p>
+        <div class="zero">0<small>photos sent anywhere.</small></div>
+      </div>
+      <div class="vault">
+        <div class="orbit b"><i></i></div><div class="orbit"><i></i></div>
+        <svg class="shield" viewBox="0 0 110 130"><defs><linearGradient id="sh" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#36a0ff"/><stop offset="1" stop-color="#1768ff"/></linearGradient></defs>
+          <path d="M55 4 L102 22 V60 C102 92 82 116 55 126 C28 116 8 92 8 60 V22Z" fill="url(#sh)" opacity=".9"/>
+          <rect x="36" y="58" width="38" height="30" rx="6" fill="#fff"/><path d="M42 58 V48 a13 13 0 0 1 26 0 V58" fill="none" stroke="#fff" stroke-width="6"/>
+        </svg>
       </div>
     </div>
-    <div class="cta" style="justify-content:flex-start;margin-top:22px">
-      <a class="btn secondary" href="/accuracy">Every method compared</a>
-    </div>
-  </section>
+  </div>
+</section>
 
-  <section class="wrap">
-    <div class="panel">
-      <h2>Your photos stay on your phone</h2>
-      <p style="color:var(--body);max-width:640px">
-        The body scan, the form coach and every calculation run on your phone, inside the app.
-        Photos are stored encrypted and videos stay in the app's private storage. The app's
-        only connections are an optional backup of your numbers to a hidden folder in your own
-        Google Drive, and Google Play for purchases.
-      </p>
-      <p class="note">No analytics, no ads, no servers of ours receiving your data.</p>
-      <div class="cta" style="justify-content:flex-start;margin-top:22px">
-        <a class="btn secondary" href="/privacy">Read the privacy policy</a>
+
+<section class="wrap">
+  <div class="coach">
+    <div class="coachframe"><video preload="metadata" src="/static/coach_welcome.mp4" poster="/static/coach.webp" autoplay muted loop playsinline></video><div class="tag">Your coach<small>Guides every scan and every set</small></div></div>
+    <div>
+      <div class="kicker">Meet your coach</div>
+      <h2>A real coach.<br>On every screen.</h2>
+      <p class="sub">He shows you each pose for the scan, calls your next exercise and your rest, and talks you through a morning routine. Pick Quiet, Normal or Hype.</p>
+      <div class="poses">
+        <figure><video preload="metadata" src="/static/coach_pose_front_flexed.mp4" autoplay muted loop playsinline></video><figcaption>Front</figcaption></figure>
+        <figure><video preload="metadata" src="/static/coach_pose_side.mp4" autoplay muted loop playsinline></video><figcaption>Side</figcaption></figure>
+        <figure><video preload="metadata" src="/static/coach_pose_quarter.mp4" autoplay muted loop playsinline></video><figcaption>Quarter</figcaption></figure>
+        <figure><video preload="metadata" src="/static/coach_pose_back_flexed.mp4" autoplay muted loop playsinline></video><figcaption>Back</figcaption></figure>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="wrap">
-    <h2>How a scan works</h2>
-    <p class="sub">All on your phone, in the app's private storage.</p>
-    <div class="grid three">
-      <div class="card"><h3>1 &middot; Pose and silhouette</h3><p>A pose finder locates your joints and a segmenter separates you from the background. The joints bound the search; the silhouette sets the exact level.</p></div>
-      <div class="card"><h3>2 &middot; Real measurements</h3><p>Your height turns pixels into centimetres. Cross sections are treated as ellipses, so a side photo adds real depth.</p></div>
-      <div class="card"><h3>3 &middot; Photos kept, encrypted</h3><p>Your scan photo is saved so you can look back at it, encrypted with a key in your phone's secure hardware. Deleting a measurement deletes its photo.</p></div>
+<section>
+  <div class="wrap"><div class="kicker">Exercise library</div><h2>See it. Then do it.</h2><p class="sub">Workout planner for your goal and your days. Every move has a demo, the steps to follow and the mistakes to avoid. The log picks your weights and shows next time's target.</p></div>
+  <div class="screens"><div class="strip"><figure class="demo"><img loading="lazy" src="/static/demo-barbell_bench_press-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-barbell_bench_press-b.webp" alt="" width="240" height="240"><figcaption>Bench press</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-back_squat-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-back_squat-b.webp" alt="" width="240" height="240"><figcaption>Back squat</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-pull_up-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-pull_up-b.webp" alt="" width="240" height="240"><figcaption>Pull up</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-overhead_press-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-overhead_press-b.webp" alt="" width="240" height="240"><figcaption>Overhead press</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-barbell_row-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-barbell_row-b.webp" alt="" width="240" height="240"><figcaption>Barbell row</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-archer_push_up-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-archer_push_up-b.webp" alt="" width="240" height="240"><figcaption>Archer push up</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-dumbbell_curl-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-dumbbell_curl-b.webp" alt="" width="240" height="240"><figcaption>Dumbbell curl</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-hip_thrust-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-hip_thrust-b.webp" alt="" width="240" height="240"><figcaption>Hip thrust</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-lat_pulldown-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-lat_pulldown-b.webp" alt="" width="240" height="240"><figcaption>Lat pulldown</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-barbell_bench_press-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-barbell_bench_press-b.webp" alt="" width="240" height="240"><figcaption>Bench press</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-back_squat-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-back_squat-b.webp" alt="" width="240" height="240"><figcaption>Back squat</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-pull_up-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-pull_up-b.webp" alt="" width="240" height="240"><figcaption>Pull up</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-overhead_press-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-overhead_press-b.webp" alt="" width="240" height="240"><figcaption>Overhead press</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-barbell_row-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-barbell_row-b.webp" alt="" width="240" height="240"><figcaption>Barbell row</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-archer_push_up-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-archer_push_up-b.webp" alt="" width="240" height="240"><figcaption>Archer push up</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-dumbbell_curl-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-dumbbell_curl-b.webp" alt="" width="240" height="240"><figcaption>Dumbbell curl</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-hip_thrust-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-hip_thrust-b.webp" alt="" width="240" height="240"><figcaption>Hip thrust</figcaption></figure><figure class="demo"><img loading="lazy" src="/static/demo-lat_pulldown-a.webp" alt="" width="240" height="240"><img class="b" loading="lazy" src="/static/demo-lat_pulldown-b.webp" alt="" width="240" height="240"><figcaption>Lat pulldown</figcaption></figure></div></div>
+</section>
+
+<section class="wrap">
+  <div class="kicker">How a scan works</div>
+  <div class="turn"><div><h2>Three steps.<br>All on your phone.</h2>
+  <p class="sub">Stand where the coach shows you, or turn a full circle for the 360 scan. All of it on your phone, in the app's private storage.</p></div>
+  <video preload="metadata" src="/static/coach_turn_360.mp4" autoplay muted loop playsinline></video></div>
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Pose and silhouette</h3><p>Your joints and outline are found in the photo, on the phone.</p></div>
+    <div class="step"><div class="n">2</div><h3>Real measurements</h3><p>Your height turns pixels into centimetres. A side photo adds real depth.</p></div>
+    <div class="step"><div class="n">3</div><h3>Your number, with its range</h3><p>Body fat, lean mass and the trend, saved encrypted.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="acc">
+    <div>
+      <div class="kicker">Accuracy, in the open</div>
+      <h2>Honest numbers.<br>Every method compared.</h2>
+      <p class="sub">Distance from a DEXA scan for one reading, in body fat points. Shorter is closer. Enter one lab result and the app removes your personal offset.</p>
+      <div class="stat"><div><b>~4</b><span>points from DEXA, front and side photo</span></div><div><b>±0.6</b><span>points between repeat scans</span></div></div>
     </div>
-  </section>
+    <div class="chart">
+      <div class="row">DEXA you enter<em style="--w:19%"></em><b>1.5</b></div>
+      <div class="row">Tape measure<em style="--w:44%"></em><b>3.5</b></div>
+      <div class="row you">Photo, front + side<em style="--w:50%"></em><b>4.0</b></div>
+      <div class="row you">360 turn scan<em style="--w:50%"></em><b>4.0</b></div>
+      <div class="row">BMI estimate<em style="--w:56%"></em><b>4.5</b></div>
+      <div class="row">Photo, front only<em style="--w:69%"></em><b>5.5</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="pro">
+    <div>
+      <span class="badge">SQUEEZE PRO</span>
+      <h2 style="margin-top:18px">Your full coach,<br>every day.</h2>
+      <p class="sub" style="margin-bottom:24px">Free trial for new subscribers, then monthly or yearly through Google Play.</p>
+      <a class="btn gold" href="${PLAY_URL}" rel="noopener">Start free trial</a>
+    </div>
+    <ul>
+      <li>Physique check, muscle by muscle</li>
+      <li>Weekly plan in your favourite split</li>
+      <li>Form coach and video check</li>
+      <li>Meal plan and nutrient gaps</li>
+      <li>Personal records and next targets</li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap final">
+  <img class="mark" src="/static/logo.webp" alt="" width="110" height="110" loading="lazy">
+  <div class="kicker">${NAME} for Android</div>
+  <h2>Start with one photo.</h2>
+  <p class="sub" style="margin:0 auto 30px">The body fat scan is free. Your photos stay on your phone.</p>
+  ${BADGE}
+</section>
 ${faqSection()}
 </main>`;
 
@@ -616,7 +705,7 @@ export function termsPage(): string {
 
 export function notFoundPage(): string {
   const body = `
-<main class="wrap hero">
+<main class="wrap hero solo">
   <h1 style="font-size:64px;margin-bottom:0">404</h1>
   <p class="lede">That page does not exist.</p>
   <div class="cta"><a class="btn primary" href="/">Back to the start</a></div>
