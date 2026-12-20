@@ -38,6 +38,23 @@ class AchievementsTest {
     }
 
     @Test
+    fun `streak weeks run Monday to Sunday`() {
+        // Epoch day 102 is a Monday. A Tuesday, the next week's Friday, the Monday after and
+        // that week's Sunday: four calendar weeks in a row.
+        val list = Achievements.all(AchievementInputs(workoutDays = listOf(103, 113, 116, 129)))
+        assertEquals(129L, byId(list, "streak_4").earnedOn)
+    }
+
+    @Test
+    fun `the streak on screen counts the weeks the home card calls this week`() {
+        // Today is Wednesday 111. Last week trained on its Sunday (108), the week before on its
+        // Monday (95), nothing yet this week: two full weeks, the week in progress not yet.
+        assertEquals(2, Achievements.currentWeekStreak(listOf(95L, 108L), 111))
+        // Once this week has its session it counts too.
+        assertEquals(3, Achievements.currentWeekStreak(listOf(95L, 108L, 110L), 111))
+    }
+
+    @Test
     fun `waist badges use the first reading as the start`() {
         val list = Achievements.all(
             AchievementInputs(waistByDay = listOf(10L to 90.0, 20L to 88.5, 30L to 87.9, 40L to 84.8)),

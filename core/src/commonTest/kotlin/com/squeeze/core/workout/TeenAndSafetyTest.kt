@@ -282,7 +282,8 @@ class TeenAndSafetyTest {
         val today = 20_000L
         val threeWeeks = listOf(today - 70, today - 63, today - 56)
         assertEquals(0, Achievements.currentWeekStreak(threeWeeks, today))
+        // Day 20,000 is a Friday: these fall in four calendar weeks in a row, this one included.
         val recent = listOf(today - 20, today - 13, today - 8, today - 1)
-        assertEquals(3, Achievements.currentWeekStreak(recent, today))
+        assertEquals(4, Achievements.currentWeekStreak(recent, today))
     }
 }
