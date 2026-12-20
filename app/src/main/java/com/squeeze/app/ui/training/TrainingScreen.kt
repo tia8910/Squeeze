@@ -306,25 +306,29 @@ fun TrainingScreen(
         }
 
         Expandable("Your week, explained") {
-            week.notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-            state.plannedKcalPerDay?.let {
-                Text("Burns about $it kcal a day. Already in your meals.", style = MaterialTheme.typography.bodySmall)
-            }
-            androidx.compose.material3.TextButton(onClick = onOpenNutrition) { Text("Open Fuel"); com.squeeze.app.ui.components.Chevron() }
+            WeekExplained(week.notes, state.plannedKcalPerDay, onOpenNutrition)
         }
 
         // The optional multi-week gym block, folded away: most people never need it, and
         // the week above already covers the gym days.
         if (Discipline.GYM in state.disciplines) {
             Expandable("Advanced: 6-week progression block") {
-                Text(
-                    "Volume builds week by week, then a planned deload.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                SecondaryButton(if (state.mesocycle == null) "Build my block" else "Rebuild my block", viewModel::generate, Modifier.fillMaxWidth())
-                state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
-                if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
-                MesocycleView(state, viewModel)
+                if (state.mesocycle == null) {
+                    Text(
+                        "Volume builds week by week, then a lighter week to recover.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SecondaryButton("Build my block", viewModel::generate, Modifier.fillMaxWidth())
+                } else {
+                    MesocycleView(state, viewModel)
+                    state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
+                    if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
+                    state.mesocycle?.notes?.takeIf { it.isNotEmpty() }?.let { HowToRun(it) }
+                    androidx.compose.material3.TextButton(onClick = viewModel::generate, modifier = Modifier.fillMaxWidth()) {
+                        Text("Rebuild my block")
+                    }
+                }
             }
         }
     }
@@ -353,7 +357,16 @@ fun TrainingScreen(
 @Composable
 private fun MesocycleView(state: TrainingUiState, viewModel: TrainingViewModel) {
         state.mesocycle?.let { mesocycle ->
-            Text(mesocycle.name, style = MaterialTheme.typography.titleLarge)
+            val deload = mesocycle.weeks.indexOfFirst { it.isDeload }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(mesocycle.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "${mesocycle.weeks.size} weeks" + (if (deload >= 0) " · week ${deload + 1} is lighter" else "") +
+                        " · volume builds week by week",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -369,17 +382,6 @@ private fun MesocycleView(state: TrainingUiState, viewModel: TrainingViewModel) 
             }
 
             mesocycle.weeks.getOrNull(state.selectedWeek)?.let { WeekDetail(it) }
-
-            if (mesocycle.notes.isNotEmpty()) {
-                BrandCard(Modifier.fillMaxWidth()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("How to run it", style = MaterialTheme.typography.titleSmall)
-                        mesocycle.notes.forEach {
-                            Text("• $it", style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
         }
 }
 
@@ -413,27 +415,40 @@ private fun SessionCard(session: Session) {
                 )
             }
 
-            session.prescriptions.forEach { prescription ->
+            session.prescriptions.forEachIndexed { i, prescription ->
+                if (i > 0) com.squeeze.app.ui.components.Hairline()
                 Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = prescription.exerciseName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            // Reps and reps in reserve. The load is deliberately absent: the
+                            // programme prescribes proximity to failure and the lifter picks the
+                            // weight, which is both safer and more accurate than a percentage table.
+                            text = com.squeeze.app.i18n.tr("{1} to {2} reps · {3} in the tank")
+                                .replace("{1}", "${prescription.repRangeLow}")
+                                .replace("{2}", "${prescription.repRangeHigh}")
+                                .replace("{3}", "${prescription.targetRir}"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        text = prescription.exerciseName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        // Sets × reps @ RIR. The load is deliberately absent: the programme
-                        // prescribes proximity to failure and the lifter picks the weight,
-                        // which is both safer and more accurate than a percentage table.
-                        text = com.squeeze.app.i18n.tr("{0} × {1} to {2}, {3} in the tank")
-                            .replace("{0}", "${prescription.sets}")
-                            .replace("{1}", "${prescription.repRangeLow}")
-                            .replace("{2}", "${prescription.repRangeHigh}")
-                            .replace("{3}", "${prescription.targetRir}"),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
+                        "${prescription.sets} " + if (prescription.sets == 1) "set" else "sets",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(start = 10.dp)
+                            .clip(com.squeeze.app.ui.components.SqueezeShape.Chip)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -560,5 +575,67 @@ private fun SplitPicker(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+/** The week's reasoning as rows, each with an icon for what it is about, and its calories. */
+@Composable
+private fun WeekExplained(notes: List<String>, kcalPerDay: Int?, onOpenNutrition: () -> Unit) {
+    val icons = com.squeeze.app.ui.components.LineIcons
+    fun iconFor(note: String) = when {
+        "weak point" in note -> icons.Target
+        "Week " in note && " of " in note -> icons.Calendar
+        "Power" in note || "fast" in note -> icons.Bolt
+        "recover" in note || "spread" in note -> icons.Moon
+        "lighter" in note || "deload" in note -> icons.Moon
+        else -> icons.Train
+    }
+    BrandCard(Modifier.fillMaxWidth()) {
+        Column {
+            notes.forEachIndexed { i, note ->
+                if (i > 0) com.squeeze.app.ui.components.Hairline()
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
+                    androidx.compose.material3.Icon(iconFor(note), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            kcalPerDay?.let {
+                com.squeeze.app.ui.components.Hairline()
+                Row(
+                    Modifier.fillMaxWidth().clickable(onClick = onOpenNutrition).padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(icons.Flame, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Burns about $it kcal a day", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text("Already in your meals", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("Open Fuel", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    com.squeeze.app.ui.components.Chevron()
+                }
+            }
+        }
+    }
+}
+
+/** How to run the block, as numbered steps. */
+@Composable
+private fun HowToRun(notes: List<String>) {
+    BrandCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("How to run it", style = MaterialTheme.typography.titleSmall)
+            notes.forEachIndexed { i, note ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        "${i + 1}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(20.dp),
+                    )
+                    Text(note, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
     }
 }

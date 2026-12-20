@@ -216,15 +216,6 @@ private fun Fact(label: String, value: String, modifier: Modifier) {
 private fun goalOf(step: CaliStep): String =
     if (step.hold) "${Calisthenics.SETS_TO_COUNT} × ${step.reps.last} s" else "${Calisthenics.SETS_TO_COUNT} × ${step.reps.last}"
 
-/** The coach clip that shows a track's kind of move until each exercise has its own. */
-private fun clipFor(name: String): Int = when (Calisthenics.trackOf(name)) {
-    CaliTrack.PULL -> R.raw.coach_pose_back_flexed
-    CaliTrack.PUSH -> R.raw.coach_pose_front_flexed
-    CaliTrack.LEGS -> R.raw.coach_pose_side
-    CaliTrack.CORE -> R.raw.coach_pose_front
-    null -> R.raw.coach_turn_360
-}
-
 /** The ladder a step sits on, for Easier and Harder. */
 private fun ladderOf(name: String): List<CaliStep> =
     Calisthenics.tracks.values.firstOrNull { l -> l.any { it.name == name } }
@@ -245,7 +236,8 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxSize().background(Color(0xFF0B1424))) {
             Box(Modifier.fillMaxWidth().height(320.dp)) {
                 if (!com.squeeze.app.ui.components.ExerciseDemo(current, Modifier.fillMaxSize())) {
-                    CoachClip(clipFor(current), Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
+                    // No demo of this move yet: the coach stands relaxed while the steps below explain it.
+                    CoachClip(R.raw.coach_pose_front, Modifier.fillMaxSize(), poster = R.drawable.coach2_front)
                 }
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x5907101F), Color.Transparent, Color(0xF207101F)))))
                 Text(
@@ -283,7 +275,16 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                         ladder.getOrNull(at + 1)?.let { h -> Swap("↑ " + com.squeeze.app.i18n.tr("Harder") + ": " + com.squeeze.app.i18n.tr(h.name), Modifier.weight(1f)) { current = h.name } }
                     }
                 } else {
-                    Text("Follow the coach and keep every rep controlled.", color = Color.White, fontSize = 13.5.sp)
+                    // Every other move: its own steps and mistakes, or those for its kind of move.
+                    val guide = com.squeeze.core.workout.ExerciseGuides.forName(current)
+                    Text("HOW TO", color = Ice, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                    guide.how.forEachIndexed { i, line ->
+                        Text("${i + 1}. " + com.squeeze.app.i18n.tr(line), color = Color.White, fontSize = 13.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    Text("COMMON MISTAKES", color = Accent, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 16.dp))
+                    guide.mistakes.forEach { line ->
+                        Text("✕ " + com.squeeze.app.i18n.tr(line), color = Color(0xFFE9EFFB), fontSize = 13.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
                 }
             }
         }

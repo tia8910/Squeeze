@@ -86,7 +86,7 @@ fun NutritionScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(state.context?.favourites) { onPlanChanged() }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(NutritionTabs.take() ?: 0) }
 
     Column(
         modifier = Modifier
@@ -209,6 +209,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             },
         )
     }
+    // What the week is short of, up top where it is seen, with the foods that fix it.
+    MicroGapsCard(plan.micros.filter { it.short })
     if (isToday) {
         // Said before the meals, where the tap happens.
         Text(
@@ -278,30 +280,6 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         Text("• $warning", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 
-    val gaps = plan.micros.filter { it.short }
-    gaps.firstOrNull()?.let { gap ->
-        val amber = androidx.compose.ui.graphics.Color(0xFFF59E0B)
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(SqueezeShape.Panel)
-                .background(amber.copy(alpha = 0.12f))
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "${(gap.supplied / gap.target * 100).toInt()}%",
-                style = MaterialTheme.typography.titleLarge,
-                color = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) androidx.compose.ui.graphics.Color(0xFFF8B84A) else androidx.compose.ui.graphics.Color(0xFFB45309),
-            )
-            Text(
-                "${gap.nutrient.label} is short this week" +
-                    (if (gaps.size > 1) " (and ${gaps.size - 1} more)" else "") + ". Your plan shows the foods that fix it.",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        }
-    }
 }
 
 /**
@@ -718,3 +696,66 @@ private fun LabelForm(
 }
 
 private fun Double.fmt(): String = if (this == kotlin.math.floor(this)) toInt().toString() else "%.1f".format(this)
+
+/**
+ * The nutrients this week's plan is short of: the worst one up front with its share of the
+ * target, and a tap opens every gap with the foods that close it.
+ */
+@Composable
+private fun MicroGapsCard(gaps: List<com.squeeze.core.nutrition.MicroCoverage>) {
+    if (gaps.isEmpty()) return
+    val sorted = gaps.sortedBy { it.percent }
+    val first = sorted.first()
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val amber = androidx.compose.ui.graphics.Color(0xFFF59E0B)
+    val ink = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) androidx.compose.ui.graphics.Color(0xFFF8B84A) else androidx.compose.ui.graphics.Color(0xFFB45309)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(SqueezeShape.Panel)
+            .background(amber.copy(alpha = 0.12f))
+            .clickable(onClickLabel = com.squeeze.app.i18n.tr(if (open) "Hide foods" else "Show foods")) { open = !open }
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("${first.percent}%", style = MaterialTheme.typography.titleLarge, color = ink)
+            Text(
+                "${first.nutrient.label} is short this week" +
+                    (if (sorted.size > 1) " (and ${sorted.size - 1} more)" else "") + ".",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 12.dp).weight(1f),
+            )
+            Text(if (open) "▲" else "▼", color = ink, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+        }
+        if (!open) {
+            Text("Tap to see the foods that fix it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+        } else {
+            sorted.forEach { g ->
+                Column(Modifier.padding(top = 10.dp)) {
+                    Text(
+                        "${g.nutrient.label} · ${g.percent}%",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                        color = ink,
+                    )
+                    Text(
+                        "Add " + g.nutrient.fixes + ".",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A tab for Fuel to open on, asked for by a shortcut elsewhere; taken once. */
+object NutritionTabs {
+    const val PLAN = 2
+    private var pending: Int? = null
+
+    fun request(tab: Int) {
+        pending = tab
+    }
+
+    fun take(): Int? = pending.also { pending = null }
+}

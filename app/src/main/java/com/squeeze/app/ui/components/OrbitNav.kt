@@ -65,8 +65,6 @@ private val BrandBlue = Color(0xFF1768FF)
 private val IconBlueDeep = Color(0xFF0757EA)
 private val Navy = Color(0xFF081C45)
 private val Accent = Color(0xFF36A0FF)
-/** Light blue for the hint over the navy scrim. */
-private val Hint = Color(0xFFB9D3FF)
 private val Soft = Color(0xFFB4C0D6)
 
 /**
@@ -252,14 +250,6 @@ fun BoxScope.OrbitOverlay(
                     }
                 }
 
-                Text(
-                    com.squeeze.app.i18n.tr("Tap the orb to scan"),
-                    color = Hint,
-                    fontSize = labelSize,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.5.sp,
-                    modifier = Modifier.offset(y = (-92).dp).graphicsLayer { alpha = progress.coerceIn(0f, 1f) },
-                )
             }
 
             // The orb: a knurled steel plate that turns as the fan opens and closes, with a blue
