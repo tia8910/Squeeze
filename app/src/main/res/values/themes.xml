@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Dark from the first frame: the window behind the app is the brand night, so a cold start
          does not flash white before the (dark by default) app draws. -->
     <style name="Theme.Squeeze" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/squeeze_night</item>
         <item name="android:colorBackground">@color/squeeze_night</item>
+        <!-- Edge to edge from the theme: transparent bars, no contrast scrim, and the app drawn
+             into the camera cutout. Set here rather than from code, where Android 15
+             deprecates the calls. Older versions ignore the attributes they do not know. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="30">always</item>
     </style>
 </resources>

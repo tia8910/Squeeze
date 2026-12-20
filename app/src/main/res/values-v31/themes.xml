@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Android 12 and later draw a system splash before the first frame: night ground, the app
          icon on its blue tile, so the start is dark from the very first frame. -->
     <style name="Theme.Squeeze" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/squeeze_night</item>
         <item name="android:colorBackground">@color/squeeze_night</item>
+        <!-- Edge to edge from the theme: transparent bars, no contrast scrim, and the app drawn
+             into the camera cutout. Set here rather than from code, where Android 15
+             deprecates the calls. Older versions ignore the attributes they do not know. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="30">always</item>
         <item name="android:windowSplashScreenBackground">@color/squeeze_night</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
         <item name="android:windowSplashScreenIconBackgroundColor">@color/squeeze_night</item>
