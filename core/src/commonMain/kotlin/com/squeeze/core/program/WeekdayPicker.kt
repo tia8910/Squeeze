@@ -12,7 +12,7 @@ object WeekdayPicker {
 
     fun resize(chosen: Collection<Int>, count: Int): List<Int> {
         val target = count.coerceIn(0, 7)
-        val days = chosen.filter { it in 0..6 }.toSortedSet()
+        val days = chosen.filter { it in 0..6 }.toMutableSet()
         if (days.isEmpty()) return spread(target)
         while (days.size > target) {
             // Drop the day whose removal leaves the most even week; the later day on a tie.
@@ -26,7 +26,7 @@ object WeekdayPicker {
             val start = s.indices.maxWith(compareBy<Int>({ i -> gapAfter(s, i) }, { -it }))
             days += (s[start] + gapAfter(s, start) / 2) % 7
         }
-        return days.toList()
+        return days.sorted()
     }
 
     /** An even spread of [count] days from Monday, for a week with nothing picked yet. */
