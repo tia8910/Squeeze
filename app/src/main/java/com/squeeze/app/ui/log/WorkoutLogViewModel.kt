@@ -124,6 +124,10 @@ data class WorkoutLogUiState(
     val message: String? = null,
     /** Today's workout against last time, shown when the workout is finished. */
     val summary: com.squeeze.core.workout.WorkoutSummary? = null,
+    /** Calories burned by the session just saved, for the summary. */
+    val kcal: Int? = null,
+    /** What to aim for next session on each exercise just trained, by name: "40 kg × 8 to 12". */
+    val nextTargets: Map<String, String> = emptyMap(),
     /** True from the tap on Finish or Save until the session is stored; more taps are ignored. */
     val finishing: Boolean = false,
     /** A tired morning: one set fewer, a lighter load and one more rep in the tank. */
@@ -476,6 +480,23 @@ class WorkoutLogViewModel @Inject constructor(
     private fun markFinished(newestId: Long) = FinishMarks.mark(context, newestId)
 
     /**
+     * Next session's target on each exercise trained today, from today's sets and its plan: the
+     * same progression the log suggests when that exercise is opened next time.
+     */
+    private fun nextTargets(today: List<LoggedSetEntity>): Map<String, String> {
+        val byName = today.filter { it.reps > 0 }.groupBy { it.exerciseName }
+        return _state.value.exercises.mapNotNull { e ->
+            val sets = byName[e.name] ?: return@mapNotNull null
+            val next = Coaching.next(sets.map { LoggedSet(it.weightKg, it.reps, it.rir) }, e.prescription, e.compound, e.lowerBody)
+            val unit = if (e.hold) "s" else "reps"
+            val reps = next.reps
+            val range = if (reps.first == reps.last) "${reps.first}" else "${reps.first} to ${reps.last}"
+            val w = next.weightKg
+            e.name to if (w != null && w > 0.0) "${fmtKg(w)} kg × $range" else "$range $unit"
+        }.toMap()
+    }
+
+    /**
      * The session's minutes for calories: from the first to the last set logged here plus a
      * warm up and the last rest, when sets were logged on this screen; otherwise the clock,
      * kept under twice the plan; the plan's minutes when it was logged afterwards. Never
@@ -486,12 +507,16 @@ class WorkoutLogViewModel @Inject constructor(
         val first = savedState.get<Long>(KEY_FIRST_SET)?.takeIf { it <= now }
         val last = savedState.get<Long>(KEY_LAST_SET)?.takeIf { it <= now }
         val planned = _state.value.minutes
-        val minutes = when {
+        val measured = when {
             first != null && last != null && last >= first -> ((last - first) / 60_000L).toInt() + WARM_UP_AND_REST_MIN
             sessionSeconds() >= 300 -> (sessionSeconds() / 60).coerceAtMost((planned * 2).coerceAtLeast(30))
             else -> planned
         }
-        return minutes.coerceIn(1, MAX_MINUTES)
+        // Sets typed in after the workout arrive seconds apart, so the clock alone would call an
+        // hour's training a few minutes. Every set takes its work and rest, whenever it is logged.
+        val sets = _state.value.unsavedSets
+        val fromSets = (sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
+        return maxOf(measured, fromSets).coerceIn(1, MAX_MINUTES)
     }
 
     /**
@@ -661,12 +686,16 @@ class WorkoutLogViewModel @Inject constructor(
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null)
             val summary = coach.workoutSummary()
             coach.celebrateRecords(summary.records)
-            val sets = coach.todaysSets().size
+            val today = coach.todaysSets()
+            val sets = today.size
+            val targets = nextTargets(today)
             _state.update {
                 it.copy(
                     minutes = minutes,
                     message = "Saved. $sets sets, about $kcal kcal. Your meals and weekly volume are updated.",
                     summary = summary,
+                    kcal = kcal,
+                    nextTargets = targets,
                     finishing = false,
                 )
             }
@@ -745,6 +774,9 @@ class WorkoutLogViewModel @Inject constructor(
 
         /** A warm up before the first set and a rest after the last. */
         const val WARM_UP_AND_REST_MIN = 8
+
+        /** A working set and the rest after it, in minutes, for sets logged after the fact. */
+        const val MIN_PER_SET = 2.5
 
         /** About 7.5% under [kg], on the plates the exercise moves in, and always below it. */
         fun tiredLoad(kg: Double, step: Double): Double {

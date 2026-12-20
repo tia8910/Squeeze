@@ -18,6 +18,8 @@ data class TrainingConstraints(
     val daysPerWeek: Int,
     val availableEquipment: Set<Equipment>,
     val priorityGroups: Set<MuscleGroup> = emptySet(),
+    /** The split the user likes; the coach chooses by default. */
+    val split: SplitStyle = SplitStyle.AUTO,
 ) {
     init {
         require(daysPerWeek in 2..6) { "daysPerWeek must be 2..6, was $daysPerWeek" }
@@ -62,7 +64,7 @@ class ProgramGenerator {
         val startVolume = startingWeeklySets(landmarks, profile.goal, constraints, adjustment)
         val peakVolume = peakWeeklySets(landmarks, profile.goal, constraints, adjustment)
 
-        val split = SplitPlanner.plan(constraints.daysPerWeek)
+        val split = SplitPlanner.plan(constraints.daysPerWeek, constraints.split)
 
         val weeks = buildList {
             for (week in 0 until accumulationWeeks) {

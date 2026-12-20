@@ -295,6 +295,7 @@ class CoachRepository @Inject constructor(
             stalled = stalled,
             // The planner spaces hard sessions and leg days on the weekdays the user really trains.
             trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
+            split = savedSplit(),
         )
         return onChosenWeekdays(planned)
     }
@@ -346,6 +347,16 @@ class CoachRepository @Inject constructor(
 
     fun saveEquipment(equipment: Set<com.squeeze.core.program.Equipment>) {
         trainingPrefs.edit().putStringSet(KEY_EQUIPMENT, equipment.map { it.name }.toSet()).apply()
+    }
+
+    /** The gym split the user likes, chosen on Train; the coach picks until they choose. */
+    fun savedSplit(): com.squeeze.core.program.SplitStyle =
+        trainingPrefs.getString(KEY_SPLIT, null)
+            ?.let { runCatching { com.squeeze.core.program.SplitStyle.valueOf(it) }.getOrNull() }
+            ?: com.squeeze.core.program.SplitStyle.AUTO
+
+    fun saveSplit(split: com.squeeze.core.program.SplitStyle) {
+        trainingPrefs.edit().putString(KEY_SPLIT, split.name).apply()
     }
 
     /**
@@ -933,6 +944,7 @@ class CoachRepository @Inject constructor(
         const val TRAINING_PREFS = "squeeze_training"
         const val GLASS_ML = 250
         const val KEY_EQUIPMENT = "equipment"
+        const val KEY_SPLIT = "split"
         const val TEEN_MIN_AGE = 13
         const val TEEN_ADULT_AGE = 18
         const val KEY_SKILL = "skill"

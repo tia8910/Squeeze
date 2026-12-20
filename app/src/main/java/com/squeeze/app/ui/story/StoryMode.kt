@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -104,6 +107,11 @@ internal fun StoryPlayer(
     val chapter = chapters[index.coerceIn(0, last)]
     var pressedAt by remember { mutableStateOf(0L) }
 
+    // Music under the story: Rise, then Epic, round again; held with the story, muted on request.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var musicOn by remember { mutableStateOf(StoryMusic.enabled(context)) }
+    StoryMusic.Play(playing = musicOn && !paused)
+
     Box(
         Modifier
             .fillMaxSize()
@@ -179,14 +187,17 @@ internal fun StoryPlayer(
                     ) {
                         photoIds.forEach { id ->
                             val bmp by produceState<Bitmap?>(null, id) { value = loadPhoto(id) }
+                            // Sized to the photo itself, so the whole body shows, head to feet.
+                            val ratio = bmp?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 0.75f
                             Box(
                                 Modifier
-                                    .weight(1f)
-                                    .height(if (photoIds.size == 2) 260.dp else 300.dp)
+                                    .weight(1f, fill = false)
+                                    .heightIn(max = if (photoIds.size == 2) 300.dp else 380.dp)
+                                    .aspectRatio(ratio, matchHeightConstraintsFirst = true)
                                     .clip(SqueezeShape.Card)
                                     .background(Color(0x33FFFFFF)),
                             ) {
-                                bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                                bmp?.let { Image(it.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
                             }
                         }
                     }
@@ -268,6 +279,18 @@ internal fun StoryPlayer(
                     Text("Paused", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelMedium)
                 }
                 Spacer(Modifier.weight(1f))
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(SqueezeShape.Pill)
+                        .background(Color(0x6607101F))
+                        .clickable(onClickLabel = com.squeeze.app.i18n.tr(if (musicOn) "Mute music" else "Play music")) {
+                            musicOn = !musicOn
+                            StoryMusic.setEnabled(context, musicOn)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Text(if (musicOn) "♪" else "🔇", color = Color.White, fontSize = 18.sp) }
+                Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier
                         .size(44.dp)
