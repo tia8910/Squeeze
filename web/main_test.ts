@@ -168,3 +168,14 @@ Deno.test("security headers are present on every response", async () => {
     await response.arrayBuffer();
   }
 });
+
+Deno.test("videos are served as mp4 and allowed by the policy", async () => {
+  const response = await get("/static/intro.mp4");
+  assert(response.status === 200, `expected 200, got ${response.status}`);
+  assert(response.headers.get("content-type") === "video/mp4", "wrong video type");
+  assert(
+    response.headers.get("content-security-policy")?.includes("media-src 'self'") === true,
+    "media-src missing",
+  );
+  await response.arrayBuffer();
+});

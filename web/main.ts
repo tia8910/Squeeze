@@ -32,6 +32,7 @@ const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
+  mp4: "video/mp4",
   ico: "image/x-icon",
   txt: "text/plain; charset=utf-8",
   md: "text/markdown; charset=utf-8",
@@ -44,10 +45,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "referrer-policy": "strict-origin-when-cross-origin",
   "x-frame-options": "DENY",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
-  // The pages are self-contained: inline style, one inline SVG set, no scripts at all.
+  // The pages are self-contained: inline style, inline SVG, the site's own images and
+  // videos, and no scripts at all.
   "content-security-policy": [
     "default-src 'none'",
     "img-src 'self'",
+    "media-src 'self'",
     "style-src 'unsafe-inline'",
     "form-action 'none'",
     "frame-ancestors 'none'",
