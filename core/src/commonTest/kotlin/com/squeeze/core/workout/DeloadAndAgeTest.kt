@@ -42,11 +42,12 @@ class DeloadAndAgeTest {
 
     @Test
     fun `week in block counts from the start of the current run of training`() {
-        assertEquals(1, Deload.weekInBlock(100, 100))
-        assertEquals(1, Deload.weekInBlock(100, 106))
-        assertEquals(2, Deload.weekInBlock(100, 107))
-        assertEquals(5, Deload.weekInBlock(100, 130))
-        assertEquals(1, Deload.weekInBlock(100, 130, restartEpochDay = 128))
+        // Epoch day 102 is a Monday.
+        assertEquals(1, Deload.weekInBlock(102, 102))
+        assertEquals(1, Deload.weekInBlock(102, 108))
+        assertEquals(2, Deload.weekInBlock(102, 109))
+        assertEquals(5, Deload.weekInBlock(102, 130))
+        assertEquals(1, Deload.weekInBlock(102, 132, restartEpochDay = 130))
 
         // A three week break starts a new block.
         val days = listOf(10L, 13L, 16L, 40L, 43L, 47L)
@@ -54,6 +55,18 @@ class DeloadAndAgeTest {
         assertEquals(10L, Deload.blockStart(listOf(10L, 20L, 30L), 31))
         assertNull(Deload.blockStart(days, 80))
         assertNull(Deload.blockStart(emptyList(), 80))
+    }
+
+    @Test
+    fun `block weeks are calendar weeks, so a deload never starts mid week`() {
+        // A block that began on a Thursday (epoch day 105): the planned week runs Monday to
+        // Sunday, so the week in block must not change between Wednesday and Thursday.
+        val thursday = 105L
+        assertEquals(1, Deload.weekInBlock(thursday, 108)) // the first Sunday
+        assertEquals(2, Deload.weekInBlock(thursday, 109)) // the next Monday
+        assertEquals(2, Deload.weekInBlock(thursday, 111)) // Wednesday
+        assertEquals(2, Deload.weekInBlock(thursday, 112)) // Thursday, the same week
+        assertEquals(3, Deload.weekInBlock(thursday, 116))
     }
 
     @Test
