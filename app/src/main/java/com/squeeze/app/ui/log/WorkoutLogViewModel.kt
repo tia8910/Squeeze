@@ -44,6 +44,7 @@ data class ExerciseEntry(
     val lastSets: List<LoggedSet>,
     val weakPoint: Boolean,
     val compound: Boolean = false,
+    /** Loads in the big lower body steps (a bar, stack or sled); false for a dumbbell leg move. */
     val lowerBody: Boolean = false,
     /** The best estimated one-rep max ever logged before today, for a loaded move. */
     val bestE1rm: Double? = null,
@@ -556,7 +557,9 @@ class WorkoutLogViewModel @Inject constructor(
         val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
-        val lowerBody = group in LOWER
+        // Lower body load steps only for a whole bar, stack or sled: a dumbbell is logged as one
+        // dumbbell, so a dumbbell leg move goes up by a dumbbell step, not five kilos a hand.
+        val lowerBody = Coaching.usesLowerBodySteps(group in LOWER, name)
         val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base

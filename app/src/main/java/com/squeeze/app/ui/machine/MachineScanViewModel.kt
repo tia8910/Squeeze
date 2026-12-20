@@ -126,7 +126,7 @@ class MachineScanViewModel @Inject constructor(
             _state.value = _state.value.copy(
                 exercise = exercise,
                 prescription = prescription,
-                suggestion = Coaching.next(last, prescription, exercise.compound, exercise.lowerBody),
+                suggestion = Coaching.next(last, prescription, exercise.compound, Coaching.usesLowerBodySteps(exercise.lowerBody, exercise.name)),
                 lastSets = last,
                 weakPoint = weak,
             )

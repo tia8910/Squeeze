@@ -196,6 +196,23 @@ object Coaching {
         )
     }
 
+    /**
+     * True when a move's load goes up in the big lower body steps of [increment]: a lower body
+     * move loaded as a whole bar, a stack or a sled. A dumbbell is logged as one dumbbell, so a
+     * dumbbell leg move steps like any other dumbbell: five kilos a hand on a 20 kg split squat
+     * is ten more on the body, a 25% jump. Unknown equipment keeps the lower body step.
+     */
+    fun usesLowerBodySteps(lowerBody: Boolean, equipment: com.squeeze.core.program.Equipment?): Boolean =
+        lowerBody && equipment != com.squeeze.core.program.Equipment.DUMBBELL
+
+    /** [usesLowerBodySteps] by exercise name: the library's equipment, or a dumbbell by name. */
+    fun usesLowerBodySteps(lowerBody: Boolean, exerciseName: String): Boolean =
+        usesLowerBodySteps(
+            lowerBody,
+            com.squeeze.core.program.ExerciseLibrary.ALL.firstOrNull { it.name == exerciseName }?.equipment
+                ?: com.squeeze.core.program.Equipment.DUMBBELL.takeIf { "dumbbell" in exerciseName.lowercase() },
+        )
+
     /** Load step for the next jump: bigger for lower-body compounds, the smallest plate otherwise. */
     fun increment(compound: Boolean, lowerBody: Boolean): Double = when {
         compound && lowerBody -> 5.0
