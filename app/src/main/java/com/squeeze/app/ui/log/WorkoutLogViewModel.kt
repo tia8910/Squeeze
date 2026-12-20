@@ -518,7 +518,8 @@ class WorkoutLogViewModel @Inject constructor(
         // Sets typed in after the workout arrive seconds apart, so the clock alone would call an
         // hour's training a few minutes. Every set takes its work and rest, whenever it is logged.
         val sets = _state.value.unsavedSets
-        val fromSets = (sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
+        // Rounded up: three sets are at least 7.5 minutes, so 8, not 7.
+        val fromSets = kotlin.math.ceil(sets * MIN_PER_SET).toInt() + if (sets > 0) WARM_UP_AND_REST_MIN else 0
         return maxOf(measured, fromSets).coerceIn(1, MAX_MINUTES)
     }
 
