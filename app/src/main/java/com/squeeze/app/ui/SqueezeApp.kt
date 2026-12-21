@@ -249,6 +249,11 @@ fun SqueezeApp(
         proWelcome = true
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
+    // Optional usage stats: the screen's route name only, and only when the user turned them on.
+    val statsContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(backStackEntry?.destination?.route) {
+        com.squeeze.app.data.settings.UsageStats.screen(statsContext, backStackEntry?.destination?.route)
+    }
     val currentRoute = backStackEntry?.destination?.route
 
     // A tapped notification can open a coach feature directly, once the screens exist.

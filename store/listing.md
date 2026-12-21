@@ -59,7 +59,7 @@ PRIVATE BY DESIGN
 • Photos and videos are read on your phone and stay on your phone, even in airplane mode
 • No account needed
 • Photos are stored encrypted, and you can lock the app with your fingerprint
-• No ads, no analytics, no trackers, no data sold
+• No ads, no data sold, and no usage stats unless you turn them on in Settings
 • Optional backup of your numbers to a hidden folder in your own Google Drive
 
 FOR TEENS TOO

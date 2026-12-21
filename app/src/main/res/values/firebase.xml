@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Firebase project values from google-services.json (project squeeze-fit), the same resources
+  the google-services Gradle plugin would generate. They identify the app to Firebase; none of
+  them is a secret, and they ship in every Firebase app.
+
+  Used only by the optional usage stats (UsageStats). Collection is switched off in the
+  manifest and turns on only when the user enables it in Settings.
+-->
+<resources>
+    <string name="google_app_id" translatable="false">1:29885077893:android:ea6882120e71bed6e5ccec</string>
+    <string name="google_api_key" translatable="false">AIzaSyB8vMMoL-9uQISkia-NM8xPZbQ4I9VYQQQ</string>
+    <string name="gcm_defaultSenderId" translatable="false">29885077893</string>
+    <string name="project_id" translatable="false">squeeze-fit</string>
+    <string name="google_storage_bucket" translatable="false">squeeze-fit.firebasestorage.app</string>
+</resources>

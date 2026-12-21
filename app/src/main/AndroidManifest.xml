@@ -3,8 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      INTERNET exists for one feature: Google Drive backup, which the user turns on by
-      signing in with Google. Until they do, the app opens no connection at all.
+      INTERNET exists for two optional features, both off until the user turns them on:
+        - Google Drive backup, turned on by signing in with Google.
+        - Anonymous usage stats (Firebase Analytics), turned on in Settings › Privacy. They
+          carry screen names and Firebase's standard app and device events: no photos, no
+          measurements, no health data, no advertising ID (collection is off below until
+          the user opts in).
 
       What that permission does and does not change:
         - Photographs never leave the device. Backup sends only the JSON written by
@@ -68,6 +72,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Squeeze"
         tools:targetApi="34">
+
+        <!-- Usage stats are off until the user turns them on in Settings › Privacy
+             (UsageStats). No advertising ID, no Android ID, no ad signals, ever. -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_storage" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_user_data" android:value="false" />
 
         <activity
             android:name=".MainActivity"

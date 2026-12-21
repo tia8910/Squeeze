@@ -12,7 +12,8 @@
   alternative is remembering this at the moment the assets are added.
 
   The coach voice clips (@raw/vo_*) are kept for the same reason: VoiceGuide finds them by name.
+  So are the Firebase values (@string/google_app_id and the rest), which Firebase reads by name.
 -->
 <resources
     xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/physique_*,@drawable/pose_*,@raw/vo_*" />
+    tools:keep="@drawable/physique_*,@drawable/pose_*,@raw/vo_*,@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/project_id,@string/google_storage_bucket" />

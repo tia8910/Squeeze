@@ -1434,7 +1434,7 @@ private val FREE_VS_PRO = listOf(
 
 private val PRO_QUESTIONS = listOf(
     "Is the coach a real person?" to "No. The coach is built into Squeeze. He speaks through your phone and watches your form through your camera, any time you train. Nobody will call or message you.",
-    "Do my photos or videos leave my phone?" to "Scans, photos and videos stay on your phone. Only the backup goes to your own Google Drive, if you turn it on.",
+    "Do my photos or videos leave my phone?" to "Scans, photos and videos stay on your phone. Only two things can leave it, each only if you turn it on: the backup of your numbers to your own Google Drive, and anonymous usage stats to Google Firebase.",
     "What stays free?" to "The body scan, your body fat, weight and lean mass trend, and compare photos.",
     "How do I cancel?" to "In Google Play under Subscriptions, or in You under Pro account and billing. Pro stays on until the end of the period you paid for.",
 )

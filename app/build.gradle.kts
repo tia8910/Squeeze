@@ -276,6 +276,9 @@ dependencies {
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
     implementation(libs.play.services.auth)
+    // Optional, anonymous usage stats. Collection is off until the user turns it on.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
 
     implementation(libs.androidx.work.runtime)
     implementation(libs.hilt.android)
