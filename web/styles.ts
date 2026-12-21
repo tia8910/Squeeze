@@ -247,7 +247,7 @@ footer a{color:var(--mute);text-decoration:none;margin-right:18px}
 .strip img{width:250px;height:auto;border-radius:26px;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.5);display:block;transition:transform .3s}
 .strip img:hover{transform:translateY(-8px) scale(1.02)}
 .demo{margin:0;position:relative;width:240px;flex:none;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#0a1430;box-shadow:0 30px 80px rgba(0,0,0,.5)}
-.demo img{display:block;width:240px;height:240px}
+.demo img{display:block;width:240px;height:340px;object-fit:cover}
 .demo img.b{position:absolute;top:0;left:0;animation:swap 2.4s ease-in-out infinite}
 .demo:nth-child(odd) img.b{animation-delay:-1.2s}
 @keyframes swap{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
