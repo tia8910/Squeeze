@@ -217,6 +217,9 @@ h2{font-size:clamp(30px,4.4vw,52px);letter-spacing:-.045em;line-height:1.02;marg
 .final h2{font-size:clamp(36px,6vw,72px)}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+footer .listed{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer .listed a{margin:0}
+footer .listed img{display:block}
 footer a{color:var(--mute);text-decoration:none;margin-right:18px}
 
 

@@ -106,6 +106,9 @@ ${opts.body}
     </div>
     <div>${NAME} for Android · photos stay on your phone</div>
   </div>
+  <div class="wrap listed">
+    <a href="https://findindieapps.com" target="_blank" rel="noopener"><img src="https://findindieapps.com/api/badge/squeeze-fit?theme=dark" alt="Listed on Find Indie Apps" width="180" height="52" /></a>
+  </div>
 </footer>
 </body>
 </html>`;
@@ -571,7 +574,8 @@ export function privacyPage(): string {
     <h2>This website</h2>
     <p>
       This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. Our hosting provider, Cloudflare, processes standard request logs, such as IP
+      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
+      from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>
 

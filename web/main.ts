@@ -49,7 +49,8 @@ export const SECURITY_HEADERS: Record<string, string> = {
   // videos, and no scripts at all.
   "content-security-policy": [
     "default-src 'none'",
-    "img-src 'self'",
+    // Directory badges in the footer load their image from the directory itself.
+    "img-src 'self' https://findindieapps.com",
     "media-src 'self'",
     "style-src 'unsafe-inline'",
     "form-action 'none'",
