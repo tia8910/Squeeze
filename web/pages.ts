@@ -577,7 +577,7 @@ export function privacyPage(): string {
     <h2>This website</h2>
     <p>
       This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
+      party scripts. The footer shows directory badges, such as Find Indie Apps and MicroSaaS Directory, whose images load
       from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>

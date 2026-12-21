@@ -50,7 +50,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy": [
     "default-src 'none'",
     // Directory badges in the footer load their image from the directory itself.
-    "img-src 'self' https://findindieapps.com",
+    "img-src 'self' https://findindieapps.com https://microsaasdirectory.com",
     "media-src 'self'",
     "style-src 'unsafe-inline'",
     "form-action 'none'",
