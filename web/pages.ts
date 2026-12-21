@@ -108,6 +108,9 @@ ${opts.body}
   </div>
   <div class="wrap listed">
     <a href="https://findindieapps.com" target="_blank" rel="noopener"><img src="https://findindieapps.com/api/badge/squeeze-fit?theme=dark" alt="Listed on Find Indie Apps" width="180" height="52" /></a>
+    <a href="https://microsaasdirectory.com" target="_blank" rel="noopener">
+      <img src="https://microsaasdirectory.com/badge-dark.svg" alt="Featured on MicroSaaS Directory" height="44">
+    </a>
   </div>
 </footer>
 </body>
