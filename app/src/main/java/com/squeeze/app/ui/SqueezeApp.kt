@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.contentDescription
@@ -344,6 +346,12 @@ fun SqueezeApp(
         com.squeeze.app.ui.components.AuroraBackground(Modifier.fillMaxSize(), living = true)
     }
     val reducedMotion = com.squeeze.app.ui.motion.rememberReducedMotion()
+    // While the keyboard is up the Orbit steps aside, so it does not ride up over the field.
+    val imeInsets = WindowInsets.ime
+    val imeDensity = androidx.compose.ui.platform.LocalDensity.current
+    val typing by remember(imeInsets, imeDensity) {
+        androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
+    }
     Scaffold(
         containerColor = if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -375,7 +383,7 @@ fun SqueezeApp(
             )
         },
         bottomBar = {
-            if (isFullScreenTask) return@Scaffold
+            if (isFullScreenTask || typing) return@Scaffold
 
             com.squeeze.app.ui.components.OrbitDock(
                 currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
@@ -546,7 +554,7 @@ fun SqueezeApp(
                     com.squeeze.app.ui.insights.InsightsScreen(
                         bodyFat = state.bodyFatTrend,
                         lean = state.leanMassTrend,
-                        targetBodyFat = state.profile?.targetBodyFatPercent,
+                        targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
                         pro = isPro,
                         onOpenPro = openPro,
                         onOpenBody = { goToTab(Destination.COMPOSITION) },
@@ -818,7 +826,7 @@ fun SqueezeApp(
                             sessionsPlanned = state.summary?.sessionsPlanned,
                             checkIns = state.measurements.size,
                             week = storyWeek,
-                            targetBodyFat = state.profile?.targetBodyFatPercent,
+                            targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
                             currentBodyFat = fat.lastOrNull()?.level,
                         ),
                         onClose = { navController.popBackStack() },
@@ -944,7 +952,7 @@ fun SqueezeApp(
         }
     }
 
-    if (!isFullScreenTask) {
+    if (!isFullScreenTask && !typing) {
         // Tap the orb: the tabs fan out. Tap it again: the scan.
         val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
         run {
@@ -977,6 +985,7 @@ fun SqueezeApp(
         notice,
         Modifier.align(Alignment.BottomCenter).padding(
             bottom = when {
+                typing -> 0.dp
                 !isFullScreenTask -> 88.dp
                 currentRoute == ROUTE_LOG -> 84.dp
                 else -> 0.dp

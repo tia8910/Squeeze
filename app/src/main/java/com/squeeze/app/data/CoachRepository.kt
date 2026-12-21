@@ -483,9 +483,9 @@ class CoachRepository @Inject constructor(
     private suspend fun allSets(): List<DatedSet> = workoutDao.since(Long.MIN_VALUE)
         .map { DatedSet(it.epochDay, it.exerciseName, LoggedSet(it.weightKg, it.reps, it.rir)) }
 
-    /** Today's workout against the last session of each exercise. */
-    suspend fun workoutSummary(): WorkoutSummary =
-        ProgressAnalysis.summary(allSets(), LocalDate.now().toEpochDay())
+    /** The workout of [epochDay], today by default, against the last session of each exercise. */
+    suspend fun workoutSummary(epochDay: Long = LocalDate.now().toEpochDay()): WorkoutSummary =
+        ProgressAnalysis.summary(allSets(), epochDay)
 
     /** Progressive overload on every exercise ever logged. */
     suspend fun progress(): List<ExerciseProgress> = ProgressAnalysis.progress(allSets())
@@ -495,9 +495,9 @@ class CoachRepository @Inject constructor(
     /** The sets of a workout that began on [epochDay], so one that runs past midnight stays one workout. */
     suspend fun setsSince(epochDay: Long): List<LoggedSetEntity> = workoutDao.since(epochDay)
 
-    /** The last time this exercise was trained, and what to do today because of it. */
-    suspend fun lastSession(exercise: String): List<LoggedSet> =
-        workoutDao.lastSession(exercise, LocalDate.now().toEpochDay())
+    /** The last time this exercise was trained before [epochDay], and what to do because of it. */
+    suspend fun lastSession(exercise: String, epochDay: Long = LocalDate.now().toEpochDay()): List<LoggedSet> =
+        workoutDao.lastSession(exercise, epochDay)
             .map { LoggedSet(it.weightKg, it.reps, it.rir) }
 
     suspend fun logSession(
@@ -521,7 +521,7 @@ class CoachRepository @Inject constructor(
                 netKcal = kcal,
             ),
         )
-        com.squeeze.app.notify.Reminders.noteSession(context)
+        com.squeeze.app.notify.Reminders.noteSession(context, epochDay)
         return kcal
     }
 

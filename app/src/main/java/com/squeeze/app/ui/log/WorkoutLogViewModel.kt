@@ -477,7 +477,7 @@ class WorkoutLogViewModel @Inject constructor(
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
                 runCatching {
                     coach.logSession(Sport.STRENGTH, title, minutes, Intensity.MODERATE, null, day)
-                    coach.celebrateRecords(coach.workoutSummary().records)
+                    coach.celebrateRecords(coach.workoutSummary(day).records)
                 }
             }
         }
@@ -586,7 +586,7 @@ class WorkoutLogViewModel @Inject constructor(
         val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
-        val last = coach.lastSession(name)
+        val last = coach.lastSession(name, workoutDay())
         val planNext = Coaching.next(last, prescription, compound, lowerBody)
         val hold = isHold(name)
         val bests = Triple(bestE1rm[name], bestReps[name], hold)
@@ -729,7 +729,7 @@ class WorkoutLogViewModel @Inject constructor(
             savedState.remove<Long>(KEY_LAST_SET)
             savedState[KEY_FINISHED] = true
             val kcal = coach.logSession(Sport.STRENGTH, s.title, minutes, Intensity.MODERATE, null, day)
-            val summary = coach.workoutSummary()
+            val summary = coach.workoutSummary(day)
             coach.celebrateRecords(summary.records)
             val today = coach.setsSince(day)
             val sets = today.size

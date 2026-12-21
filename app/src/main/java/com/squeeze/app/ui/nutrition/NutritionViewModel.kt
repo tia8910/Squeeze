@@ -74,8 +74,8 @@ class NutritionViewModel @Inject constructor(
                 it.copy(
                     loading = false,
                     context = context,
-                    favourites = favourites,
-                    favouritesDirty = false,
+                    // Ticks not built into meals yet survive a trip to another tab.
+                    favourites = if (it.favouritesDirty) it.favourites else favourites,
                     customFoods = custom,
                     trainingTime = time,
                     waterMl = water,
@@ -108,6 +108,7 @@ class NutritionViewModel @Inject constructor(
     fun buildMeals() {
         viewModelScope.launch {
             coach.saveFavouriteFoods(_state.value.favourites)
+            _state.update { it.copy(favouritesDirty = false) }
             refresh()
         }
     }
@@ -180,6 +181,7 @@ class NutritionViewModel @Inject constructor(
     fun removeCustomFood(name: String) {
         viewModelScope.launch {
             coach.removeCustomFood(name)
+            _state.update { it.copy(favourites = it.favourites - name) }
             refresh()
         }
     }
@@ -190,7 +192,7 @@ class NutritionViewModel @Inject constructor(
             coach.saveFavouriteFoods(_state.value.favourites)
             coach.addCustomFood(food)
             resetSearch()
-            _state.update { it.copy(foodAdded = food.name) }
+            _state.update { it.copy(foodAdded = food.name, favouritesDirty = false) }
             refresh()
         }
     }

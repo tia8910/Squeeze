@@ -1,11 +1,10 @@
 package com.squeeze.app.ui.measurement
 
-import com.squeeze.core.text.latinDigits
-
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.db.MeasurementDao
 import com.squeeze.app.data.db.MeasurementEntity
+import com.squeeze.core.model.MeasurementInput
 import com.squeeze.core.model.MeasurementSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,7 +31,19 @@ data class MeasurementForm(
     val referenceBodyFat: String = "",
     val note: String = "",
 ) {
-    private fun value(text: String) = text.trim().latinDigits().toDoubleOrNull()
+    /** Every number typed, with the bounds it is read against. */
+    private val numbers: List<Pair<MeasurementInput, String>>
+        get() = listOf(
+            MeasurementInput.WEIGHT to weightKg,
+            MeasurementInput.NECK to neckCm,
+            MeasurementInput.WAIST to waistCm,
+            MeasurementInput.HIP to hipCm,
+            MeasurementInput.CHEST to chestCm,
+            MeasurementInput.THIGH to thighCm,
+            MeasurementInput.ARM to armCm,
+            MeasurementInput.CALF to calfCm,
+            MeasurementInput.BODY_FAT to referenceBodyFat,
+        )
 
     /**
      * Whether this form carries anything worth storing.
@@ -41,40 +52,42 @@ data class MeasurementForm(
      * but still counts as a session, which quietly degrades the repeatability estimate.
      */
     val hasAnything: Boolean
-        get() = listOf(
-            weightKg, neckCm, waistCm, hipCm, chestCm, thighCm, armCm, calfCm, referenceBodyFat,
-        ).any { value(it) != null }
+        get() = numbers.any { (input, text) -> input.valueOf(text) != null }
+
+    /** Something to store, and nothing typed that cannot be a body. */
+    val canSave: Boolean
+        get() = hasAnything && numbers.all { (input, text) -> input.error(text) == null }
 
     /**
      * Sites the Navy equation needs. Surfaced so the UI can tell the user *why* an entry
      * will not produce a body-fat number, rather than silently storing one that cannot.
      */
     val canEstimateBodyFat: Boolean
-        get() = value(neckCm) != null && value(waistCm) != null
+        get() = MeasurementInput.NECK.valueOf(neckCm) != null && MeasurementInput.WAIST.valueOf(waistCm) != null
 
     fun toEntity(epochDay: Long): MeasurementEntity = MeasurementEntity(
         epochDay = epochDay,
         // A typed reference scan is the anchor for personal calibration, so it is recorded
         // as a reference rather than as an ordinary tape session.
-        source = if (value(referenceBodyFat) != null) {
+        source = if (MeasurementInput.BODY_FAT.valueOf(referenceBodyFat) != null) {
             MeasurementSource.REFERENCE_SCAN.name
         } else {
             MeasurementSource.TAPE.name
         },
-        weightKg = value(weightKg),
-        neckCm = value(neckCm),
-        waistCm = value(waistCm),
-        hipCm = value(hipCm),
-        chestCm = value(chestCm),
-        thighCm = value(thighCm),
-        armCm = value(armCm),
-        calfCm = value(calfCm),
+        weightKg = MeasurementInput.WEIGHT.valueOf(weightKg),
+        neckCm = MeasurementInput.NECK.valueOf(neckCm),
+        waistCm = MeasurementInput.WAIST.valueOf(waistCm),
+        hipCm = MeasurementInput.HIP.valueOf(hipCm),
+        chestCm = MeasurementInput.CHEST.valueOf(chestCm),
+        thighCm = MeasurementInput.THIGH.valueOf(thighCm),
+        armCm = MeasurementInput.ARM.valueOf(armCm),
+        calfCm = MeasurementInput.CALF.valueOf(calfCm),
         chestMm = null,
         abdomenMm = null,
         thighMm = null,
         tricepsMm = null,
         suprailiacMm = null,
-        referenceBodyFatPercent = value(referenceBodyFat),
+        referenceBodyFatPercent = MeasurementInput.BODY_FAT.valueOf(referenceBodyFat),
         note = note.trim().takeIf { it.isNotEmpty() },
     )
 }
@@ -107,9 +120,13 @@ class AddMeasurementViewModel @Inject constructor(
         _form.value = transform(_form.value)
     }
 
+    /** True from the tap on Save, so a double tap stores one measurement. */
+    private var saving = false
+
     fun save() {
         val form = _form.value
-        if (!form.hasAnything) return
+        if (saving || !form.canSave) return
+        saving = true
 
         viewModelScope.launch {
             val entity = form.toEntity(LocalDate.now().toEpochDay())

@@ -126,10 +126,10 @@ fun GoalSection(
     val askFat = !teen
     val askWeight = !teen
     var fatText by remember(targetBodyFatPercent) {
-        mutableStateOf(targetBodyFatPercent?.let { "%.0f".format(it) } ?: "")
+        mutableStateOf(targetBodyFatPercent?.let { com.squeeze.core.model.MeasurementInput.show(it) } ?: "")
     }
     var weightText by remember(targetWeightKg) {
-        mutableStateOf(targetWeightKg?.let { "%.1f".format(it) } ?: "")
+        mutableStateOf(targetWeightKg?.let { com.squeeze.core.model.MeasurementInput.show(it) } ?: "")
     }
     var weeks by remember(targetEpochDay) {
         mutableStateOf(
@@ -146,9 +146,12 @@ fun GoalSection(
     val fatValid = fat != null && fat in 3.0..60.0
     val weightValid = weight != null && weight in 30.0..300.0
 
-    // At least one target, and nothing typed that cannot be read.
-    val valid = ((askFat && fatValid) || (askWeight && weightValid)) &&
-        (fatText.isBlank() || fatValid) && (weightText.isBlank() || weightValid)
+    // At least one target, and nothing typed that cannot be read. A teen has no targets to
+    // give: the choice of goal alone is saved.
+    val valid = teen || (
+        ((askFat && fatValid) || (askWeight && weightValid)) &&
+            (fatText.isBlank() || fatValid) && (weightText.isBlank() || weightValid)
+        )
     val deadline = today.plusWeeks(weeks.toLong())
     val hasGoal = targetBodyFatPercent != null || targetWeightKg != null
 
@@ -220,6 +223,8 @@ fun GoalSection(
             )
         }
 
+        // No date for a teen: there is no target to reach by one.
+        if (!teen) {
         Text(
             text = "By when",
             style = MaterialTheme.typography.labelLarge,
@@ -243,6 +248,7 @@ fun GoalSection(
             color = muted,
             modifier = Modifier.padding(top = 8.dp),
         )
+        }
 
         Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             PrimaryButton(
@@ -253,11 +259,12 @@ fun GoalSection(
                             option.goal,
                             fat.takeIf { askFat && fatValid },
                             weight.takeIf { askWeight && weightValid },
-                            deadline.toEpochDay(),
+                            deadline.toEpochDay().takeIf { !teen },
                         )
                         justSaved = true
                     }
                 },
+                enabled = valid,
             )
 
             if (hasGoal) {

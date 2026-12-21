@@ -60,7 +60,7 @@ fun ProfileSection(
     // Keyed on the stored values so an external change reloads the fields, but otherwise
     // local — typing does not reach storage until Save.
     var heightText by remember(heightCm) {
-        mutableStateOf(heightCm?.let { "%.0f".format(it) } ?: "")
+        mutableStateOf(heightCm?.let { com.squeeze.core.model.MeasurementInput.show(it) } ?: "")
     }
     var yearText by remember(birthYear) { mutableStateOf(birthYear?.toString() ?: "") }
     var pendingSex by remember(sex) { mutableStateOf(sex) }
@@ -94,7 +94,7 @@ fun ProfileSection(
         OutlinedTextField(
             value = heightText,
             onValueChange = { text ->
-                heightText = text.filter { it.isDigit() || it == '.' || it == '٫' }.take(5)
+                heightText = com.squeeze.core.model.MeasurementInput.clean(text).take(5)
                 justSaved = false
             },
             label = { Text("Height (cm)") },
