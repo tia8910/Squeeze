@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import com.squeeze.app.ui.theme.drawEdgeToEdge
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -218,9 +219,12 @@ class MainActivity : FragmentActivity() {
                         if (everUnlocked) {
                             // While the lock is up the app underneath is hidden from screen
                             // readers as well as from sight.
+                            // imePadding: the app draws edge to edge, so the window no longer
+                            // shrinks for the keyboard. This keeps every text field above it.
                             Box(
                                 Modifier
                                     .fillMaxSize()
+                                    .imePadding()
                                     .then(if (unlocked) Modifier else Modifier.clearAndSetSemantics { }),
                             ) {
                                 SqueezeApp(

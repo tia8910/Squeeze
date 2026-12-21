@@ -81,6 +81,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.width
 import kotlinx.coroutines.flow.StateFlow
@@ -240,9 +241,13 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
     // The buy button stays on screen while the reasons scroll past, for anyone not yet Pro.
     val showBar = state.plan != Products.REVIEW_ACCESS && !(state.pro && !state.debugUnlocked)
     val scroll = rememberScrollState()
+    // The bar's real height, so the last rows (Restore purchase, Not now) scroll clear of it
+    // even when the code field is open.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var barHeight by remember { mutableStateOf(210.dp) }
     AuroraBackground(Modifier.fillMaxSize(), intense = true) {
       Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = if (showBar) 210.dp else 0.dp)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = if (showBar) barHeight + 12.dp else 0.dp)) {
         ProHero(
             goalLine = goalLine,
             status = when {
@@ -380,6 +385,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF207101F), Color(0xFF07101F))))
                     .navigationBarsPadding()
                     .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 12.dp),
@@ -508,10 +514,13 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
     }
 }
 
-/** Play promo codes are letters and digits, about 20 long; anything else is a typo, not a code. */
+/**
+ * Play promo codes: either the random kind (about 20 letters and digits) or a custom code made
+ * in Play Console, such as WELCOME. Letters and digits only, 3 to 23 of them.
+ */
 private fun looksLikePromoCode(code: String): Boolean {
     val clean = code.filter(Char::isLetterOrDigit)
-    return clean.length in 16..23 && clean == code.trim().filterNot { it == ' ' || it == '-' }
+    return clean.length in 3..23 && clean == code.trim().filterNot { it == ' ' || it == '-' }
 }
 
 /** The privacy policy and terms, opened on the website. */
