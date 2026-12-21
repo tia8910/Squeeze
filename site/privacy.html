@@ -234,6 +234,9 @@ h2{font-size:clamp(30px,4.4vw,52px);letter-spacing:-.045em;line-height:1.02;marg
 .final h2{font-size:clamp(36px,6vw,72px)}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+footer .listed{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+footer .listed a{margin:0}
+footer .listed img{display:block}
 footer a{color:var(--mute);text-decoration:none;margin-right:18px}
 
 
@@ -462,7 +465,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
     <h2>This website</h2>
     <p>
       This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. Our hosting provider, Cloudflare, processes standard request logs, such as IP
+      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
+      from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>
 
@@ -506,6 +510,9 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       <a href="mailto:contact@squeeze.fit">Contact</a>
     </div>
     <div>Squeeze Fit for Android · photos stay on your phone</div>
+  </div>
+  <div class="wrap listed">
+    <a href="https://findindieapps.com" target="_blank" rel="noopener"><img src="https://findindieapps.com/api/badge/squeeze-fit?theme=dark" alt="Listed on Find Indie Apps" width="180" height="52" /></a>
   </div>
 </footer>
 </body>
