@@ -76,6 +76,7 @@ ${indexing}
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 ${opts.head ?? ""}
 <style>${CSS}</style>
+<script src="/static/consent.js" defer></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grain"></div></div>
@@ -103,6 +104,7 @@ ${opts.body}
       <a href="/terms">Terms of use</a>
       <a href="${REPO}" rel="noopener">Source code</a>
       <a href="mailto:${CONTACT_EMAIL}">Contact</a>
+      <a href="/privacy#website" id="cookie-settings">Cookie settings</a>
     </div>
     <div>${NAME} for Android · photos stay on your phone</div>
   </div>
@@ -154,7 +156,7 @@ function homeJsonLd(): string {
           "Weekly workout planner for gym, calisthenics, running, Pilates and yoga",
           "Form coach that counts reps out loud with pace cues, and a video check",
           "Calories, macros and a meal plan from the foods you like",
-          "Photos and videos stay on your phone, no ads, no analytics",
+          "Photos and videos stay on your phone, no ads, usage stats only if you turn them on",
         ],
         offers: [{
           "@type": "Offer",
@@ -549,15 +551,35 @@ export function privacyPage(): string {
       app updates. These are Google Play features, covered by Google's privacy policy.
     </p>
 
+    <h2>Usage statistics (optional, off by default)</h2>
+    <p>
+      In Settings › Privacy you can turn on <strong>Share anonymous usage stats</strong>. It is
+      off until you turn it on. When it is on, the app uses Google Analytics for Firebase to send
+      the names of the screens you open and Firebase's standard app events: first open, sessions,
+      app updates and app removal. With them Firebase receives the app version, the phone maker and
+      device name, the Android version, the language, your approximate country (worked out from the internet
+      connection) and a random app instance ID created for this install.
+    </p>
+    <p>
+      It does not send your photos, videos, measurements, body fat, workouts, meals, name, email
+      or any text you type. The advertising ID and the Android ID are not collected, and ad
+      personalisation is switched off. The data is used only to understand which parts of the
+      app are used, so we can improve it; it is not used for ads and not sold. Google processes it
+      as described in its privacy policy at
+      <a href="https://policies.google.com/privacy" rel="noopener" ${LINK}>policies.google.com/privacy</a>.
+      Turning the setting off stops collection and clears the stats Firebase holds on the phone.
+    </p>
+
     <h2>What leaves your phone</h2>
     <p>
-      Only the Drive backup, when you turn it on, and the purchase, rating and update requests
-      that go to Google Play. Without a Google sign in, nothing else leaves the phone.
+      Only the Drive backup, when you turn it on, the usage stats, when you turn them on, and the
+      purchase, rating and update requests that go to Google Play. With both settings off and
+      without a Google sign in, nothing else leaves the phone.
     </p>
 
     <h2>What we do not do</h2>
     <ul>
-      <li>No analytics, telemetry, crash reporting or usage tracking.</li>
+      <li>No usage stats unless you turn them on, and no crash reporting.</li>
       <li>No advertising and no advertising identifiers.</li>
       <li>No servers of our own that receive your data, and no accounts with us.</li>
       <li>No selling or sharing of data with anyone.</li>
@@ -571,11 +593,23 @@ export function privacyPage(): string {
       photo backup you use, can see it.
     </p>
 
-    <h2>This website</h2>
+    <h2 id="website">This website</h2>
     <p>
-      This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
-      from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
+      This site serves static pages and asks before it uses any cookies. If you click
+      <strong>Accept</strong> on the cookie banner, the site loads Google Analytics through Google
+      Tag Manager, which sets first party cookies (named <code class="perm">_ga</code>) and sends
+      Google the pages you view, how you reached the site, your browser and device type, and your
+      approximate location from your connection. It is used only to see how the site is used.
+      Advertising storage and ad personalisation stay switched off. If you click
+      <strong>Decline</strong>, or make no choice, nothing from Google loads and no analytics
+      cookies are set.
+    </p>
+    <p>
+      Your choice is kept in your browser. To change it, use <strong>Cookie settings</strong> at
+      the bottom of any page. Google processes the data as described at
+      <a href="https://policies.google.com/privacy" rel="noopener" ${LINK}>policies.google.com/privacy</a>.
+      The footer also shows directory badges, such as Find Indie Apps, whose images load from
+      those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>
 
@@ -612,7 +646,7 @@ export function privacyPage(): string {
   return layout({
     title: `Privacy policy · ${NAME}`,
     description:
-      "How Squeeze Fit handles your data: photos and videos stay on your phone, no ads or analytics, optional backup of your numbers to your own Google Drive.",
+      "How Squeeze Fit handles your data: photos and videos stay on your phone, no ads, optional usage stats off by default, optional backup of your numbers to your own Google Drive.",
     path: "/privacy",
     body,
   });
@@ -736,7 +770,7 @@ Key facts:
 - Platform: Android, Google Play package ${PACKAGE}
 - Category: Health and Fitness
 - Price: body fat scan, trend and history are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
-- Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no analytics, no account; optional backup of numbers only to a hidden folder in the user's own Google Drive
+- Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no account; anonymous usage stats (Firebase Analytics) only if the user turns them on; optional backup of numbers only to a hidden folder in the user's own Google Drive
 - Accuracy: a front and side photo scan is usually within about 4 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device

@@ -17,8 +17,8 @@ export const REPO = "https://github.com/tia8910/Squeeze";
 export const CONTACT_EMAIL = "contact@squeeze.fit";
 
 /** Date of the last content change, for the sitemap and the policy pages. */
-export const UPDATED_ISO = "2026-12-11";
-export const UPDATED_TEXT = "11 December 2026";
+export const UPDATED_ISO = "2026-12-21";
+export const UPDATED_TEXT = "21 December 2026";
 
 export const ONE_LINE =
   "Measure body fat from a photo, check your physique, get a workout plan, a form coach that counts your reps, and macros with a meal plan. Photos stay on your phone.";

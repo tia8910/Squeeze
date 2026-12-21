@@ -5,12 +5,13 @@ use that the Play Store listing links to.
 
 ## This is not a backend
 
-The Android app holds `android.permission.INTERNET` for two things only: the optional Google
-Drive backup of numbers (a hidden app folder in the user's own Drive, `drive.appdata` scope)
+The Android app holds `android.permission.INTERNET` for three things only: the optional Google
+Drive backup of numbers (a hidden app folder in the user's own Drive, `drive.appdata` scope),
+optional anonymous usage stats through Firebase Analytics (off until the user turns them on),
 and Google Play (purchases, rating prompt, updates). Photos and videos stay on the phone.
 
 So this site must not become something the app talks to: no sync endpoint, no accounts, no
-telemetry, no crash reporting. If a feature seems to need a server, do it on the phone.
+telemetry endpoint, no crash reporting. The app's optional usage stats go to Firebase, not here. If a feature seems to need a server, do it on the phone.
 
 ## Running and checking it
 

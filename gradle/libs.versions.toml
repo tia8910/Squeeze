@@ -28,6 +28,8 @@ junit = "4.13.2"
 credentials = "1.5.0"
 googleId = "1.1.1"
 playServicesAuth = "21.3.0"
+# Optional usage stats (Firebase Analytics), off until the user turns them on in Settings.
+firebaseBom = "34.0.0"
 # Clears the background job an older Health Connect sync left behind.
 work = "2.10.1"
 
@@ -98,6 +100,8 @@ androidx-credentials = { module = "androidx.credentials:credentials", version.re
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
+firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

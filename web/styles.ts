@@ -217,6 +217,11 @@ h2{font-size:clamp(30px,4.4vw,52px);letter-spacing:-.045em;line-height:1.02;marg
 .final h2{font-size:clamp(36px,6vw,72px)}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:50;max-width:760px;margin:0 auto;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 20px;border-radius:20px;background:rgba(10,22,48,.92);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.cookie p{margin:0;flex:1 1 320px;color:var(--soft);font-size:14px}
+.cookie p a{color:var(--sky)}
+.cookie div{display:flex;gap:10px}
+.cookie .btn{padding:11px 20px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
 footer .listed{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 footer .listed a{margin:0}
 footer .listed img{display:block}

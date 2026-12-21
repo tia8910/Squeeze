@@ -333,6 +333,17 @@ fun SettingsScreen(
                     checked = blockScreenshots,
                     onCheckedChange = onBlockScreenshotsChange,
                 )
+                var stats by remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.data.settings.UsageStats.enabled(context)) }
+                ToggleRow(
+                    icon = com.squeeze.app.ui.components.LineIcons.Shield,
+                    title = "Share anonymous usage stats",
+                    detail = "Which screens you open, to help improve Squeeze. Photos and body data stay on your phone.",
+                    checked = stats,
+                    onCheckedChange = {
+                        stats = it
+                        com.squeeze.app.data.settings.UsageStats.setEnabled(context, it)
+                    },
+                )
             }
             GroupCard {
                 LinkRow(com.squeeze.app.ui.components.LineIcons.Award, "Rate Squeeze on Google Play") {

@@ -139,22 +139,39 @@ no prompt), `WAKE_LOCK` and `VIBRATE` permissions.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup; it goes to the user's own Drive) |
+| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup, which goes to the user's own Drive, or turns on usage stats in Settings › Privacy) |
 | Is all data encrypted in transit? | Yes |
-| Can users request deletion? | Yes (sign out, delete hidden app data in Drive, or uninstall) |
-| Shared with third parties? | No |
+| Can users request deletion? | Yes (turn usage stats off, which clears them on the phone; sign out and delete hidden app data in Drive; or uninstall) |
+| Shared with third parties? | No (Google acts as a service provider for Firebase Analytics and Drive) |
 
-Data types collected (all: *optional*, purpose *App functionality*, processed only to back up
-to the user's own Drive, not shared):
+Data types collected for the **Drive backup** (all *optional*, purpose *App functionality*,
+processed only to back up to the user's own Drive, not shared):
 
 - Health and fitness: **Health info** (body measurements, body fat), **Fitness info**
   (workouts, training plan)
 - App activity: **Other user generated content** (favourite foods, goals, settings)
 
+Data types collected by **Firebase Analytics, only when the user turns on usage stats**
+(all *optional*, purpose *Analytics*, not shared, not processed ephemerally):
+
+- App activity: **App interactions** (screen names, sessions, first open, updates)
+- Device or other IDs: **Device or other IDs** (the Firebase app instance ID; the advertising
+  ID and Android ID are switched off in the manifest)
+- Location: **Approximate location** (country, derived by Google from the IP address)
+
 Not collected: name and email (Google sign in shows them on the phone; the backup does not
 contain them), photos and videos (analysed and kept only on the device), audio (no
-microphone permission), location, contacts, financial info and purchase history (Play
-handles payment; the purchase status stays on the phone), device identifiers, analytics.
+microphone permission), precise location, contacts, financial info and purchase history
+(Play handles payment; the purchase status stays on the phone), crash logs.
+
+**Advertising ID:** Play Console › App content › Advertising ID: answer **No**, the app does
+not use an advertising ID. The `AD_ID` permission is removed in the manifest, and Firebase's
+advertising ID collection is switched off.
+
+**Firebase console settings to set once** (Analytics › Admin › Data settings):
+- Data retention: **2 months**.
+- Google signals: **off**. Data sharing settings: all **off**.
+- Do not link Google Ads or AdMob.
 
 **Camera permission:** used for the body scan, 360 turn scan, physique check, video check
 recording (no sound), the live form coach and gym machine photos. Live frames are not kept.

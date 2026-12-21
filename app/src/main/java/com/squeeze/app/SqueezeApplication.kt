@@ -43,6 +43,9 @@ class SqueezeApplication : Application() {
         // Before anything draws or posts: the app's language, and how numbers and dates read.
         com.squeeze.app.i18n.Translator.apply(this)
 
+        // Usage stats follow the user's choice in Settings › Privacy; off unless turned on.
+        com.squeeze.app.data.settings.UsageStats.apply(this)
+
         // Restores Pro from the Play Store's cache (works offline) and loads the plans.
         billingManager.get().start()
 
