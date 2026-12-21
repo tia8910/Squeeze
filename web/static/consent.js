@@ -1,11 +1,12 @@
-// Squeeze Fit: optional Google Analytics for this website, behind a consent banner.
+// Squeeze Fit: Google Analytics for this website with Google Consent Mode (advanced).
 //
-// Nothing from Google loads until the visitor clicks Accept. The choice is kept in this
-// browser only (localStorage) and can be changed with "Cookie settings" in the footer.
+// This file runs before Google Tag Manager and sets every kind of storage to "denied".
+// Google then sends cookieless, anonymous pings only. Cookies are set only after the visitor
+// clicks Accept. The choice is kept in this browser (localStorage) and can be changed with
+// "Cookie settings" in the footer.
 (function () {
   "use strict";
   const KEY = "sf_cookie_consent";
-  const TAG = "GTM-TDNZRWN7";
 
   globalThis.dataLayer = globalThis.dataLayer || [];
   function gtag() { globalThis.dataLayer.push(arguments); }
@@ -15,6 +16,8 @@
     ad_personalization: "denied",
     analytics_storage: "denied",
   });
+  gtag("set", "ads_data_redaction", true);
+  gtag("set", "url_passthrough", false);
 
   function read() {
     try { return localStorage.getItem(KEY); } catch (_e) { return null; }
@@ -23,17 +26,16 @@
     try { localStorage.setItem(KEY, value); } catch (_e) { /* private mode: asked again next visit */ }
   }
 
-  let loaded = false;
-  function load() {
-    if (loaded) return;
-    loaded = true;
+  let granted = false;
+  function grant() {
+    if (granted) return;
+    granted = true;
     gtag("consent", "update", { analytics_storage: "granted" });
-    gtag("js", new Date());
-    const s = document.createElement("script");
-    s.async = true;
-    s.src = "https://www.googletagmanager.com/gtm.js?id=" + TAG;
-    document.head.appendChild(s);
   }
+
+  // Before the page's Tag Manager script reads the queue: a returning visitor who accepted.
+  if (read() === "granted") grant();
+  gtag("js", new Date());
 
   function hide(bar) { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); }
 
@@ -46,7 +48,7 @@
     bar.setAttribute("aria-label", "Cookie choice");
     const text = document.createElement("p");
     text.innerHTML = 'We would like to use Google Analytics cookies to see how this site is used. ' +
-      'They are only set if you accept. <a href="/privacy#website">Privacy policy</a>';
+      'They are only set if you accept. Without them Google gets anonymous counts only. <a href="/privacy#website">Privacy policy</a>';
     const actions = document.createElement("div");
     const decline = document.createElement("button");
     decline.type = "button";
@@ -57,7 +59,7 @@
     accept.className = "btn primary";
     accept.textContent = "Accept";
     decline.addEventListener("click", function () { write("denied"); hide(bar); });
-    accept.addEventListener("click", function () { write("granted"); hide(bar); load(); });
+    accept.addEventListener("click", function () { write("granted"); hide(bar); grant(); });
     actions.appendChild(decline);
     actions.appendChild(accept);
     bar.appendChild(text);
@@ -67,15 +69,14 @@
 
   function start() {
     const choice = read();
-    if (choice === "granted") load();
-    else if (choice !== "denied") ask();
+    if (choice !== "granted" && choice !== "denied") ask();
     const settings = document.getElementById("cookie-settings");
     if (settings) {
       settings.addEventListener("click", function (e) {
         e.preventDefault();
         const was = read();
         try { localStorage.removeItem(KEY); } catch (_e) { /* ignore */ }
-        // Cookies already set by Google go when the page reloads after a decline.
+        // Remove cookies Google already set, then reload so the page starts again as denied.
         if (was === "granted") {
           document.cookie.split(";").forEach(function (c) {
             const name = c.split("=")[0].trim();
@@ -85,6 +86,7 @@
             }
           });
         }
+        if (was === "granted") { location.reload(); return; }
         ask();
       });
     }
