@@ -234,6 +234,11 @@ h2{font-size:clamp(30px,4.4vw,52px);letter-spacing:-.045em;line-height:1.02;marg
 .final h2{font-size:clamp(36px,6vw,72px)}
 footer{border-top:1px solid var(--line);padding:30px 0;color:var(--mute);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:50;max-width:760px;margin:0 auto;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 20px;border-radius:20px;background:rgba(10,22,48,.92);backdrop-filter:blur(14px);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.cookie p{margin:0;flex:1 1 320px;color:var(--soft);font-size:14px}
+.cookie p a{color:var(--sky)}
+.cookie div{display:flex;gap:10px}
+.cookie .btn{padding:11px 20px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--ink)}
 footer .listed{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 footer .listed a{margin:0}
 footer .listed img{display:block}
@@ -331,6 +336,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
+<script src="/static/consent.js" defer></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grain"></div></div>
@@ -482,11 +488,23 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       photo backup you use, can see it.
     </p>
 
-    <h2>This website</h2>
+    <h2 id="website">This website</h2>
     <p>
-      This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
-      from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
+      This site serves static pages and asks before it uses any cookies. If you click
+      <strong>Accept</strong> on the cookie banner, the site loads Google Analytics through Google
+      Tag Manager, which sets first party cookies (named <code class="perm">_ga</code>) and sends
+      Google the pages you view, how you reached the site, your browser and device type, and your
+      approximate location from your connection. It is used only to see how the site is used.
+      Advertising storage and ad personalisation stay switched off. If you click
+      <strong>Decline</strong>, or make no choice, nothing from Google loads and no analytics
+      cookies are set.
+    </p>
+    <p>
+      Your choice is kept in your browser. To change it, use <strong>Cookie settings</strong> at
+      the bottom of any page. Google processes the data as described at
+      <a href="https://policies.google.com/privacy" rel="noopener" style="color:var(--blue)">policies.google.com/privacy</a>.
+      The footer also shows directory badges, such as Find Indie Apps, whose images load from
+      those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>
 
@@ -528,6 +546,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       <a href="/terms">Terms of use</a>
       <a href="https://github.com/tia8910/Squeeze" rel="noopener">Source code</a>
       <a href="mailto:contact@squeeze.fit">Contact</a>
+      <a href="/privacy#website" id="cookie-settings">Cookie settings</a>
     </div>
     <div>Squeeze Fit for Android · photos stay on your phone</div>
   </div>

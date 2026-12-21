@@ -179,3 +179,17 @@ Deno.test("videos are served as mp4 and allowed by the policy", async () => {
   );
   await response.arrayBuffer();
 });
+
+Deno.test("the cookie banner script is served and Google is allowed only through it", async () => {
+  const js = await get("/static/consent.js");
+  assert(js.status === 200, `expected 200, got ${js.status}`);
+  assert(js.headers.get("content-type")?.startsWith("text/javascript") === true, "wrong script type");
+  const body = await js.text();
+  assert(body.includes('analytics_storage: "denied"'), "consent must default to denied");
+  const csp = js.headers.get("content-security-policy") ?? "";
+  assert(csp.includes("script-src 'self' https://www.googletagmanager.com"), "script-src missing");
+  assert(!csp.includes("'unsafe-inline'") || !/script-src[^;]*unsafe-inline/.test(csp), "inline scripts must stay blocked");
+  const home = await (await get("/")).text();
+  assert(home.includes('<script src="/static/consent.js" defer></script>'), "banner script not on the page");
+  assert(!home.includes("googletagmanager.com/gtm.js"), "Google must not load before consent");
+});

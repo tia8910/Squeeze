@@ -76,6 +76,7 @@ ${indexing}
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 ${opts.head ?? ""}
 <style>${CSS}</style>
+<script src="/static/consent.js" defer></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grain"></div></div>
@@ -103,6 +104,7 @@ ${opts.body}
       <a href="/terms">Terms of use</a>
       <a href="${REPO}" rel="noopener">Source code</a>
       <a href="mailto:${CONTACT_EMAIL}">Contact</a>
+      <a href="/privacy#website" id="cookie-settings">Cookie settings</a>
     </div>
     <div>${NAME} for Android · photos stay on your phone</div>
   </div>
@@ -591,11 +593,23 @@ export function privacyPage(): string {
       photo backup you use, can see it.
     </p>
 
-    <h2>This website</h2>
+    <h2 id="website">This website</h2>
     <p>
-      This site serves static pages. It sets no cookies, runs no analytics and embeds no third
-      party scripts. The footer shows directory badges, such as Find Indie Apps, whose images load
-      from those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
+      This site serves static pages and asks before it uses any cookies. If you click
+      <strong>Accept</strong> on the cookie banner, the site loads Google Analytics through Google
+      Tag Manager, which sets first party cookies (named <code class="perm">_ga</code>) and sends
+      Google the pages you view, how you reached the site, your browser and device type, and your
+      approximate location from your connection. It is used only to see how the site is used.
+      Advertising storage and ad personalisation stay switched off. If you click
+      <strong>Decline</strong>, or make no choice, nothing from Google loads and no analytics
+      cookies are set.
+    </p>
+    <p>
+      Your choice is kept in your browser. To change it, use <strong>Cookie settings</strong> at
+      the bottom of any page. Google processes the data as described at
+      <a href="https://policies.google.com/privacy" rel="noopener" ${LINK}>policies.google.com/privacy</a>.
+      The footer also shows directory badges, such as Find Indie Apps, whose images load from
+      those directories' own sites. Our hosting provider, Cloudflare, processes standard request logs, such as IP
       address and user agent, to serve pages and prevent abuse.
     </p>
 

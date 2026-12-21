@@ -32,6 +32,7 @@ const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
+  js: "text/javascript; charset=utf-8",
   mp4: "video/mp4",
   ico: "image/x-icon",
   txt: "text/plain; charset=utf-8",
@@ -46,11 +47,15 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-frame-options": "DENY",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
   // The pages are self-contained: inline style, inline SVG, the site's own images and
-  // videos, and no scripts at all.
+  // videos, and one script of its own: the cookie banner, which loads Google Analytics only
+  // after the visitor accepts.
   "content-security-policy": [
     "default-src 'none'",
     // Directory badges in the footer load their image from the directory itself.
-    "img-src 'self' https://findindieapps.com",
+    // Google Analytics loads only after the visitor accepts the cookie banner (static/consent.js).
+    "script-src 'self' https://www.googletagmanager.com",
+    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+    "img-src 'self' https://findindieapps.com https://*.google-analytics.com https://www.googletagmanager.com",
     "media-src 'self'",
     "style-src 'unsafe-inline'",
     "form-action 'none'",
