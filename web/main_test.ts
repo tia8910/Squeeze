@@ -180,7 +180,7 @@ Deno.test("videos are served as mp4 and allowed by the policy", async () => {
   await response.arrayBuffer();
 });
 
-Deno.test("the cookie banner script is served and Google is allowed only through it", async () => {
+Deno.test("the consent script runs before Google Tag Manager with storage denied", async () => {
   const js = await get("/static/consent.js");
   assert(js.status === 200, `expected 200, got ${js.status}`);
   assert(js.headers.get("content-type")?.startsWith("text/javascript") === true, "wrong script type");
@@ -190,6 +190,8 @@ Deno.test("the cookie banner script is served and Google is allowed only through
   assert(csp.includes("script-src 'self' https://www.googletagmanager.com"), "script-src missing");
   assert(!csp.includes("'unsafe-inline'") || !/script-src[^;]*unsafe-inline/.test(csp), "inline scripts must stay blocked");
   const home = await (await get("/")).text();
-  assert(home.includes('<script src="/static/consent.js" defer></script>'), "banner script not on the page");
-  assert(!home.includes("googletagmanager.com/gtm.js"), "Google must not load before consent");
+  const consent = home.indexOf('<script src="/static/consent.js"></script>');
+  const gtm = home.indexOf('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TDNZRWN7"></script>');
+  assert(consent > 0, "consent script not on the page");
+  assert(gtm > consent, "Tag Manager must load after the consent defaults");
 });

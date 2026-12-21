@@ -47,12 +47,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "x-frame-options": "DENY",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
   // The pages are self-contained: inline style, inline SVG, the site's own images and
-  // videos, and one script of its own: the cookie banner, which loads Google Analytics only
-  // after the visitor accepts.
+  // videos, the cookie banner script, and Google Tag Manager in Consent Mode (cookies only
+  // after the visitor accepts).
   "content-security-policy": [
     "default-src 'none'",
     // Directory badges in the footer load their image from the directory itself.
-    // Google Analytics loads only after the visitor accepts the cookie banner (static/consent.js).
+    // Google Tag Manager runs with consent denied by default (static/consent.js runs first).
     "script-src 'self' https://www.googletagmanager.com",
     "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
     "img-src 'self' https://findindieapps.com https://*.google-analytics.com https://www.googletagmanager.com",

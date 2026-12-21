@@ -76,7 +76,8 @@ ${indexing}
 <link rel="apple-touch-icon" href="/static/icon-180.png">
 ${opts.head ?? ""}
 <style>${CSS}</style>
-<script src="/static/consent.js" defer></script>
+<script src="/static/consent.js"></script>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TDNZRWN7"></script>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div><div class="grain"></div></div>
@@ -595,14 +596,15 @@ export function privacyPage(): string {
 
     <h2 id="website">This website</h2>
     <p>
-      This site serves static pages and asks before it uses any cookies. If you click
-      <strong>Accept</strong> on the cookie banner, the site loads Google Analytics through Google
-      Tag Manager, which sets first party cookies (named <code class="perm">_ga</code>) and sends
-      Google the pages you view, how you reached the site, your browser and device type, and your
-      approximate location from your connection. It is used only to see how the site is used.
-      Advertising storage and ad personalisation stay switched off. If you click
-      <strong>Decline</strong>, or make no choice, nothing from Google loads and no analytics
-      cookies are set.
+      This site uses Google Analytics, loaded through Google Tag Manager, to see how the site is
+      used. It runs in Google Consent Mode and asks before it uses any cookies. Until you click
+      <strong>Accept</strong> on the cookie banner, no analytics cookies are set and Google gets
+      only cookieless, anonymous pings: the page you view, how you reached the site, your browser
+      and device type, and your approximate location from your connection. Google uses these to
+      estimate visits and does not link them to you. If you click <strong>Accept</strong>, Google
+      also sets first party cookies (named <code class="perm">_ga</code>) so repeat visits can be
+      counted. Advertising storage and ad personalisation stay switched off either way. If you
+      click <strong>Decline</strong>, the cookieless pings continue and no cookies are set.
     </p>
     <p>
       Your choice is kept in your browser. To change it, use <strong>Cookie settings</strong> at
