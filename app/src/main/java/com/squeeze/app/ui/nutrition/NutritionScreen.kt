@@ -665,6 +665,17 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                 Text("Your own foods", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.customFoods.forEach { name ->
+                        // Its numbers were typed from a label: gone by one slip of a finger is not fair.
+                        var removing by remember(name) { mutableStateOf(false) }
+                        if (removing) {
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { removing = false },
+                                title = { Text("Remove $name?") },
+                                text = { Text("It leaves your foods and your meals.") },
+                                confirmButton = { androidx.compose.material3.TextButton(onClick = { removing = false; viewModel.removeCustomFood(name) }) { Text("Remove") } },
+                                dismissButton = { androidx.compose.material3.TextButton(onClick = { removing = false }) { Text("Keep it") } },
+                            )
+                        }
                         androidx.compose.material3.InputChip(
                             selected = name in state.favourites,
                             onClick = { viewModel.toggleFood(name) },
@@ -672,7 +683,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                             trailingIcon = {
                                 androidx.compose.material3.Text(
                                     "✕",
-                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable { viewModel.removeCustomFood(name) }.padding(4.dp),
+                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Remove")) { removing = true }.padding(horizontal = 10.dp, vertical = 8.dp),
                                 )
                             },
                         )

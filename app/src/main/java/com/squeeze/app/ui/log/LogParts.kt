@@ -26,7 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusRequester
+import com.squeeze.app.ui.components.repeatPress
+import com.squeeze.core.text.latinDigits
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -405,8 +409,8 @@ internal fun ExerciseAccordion(
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { haptics.tick(); kg = (kg - step).coerceAtLeast(0.0) }, { haptics.tick(); kg += step })
-                    Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { haptics.tick(); reps = (reps - repStep).coerceAtLeast(1) }, { haptics.tick(); reps += repStep })
+                    if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { haptics.tick(); kg = (kg - step).coerceAtLeast(0.0) }, { haptics.tick(); kg = (kg + step).coerceAtMost(MOST_KG) }, decimals = true) { kg = it.coerceIn(0.0, MOST_KG) }
+                    Stepper(com.squeeze.app.i18n.tr(if (hold) "SECONDS" else "REPS"), reps.toString(), Modifier.weight(1f), { haptics.tick(); reps = (reps - repStep).coerceAtLeast(1) }, { haptics.tick(); reps = (reps + repStep).coerceAtMost(MOST_REPS) }, decimals = false) { reps = it.toInt().coerceIn(1, MOST_REPS) }
                 }
             }
             // What the number under KG means for this move, so it is entered the same way every time.
@@ -468,7 +472,9 @@ internal fun ExerciseAccordion(
 }
 
 @Composable
-private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit, decimals: Boolean, onType: (Double) -> Unit) {
+    var typing by remember { mutableStateOf(false) }
+    if (typing) TypeNumber(label, value, decimals, onDone = { typing = false; onType(it) }, onDismiss = { typing = false })
     val dark = LocalIsDarkTheme.current
     val line = if (dark) Brand.DarkLine else Brand.Line
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -479,21 +485,54 @@ private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: (
             Modifier.padding(top = 6.dp).fillMaxWidth().clip(SqueezeShape.Panel).border(1.dp, line, SqueezeShape.Panel).padding(6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            androidx.compose.material3.Text(value, fontSize = 32.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
+            androidx.compose.material3.Text(value, fontSize = 32.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, textAlign = TextAlign.Center, maxLines = 1,
+                // Tapped, the number is typed: the first set of a new lift is one tap, not forty.
+                modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Tile).clickable(onClickLabel = com.squeeze.app.i18n.tr("Type it"), role = androidx.compose.ui.semantics.Role.Button) { typing = true })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                StepButton("−", onMinus)
-                StepButton("+", onPlus)
+                StepButton("−", com.squeeze.app.i18n.tr("Less") + ", $label", onMinus)
+                StepButton("+", com.squeeze.app.i18n.tr("More") + ", $label", onPlus)
             }
         }
     }
 }
 
 @Composable
-private fun StepButton(symbol: String, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun StepButton(symbol: String, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)).repeatPress(label, onClick), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Text(symbol, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
+
+/** A weight or a rep count typed in, with the number already selected so typing replaces it. */
+@Composable
+private fun TypeNumber(label: String, value: String, decimals: Boolean, onDone: (Double) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(0, value.length))) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val number = text.text.replace(',', '.').latinDigits().toDoubleOrNull()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { androidx.compose.material3.Text(label) },
+        text = {
+            androidx.compose.material3.OutlinedTextField(
+                value = text,
+                onValueChange = { t -> if (t.text.length <= 5 && t.text.all { it.isDigit() || (decimals && (it == '.' || it == ',')) }) text = t },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = if (decimals) androidx.compose.ui.text.input.KeyboardType.Decimal else androidx.compose.ui.text.input.KeyboardType.Number,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done,
+                ),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { number?.let(onDone) }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { number?.let(onDone) }, enabled = number != null) { Text("Done") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+private const val MOST_KG = 500.0
+private const val MOST_REPS = 600
 
 /** Seconds since [startedAt] ([android.os.SystemClock.elapsedRealtime] milliseconds), ticking. */
 @Composable

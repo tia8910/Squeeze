@@ -99,6 +99,7 @@ fun SetLogger(
             Field("Reps left", rir, Modifier.weight(1f)) { rir = it }
         }
         PrimaryButton(
+            enabled = (reps.latinDigits().toIntOrNull() ?: 0) > 0,
             text = if (advice.finished) "Log an extra set" else "Log set ${todaysSets.size + 1}",
             onClick = { onLog(weight.replace(',', '.').latinDigits().toDoubleOrNull() ?: 0.0, reps.latinDigits().toIntOrNull() ?: 0, rir.latinDigits().toIntOrNull()) },
         )

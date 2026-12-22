@@ -70,6 +70,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.squeeze.app.ui.components.repeatPress
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,7 +85,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -96,8 +96,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -428,33 +426,9 @@ private fun WeightStep(
 /** A round minus or plus: a tap moves one step, holding it keeps going, faster. */
 @Composable
 private fun RoundStep(symbol: String, onClick: () -> Unit) {
-    val step by androidx.compose.runtime.rememberUpdatedState(onClick)
-    val scope = rememberCoroutineScope()
     Box(
         Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-            .semantics {
-                this.role = androidx.compose.ui.semantics.Role.Button
-                contentDescription = com.squeeze.app.i18n.tr(if (symbol == "+") "More weight" else "Less weight")
-                this.onClick(label = null) { step(); true }
-            }
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        step()
-                        val repeat = scope.launch {
-                            delay(400)
-                            var gap = 120L
-                            while (true) {
-                                step()
-                                delay(gap)
-                                gap = (gap - 10).coerceAtLeast(40L)
-                            }
-                        }
-                        tryAwaitRelease()
-                        repeat.cancel()
-                    },
-                )
-            },
+            .repeatPress(com.squeeze.app.i18n.tr(if (symbol == "+") "More weight" else "Less weight"), onClick),
         contentAlignment = Alignment.Center,
     ) { androidx.compose.material3.Text(symbol, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface) }
 }
