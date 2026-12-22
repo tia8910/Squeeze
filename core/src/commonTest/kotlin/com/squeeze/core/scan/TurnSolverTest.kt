@@ -56,6 +56,8 @@ class TurnSolverTest {
     private class Shoot(
         val distance: Double = 250.0, val phone: Double = 95.0, val lean: Double = 0.0, val focal: Double = 947.0, val tall: Int = 1280,
         val flat: Double = 0.7, val drift: Double = 8.0, val noise: Double = 1.0, val from: Double = 0.0, val to: Double = 360.0, val views: Int = 180, val arms: Double = 0.0, val seed: Int = 1,
+        /** Quarter turns with a hold after each, as in a video check, and arms that hang against the waist now and then. */
+        val stops: Boolean = false,
     )
 
     private fun film(p: Person, s: Shoot): List<TurnView> {
@@ -65,7 +67,13 @@ class TurnSolverTest {
         return (0 until s.views).map { i ->
             val t = i / (s.views - 1.0)
             // People slow down and speed up as they shuffle round.
-            val angle = s.from + (s.to - s.from) * (t + 0.025 * sin(4 * PI * t))
+            val angle = if (s.stops) {
+                val part = t * 5
+                val k = part.toInt().coerceAtMost(4)
+                if (k == 0) 0.0 else 90.0 * (k - 1 + ((part - k) / 0.5).coerceIn(0.0, 1.0))
+            } else {
+                s.from + (s.to - s.from) * (t + 0.025 * sin(4 * PI * t))
+            }
             val th = angle * PI / 180
             val d = s.distance + s.drift * sin(5 * t)
             fun row(h: Double, near: Double = 0.0) = s.tall / 2.0 - s.focal * tan(atan((h - s.phone) / (d - near)) - lean)
@@ -80,10 +88,11 @@ class TurnSolverTest {
             val top = row(p.stature)
             val bottom = row(0.0, near = foot)
             val rows = generateSequence(top + 4) { it + 4 }.takeWhile { it < row(p.hip - 30) }.toList()
+            val hung = s.stops && abs(cos(th)) > 0.85 && r.nextDouble() < 0.7
             val arm = if (r.nextDouble() < s.arms) 1.25 else 1.0
             TurnView(
-                timeMs = (i * 15000L / s.views), facing = atan2(s.flat * sin(th), cos(th)) * 180 / PI + 5 * g() * s.noise,
-                rows = rows.toDoubleArray(), widths = rows.map { (px(height(it)) + 1.2 * g() * s.noise) * arm }.toDoubleArray(),
+                timeMs = (i * (if (s.stops) 30000L else 15000L) / s.views), facing = atan2(s.flat * sin(th), cos(th)) * 180 / PI + 5 * g() * s.noise,
+                rows = rows.toDoubleArray(), widths = rows.map { if (hung && height(it) < p.hip + 25) Double.NaN else (px(height(it)) + 1.2 * g() * s.noise) * arm }.toDoubleArray(),
                 top = top + g() * s.noise, bottom = bottom + 1.5 * g() * s.noise,
                 mouth = row(p.mouth) + 2 * g() * s.noise, shoulder = row(p.shoulder) + 4 * g() * s.noise, hip = row(p.hip) + 4 * g() * s.noise,
                 span = abs(cos(th)) * 36 * s.focal / d + 3 * g() * s.noise,
@@ -235,5 +244,32 @@ class TurnSolverTest {
         assertEquals(20.3, TurnSolver.width(row(9.6, 29.9), w, 0, 20, 3), 0.15)
         assertTrue(TurnSolver.width(row(-5.0, 20.0), w, 0, 10, 3).isNaN(), "cut off by the picture")
         assertTrue(TurnSolver.width(FloatArray(w), w, 0, 20, 3).isNaN())
+    }
+
+    @Test
+    fun `an arm that touches the waist is found, and one held clear or lying over the trunk is not`() {
+        val w = 200
+        fun row(vararg on: IntRange) = FloatArray(w) { x -> if (on.any { x in it }) 0.95f else 0.02f }
+        assertTrue(TurnSolver.armInside(row(50..150), w, 0, 100, listOf(58.0), 130.0))
+        assertTrue(!TurnSolver.armInside(row(50..62, 70..130), w, 0, 100, listOf(56.0), 130.0))
+        assertTrue(!TurnSolver.armInside(row(75..125), w, 0, 100, listOf(96.0), 130.0))
+        assertTrue(!TurnSolver.armInside(row(50..150), w, 0, 100, emptyList(), 130.0))
+    }
+
+    @Test
+    fun `quarter turns with a stop at each still give a tape's girths`() {
+        val errors = people.flatMap { p ->
+            (1..4).flatMap { seed ->
+                val s = Shoot(stops = true, seed = seed, views = 210, lean = seed * 2.0, noise = 1.3)
+                val views = film(p, s)
+                val few = TurnSolver.thin(views)
+                assertTrue(few.size in 40..(views.size - 30), "${few.size} of ${views.size}")
+                val b = assertNotNull(TurnSolver.solve(few, TurnCamera(s.focal, s.tall, s.lean), p.stature))
+                assertTrue(b.turned > 300, "${b.turned}")
+                listOf(b.sections.getValue(Level.WAIST).girthCm / p.navel - 1, b.sections.getValue(Level.HIP).girthCm / p.hips - 1)
+            }
+        }
+        println("Quarter turns, mean error ${errors.map(::abs).average() * 100}%, worst ${errors.maxOf(::abs) * 100}%")
+        assertTrue(errors.map(::abs).average() < 0.012)
     }
 }

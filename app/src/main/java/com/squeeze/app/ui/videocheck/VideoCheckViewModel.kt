@@ -3,6 +3,7 @@ package com.squeeze.app.ui.videocheck
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.hardware.camera2.CameraCharacteristics
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import androidx.lifecycle.ViewModel
@@ -20,18 +21,22 @@ import com.squeeze.app.scan.TurnFrameReader
 import com.squeeze.core.bodycomp.BodyFatCalculator
 import com.squeeze.core.form.Joint
 import com.squeeze.core.model.BodyFatEstimate
-import com.squeeze.core.model.Circumferences
 import com.squeeze.core.model.Goal
 import com.squeeze.core.model.MeasurementSource
 import com.squeeze.core.model.Profile
 import com.squeeze.core.model.Sex
+import com.squeeze.core.physique.CheckChange
+import com.squeeze.core.physique.CheckChanges
 import com.squeeze.core.physique.LiveRead
+import com.squeeze.core.physique.PoseHarvest
+import com.squeeze.core.physique.PoseMark
+import com.squeeze.core.physique.SteadyJoints
 import com.squeeze.core.physique.JudgesCard
-import com.squeeze.core.physique.PoseMatcher
 import com.squeeze.core.physique.StageJudging
 import com.squeeze.core.physique.VideoCheck
+import com.squeeze.app.scan.DepthProbe
+import com.squeeze.app.scan.PhoneLean
 import com.squeeze.app.scan.PhotoQuality
-import com.squeeze.core.scan.FrameQuality
 import com.squeeze.core.scan.MuscleFusion
 import com.squeeze.core.scan.MuscleRead
 import com.squeeze.core.scan.AppearanceEstimator
@@ -40,11 +45,9 @@ import com.squeeze.core.scan.MuscleGroup
 import com.squeeze.core.scan.PhysiqueAnalysis
 import com.squeeze.core.scan.PhysiqueRegions
 import com.squeeze.core.scan.PhysiqueReport
-import com.squeeze.core.scan.PlausibleRanges
 import com.squeeze.core.scan.PostureAnalysis
 import com.squeeze.core.scan.PostureFinding
-import com.squeeze.core.scan.ScanSite
-import com.squeeze.core.scan.TurnScan
+import com.squeeze.core.scan.TurnCamera
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.util.Log
@@ -53,6 +56,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,6 +96,10 @@ data class VideoCheckUi(
     val judges: JudgesCard? = null,
     val recordId: String? = null,
     val recording: Boolean = false,
+    /** Poses seen well enough by the live camera that the video is not needed for them. */
+    val readSteps: Set<VideoCheck.Step> = emptySet(),
+    val marks: List<PoseMark> = emptyList(),
+    val changes: List<CheckChange> = emptyList(),
     /** Poses the live outline locked in during the recording, when the phone could show it. */
     val lockedSteps: Set<VideoCheck.Step> = emptySet(),
     val saved: Boolean = false,
@@ -101,10 +110,12 @@ data class VideoCheckUi(
 
 /**
  * The video check, run like a stage: the coach calls the quarter turns and the mandatory poses
- * while the phone records. During the recording only the live outline is read, frame by frame,
- * to guide each pose on screen; those frames are dropped and judge nothing. When it ends, the video
- * itself is read frame by frame: the best frame of every pose, girths from every angle the body
- * passed through, body fat from many front frames rather than one, and a judges' card.
+ * while the phone records. The live frames that guide each pose are judged as they come, so by
+ * the last pose most of the report is already known: the best frame of every pose, girths from
+ * every angle the body passed through, and body fat and muscles from several front frames, read
+ * while the later poses are held. Only what the live camera did not see well is read from the
+ * video afterwards, and a phone that cannot run live frames beside the recording reads all of it
+ * from the video.
  */
 @HiltViewModel
 class VideoCheckViewModel @Inject constructor(
@@ -124,19 +135,31 @@ class VideoCheckViewModel @Inject constructor(
 
     private val stepStarts = mutableListOf<Pair<VideoCheck.Step, Long>>()
 
-    /** When the live outline locked each pose in, in video time: the pose was held just before. */
-    private val lockedAt = mutableMapOf<VideoCheck.Step, Long>()
-    private val stepJoints = mutableMapOf<VideoCheck.Step, Map<Int, Joint>>()
-    private val allFrames = mutableListOf<TurnScan.Frame>()
-    private val frontExtras = mutableListOf<FrontFrame>()
+    /** What the frames have shown so far. Replaced for every check, so a late frame of the last one goes nowhere. */
+    @Volatile private var harvest = CheckHarvest()
 
-    /** One more front frame, with its own joints: a crop cut by another frame's lands beside the muscle. */
-    private class FrontFrame(val photo: Bitmap, val joints: Map<Int, Joint>, val ms: Long, val blur: Double)
-    private var posesHit = 0
+    /** The pose being called and when, in video time, for the camera's thread. */
+    @Volatile private var calling: Pair<VideoCheck.Step, Long>? = null
 
-    /** Whether the best frame of each pose showed the whole body, head to feet. */
-    private val stepFull = mutableMapOf<VideoCheck.Step, Boolean>()
-    private var recordStart = 0L
+    /** Whether live frames are judged. Off on a phone too slow for it, which then reads the video. */
+    @Volatile var harvesting = true
+        private set
+    private var liveFrames = 0
+    private var liveNanos = 0L
+
+    /** The front and back reads, begun while the later poses are still held. */
+    private var frontRead: Deferred<FrontRead?>? = null
+    private var backRead: Deferred<BackRead?>? = null
+
+    /** The user is waiting: reads stop as soon as they agree. */
+    @Volatile private var waiting = false
+
+    /** How the phone stands, for level shoulders and the girths. */
+    private val lean = PhoneLean(context)
+    private var tilt: Double? = null
+    private var slope: Pair<Double, Double>? = null
+
+    @Volatile private var recordStart = 0L
     private var timeline: Job? = null
     private var skip = false
     private var finalized = CompletableDeferred<Unit>()
@@ -177,12 +200,20 @@ class VideoCheckViewModel @Inject constructor(
         timeline?.cancel()
         timeline = null
         stepStarts.clear()
-        lockedAt.clear()
-        stepJoints.clear()
-        allFrames.clear()
-        frontExtras.clear()
-        posesHit = 0
-        stepFull.clear()
+        harvest = CheckHarvest()
+        calling = null
+        recordStart = 0L
+        harvesting = true
+        liveFrames = 0
+        liveNanos = 0L
+        frontRead?.cancel()
+        backRead?.cancel()
+        frontRead = null
+        backRead = null
+        waiting = false
+        tilt = null
+        slope = null
+        lean.start()
         skip = false
         finalized = CompletableDeferred()
         videoFile = store.videoFile(id)
@@ -208,17 +239,29 @@ class VideoCheckViewModel @Inject constructor(
     private suspend fun runTimeline() {
         for (step in VideoCheck.steps) {
             if (_state.value.stage != CheckStage.RECORDING) return
-            stepStarts += step to (System.currentTimeMillis() - recordStart)
+            val from = System.currentTimeMillis() - recordStart
+            stepStarts += step to from
+            calling = step to from
+            readAhead(step)
             skip = false
             _state.value = _state.value.copy(step = step, cue = step.cue, holdProgress = 0.0)
             val start = System.currentTimeMillis()
             while (true) {
                 val now = System.currentTimeMillis()
                 val spent = now - start
-                if (skip || spent >= VideoCheck.POSE_MS) break
+                if (skip) break
+                if (spent >= VideoCheck.POSE_MS) {
+                    // Someone is there and the pose has not been seen yet: a few seconds more now
+                    // are worth more than a guess from the video later.
+                    val late = harvesting && !harvest.covered(step) && harvest.someone(step)
+                    if (!late || spent >= VideoCheck.POSE_MS + EXTRA_MS) break
+                    val cue = harvest.cue(step) ?: HOLD_CUE
+                    if (_state.value.cue == step.cue) _state.value = _state.value.copy(cue = cue)
+                }
                 _state.value = _state.value.copy(
-                    holdProgress = spent.toDouble() / VideoCheck.POSE_MS,
-                    secondsLeft = ((VideoCheck.POSE_MS - spent + 999) / 1000).toInt(),
+                    holdProgress = (spent.toDouble() / VideoCheck.POSE_MS).coerceAtMost(1.0),
+                    secondsLeft = ((VideoCheck.POSE_MS - spent + 999) / 1000).toInt().coerceAtLeast(0),
+                    readSteps = harvest.coveredSteps(),
                     elapsedMs = now - recordStart,
                 )
                 delay(200)
@@ -228,14 +271,56 @@ class VideoCheckViewModel @Inject constructor(
     }
 
     /**
-     * The live outline locked [step] in. The coach keeps the usual time for each pose, so the
-     * video still holds every pose for the read afterwards; this only marks it on screen.
+     * One live frame, upright and not mirrored, on the camera's thread. Takes the frame over.
+     *
+     * @return the joints, for the outline on screen
+     */
+    fun onFrame(frame: Bitmap, reader: TurnFrameReader): Map<Int, Joint> {
+        val called = calling
+        val began = recordStart
+        val ms = System.currentTimeMillis() - began
+        val started = System.nanoTime()
+        val read = runCatching { reader.read(frame, ms.coerceAtLeast(0), heightCm, null, female = profile?.sex == Sex.FEMALE, both = true) }.getOrNull()
+        liveFrames++
+        // The first frames load the reader and say nothing about its speed.
+        if (liveFrames > WARM_FRAMES) liveNanos += System.nanoTime() - started
+        val timed = liveFrames - WARM_FRAMES
+        if (!reader.available || (timed == TIMED_FRAMES && liveNanos / timed > SLOW_FRAME_NANOS)) harvesting = false
+        if (read == null || called == null || began == 0L || _state.value.stage != CheckStage.RECORDING) {
+            frame.recycle()
+            return read?.joints.orEmpty()
+        }
+        val sharp = maxOf(frame.width, frame.height) >= PHOTO_EDGE
+        harvest.add(called.first, called.second, VideoCheck.POSE_MS, ms, frame, read, PhotoQuality.blur(frame), sharp, live = true)
+        return read.joints
+    }
+
+    /**
+     * Starts the slow reads as soon as their frames are in: body fat and the front muscles once
+     * the quarter turns are over, back width once the back poses are.
+     */
+    private fun readAhead(step: VideoCheck.Step) {
+        val known = harvest
+        if (step == VideoCheck.Step.RIGHT) lean.let { tilt = it.tilt; slope = it.slope }
+        if (step == VideoCheck.Step.FRONT_DOUBLE_BICEPS && frontRead == null && known.ready(VideoCheck.Step.FRONT)) {
+            clip.gentle = true
+            known.settle(VideoCheck.Step.FRONT)
+            frontRead = viewModelScope.async(Dispatchers.Default) { runCatching { readFront(known.frontShots()) }.getOrNull() }
+        }
+        if (step == VideoCheck.Step.ABS_AND_THIGH && backRead == null && known.ready(VideoCheck.Step.BACK_LAT_SPREAD)) {
+            clip.gentle = true
+            known.settle(VideoCheck.Step.BACK_LAT_SPREAD)
+            backRead = viewModelScope.async(Dispatchers.Default) { runCatching { readBack(known) }.getOrNull() }
+        }
+    }
+
+    /**
+     * The live outline locked [step] in. The coach keeps the usual time for each pose; this only
+     * marks it on screen.
      */
     fun onPoseLocked(step: VideoCheck.Step) {
         val s = _state.value
         if (s.stage != CheckStage.RECORDING || step in s.lockedSteps) return
-        // Only a lock for the pose being called: a late one for the last pose is not this one.
-        if (step == s.step && recordStart > 0) lockedAt[step] = System.currentTimeMillis() - recordStart
         _state.value = s.copy(lockedSteps = s.lockedSteps + step)
     }
 
@@ -249,8 +334,13 @@ class VideoCheckViewModel @Inject constructor(
         val s = _state.value
         if (s.stage != CheckStage.RECORDING) return
         _state.value = s.copy(stage = CheckStage.ANALYSING, analysed = 0, elapsedMs = System.currentTimeMillis() - recordStart)
+        if (tilt == null) lean.let { tilt = it.tilt; slope = it.slope }
+        lean.stop()
+        harvest.endLive()
+        calling = null
+        clip.gentle = false
+        waiting = true
         viewModelScope.launch {
-            withTimeoutOrNull(FINALIZE_WAIT_MS) { finalized.await() }
             val read = withContext(Dispatchers.Default) {
                 try {
                     readVideo()
@@ -269,41 +359,59 @@ class VideoCheckViewModel @Inject constructor(
     }
 
     /** One frame decoded from the video, waiting for the pose reader. */
-    private class Sample(val step: VideoCheck.Step, val index: Int, val ms: Long, val frame: Bitmap?)
+    private class Sample(val index: Int, val ms: Long, val frame: Bitmap?)
+
+    /** One pose's stretch of the video and the moments of it to read. */
+    private class PosePlan(val step: VideoCheck.Step, val from: Long, val to: Long, val reads: List<VideoCheck.VideoRead>)
 
     /**
-     * Reads the finished video, pose by pose. Only a few moments of each pose are read: the
-     * held part of its stretch, or the seconds before the live outline locked it in, and for
-     * the quarter turns the turn itself, for the girths (see [VideoCheck.readTimes]). A pose
-     * where nobody is found in its first frames is skipped.
+     * Reads what is still missing from the finished video, pose by pose. A pose the live camera
+     * saw well has its photo already. One it saw in small frames only needs the moments it was
+     * best in. One it did not see is read in full (see [VideoCheck.reads]), and is left when
+     * nobody is found in its first frames.
      *
      * Frames are decoded on one thread while the pose reader works on the last one, so the two
-     * overlap. Keeps the best frame of each pose, a few more front frames, and every frame's
-     * outline for the girths.
+     * overlap.
      */
     private suspend fun readVideo(): Boolean {
-        val file = videoFile?.takeIf { it.exists() && it.length() > 0 } ?: return false
+        val known = harvest
+        val missing = stepStarts.map { it.first }.filter { it.pose != null && !known.ready(it) }
+        if (missing.isEmpty()) {
+            Log.i(TAG, "Every pose was read live")
+            _state.value = _state.value.copy(photos = known.photos())
+            return true
+        }
+        withTimeoutOrNull(FINALIZE_WAIT_MS) { finalized.await() }
+        val file = videoFile?.takeIf { it.exists() && it.length() > 0 }
+            ?: return known.shot(VideoCheck.Step.FRONT) != null
         val retriever = MediaMetadataRetriever()
         val reader = TurnFrameReader(context)
         try {
             retriever.setDataSource(file.absolutePath)
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: return false
             val rotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
-            val locks = lockedAt.toMap()
             val plans = VideoCheck.windows(stepStarts.toList(), duration)
-                .filter { (step, _, _) -> step.pose != null }
-                .map { (step, from, to) -> PosePlan(step, from, to, VideoCheck.readTimes(step, from, to, locks[step])) }
-                .filter { it.times.isNotEmpty() }
-            val total = plans.sumOf { it.times.size }
-            if (total == 0) return false
+                .filter { (step, _, _) -> step in missing }
+                .map { (step, from, to) ->
+                    val front = step == VideoCheck.Step.FRONT
+                    val moments = if (known.covered(step)) known.moments(step, if (front) FRONT_MOMENTS else POSE_MOMENTS) else emptyList()
+                    val reads = if (moments.isNotEmpty()) {
+                        // The very frame the live camera judged, for the front; the nearest whole one is as good elsewhere.
+                        moments.map { VideoCheck.VideoRead(it.coerceIn(from, (to - 1).coerceAtLeast(from)), whole = !front) }
+                    } else {
+                        // The turn itself was seen live even when the pose after it was not.
+                        VideoCheck.reads(step, from, to).filter { it.whole || known.looked(step) < SEEN_TURN }
+                    }
+                    PosePlan(step, from, to, reads)
+                }
+                .filter { it.reads.isNotEmpty() }
+            val total = plans.sumOf { it.reads.size }
+            if (total == 0) return known.shot(VideoCheck.Step.FRONT) != null
             _state.value = _state.value.copy(framesRead = 0, framesTotal = total, poseRead = 1, posesToRead = plans.size, secondsToGo = null)
 
             // Poses with nobody in view: the decoder stops on them, and their frames are counted as read.
             val empty = java.util.concurrent.ConcurrentHashMap.newKeySet<VideoCheck.Step>()
-            val photos = mutableMapOf<VideoCheck.Step, Bitmap>()
-            val best = plans.associate { it.step to Best() }
             val seen = mutableMapOf<VideoCheck.Step, Int>()
-            val found = mutableMapOf<VideoCheck.Step, Int>()
             var done = 0
             var skipped = 0
             val started = System.currentTimeMillis()
@@ -313,9 +421,9 @@ class VideoCheckViewModel @Inject constructor(
                 launch(Dispatchers.IO) {
                     try {
                         for ((i, plan) in plans.withIndex()) {
-                            for (t in plan.times) {
+                            for (at in plan.reads) {
                                 if (plan.step in empty) break
-                                frames.send(Sample(plan.step, i, t, frameAt(retriever, t, rotation)))
+                                frames.send(Sample(i, at.ms, frameAt(retriever, at, rotation)))
                             }
                         }
                     } finally {
@@ -333,13 +441,12 @@ class VideoCheckViewModel @Inject constructor(
                     val n = (seen[plan.step] ?: 0) + 1
                     seen[plan.step] = n
                     if (frame != null) {
-                        readFrame(plan, sample.ms, frame, reader, best.getValue(plan.step))?.let { found[plan.step] = (found[plan.step] ?: 0) + 1 }
+                        val read = reader.read(frame, sample.ms, heightCm, null, female = profile?.sex == Sex.FEMALE, both = true)
+                        known.add(plan.step, plan.from, plan.to - plan.from, sample.ms, frame, read, PhotoQuality.blur(frame), sharp = true, live = false)
                     }
-                    // Nobody in the first frames of a pose the live outline did not lock in:
-                    // the rest of it is not read.
-                    if (n == EMPTY_PROBE && (found[plan.step] ?: 0) == 0 && plan.step !in locks) {
+                    if (n == EMPTY_PROBE && !known.someone(plan.step)) {
                         empty += plan.step
-                        skipped += plan.times.size - n
+                        skipped += plan.reads.size - n
                     }
                     val read = done + skipped
                     val perFrame = (System.currentTimeMillis() - started).toDouble() / done
@@ -351,18 +458,9 @@ class VideoCheckViewModel @Inject constructor(
                     )
                 }
             }
-
-            for (plan in plans) {
-                val b = best.getValue(plan.step)
-                b.frame?.let { photos[plan.step] = it }
-                stepFull[plan.step] = b.full
-                b.joints?.let { stepJoints[plan.step] = it }
-                // The best front frame leads the read, so its copy among the extras would count twice.
-                if (plan.step == VideoCheck.Step.FRONT) frontExtras.removeAll { it.ms == b.ms }
-                if (b.ok) posesHit++
-            }
+            val photos = known.photos()
             _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total, poseRead = plans.size)
-            Log.i(TAG, "Video read: $done frames of $total planned, ${skipped} skipped, ${System.currentTimeMillis() - started} ms")
+            Log.i(TAG, "Video read: $done frames of $total planned, $skipped skipped, ${System.currentTimeMillis() - started} ms")
             return photos[VideoCheck.Step.FRONT] != null
         } finally {
             runCatching { retriever.release() }
@@ -370,75 +468,15 @@ class VideoCheckViewModel @Inject constructor(
         }
     }
 
-    /** One pose's stretch of the video and the moments of it to read. */
-    private class PosePlan(val step: VideoCheck.Step, val from: Long, val to: Long, val times: List<Long>)
-
-    /** The best frame of a pose so far. */
-    private class Best {
-        var frame: Bitmap? = null
-        var score = Double.NEGATIVE_INFINITY
-        var ok = false
-        var full = false
-        var joints: Map<Int, Joint>? = null
-        var ms = -1L
-    }
-
-    /**
-     * Reads one frame: its outline for the girths, and whether it beats the pose's best frame.
-     * Takes the frame over: it is kept as the best, or recycled.
-     *
-     * @return the joints, or null when nobody was found
-     */
-    private fun readFrame(plan: PosePlan, t: Long, frame: Bitmap, reader: TurnFrameReader, best: Best): Map<Int, Joint>? {
-        val pose = plan.step.pose ?: run { frame.recycle(); return null }
-        val read = reader.read(frame, t, heightCm, null, female = profile?.sex == Sex.FEMALE)
-        read.frame?.let { allFrames += it }
-        if (read.joints.isEmpty()) {
-            frame.recycle()
-            return null
-        }
-        val ok = PoseMatcher.match(pose, read.joints).ok
-        // Between poses the body is moving, and a smeared frame reads every muscle low.
-        val blur = PhotoQuality.blur(frame)
-        if (plan.step == VideoCheck.Step.FRONT && ok && read.fullBody) {
-            val b = blur ?: FrameQuality.SHARP
-            // The sharpest few are kept, not the first few.
-            val worst = frontExtras.maxByOrNull { it.blur }
-            if (frontExtras.size < FRONT_FRAMES || (worst != null && b < worst.blur)) {
-                if (frontExtras.size >= FRONT_FRAMES && worst != null) {
-                    frontExtras -= worst
-                    worst.photo.recycle()
-                }
-                frontExtras += FrontFrame(frame.copy(Bitmap.Config.ARGB_8888, false), read.joints, t, b)
-            }
-        }
-        // The pose is held in the second half of its time; the first is the turn into it.
-        val mid = lockedAt[plan.step]?.takeIf { it > plan.from && it <= plan.to }?.let { it - VideoCheck.Hold.HOLD_MS / 2 }
-            ?: (plan.from + (plan.to - plan.from) * 0.65).toLong()
-        val score = (if (ok) 2.0 else 0.0) + (if (read.fullBody) 1.0 else 0.0) -
-            kotlin.math.abs(t - mid) / (plan.to - plan.from + 1).toDouble() - FrameQuality.penalty(blur)
-        if (score > best.score) {
-            best.frame?.recycle()
-            best.frame = frame
-            best.score = score
-            best.ok = ok
-            best.full = read.fullBody
-            best.joints = read.joints
-            best.ms = t
-        } else {
-            frame.recycle()
-        }
-        return read.joints
-    }
-
     /** One frame of the video, upright and in a size the readers handle quickly. */
-    private fun frameAt(retriever: MediaMetadataRetriever, ms: Long, rotation: Int): Bitmap? {
-        val us = ms * 1000
+    private fun frameAt(retriever: MediaMetadataRetriever, at: VideoCheck.VideoRead, rotation: Int): Bitmap? {
+        val us = at.ms * 1000
+        val option = if (at.whole) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
         val raw = runCatching {
             if (Build.VERSION.SDK_INT >= 27) {
-                retriever.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST, FRAME_EDGE, FRAME_EDGE)
+                retriever.getScaledFrameAtTime(us, option, FRAME_EDGE, FRAME_EDGE)
             } else {
-                retriever.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST)
+                retriever.getFrameAtTime(us, option)
             }
         }.getOrNull() ?: return null
         // Some phones hand frames back in the sensor's orientation; stand them up.
@@ -459,10 +497,65 @@ class VideoCheckViewModel @Inject constructor(
         _state.value = _state.value.copy(analysed = n)
     }
 
+    /** Body fat and muscles from the front frames. */
+    private class FrontRead(val bodyFat: Double?, val muscles: List<MuscleRead>, val arms: List<Pair<List<Double>, Int>>, val hidden: Set<MuscleGroup>)
+
+    /** Back width from the pose that shows it most, or that clothing covered it. */
+    private class BackRead(val scores: Map<MuscleGroup, Double>, val covered: Boolean)
+
+    /**
+     * Body fat and every muscle from several front frames, not one: the median and the average
+     * are steadier than any single frame. While the later poses are held there is time for all
+     * of them; once the user waits, reading stops when the frames agree. Men only: the wordings
+     * were written for men's physiques.
+     */
+    private suspend fun readFront(shots: List<Shot>): FrontRead? {
+        val lead = shots.firstOrNull() ?: return null
+        if (profile?.sex != Sex.MALE) return null
+        val hidden = mutableSetOf<MuscleGroup>()
+        // A sleeve is not an arm: groups mostly under clothing are not scored.
+        detector.look(lead.photo)?.let { hidden += PhysiqueAnalysis.hiddenGroups(it.visibility, it.visibility.keys) - MuscleGroup.V_TAPER }
+        val percents = mutableListOf<Double>()
+        val muscles = mutableListOf<MuscleRead>()
+        val arms = mutableListOf<Pair<List<Double>, Int>>()
+        for ((i, shot) in shots.withIndex()) {
+            val geometry = LiveRead.geometry(shot.joints)
+            if (!waiting || !VideoCheck.percentsAgree(percents)) {
+                clip.read(shot.photo, geometry?.let(AppearanceEstimator::region))?.percent?.let { percents += it }
+            }
+            val enough = waiting && (MuscleFusion.agree(muscles) || muscles.size >= MUSCLE_FRAMES)
+            if (geometry == null || enough || i >= MOST_MUSCLE_FRAMES) continue
+            val regions = PhysiqueRegions.regions(geometry, shot.photo.width.toDouble() / shot.photo.height) - MuscleGroup.V_TAPER - hidden
+            val sides = mutableMapOf<MuscleGroup, List<Double>>()
+            val read = clip.readMuscles(shot.photo, regions, perCrop = sides)
+            arms += sides[MuscleGroup.ARMS].orEmpty() to MUSCLE_LOOKS
+            muscles += MuscleRead(read, MUSCLE_LOOKS)
+        }
+        return FrontRead(VideoCheck.median(percents), muscles, arms, hidden)
+    }
+
+    /** Back width from the back lat spread, where it shows most. */
+    private suspend fun readBack(known: CheckHarvest): BackRead? {
+        if (profile?.sex != Sex.MALE) return null
+        val shot = listOf(VideoCheck.Step.BACK_LAT_SPREAD, VideoCheck.Step.BACK).firstNotNullOfOrNull(known::shot) ?: return null
+        val geometry = LiveRead.geometry(shot.joints) ?: return null
+        val covered = detector.look(shot.photo)?.visibility?.get(MuscleGroup.V_TAPER)?.let { it < PhysiqueAnalysis.MIN_VISIBLE } ?: false
+        if (covered) return BackRead(emptyMap(), true)
+        val width = PhysiqueRegions.regions(geometry, shot.photo.width.toDouble() / shot.photo.height).filterKeys { it == MuscleGroup.V_TAPER }
+        return BackRead(clip.readMuscles(shot.photo, width), false)
+    }
+
+    /** The front camera as it stood, for frames [height] pixels tall. */
+    private fun camera(height: Int): TurnCamera {
+        val focal = DepthProbe.focalPx(context, CameraCharacteristics.LENS_FACING_FRONT, height)?.takeIf { it / height in 0.5..1.4 }
+        return TurnCamera(focal ?: TurnCamera.typical(height).focalPx, height, (tilt ?: 0.0).coerceIn(-25.0, 25.0))
+    }
+
     private fun analyse() {
         val s = _state.value
         val photos = s.photos
-        val frames = allFrames.toList()
+        val known = harvest
+        val posesHit = known.posesHit()
         viewModelScope.launch {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             if (p == null || photos[VideoCheck.Step.FRONT] == null) {
@@ -471,7 +564,7 @@ class VideoCheckViewModel @Inject constructor(
             }
             // A video filmed close up, or held in the hand, shows a face and a ceiling: there is
             // nothing to judge, and a card full of zeros would only mislead. Ask for a real one.
-            if (stepFull[VideoCheck.Step.FRONT] != true || posesHit < MIN_POSES) {
+            if (known.shot(VideoCheck.Step.FRONT)?.full != true || posesHit < MIN_POSES) {
                 _state.value = _state.value.copy(
                     stage = CheckStage.FAILED,
                     failure = "I could not see your whole body. Prop your phone up at waist height with the back " +
@@ -482,72 +575,30 @@ class VideoCheckViewModel @Inject constructor(
             mark(1)
 
             // Girths from every angle the body passed through on the way round the poses.
-            val girths = TurnScan.read(frames)
-            fun cm(level: TurnScan.Level, site: ScanSite) = girths?.girths?.get(level)?.centimetres
-                ?.takeIf { PlausibleRanges.isPlausibleForHeight(site, it, p.heightCm) }
-            val c = Circumferences(
-                neckCm = cm(TurnScan.Level.NECK, ScanSite.NECK),
-                waistCm = cm(TurnScan.Level.WAIST, ScanSite.WAIST),
-                hipCm = cm(TurnScan.Level.HIP, ScanSite.HIP),
-            )
+            val c = withContext(Dispatchers.Default) { known.girths(p.heightCm, p.sex == Sex.FEMALE, ::camera) }
             mark(2)
 
-            // Body fat and every muscle from several front frames, not one: the median and
-            // the average are steadier than any single frame. Men only: the model's wordings
-            // were written for men's physiques.
-            val front = photos.getValue(VideoCheck.Step.FRONT)
-            val frontGeometry = stepJoints[VideoCheck.Step.FRONT]?.let(LiveRead::geometry)
-            val frontAspect = front.width.toDouble() / front.height
-            val male = p.sex == Sex.MALE
-            // Every frame with its own joints, the pose's best first and then the sharpest.
-            val fronts = listOf(front to frontGeometry) +
-                frontExtras.sortedBy { it.blur }.map { it.photo to LiveRead.geometry(it.joints) }
-            val visual = if (male) withContext(Dispatchers.Default) {
-                VideoCheck.median(fronts.mapNotNull { (photo, g) -> clip.read(photo, g?.let(AppearanceEstimator::region))?.percent })
-            } else null
-            val scores = mutableMapOf<MuscleGroup, Double>()
-            val armReads = mutableListOf<Pair<List<Double>, Int>>()
-            val hidden = mutableSetOf<MuscleGroup>()
-            if (male && frontGeometry != null) {
-                // A sleeve is not an arm: groups mostly under clothing are not scored.
-                val look = withContext(Dispatchers.Default) { detector.look(front) }
-                look?.let { hidden += PhysiqueAnalysis.hiddenGroups(it.visibility, it.visibility.keys) - MuscleGroup.V_TAPER }
-                val reads = withContext(Dispatchers.Default) {
-                    fronts.take(MUSCLE_FRAMES).mapNotNull { (photo, g) ->
-                        val geometry = g ?: return@mapNotNull null
-                        val regions = PhysiqueRegions.regions(geometry, photo.width.toDouble() / photo.height) - MuscleGroup.V_TAPER - hidden
-                        val sides = mutableMapOf<MuscleGroup, List<Double>>()
-                        val read = clip.readMuscles(photo, regions, perCrop = sides)
-                        armReads += sides[MuscleGroup.ARMS].orEmpty() to MUSCLE_LOOKS
-                        MuscleRead(read, MUSCLE_LOOKS)
-                    }
-                }
-                scores += MuscleFusion.combine(reads).mapValues { it.value.value }
-                // Back width from the back lat spread, where it shows most.
-                val backStep = listOf(VideoCheck.Step.BACK_LAT_SPREAD, VideoCheck.Step.BACK).firstOrNull { photos[it] != null && stepJoints[it] != null }
-                if (backStep != null) {
-                    val back = photos.getValue(backStep)
-                    val backGeometry = stepJoints[backStep]?.let(LiveRead::geometry)
-                    if (backGeometry != null) {
-                        val covered = withContext(Dispatchers.Default) { detector.look(back) }
-                            ?.visibility?.get(MuscleGroup.V_TAPER)?.let { it < PhysiqueAnalysis.MIN_VISIBLE } ?: false
-                        if (covered) {
-                            hidden += MuscleGroup.V_TAPER
-                        } else {
-                            val width = PhysiqueRegions.regions(backGeometry, back.width.toDouble() / back.height)
-                                .filterKeys { it == MuscleGroup.V_TAPER }
-                            scores += withContext(Dispatchers.Default) { clip.readMuscles(back, width) }
-                        }
-                    }
-                }
-            }
+            if (profile == null) profile = p
+            val front = frontRead?.await() ?: withContext(Dispatchers.Default) { readFront(known.frontShots()) }
+            val back = backRead?.await() ?: withContext(Dispatchers.Default) { readBack(known) }
+            val visual = front?.bodyFat
+            val hidden = front?.hidden.orEmpty() + if (back?.covered == true) setOf(MuscleGroup.V_TAPER) else emptySet()
+            val scores = MuscleFusion.combine(front?.muscles.orEmpty()).mapValues { it.value.value } + back?.scores.orEmpty()
             mark(3)
 
-            val posture = frontGeometry?.let { PostureAnalysis.analyse(it, aspect = frontAspect) }.orEmpty()
-            val armPair = MuscleFusion.sides(armReads)
+            // Shoulders and hips from every frame that held the front pose, and against the
+            // true level: a phone that slopes two degrees would tilt them two degrees.
+            val photo = photos.getValue(VideoCheck.Step.FRONT)
+            val frontAspect = photo.width.toDouble() / photo.height
+            val turned = slope?.let { (x, y) -> SteadyJoints.sceneTurn(x, y, front = true, mirrored = false) } ?: 0.0
+            val posture = known.joints(VideoCheck.Step.FRONT)
+                ?.let { LiveRead.geometry(SteadyJoints.level(it, turned, frontAspect)) }
+                ?.let { PostureAnalysis.analyse(it, aspect = frontAspect) }.orEmpty()
+            val armPair = MuscleFusion.sides(front?.arms.orEmpty())
             val symmetry = listOfNotNull(
                 armPair?.let { (l, r) -> MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, l, r) },
             )
+            val marks = known.marks()
             mark(4)
 
             val entity = MeasurementEntity(
@@ -577,13 +628,25 @@ class VideoCheckViewModel @Inject constructor(
                 pairs = listOfNotNull(armPair),
                 posesHit = posesHit,
                 posesTotal = VideoCheck.steps.size,
+                // Only when the live camera watched the routine; a few frames of video say little about stillness.
+                held = marks.takeIf { it.size * 2 >= VideoCheck.steps.size }?.let { PoseHarvest.presentation(it, VideoCheck.steps.size) },
             )
+            // The camera has closed the file long before this on most phones.
+            withTimeoutOrNull(FINALIZE_WAIT_MS) { finalized.await() }
+            val before = withContext(Dispatchers.IO) { runCatching { store.list().maxByOrNull { it.recordedAt } }.getOrNull() }
+            // A lab result moves every later reading at once: that is not the body changing.
+            val sameScale = before?.calibrated == (estimate?.calibrated == true)
+            val changes = before?.let {
+                CheckChanges.between(estimate?.percent, it.bodyFat.takeIf { sameScale }, scores, it.scores)
+            }.orEmpty()
             val id = s.recordId ?: store.newId()
             val record = VideoCheckRecord(
                 id = id,
                 recordedAt = System.currentTimeMillis(),
                 durationMs = _state.value.elapsedMs,
                 hasVideo = store.video(id) != null,
+                marks = marks,
+                changes = changes,
                 photos = emptyMap(),
                 bodyFat = estimate?.percent,
                 bodyFatError = estimate?.standardErrorPercent,
@@ -595,7 +658,7 @@ class VideoCheckViewModel @Inject constructor(
             )
             pending = Pending(record, entity.takeIf { estimate != null }, photos, scores, hidden)
             mark(5)
-            _state.value = _state.value.copy(stage = CheckStage.REPORT, estimate = estimate, report = report, posture = posture, judges = judges)
+            _state.value = _state.value.copy(stage = CheckStage.REPORT, estimate = estimate, report = report, posture = posture, judges = judges, marks = marks, changes = changes)
         }
     }
 
@@ -642,6 +705,8 @@ class VideoCheckViewModel @Inject constructor(
 
     override fun onCleared() {
         timeline?.cancel()
+        lean.stop()
+        clip.gentle = false
     }
 
     private companion object {
@@ -651,8 +716,24 @@ class VideoCheckViewModel @Inject constructor(
         /** The longer edge of a frame read from the video. */
         const val FRAME_EDGE = 1280
 
-        /** Front frames kept for body fat, and how many of them read the muscles. */
-        const val FRONT_FRAMES = 5
+        /** Moments read from the video for a pose the live camera saw well in small frames. */
+        const val FRONT_MOMENTS = 5
+        const val POSE_MOMENTS = 2
+
+        /** Live frames of a turn that make reading it again from the video pointless. */
+        const val SEEN_TURN = 12
+
+        /** A frame this long on its longer edge is as good a photo as one from the video. */
+        const val PHOTO_EDGE = 1000
+
+        /** Time a pose is given past its own when it has not been seen well yet. */
+        const val EXTRA_MS = 3_000L
+        const val HOLD_CUE = "Hold it"
+
+        /** Live frames before the speed is judged, how many judge it, and what is too slow. */
+        const val WARM_FRAMES = 3
+        const val TIMED_FRAMES = 6
+        const val SLOW_FRAME_NANOS = 260_000_000L
 
         /** Frames of a pose read before it is skipped when nobody is in them. */
         const val EMPTY_PROBE = 2
@@ -668,6 +749,7 @@ class VideoCheckViewModel @Inject constructor(
         /** Poses that must be clearly hit before the video is judged at all. */
         const val MIN_POSES = 3
         const val MUSCLE_FRAMES = 3
+        const val MOST_MUSCLE_FRAMES = 5
 
         /** Framings of each group read on every one of them. */
         const val MUSCLE_LOOKS = 4

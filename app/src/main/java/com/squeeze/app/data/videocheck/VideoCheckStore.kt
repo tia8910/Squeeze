@@ -3,6 +3,8 @@ package com.squeeze.app.data.videocheck
 import android.content.Context
 import com.squeeze.app.data.crypto.ChunkedFileCipher
 import com.squeeze.app.data.photo.ScanPhotoStore
+import com.squeeze.core.physique.CheckChange
+import com.squeeze.core.physique.PoseMark
 import com.squeeze.core.physique.VideoCheck
 import com.squeeze.core.scan.BodySide
 import com.squeeze.core.scan.MuscleBalance
@@ -34,6 +36,10 @@ data class VideoCheckRecord(
     val scores: Map<MuscleGroup, Double>,
     val posture: List<PostureFinding>,
     val symmetry: List<MuscleBalance>,
+    /** How each pose was held; empty for checks from before it was read. */
+    val marks: List<PoseMark> = emptyList(),
+    /** What moved since the check before, when it was more than two checks can differ by. */
+    val changes: List<CheckChange> = emptyList(),
 )
 
 /**
@@ -242,6 +248,11 @@ class VideoCheckStore @Inject constructor(
                 val side = runCatching { BodySide.valueOf(it.getString("weaker")) }.getOrNull() ?: return@mapNotNull null
                 MuscleBalance(group, side, it.getDouble("gap"))
             },
+            marks = o.optJSONArray("marks").objects().mapNotNull {
+                val step = runCatching { VideoCheck.Step.valueOf(it.getString("step")) }.getOrNull() ?: return@mapNotNull null
+                PoseMark(step, it.getInt("score"), it.getString("note"))
+            },
+            changes = o.optJSONArray("changes").objects().map { CheckChange(it.getString("text"), it.getBoolean("better")) },
         )
     }.getOrNull()
 
@@ -260,6 +271,8 @@ class VideoCheckStore @Inject constructor(
         .put("symmetry", JSONArray(symmetry.map {
             JSONObject().put("group", it.group.name).put("weaker", it.weaker.name).put("gap", it.gap)
         }))
+        .put("marks", JSONArray(marks.map { JSONObject().put("step", it.step.name).put("score", it.score).put("note", it.note) }))
+        .put("changes", JSONArray(changes.map { JSONObject().put("text", it.text).put("better", it.better) }))
 
     private fun JSONArray?.objects(): List<JSONObject> =
         this?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }.orEmpty()

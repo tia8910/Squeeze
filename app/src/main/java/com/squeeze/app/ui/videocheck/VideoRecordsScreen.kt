@@ -296,6 +296,8 @@ private fun RecordDetail(
             photos = photos,
             video = video?.let { file -> @Composable { VideoPlayer(file) } },
         )
+        ChangesCard(r.changes)
+        PoseMarksCard(r.marks)
         val goal = runCatching { Goal.valueOf(r.goal) }.getOrDefault(Goal.HYPERTROPHY)
         PhysiqueAnalysis.report(r.scores, goal, bodyFatPercent = r.bodyFat, measuredFromPhoto = true, symmetry = r.symmetry)
             ?.let { PhysiqueCard(it, posture = r.posture) }

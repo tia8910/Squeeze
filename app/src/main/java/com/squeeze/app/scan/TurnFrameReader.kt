@@ -59,6 +59,8 @@ class TurnFrameReader(context: Context) : Closeable {
         val size: Double = 0.0,
         /** An elbow or a hand hangs in front of the waist. */
         val armsLow: Boolean = false,
+        /** A hanging arm touches the waist here, so [frame]'s waist holds an arm as well. */
+        val armInWaist: Boolean = false,
     )
 
     /** The outline's certainty for the frame being read, used again for the next one. */
@@ -68,8 +70,11 @@ class TurnFrameReader(context: Context) : Closeable {
      * @param heightCm the user's height, the scale's reference
      * @param female her waist is read at its narrowest, his at the navel, as each tape equation needs
      * @param depthCmPerPx a depth camera's scale for a frame this size, when there is one
+     * @param outline the whole outline and nothing measured from it, for the 360 scan
+     * @param both the outline and this frame's own widths, for a body whose arms hang: rows where
+     *   an arm has joined the trunk are left out of the outline
      */
-    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?, female: Boolean = false, outline: Boolean = false): Read {
+    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?, female: Boolean = false, outline: Boolean = false, both: Boolean = false): Read {
         val empty = Read(emptyMap(), null, null, false, null)
         val lm = landmarker ?: return empty
         val ts = maxOf(timestampMs, lastTs + 1).also { lastTs = it }
@@ -125,16 +130,20 @@ class TurnFrameReader(context: Context) : Closeable {
         // Arms crossed on the chest keep the elbows above the waist; a hanging arm joins its outline.
         val armsLow = shoulderY != null && hipY != null &&
             listOf(ELBOW_L, ELBOW_R, WRIST_L, WRIST_R).any { i -> joints[i]?.let { it.visibility > 0.5 && it.y > shoulderY + ARM_LINE * (hipY - shoulderY) } == true }
-        if (outline) {
-            val view = if (fullBody && facing != null && centreX != null && mouthY != null && shoulderY != null && hipY != null && hipY > shoulderY) {
-                view(ts, w, h, facing, top!!, bottom!!, mouthY * h, shoulderY * h, hipY * h, (span ?: 0.0) * w, joints)
+        val base = Read(joints, facing, null, fullBody, span, size = size, armsLow = armsLow)
+        val seen = if (outline || both) {
+            if (fullBody && facing != null && centreX != null && mouthY != null && shoulderY != null && hipY != null && hipY > shoulderY) {
+                view(ts, w, h, facing, top!!, bottom!!, mouthY * h, shoulderY * h, hipY * h, (span ?: 0.0) * w, joints, clear = both)
             } else {
                 null
             }
-            return Read(joints, facing, null, fullBody, span, view, size, armsLow)
+        } else {
+            null
         }
+        val read = base.copy(view = seen)
+        if (outline) return read
         if (rows == null || centreX == null || scale == null || facing == null || !fullBody) {
-            return Read(joints, facing, null, fullBody, span)
+            return read
         }
 
         val cx = (centreX * w).toInt()
@@ -163,13 +172,15 @@ class TurnFrameReader(context: Context) : Closeable {
             waist?.let { put(TurnScan.Level.WAIST, it) }
             hip?.let { put(TurnScan.Level.HIP, it) }
         }
-        if (TurnScan.Level.WAIST !in widths) return Read(joints, facing, null, fullBody, span)
-        return Read(joints, facing, TurnScan.Frame(facing, widths, scale), fullBody, span)
+        if (TurnScan.Level.WAIST !in widths) return read
+        val waistRow = (rows.waist * h).toInt()
+        val armIn = both && com.squeeze.core.scan.TurnSolver.armInside(certain, w, waistRow, cx, armsAt(waistRow, w, h, joints), (hipY!! - shoulderY!!) * h)
+        return read.copy(frame = TurnScan.Frame(facing, widths, scale), armInWaist = armIn)
     }
 
     /** The outline from the crown to below the seat, to a fraction of a pixel, every few rows. */
     private fun view(
-        ts: Long, w: Int, h: Int, facing: Double, top: Int, bottom: Int, mouth: Double, shoulder: Double, hip: Double, span: Double, joints: Map<Int, Joint>,
+        ts: Long, w: Int, h: Int, facing: Double, top: Int, bottom: Int, mouth: Double, shoulder: Double, hip: Double, span: Double, joints: Map<Int, Joint>, clear: Boolean,
     ): com.squeeze.core.scan.TurnView {
         fun mid(a: Int, b: Int) = ((joints[a]?.x ?: 0.5) + (joints[b]?.x ?: 0.5)) / 2 * w
         val chest = mid(SHOULDER_L, SHOULDER_R)
@@ -180,12 +191,32 @@ class TurnFrameReader(context: Context) : Closeable {
         // The body's own middle at each row, since people lean a little as they turn.
         val widths = DoubleArray(at.size) { i ->
             val along = ((at[i] - shoulder) / (hip - shoulder)).coerceIn(0.0, 1.0)
-            com.squeeze.core.scan.TurnSolver.width(certain, w, at[i], (chest + (seat - chest) * along).toInt(), reach)
+            val middle = (chest + (seat - chest) * along).toInt()
+            if (clear && com.squeeze.core.scan.TurnSolver.armInside(certain, w, at[i], middle, armsAt(at[i], w, h, joints), hip - shoulder)) {
+                Double.NaN
+            } else {
+                com.squeeze.core.scan.TurnSolver.width(certain, w, at[i], middle, reach)
+            }
         }
         return com.squeeze.core.scan.TurnView(
             ts, facing, DoubleArray(at.size) { at[it].toDouble() }, widths, edge(w, top, -1), edge(w, bottom, 1), mouth, shoulder, hip, span,
         )
     }
+
+    /** Where the middle of each arm is at [row], in pixels, for the arms seen to reach it. */
+    private fun armsAt(row: Int, w: Int, h: Int, joints: Map<Int, Joint>): List<Double> =
+        listOf(Triple(SHOULDER_L, ELBOW_L, WRIST_L), Triple(SHOULDER_R, ELBOW_R, WRIST_R)).mapNotNull { (s, e, r) ->
+            fun p(i: Int) = joints[i]?.takeIf { it.visibility > 0.5 }?.let { it.x * w to it.y * h }
+            val shoulder = p(s)
+            val elbow = p(e) ?: return@mapNotNull null
+            val wrist = p(r)
+            // The hand goes on past the wrist, about a third of a forearm.
+            val hand = wrist?.let { (x, y) -> x + (x - elbow.first) * 0.35 to y + (y - elbow.second) * 0.35 }
+            listOfNotNull(shoulder, elbow, hand).zipWithNext().firstNotNullOfOrNull { (a, b) ->
+                val (top, low) = if (a.second <= b.second) a to b else b to a
+                if (row < top.second || row > low.second || low.second - top.second < 1) null else top.first + (low.first - top.first) * (row - top.second) / (low.second - top.second)
+            }
+        }
 
     /** The outline's end at [row], to a fraction of a row, looking [way] for where the body stops. */
     private fun edge(w: Int, row: Int, way: Int): Double {

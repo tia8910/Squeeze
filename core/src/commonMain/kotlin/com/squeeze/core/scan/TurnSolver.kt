@@ -391,6 +391,20 @@ object TurnSolver {
         return TurnSection(h, fit[0], fit.copyOfRange(1, fit.size), error, used)
     }
 
+    /**
+     * A turn that stops on the way: while the body stands in a pose, dozens of frames say the same
+     * thing. One is kept for every few degrees turned, and one every half second while it is still.
+     */
+    fun thin(views: List<TurnView>): List<TurnView> {
+        val out = mutableListOf<TurnView>()
+        for (v in views.sortedBy { it.timeMs }) {
+            val last = out.lastOrNull()
+            val turned = last?.let { abs(((v.facing - it.facing) % 360 + 540) % 360 - 180) }
+            if (last == null || turned!! >= 3.0 || v.timeMs - last.timeMs >= 500) out += v
+        }
+        return out
+    }
+
     /** The widest unseen part of the half turn, in degrees. */
     internal fun gap(angles: List<Double>): Double {
         val f = angles.map(TurnScan::fold).sorted()
@@ -493,4 +507,24 @@ object TurnSolver {
     }
 
     private const val EDGE = 0.5f
+
+    /**
+     * An arm hangs beside the body at this row and the outline has swallowed it, so the width is
+     * body and arm together. Side on, an arm lies over the trunk and changes nothing.
+     *
+     * @param arms where the middle of each arm is at this row, in pixels, for the arms that reach it
+     * @param trunk the trunk's length in pixels
+     */
+    fun armInside(mask: FloatArray, w: Int, row: Int, centre: Int, arms: List<Double>, trunk: Double): Boolean {
+        val o = row * w
+        if (row < 0 || o + w > mask.size) return false
+        return arms.any { x ->
+            val to = x.toInt()
+            if (abs(x - centre) < ARM_BESIDE * trunk || to !in 0 until w) return@any false
+            // Body all the way from the middle out to the arm: no gap between them.
+            (if (to < centre) to..centre else centre..to).all { mask[o + it] > EDGE }
+        }
+    }
+
+    private const val ARM_BESIDE = 0.27
 }
