@@ -75,7 +75,7 @@ internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsD
             Column(Modifier.weight(1f)) {
                 // A soft shadow keeps the label readable over any part of the photo.
                 Text(
-                    "TODAY'S SESSION", color = Accent, fontWeight = FontWeight.ExtraBold,
+                    "TODAY'S SESSION", color = Soft, fontWeight = FontWeight.ExtraBold,
                     style = MaterialTheme.typography.labelSmall.copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), androidx.compose.ui.geometry.Offset(0f, 1.5f), 6f)),
                 )
                 Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 2.dp))

@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.share
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.content.ContentValues
 import android.content.Context
@@ -209,11 +210,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(showFat) { showFat = it }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Show body fat change", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = showFat, onCheckedChange = { showFat = it })
+                Switch(checked = showFat, onCheckedChange = null)
             }
         }
 
@@ -224,11 +226,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(withPhoto) { withPhoto = it; if (it) viewModel.loadPhoto() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Include my photo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = withPhoto, onCheckedChange = { withPhoto = it; if (it) viewModel.loadPhoto() })
+                Switch(checked = withPhoto, onCheckedChange = null)
             }
         }
 
@@ -239,11 +242,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(withWeight) { withWeight = it }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Show my weight", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = withWeight, onCheckedChange = { withWeight = it })
+                Switch(checked = withWeight, onCheckedChange = null)
             }
         }
 

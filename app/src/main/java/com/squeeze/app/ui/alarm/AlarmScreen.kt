@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.alarm
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.Manifest
 import android.content.Intent
@@ -182,15 +183,15 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 .border(1.dp, Accent.copy(alpha = 0.6f), SqueezeShape.Sheet).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().switchRow(s.enabled) {
+                    change(s.copy(enabled = it))
+                    if (it) askForRingPermissions()
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("WAKE ME AT", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = s.enabled,
-                    onCheckedChange = {
-                        change(s.copy(enabled = it))
-                        if (it) askForRingPermissions()
-                    },
-                )
+                Switch(checked = s.enabled, onCheckedChange = null)
             }
             val setTimeLabel = com.squeeze.app.i18n.tr("Set time")
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -530,11 +531,11 @@ private fun Choices(options: List<Int>, selected: Int, label: (Int) -> String, o
 
 @Composable
 private fun OptionRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().switchRow(checked, onChange).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

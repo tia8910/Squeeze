@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.components.SecondaryButton
 import com.squeeze.app.ui.components.SqueezeShape
@@ -142,12 +143,12 @@ internal fun StoryShareSheet(
                 } ?: com.squeeze.app.ui.components.OrbitLoader()
             }
             if (hasPhotos) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().switchRow(withPhotos) { withPhotos = it }, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Include photos", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text("Off by default. Photos are private.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = withPhotos, onCheckedChange = { withPhotos = it })
+                    Switch(checked = withPhotos, onCheckedChange = null)
                 }
             }
             PrimaryButton(text = "Share", onClick = { card?.let { shareStoryCard(context, it) } }, enabled = card != null)

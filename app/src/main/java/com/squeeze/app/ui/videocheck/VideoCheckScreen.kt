@@ -203,8 +203,9 @@ private fun TopBar(state: VideoCheckUi, onClose: () -> Unit) {
 @Composable
 private fun Intro(onStart: () -> Unit, onRecords: () -> Unit, cameraBlocked: Boolean = false) {
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(top = 60.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+        // The title and the close button stay put, so the page scrolls below them, not under them.
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 60.dp).verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
     ) {
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(VideoCheck.Step.FRONT_DOUBLE_BICEPS.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),

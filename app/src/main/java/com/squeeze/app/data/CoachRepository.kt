@@ -423,8 +423,21 @@ class CoachRepository @Inject constructor(
         ?.toSet()
         .orEmpty()
 
+    /** Remembers today as the first day with a week to train, so no day before it counts as missed. */
+    fun planStarted() = trainingPrefs.edit().putLong(KEY_WEEK_SINCE, LocalDate.now().toEpochDay()).apply()
+
+    /** The first day with a week to train; the day the app was installed when that was not kept. */
+    private fun planSince(): Long {
+        val kept = trainingPrefs.getLong(KEY_WEEK_SINCE, Long.MIN_VALUE)
+        if (kept != Long.MIN_VALUE) return kept
+        return runCatching {
+            val installed = context.packageManager.getPackageInfo(context.packageName, 0).firstInstallTime
+            java.time.Instant.ofEpochMilli(installed).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay()
+        }.getOrDefault(LocalDate.now().toEpochDay())
+    }
+
     suspend fun saveDisciplines(chosen: Set<Discipline>) {
-        if (disciplines().isEmpty()) trainingPrefs.edit().putLong(KEY_WEEK_SINCE, LocalDate.now().toEpochDay()).apply()
+        if (disciplines().isEmpty()) planStarted()
         val existing = profileDao.get() ?: return
         profileDao.upsert(existing.copy(disciplines = chosen.joinToString(",") { it.name }))
     }
@@ -523,7 +536,7 @@ class CoachRepository @Inject constructor(
     /** Trained days, and planned days from before there was a week to train: nothing was missed then. */
     private suspend fun settledDays(week: HybridWeek): Set<Int> {
         val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
-        val since = (trainingPrefs.getLong(KEY_WEEK_SINCE, Long.MIN_VALUE)).let { if (it <= monday) 0 else (it - monday).toInt() }
+        val since = planSince().let { if (it <= monday) 0 else (it - monday).toInt() }
         return trainedThisWeek() + week.days.filter { !it.rest && it.index < since }.map { it.index }
     }
 
@@ -849,6 +862,7 @@ class CoachRepository @Inject constructor(
             climbs = runCatching { caliState().climbed }.getOrNull().orEmpty(),
             balance = balance,
             setsByDay = sets.groupingBy { it.epochDay }.eachCount(),
+            planSince = planSince(),
         )
     }
 
@@ -1640,6 +1654,8 @@ data class InsightLog(
     val balance: List<BalanceRow>,
     /** Sets logged on each day. */
     val setsByDay: Map<Long, Int> = emptyMap(),
+    /** The first day with a week to train. */
+    val planSince: Long? = null,
 )
 
 /** A saved AI physique read: scores for the groups it could see, and the ones it could not. */

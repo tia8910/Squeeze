@@ -132,7 +132,7 @@ fun InsightsScreen(
         }
     }
     val report = Insights.report(input, span)
-    val findings = Insights.findings(input, log?.usualDays.orEmpty())
+    val findings = Insights.findings(input, log?.usualDays.orEmpty(), log?.planSince)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -216,7 +216,7 @@ fun InsightsScreen(
         }
         Text(
             "Every insight is worked out on this phone",
-            color = Color(0xFF5B6B88), fontSize = 11.sp, textAlign = TextAlign.Center,
+            color = Color(0xFF93A3C4), fontSize = 11.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
     }
@@ -369,7 +369,8 @@ private fun ActionChip(text: String, onClick: () -> Unit) {
         text, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold,
         modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill)
             .background(Brush.linearGradient(listOf(BlueLight, Color(0xFF0757EA))))
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).heightIn(min = 48.dp)
+            .wrapContentHeight(Alignment.CenterVertically).padding(horizontal = 16.dp),
     )
 }
 

@@ -93,6 +93,18 @@ class Node:
         for k in self.kids:
             yield from k.walk()
 
+    def cut(self):
+        """Half scrolled out of view: its size, words and background are not the real ones."""
+        p = self.parent
+        while p:
+            if p.scroll and any(abs(self.box[i] - p.box[i]) <= 2 for i in range(4)) and self.box != p.box:
+                if self.box[1] <= p.box[1] + 2 or self.box[3] >= p.box[3] - 2:
+                    return True
+                if self.box[2] - self.box[0] < p.box[2] - p.box[0] - 4 and (self.box[0] <= p.box[0] + 2 or self.box[2] >= p.box[2] - 2):
+                    return True
+            p = p.parent
+        return False
+
     def words(self):
         return " ".join(w for n in self.walk() for w in (n.text, n.desc) if w)
 
@@ -147,12 +159,17 @@ def contrast(im, box):
     if x1 - x0 < 6 or y1 - y0 < 6:
         return None
     c = im.crop((x0, y0, x1, y1))
-    c.thumbnail((400, 400))
+    if c.width * c.height > 400_000:
+        c.thumbnail((800, 800))
     ls = sorted(map(lum, c.getdata()))
     mid = ls[len(ls) // 2]
     # The ground is the middle value; the letters are whichever end stands further from it.
-    lo, hi = ls[int(len(ls) * 0.02)], ls[int(len(ls) * 0.98) - 1]
+    # A short word in a wide box is a small share of it, so the ends are taken close to the edge.
+    lo, hi = ls[int(len(ls) * 0.003)], ls[int(len(ls) * 0.997) - 1]
     return max((mid + 0.05) / (lo + 0.05), (hi + 0.05) / (mid + 0.05))
+
+
+said_before = set()
 
 
 def judge(name, nodes, im, density):
@@ -163,6 +180,7 @@ def judge(name, nodes, im, density):
     for n in mine:
         w, h = dp(n.box[2] - n.box[0]), dp(n.box[3] - n.box[1])
         on = n.box[1] >= 0 and im and n.box[3] < im.height - 2 and h > 2
+        on = on and not n.cut()
         if n.click and on:
             if not n.words():
                 said.append(f"NO NAME   {n.cls} {w:.0f}x{h:.0f}dp at {n.box}")
@@ -184,7 +202,9 @@ def judge(name, nodes, im, density):
                 if small and x * y / small > 0.35 and not family:
                     said.append(f"OVERLAP   '{a.text[:36]}' with '{b.text[:36]}'")
     for s in dict.fromkeys(said):
-        print("   !", s)
+        if (name, s) not in said_before:
+            print("   !", s)
+        said_before.add((name, s))
     return texts
 
 

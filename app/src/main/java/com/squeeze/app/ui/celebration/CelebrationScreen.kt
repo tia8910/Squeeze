@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.celebration
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import android.content.Intent
@@ -174,17 +175,17 @@ fun CelebrationScreen(
             )
         }
         BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().switchRow(remind) { on ->
+                    remind = on
+                    if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
+                    com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bell, Modifier.padding(end = 12.dp), size = 36.dp)
                 Text("Remind me next week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = remind,
-                    onCheckedChange = { on ->
-                        remind = on
-                        if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
-                        com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
-                    },
-                )
+                Switch(checked = remind, onCheckedChange = null)
             }
         }
 
