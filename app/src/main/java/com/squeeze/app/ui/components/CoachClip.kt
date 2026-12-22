@@ -49,7 +49,7 @@ val LocalFemaleCoach = androidx.compose.runtime.staticCompositionLocalOf { false
  * turn demonstrations keep their own clips until female versions of them exist.
  */
 private fun femaleClip(@RawRes clip: Int): Int? = when (clip) {
-    R.raw.coach_welcome, R.raw.coach_pose_front_flexed -> R.raw.coach_f_welcome
+    R.raw.coach_welcome, R.raw.coach_pose_front_flexed, R.raw.coach_hero -> R.raw.coach_f_welcome
     else -> null
 }
 

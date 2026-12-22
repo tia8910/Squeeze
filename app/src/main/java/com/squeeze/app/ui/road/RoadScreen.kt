@@ -208,6 +208,8 @@ fun RoadScreen(
             return@Column
         }
 
+        RoadLight(road)
+
         Card {
             Header(road)
             RoadDrawing(road, Modifier.fillMaxWidth().height(130.dp).padding(top = 10.dp))

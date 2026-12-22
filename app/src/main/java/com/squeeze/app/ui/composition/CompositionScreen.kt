@@ -6,26 +6,19 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Edit
 import com.squeeze.app.ui.components.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +34,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.heightIn
-import com.squeeze.app.ui.components.Figure
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -50,17 +42,8 @@ import com.squeeze.app.data.db.MeasurementEntity
 import com.squeeze.app.ui.components.entrance
 import com.squeeze.app.ui.motion.recordGlow
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.squeeze.app.ui.components.BrandCard
-import com.squeeze.app.ui.components.BandChip
-import com.squeeze.app.ui.components.BrandRow
-import com.squeeze.app.ui.components.PrimaryButton
-import com.squeeze.app.ui.components.SecondaryButton
 import com.squeeze.app.ui.components.SectionHeader
-import com.squeeze.app.ui.components.Sparkline
-import com.squeeze.app.ui.components.StatRow
-import com.squeeze.app.ui.components.StatTile
-import com.squeeze.app.ui.components.NoticePill
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.chartPalette
 import com.squeeze.app.ui.theme.LocalIsDarkTheme
@@ -159,11 +142,9 @@ fun CompositionScreen(
             onStartScan = onStartScan,
             emptyLine = if (latest == null) emptyHeroLine(measurements) else null,
             facts = summary?.facts,
-            // Parallax: the hero drifts a little slower than the list as it scrolls away.
-            // Read in the layer only, so scrolling never recomposes it.
-            modifier = Modifier.graphicsLayer {
-                translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
-            },
+            // The coach drifts slower than the list. Read in the layer only, so scrolling never
+            // recomposes it.
+            scrolled = { scroll.value },
         )
 
         // The shortcuts this user opens most, then the road to their target.

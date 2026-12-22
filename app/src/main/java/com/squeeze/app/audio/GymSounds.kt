@@ -54,6 +54,24 @@ enum class GymSound(val res: Int) {
     /** A scan photo is taken: the shutter. */
     SHUTTER(R.raw.sfx_shutter),
 
+    /** The scan's laser crosses the photo and draws the body in light. */
+    SCAN_LASER(R.raw.sfx_scan_laser),
+
+    /** One muscle has been read: a soft lock-on. */
+    SCAN_LOCK(R.raw.sfx_scan_lock),
+
+    /** The scan's result lands. */
+    SCAN_REVEAL(R.raw.sfx_scan_reveal),
+
+    /** A new record fills the screen with gold. */
+    RECORD_HIT(R.raw.sfx_record_hit),
+
+    /** A plate slides onto the drawn bar as the weight goes up. */
+    PLATE_ON(R.raw.sfx_plate_on),
+
+    /** Light crosses the whole screen: a workout saved. */
+    WHOOSH(R.raw.sfx_whoosh),
+
     /** The navigation dial opens its fan: a deep damped thock. */
     NAV_OPEN(R.raw.nav_open),
 
@@ -83,6 +101,9 @@ object GymSounds {
     /** The navigation dial is a quiet touch, well under the gym moments. */
     private const val NAV_VOLUME = 0.35f
 
+    /** Sounds that come several in a row sit under the rest. */
+    private const val SOFT_VOLUME = 0.45f
+
     /** One loaded set of sounds, on one audio channel. */
     private class Bank(val pool: SoundPool, val ids: Map<GymSound, Int>, val ready: MutableSet<Int>)
 
@@ -95,7 +116,7 @@ object GymSounds {
         (if (inEars) ears else speaker)?.let { return it }
         val created = runCatching {
             SoundPool.Builder()
-                .setMaxStreams(3)
+                .setMaxStreams(5)
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         // The media channel in both cases, so the phone's volume buttons set how
@@ -128,7 +149,11 @@ object GymSounds {
      * out loud: the ringer is on, or earbuds are in (see [SoundPrefs.mayPlay]).
      */
     fun play(context: Context, sound: GymSound, delayMs: Long = 0L) {
-        val level = if (sound.name.startsWith("NAV_")) NAV_VOLUME else VOLUME
+        val level = when {
+            sound.name.startsWith("NAV_") -> NAV_VOLUME
+            sound == GymSound.SCAN_LOCK || sound == GymSound.PLATE_ON -> SOFT_VOLUME
+            else -> VOLUME
+        }
         if (!SoundPrefs.gymSounds(context) || !SoundPrefs.mayPlay(context)) return
         val bank = bank(context, SoundPrefs.earbuds(context)) ?: return
         val id = bank.ids[sound] ?: return

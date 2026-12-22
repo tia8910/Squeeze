@@ -1410,8 +1410,11 @@ private fun ResultStep(
     val result = state.result ?: return
     // The reading is in: one strong heartbeat, once per result.
     val beatContext = androidx.compose.ui.platform.LocalContext.current
+    val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
     androidx.compose.runtime.LaunchedEffect(result) {
-        com.squeeze.app.audio.GymSounds.play(beatContext, com.squeeze.app.audio.GymSound.HEARTBEAT)
+        com.squeeze.app.audio.GymSounds.play(beatContext, com.squeeze.app.audio.GymSound.SCAN_REVEAL)
+        com.squeeze.app.audio.GymSounds.play(beatContext, com.squeeze.app.audio.GymSound.HEARTBEAT, delayMs = 700)
+        fx.play(com.squeeze.app.ui.motion.Fx.PULSE)
     }
     // A body under clothing gives no number at all. Every method here reads the outline or
     // the skin, and through a hoodie both are the hoodie's: a reading would be a guess dressed
@@ -1592,6 +1595,7 @@ private fun ResultStep(
         if (tips.isNotEmpty()) TipLine(tips)
 
         // What the AI made of each muscle group, read against the user's goal.
+        state.hologram?.let { YourLight(it) }
         state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique, posture = state.posture) }
 
         if (state.withheld.isNotEmpty()) NextPhotoTags(state.withheld.keys.toList())

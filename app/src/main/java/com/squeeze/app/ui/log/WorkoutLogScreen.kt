@@ -117,6 +117,7 @@ fun WorkoutLogScreen(
     }
     if (showFinish) FinishBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
     WorkoutFinishedOverlay(visible = celebrate, onDismiss = { celebrate = false })
+    RecordOverlay(state.record, viewModel::recordSeen)
     }
 }
 
