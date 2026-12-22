@@ -67,6 +67,7 @@ object Reminders {
     private const val KEY_SESSIONS = "session_days"
     private const val KEY_LAST_OPEN = "last_open_day"
     private const val KEY_GOAL_DAY = "goal_day"
+    private const val KEY_CHECKPOINT_DAY = "checkpoint_day"
     private const val KEY_FUEL = "fuel_used"
     private const val KEY_EATEN_DAY = "eaten_day"
     private const val KEY_EATEN = "eaten_meals"
@@ -201,6 +202,13 @@ object Reminders {
     fun noteGoalDay(context: Context, epochDay: Long?) {
         prefs(context).edit().apply {
             if (epochDay == null) remove(KEY_GOAL_DAY) else putLong(KEY_GOAL_DAY, epochDay)
+        }.apply()
+    }
+
+    /** The day of the next stop on the road to the goal. A date only. */
+    fun noteCheckpointDay(context: Context, epochDay: Long?) {
+        prefs(context).edit().apply {
+            if (epochDay == null) remove(KEY_CHECKPOINT_DAY) else putLong(KEY_CHECKPOINT_DAY, epochDay)
         }.apply()
     }
 
@@ -610,6 +618,10 @@ object Reminders {
     private fun morningMessage(context: Context, today: LocalDate): Triple<ReminderKind, String, String>? {
         val progress = enabled(context, ReminderKind.PROGRESS)
 
+        if (progress && prefs(context).getLong(KEY_CHECKPOINT_DAY, Long.MIN_VALUE) == today.toEpochDay()) {
+            return Triple(ReminderKind.PROGRESS, "Checkpoint day", "You reach a stop on your road today. Scan to see it.")
+        }
+
         if (progress && today.dayOfWeek == DayOfWeek.MONDAY) {
             val start = today.minusDays(7).toEpochDay()
             val end = today.minusDays(1).toEpochDay()
@@ -710,6 +722,7 @@ class ReminderReceiver : BroadcastReceiver() {
         }
         intent.action?.let { Reminders.onAlarm(context, it) }
         Reminders.schedule(context)
+        com.squeeze.app.shortcuts.AppShortcuts.expire(context)
         // The widgets work their figures out from dates; each alarm is a chance to redraw them.
         WidgetData.refreshAll(context)
     }

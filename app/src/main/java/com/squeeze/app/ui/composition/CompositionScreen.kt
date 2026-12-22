@@ -166,6 +166,22 @@ fun CompositionScreen(
             },
         )
 
+        // The shortcuts this user opens most, then the road to their target.
+        summary?.facts?.takeIf { latest != null }?.let { facts ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val now = facts.now(context)
+            val picks = remember(now, pro, summary?.road != null, resumes) {
+                com.squeeze.core.brain.SmartShortcuts.pick(
+                    com.squeeze.app.shortcuts.ShortcutHabits.uses(context, now.hour), now,
+                    com.squeeze.core.brain.CoachBrain.call(now), pro, summary?.road != null, limit = 4,
+                )
+            }
+            QuickRow(picks, actions.onShortcut, Modifier.entrance(1))
+        }
+        if (latest != null && !teen && summary != null) {
+            com.squeeze.app.ui.road.RoadCard(summary?.road, onOpen = actions.onRoad, onSetGoal = onEditGoal, modifier = Modifier.entrance(1))
+        }
+
         summary?.facts?.takeIf { latest != null }?.let { AskCoachBar(it, pro, actions.onAskCoach, Modifier.entrance(1)) }
 
         // The setup, while it is open: three connected steps in place of the old step card.
@@ -242,12 +258,6 @@ fun CompositionScreen(
             }
             return@Column
         }
-
-        // Under the day's cards, above the charts. It is the only card here that answers
-        // "so what": the hero's goal line says where you are against the date, this says
-        // whether that is enough and what to change if it is not.
-        // Not for teens: no body fat or weight targets, and no dates to reach them by.
-        if (!teen) goalProgress?.let { GoalCard(it, onEditGoal) }
 
         // Weight, muscle and check-ins are already in the hero's figures and the records, so
         // they are not repeated here as tiles.

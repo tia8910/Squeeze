@@ -116,6 +116,7 @@ private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
 private const val ROUTE_ASK = "ask_coach"
+private const val ROUTE_ROAD = "goal_road"
 private const val ROUTE_YOUR_STORY = "your_story"
 
 private enum class Destination(
@@ -256,6 +257,13 @@ fun SqueezeApp(
     val statsContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(backStackEntry?.destination?.route) {
         com.squeeze.app.data.settings.UsageStats.screen(statsContext, backStackEntry?.destination?.route)
+        com.squeeze.app.shortcuts.ShortcutHabits.noteRoute(statsContext, backStackEntry?.destination?.route)
+    }
+    // Back in front: a glass added from the app icon, or a new day, shows at once.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    // The app icon's shortcuts follow today's call and what this user opens most.
+    LaunchedEffect(state.summary, isPro) {
+        state.summary?.let { com.squeeze.app.shortcuts.AppShortcuts.update(statsContext, it.facts, it.road != null, isPro) }
     }
     val currentRoute = backStackEntry?.destination?.route
 
@@ -271,6 +279,9 @@ fun SqueezeApp(
             "pro" -> ROUTE_PRO
             "scan" -> ROUTE_SCAN
             "stopwatch" -> ROUTE_STOPWATCH
+            "ask" -> ROUTE_ASK
+            "road" -> ROUTE_ROAD
+            "log" -> ROUTE_LOG
             "train" -> Destination.TRAINING.route
             "fuel" -> Destination.NUTRITION.route
             "insights" -> Destination.INSIGHTS.route
@@ -369,6 +380,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_MORNING -> "Morning activation"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
                 currentRoute == ROUTE_ASK -> "Ask your coach"
+                currentRoute == ROUTE_ROAD -> "Your road"
                 currentRoute == ROUTE_STOPWATCH -> "Stopwatch"
                 currentRoute == ROUTE_SHARE -> "Share progress"
                 currentRoute == ROUTE_COMPARE -> "Compare photos"
@@ -538,6 +550,28 @@ fun SqueezeApp(
                             onInsights = { goToTab(Destination.INSIGHTS) },
                             onProgress = { go(ROUTE_PROGRESS) },
                             onAskCoach = { go(ROUTE_ASK) },
+                            onRoad = { go(ROUTE_ROAD) },
+                            onShortcut = { s ->
+                                when (s) {
+                                    com.squeeze.core.brain.Shortcut.WATER -> {
+                                        val before = com.squeeze.app.data.WaterStore.today(appContext)
+                                        val ml = com.squeeze.app.data.WaterStore.addGlass(appContext)
+                                        com.squeeze.app.shortcuts.ShortcutHabits.note(appContext, s)
+                                        viewModel.refresh()
+                                        notice.show(
+                                            "Glass added. %.2f litres today".format(java.util.Locale.ENGLISH, ml / 1000.0),
+                                            "Undo",
+                                            onAction = {
+                                                com.squeeze.app.data.WaterStore.set(appContext, before)
+                                                viewModel.refresh()
+                                            },
+                                        )
+                                    }
+                                    com.squeeze.core.brain.Shortcut.FUEL -> goToTab(Destination.NUTRITION)
+                                    com.squeeze.core.brain.Shortcut.INSIGHTS -> goToTab(Destination.INSIGHTS)
+                                    else -> routeFor(s.open)?.let { go(it) }
+                                }
+                            },
                             // Your story opens its own screen once it is in the app; until
                             // then, the weekly story.
                             onYourStory = {
@@ -651,6 +685,38 @@ fun SqueezeApp(
                                 com.squeeze.core.brain.BrainAction.FUEL -> goToTab(Destination.NUTRITION)
                                 com.squeeze.core.brain.BrainAction.MORNING -> go(ROUTE_MORNING)
                                 com.squeeze.core.brain.BrainAction.INSIGHTS -> goToTab(Destination.INSIGHTS)
+                            }
+                        },
+                    )
+                }
+
+                composable(ROUTE_ROAD) {
+                    com.squeeze.app.ui.road.RoadScreen(
+                        road = state.summary?.road,
+                        progress = state.goalProgress,
+                        onEditGoal = { goToTab(Destination.SETTINGS) },
+                        onReroute = { r ->
+                            val p = state.profile
+                            val unit = state.summary?.road?.unit
+                            if (p != null && unit != null) {
+                                val byFat = unit == com.squeeze.core.brain.RoadUnit.BODY_FAT
+                                viewModel.setGoal(
+                                    p.goal,
+                                    if (byFat) r.target else p.targetBodyFatPercent,
+                                    if (byFat) p.targetWeightKg else r.target,
+                                    r.deadline,
+                                )
+                                val old = p
+                                notice.show("New road set", "Undo", onAction = {
+                                    viewModel.setGoal(old.goal, old.targetBodyFatPercent, old.targetWeightKg, old.targetEpochDay)
+                                })
+                            }
+                        },
+                        onMission = { kind ->
+                            when (kind) {
+                                com.squeeze.core.brain.MissionKind.SESSIONS -> goToTab(Destination.TRAINING)
+                                com.squeeze.core.brain.MissionKind.PROTEIN -> goToTab(Destination.NUTRITION)
+                                com.squeeze.core.brain.MissionKind.SCAN -> go(ROUTE_SCAN)
                             }
                         },
                     )

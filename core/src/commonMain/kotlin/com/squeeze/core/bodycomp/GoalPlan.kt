@@ -286,7 +286,7 @@ object GoalPlanner {
      * percentage by roughly `f * (100 - bodyFat) / 100` points, which is why the same
      * kilogram is worth more percentage points to a lean person than to a heavy one.
      */
-    private fun safeWeeklyRate(
+    fun safeWeeklyRate(
         currentBodyFat: Double,
         weightKg: Double?,
         losing: Boolean,

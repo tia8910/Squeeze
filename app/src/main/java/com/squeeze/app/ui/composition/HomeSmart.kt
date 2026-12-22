@@ -65,6 +65,9 @@ data class HomeActions(
     val onProgress: () -> Unit = {},
     val onYourStory: () -> Unit = {},
     val onAskCoach: () -> Unit = {},
+    val onRoad: () -> Unit = {},
+    /** One of the quick shortcuts under the hero. */
+    val onShortcut: (com.squeeze.core.brain.Shortcut) -> Unit = {},
     /** The signed in account icon on the home: opens the You tab. */
     val onAccount: () -> Unit = {},
 )
@@ -176,6 +179,50 @@ internal fun AskCoachBar(facts: com.squeeze.core.brain.BrainFacts, pro: Boolean,
         }
         if (!pro) Text("PRO", color = ink.gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 6.dp))
         com.squeeze.app.ui.components.Chevron(ink.mute)
+    }
+}
+
+/** The line icon of a shortcut, the same one its place in the app wears. */
+internal fun com.squeeze.core.brain.Shortcut.icon(): ImageVector = when (this) {
+    com.squeeze.core.brain.Shortcut.WATER -> LineIcons.Drop
+    com.squeeze.core.brain.Shortcut.LOG -> LineIcons.Notebook
+    com.squeeze.core.brain.Shortcut.SCAN -> LineIcons.Scan
+    com.squeeze.core.brain.Shortcut.ASK -> LineIcons.Bulb
+    com.squeeze.core.brain.Shortcut.ROAD -> LineIcons.Steps
+    com.squeeze.core.brain.Shortcut.FUEL -> LineIcons.Fuel
+    com.squeeze.core.brain.Shortcut.STOPWATCH -> LineIcons.Clock
+    com.squeeze.core.brain.Shortcut.FORM -> LineIcons.Mic
+    com.squeeze.core.brain.Shortcut.INSIGHTS -> LineIcons.Insights
+    com.squeeze.core.brain.Shortcut.MORNING -> LineIcons.Sun
+}
+
+/**
+ * Four shortcuts under the hero, the ones this user opens most at this time of day. Water is
+ * added on the spot; the rest open their screen.
+ */
+@Composable
+internal fun QuickRow(picks: List<com.squeeze.core.brain.Shortcut>, onPick: (com.squeeze.core.brain.Shortcut) -> Unit, modifier: Modifier = Modifier) {
+    if (picks.isEmpty()) return
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        picks.forEach { s ->
+            Column(
+                Modifier.weight(1f).homeCard()
+                    .pressClickable(shape = SqueezeShape.Card, role = androidx.compose.ui.semantics.Role.Button) { onPick(s) }
+                    .padding(vertical = 12.dp, horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PremiumIcon(s.icon(), size = 38.dp)
+                Text(
+                    s.short,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = com.squeeze.app.ui.components.Ink.text,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
