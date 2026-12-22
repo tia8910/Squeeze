@@ -454,7 +454,6 @@ class ScanViewModel @Inject constructor(
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
         capturing = step
         patient.reset()
-        _light.value = null
         _state.value = _state.value.copy(step = step, failure = null)
     }
 

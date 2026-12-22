@@ -452,7 +452,6 @@ class TurnScanViewModel @Inject constructor(
 
     private companion object {
         const val GIVE_UP_MS = 75_000L
-
         const val PREFS = "squeeze_turn"
         const val KEY_READINGS = "readings"
         const val KEPT = 24
