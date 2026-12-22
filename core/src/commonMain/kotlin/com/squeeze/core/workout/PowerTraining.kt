@@ -322,8 +322,10 @@ internal object PowerTraining {
         if (sessions.isEmpty()) return sessions to emptyList()
         val n = perWeek(c, sessions.size)
         // Long runs and quality sessions only carry power when nothing else in the week can.
-        val ranked = sessions.indices.sortedByDescending { rank(sessions[it]) }
+        // A match or a race day carries nothing extra.
+        val ranked = sessions.indices.filter { sessions[it].day == null && !sessions[it].plain }.sortedByDescending { rank(sessions[it]) }
         val picks = ranked.filter { rank(sessions[it]) >= 30 }.ifEmpty { ranked }.take(n).sorted()
+        if (picks.isEmpty()) return sessions to emptyList()
         var left = hardLeft
         var lowerBlocks = 0
         val out = sessions.toMutableList()
@@ -345,9 +347,9 @@ internal object PowerTraining {
         val notes = buildList {
             add(
                 if (c.tier == Tier.SENIOR) {
-                    "Power, low impact: fast sit-to-stands, step-ups and throws early in ${picks.size} sessions."
+                    "Power, low impact: fast sit-to-stands, step-ups and throws early in ${picks.size} ${if (picks.size == 1) "session" else "sessions"}."
                 } else {
-                    "Power first in ${picks.size} sessions this week: a few fast reps with full rest. Stop a set when you slow down."
+                    "Power first in ${picks.size} ${if (picks.size == 1) "session" else "sessions"} this week: a few fast reps with full rest. Stop a set when you slow down."
                 },
             )
             if (c.teen) add("Teen jumps stay low and technical: land softly and stick each one.")

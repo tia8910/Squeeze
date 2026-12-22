@@ -654,12 +654,8 @@ class CoachRepository @Inject constructor(
         val teen = isTeen(stored)
         val goal = safeGoal(profile.goal, teen)
         val cali = caliState(profile.trainingAge)
-        // Where the user is in the current training block, for deload and endurance easy weeks.
         val today = LocalDate.now().toEpochDay()
-        val recentSets = workoutDao.since(today - BLOCK_LOOKBACK_DAYS)
-        val trainedDays = (recentSets.map { it.epochDay } + activityDao.since(today - BLOCK_LOOKBACK_DAYS).map { it.epochDay }).toSet()
-        val weekInBlock = com.squeeze.core.workout.Deload.blockStart(trainedDays, today)
-            ?.let { com.squeeze.core.workout.Deload.weekInBlock(it, today) }
+        val weekInBlock = weekInBlock()
         val stalled = runCatching {
             com.squeeze.core.workout.Deload.stalled(
                 com.squeeze.core.workout.ProgressAnalysis.progress(workoutDao.since(today - STALL_LOOKBACK_DAYS).map { DatedSet(it.epochDay, it.exerciseName, LoggedSet(it.weightKg, it.reps, it.rir)) }),
@@ -684,8 +680,60 @@ class CoachRepository @Inject constructor(
             split = savedSplit(),
             // Sets follow how each muscle has answered so far.
             answers = runCatching { muscleAnswers() }.getOrDefault(emptyMap()).mapValues { it.value.answer },
+            // Each sport's own program, with paces and progress read from the log.
+            sports = runCatching { sportContext(chosen) }.getOrDefault(com.squeeze.core.workout.SportContext()),
         )
-        return onChosenWeekdays(planned)
+        // A match or a race is already on its own day: that week is not laid out again.
+        return if (planned.days.any { d -> d.sessions.any { it.day != null } }) planned else onChosenWeekdays(planned)
+    }
+
+    /** Where the user is in the current training block, for deload and endurance easy weeks. */
+    private suspend fun weekInBlock(): Int? {
+        val today = LocalDate.now().toEpochDay()
+        val trained = (
+            workoutDao.since(today - BLOCK_LOOKBACK_DAYS).map { it.epochDay } +
+                activityDao.since(today - BLOCK_LOOKBACK_DAYS).map { it.epochDay }
+            ).toSet()
+        return com.squeeze.core.workout.Deload.blockStart(trained, today)?.let { com.squeeze.core.workout.Deload.weekInBlock(it, today) }
+    }
+
+    // ── Each sport's own program ─────────────────────────────────────────────────────────
+
+    /** What the user answered about [d]; empty until they have. */
+    fun sportProfile(d: com.squeeze.core.workout.Discipline): com.squeeze.core.workout.SportProfile =
+        com.squeeze.core.workout.SportProfile.decode(trainingPrefs.getString(KEY_SPORT + d.name, null))
+
+    fun saveSportProfile(d: com.squeeze.core.workout.Discipline, p: com.squeeze.core.workout.SportProfile) {
+        trainingPrefs.edit().putString(KEY_SPORT + d.name, p.encode()).apply()
+    }
+
+    private suspend fun sportContext(chosen: Set<com.squeeze.core.workout.Discipline>): com.squeeze.core.workout.SportContext {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        val teen = isTeen()
+        val profiles = chosen.associateWith { com.squeeze.core.workout.SportSetup.clean(it, sportProfile(it), teen) }
+        val rows = activityDao.since(monday - com.squeeze.core.workout.EnduranceFit.LOOKBACK_DAYS)
+        val fitness = chosen.filter { it.kind == com.squeeze.core.workout.DisciplineKind.ENDURANCE }.associateWith { d ->
+            com.squeeze.core.workout.EnduranceFit.of(
+                d,
+                rows.filter { it.sport == d.sport.name }.map {
+                    com.squeeze.core.workout.SportEntry(it.epochDay, it.minutes, it.distanceKm, runCatching { Intensity.valueOf(it.intensity) }.getOrDefault(Intensity.MODERATE))
+                },
+                monday,
+                profiles[d]?.mark,
+            )
+        }
+        return com.squeeze.core.workout.SportContext(profiles, fitness, monday)
+    }
+
+    /** Every sport program at a glance, for Train. */
+    suspend fun sportReads(): List<com.squeeze.core.workout.SportRead> {
+        val stored = profileDao.get() ?: return emptyList()
+        val chosen = disciplines()
+        val ctx = sportContext(chosen)
+        val week = weekInBlock()
+        return chosen.sortedBy { it.ordinal }.mapNotNull {
+            com.squeeze.core.workout.SportReads.of(it, ctx, stored.toDomain().trainingAge, LocalDate.now().year - stored.birthYear, week, LocalDate.now().toEpochDay())
+        }
     }
 
     /**
@@ -1461,6 +1509,7 @@ class CoachRepository @Inject constructor(
         const val GLASS_ML = 250
         const val KEY_EQUIPMENT = "equipment"
         const val KEY_SPLIT = "split"
+        const val KEY_SPORT = "sport_"
         const val KEY_WEEK_SINCE = "week_since"
         const val KEY_EDITS_WEEK = "edits_week"
         const val KEY_EDITS_MOVE = "edits_move"

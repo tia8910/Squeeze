@@ -78,6 +78,11 @@ data class TrainingUiState(
     val weekView: com.squeeze.app.data.WeekView? = null,
     /** How each muscle answers its training, once the log can say. */
     val answers: Map<com.squeeze.core.program.MuscleGroup, com.squeeze.core.program.MuscleAnswer> = emptyMap(),
+    /** What the user told the coach about each sport. */
+    val sports: Map<Discipline, com.squeeze.core.workout.SportProfile> = emptyMap(),
+    /** Each sport program at a glance. */
+    val programs: List<com.squeeze.core.workout.SportRead> = emptyList(),
+    val teen: Boolean = false,
 )
 
 /** One of today's lifts. [from] is the plan's own exercise when this one stands in for it. */
@@ -122,8 +127,11 @@ class TrainingViewModel @Inject constructor(
             val time = coach.trainingTime()
             // The equipment the week is built with, as last saved (all of it by default).
             val equipment = runCatching { coach.savedEquipment() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            val teen = runCatching { coach.isTeen() }.getOrDefault(false)
             _state.update {
                 it.copy(
+                    teen = teen,
+                    sports = Discipline.entries.associateWith { d -> com.squeeze.core.workout.SportSetup.clean(d, coach.sportProfile(d), teen) },
                     profileMissing = profile == null,
                     goal = profile?.let { p -> Goal.valueOf(p.goal) } ?: Goal.HYPERTROPHY,
                     trainingAge = profile?.let { p -> TrainingAge.valueOf(p.trainingAge) }
@@ -169,6 +177,30 @@ class TrainingViewModel @Inject constructor(
         }
     }
 
+    /**
+     * An answer about a sport. [now] saves it and builds the week again; from setup it waits for
+     * the button, like every other choice there.
+     */
+    fun setSport(d: Discipline, next: com.squeeze.core.workout.SportProfile, now: Boolean) {
+        val old = _state.value.sports[d] ?: com.squeeze.core.workout.SportProfile()
+        val clean = com.squeeze.core.workout.SportSetup.clean(d, next, _state.value.teen)
+        val main = com.squeeze.core.workout.SportSetup.questions(d).firstOrNull()?.id
+        // A new goal starts its program at the beginning.
+        val fresh = main != null && clean[main] != old[main]
+        val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        val profile = if (!clean.set) com.squeeze.core.workout.SportProfile() else if (fresh || clean.since == null) clean.copy(since = monday) else clean
+        _state.update { it.copy(sports = it.sports + (d to profile)) }
+        if (now) {
+            coach.saveSportProfile(d, profile)
+            refreshWeek()
+        }
+    }
+
+    /** Back to the answers as saved, when setup is left without saving. */
+    fun dropSportEdits() {
+        _state.update { s -> s.copy(sports = Discipline.entries.associateWith { d -> com.squeeze.core.workout.SportSetup.clean(d, coach.sportProfile(d), s.teen) }) }
+    }
+
     /** Saved straight away: it changes the meal order and today's tips, not the week. */
     fun setTrainingTime(time: com.squeeze.core.coach.TrainingTime) {
         val next = time.takeIf { it != _state.value.trainingTime }
@@ -193,6 +225,7 @@ class TrainingViewModel @Inject constructor(
                 // The week, the log and the calories are built with this equipment from now on.
                 coach.saveEquipment(current.equipment)
                 coach.saveSplit(current.split)
+                current.sports.filterKeys { it in chosen }.forEach { (d, p) -> coach.saveSportProfile(d, p) }
                 _state.update { it.copy(disciplines = chosen) }
                 loadWeek()
             } finally {
@@ -212,6 +245,7 @@ class TrainingViewModel @Inject constructor(
             val view = coach.weekView()
             val week = view?.repaired?.week
             val smart = runCatching { smartToday(week) }.getOrNull()
+            val programs = runCatching { coach.sportReads() }.getOrDefault(emptyList())
             val answers = runCatching { coach.muscleAnswers() }.getOrDefault(emptyMap())
             val cali = runCatching { coach.caliState() }.getOrNull()
             // The weight Fuel prices the planned week with (the smoothed trend), so the burn shown
@@ -238,6 +272,7 @@ class TrainingViewModel @Inject constructor(
                     loaded = true,
                     weekView = view,
                     today = smart,
+                    programs = programs,
                     answers = answers,
                 )
             }

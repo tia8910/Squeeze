@@ -33,7 +33,8 @@ object WeekRepair {
 
     /** Planned days gone by that were not trained, less the sessions done on other days instead. */
     fun missed(week: HybridWeek, today: Int, done: Set<Int>): List<Int> {
-        val planned = week.days.filter { !it.rest && it.index < today }.map { it.index }
+        // A match or a race that has gone by cannot be moved, so it is not missed training.
+        val planned = week.days.filter { d -> !d.rest && d.index < today && d.sessions.none { it.day != null } }.map { it.index }
         val instead = done.count { d -> d < today && d !in planned }
         return planned.filter { it !in done }.drop(instead)
     }
@@ -46,6 +47,8 @@ object WeekRepair {
         val missed = if (edits.move) missed(week, today, done) else emptyList()
         class Job(val day: Int, val sessions: List<PlannedSession>, val late: Boolean) {
             val title get() = sessions.first().title
+            /** The day of a match or a race, which does not move. */
+            val fixed = sessions.firstNotNullOfOrNull { it.day }
             val sets = sessions.flatMap { it.items }.filter { it.group != null && it.prescription != null }
                 .groupBy { it.group!! }.mapValues { (_, i) -> i.sumOf { it.prescription!!.sets } }
         }
@@ -104,9 +107,12 @@ object WeekRepair {
                 }
                 return
             }
-            for (s in slots) if (s !in used) place(i + 1, used + s)
+            val own = groups[i].firstNotNullOfOrNull { it.fixed }?.takeIf { it in slots }
+            for (s in slots) if (s !in used && (own == null || own == s)) place(i + 1, used + s)
         }
         place(0, emptyList())
+        // Two fixed days in one group leave no way that keeps both: fall back to the order they came in.
+        if (best == null) best = slots.take(groups.size)
         val on = best!!.withIndex().associate { (i, day) -> day to groups[i] }
 
         val days = week.days.map { d ->

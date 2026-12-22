@@ -59,6 +59,12 @@ data class PlannedSession(
     val items: List<PlannedItem>,
     val why: String,
     val addOn: Boolean = false,
+    /** The weekday this has to be on, Monday 0: a match or a race. Null for a session that can move. */
+    val day: Int? = null,
+    /** The session's work and rest, ready for the interval timer. */
+    val timer: com.squeeze.core.timer.IntervalPlan? = null,
+    /** Carries no power block: a calm or careful session, a first running program, a test. */
+    val plain: Boolean = false,
 ) {
     fun netKcal(weightKg: Double): Int = ActivityCalories.netKcal(discipline.sport, intensity, minutes, weightKg)
 }
@@ -165,6 +171,8 @@ object HybridPlanner {
         split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
         /** How each muscle has answered its training, to move its weekly sets; see [com.squeeze.core.program.VolumeResponse]. */
         answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
+        /** The user's own program for each sport, and what the log says about it; see [SportProfile]. */
+        sports: SportContext = SportContext(),
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
@@ -174,7 +182,7 @@ object HybridPlanner {
         val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
         // The second half of a block's building weeks: one rep closer to failure, a round more.
         val late = !deload && weekInBlock != null && pos > 1 && pos - 1 >= (interval - 1) / 2
-        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split, if (teen) emptyMap() else answers)
+        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split, if (teen) emptyMap() else answers, sports)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         // At most six days: one day a week stays free to recover.
         val days = daysPerWeek.coerceIn(1, 6)
@@ -224,7 +232,9 @@ object HybridPlanner {
             }
         } else if (weekInBlock != null) {
             notes += "Week $pos of $interval in this block. Week $interval is a lighter week."
-            if (endurance) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
+            // On the way down to a race the volume shrinks, so the note would be wrong.
+            val easing = chosen.any { it.kind == DisciplineKind.ENDURANCE && sports.phase(it, weekInBlock) >= ProgramPhase.TAPER && sports.weeksLeft(it) != null }
+            if (endurance && !easing) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
             if (strengthSessions.isNotEmpty()) {
                 val more = volumeGrowth(goal, cali) > 1.0
                 when {
@@ -235,7 +245,7 @@ object HybridPlanner {
             }
         }
         if (!deload && endurance) {
-            val hardEndurance = counts.keys.filter { it.kind == DisciplineKind.ENDURANCE }.sumOf { allowed[it] ?: 0 }
+            val hardEndurance = otherSessions.count { it.discipline.kind == DisciplineKind.ENDURANCE && it.intensity == Intensity.HARD }
             notes += if (hardEndurance == 0) {
                 "Every endurance session this week is easy."
             } else {
@@ -260,7 +270,23 @@ object HybridPlanner {
 
         // ── Lay them out ─────────────────────────────────────────────────────────────────
         val chosenDays = trainingWeekdays?.filter { it in 0..6 }?.distinct()
-        val slots = (if (chosenDays != null && chosenDays.size == days) chosenDays.toSet() else WeekLayout.days(days)).sorted()
+        fixDays(otherSessions)
+        val fixed = otherSessions.mapNotNull { it.day }.toSet()
+        // A match or a race has its own day. When the days are ours to choose, the one before it is a
+        // rest day; when they are the user's, the event takes the place of the nearest training day.
+        val own = chosenDays != null && chosenDays.size == days
+        val spread = (if (own) chosenDays!!.toSet() else WeekLayout.days(days)).sorted().let { s ->
+            val event = fixed.firstOrNull()
+            if (own || event == null) s else {
+                (0..6).map { r -> s.map { (it + r) % 7 }.sorted() }.firstOrNull { event in it && (event + 6) % 7 !in it } ?: s
+            }
+        }
+        val slots = fixed.fold(spread) { s, day ->
+            if (day in s) s else {
+                val gone = s.filter { it !in fixed }.minByOrNull { kotlin.math.abs(it - day) }
+                (if (gone == null) s else s - gone + day).sorted()
+            }
+        }
         val total = strengthSessions.size + otherSessions.size
         val mainSessions: List<PlannedSession>
         val extra: List<PlannedSession>
@@ -304,6 +330,15 @@ object HybridPlanner {
             byDay.getOrPut(target) { mutableListOf() } += s
         }
 
+        otherSessions.filter { it.day != null }.forEach { s ->
+            val before = byDay[(s.day!! + 6) % 7].orEmpty()
+            val light = before.none { it.intensity == Intensity.HARD || WeekScheduler.legDay(it) }
+            notes += if (light) {
+                "${s.title} is ${DAY_NAMES[s.day]}, and the week is built around it: nothing hard and no leg training the day before."
+            } else {
+                "${s.title} is ${DAY_NAMES[s.day]}. Your days sit close together, so take the day before it lightly."
+            }
+        }
         if (strengthSessions.size >= 2) {
             notes += "Strength sessions are spread out so each muscle gets at least a day to recover."
         }
@@ -321,6 +356,12 @@ object HybridPlanner {
             days = DAY_NAMES.mapIndexed { i, name -> PlannedDay(i, name, byDay[i].orEmpty()) },
             notes = notes,
         )
+    }
+
+    /** Two events on one day: the first keeps it and the other becomes free to move. */
+    private fun fixDays(sessions: MutableList<PlannedSession>) {
+        val taken = mutableSetOf<Int>()
+        sessions.indices.forEach { i -> sessions[i].day?.let { if (!taken.add(it)) sessions[i] = sessions[i].copy(day = null) } }
     }
 
     /** Hard sessions a week for the experience: 2, 3 or 4, one fewer from 50, at least 2. */
@@ -474,12 +515,34 @@ object HybridPlanner {
     ): List<PlannedSession> = when (d) {
         Discipline.GYM -> gym(n, goal, age, weak, equipment, cali)
         Discipline.CALISTHENICS -> calisthenics(n, goal, age, weak, cali)
-        Discipline.PILATES -> (0 until n).map { SportSessions.pilates(it, age, cali.late) }
-        Discipline.YOGA -> (0 until n).map { SportSessions.yoga(it, chosen) }
-        Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> SportSessions.endurance(d, n, age, cali, hardAllowed)
-        Discipline.HIIT, Discipline.CROSSFIT -> (0 until n).map { SportSessions.conditioning(d, it, age, cali, hard = it < hardAllowed) }
+        Discipline.PILATES -> cali.sports.of(d).let { p -> (0 until n).map { if (p != null) StudioPrograms.pilates(it, p, age, cali) else SportSessions.pilates(it, age, cali.late) } }
+        Discipline.YOGA -> cali.sports.of(d).let { p -> (0 until n).map { if (p != null) StudioPrograms.yoga(it, p, age, cali, SportSessions.focus(chosen)) else SportSessions.yoga(it, chosen) } }
+        Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> endurance(d, n, age, cali, hardAllowed)
+        Discipline.HIIT, Discipline.CROSSFIT -> (0 until n).map { conditioning(d, it, age, cali, hard = it < hardAllowed) }
         Discipline.MARTIAL_ARTS, Discipline.TEAM_SPORTS, Discipline.CLIMBING, Discipline.RACKET ->
-            (0 until n).map { SportSessions.skill(d, it, age, cali) }
+            cali.sports.of(d)?.let { SkillPrograms.week(d, n, it, age, cali) } ?: (0 until n).map { SportSessions.skill(d, it, age, cali) }
+    }
+
+    private fun endurance(d: Discipline, n: Int, age: TrainingAge, cali: CaliInput, hardAllowed: Int): List<PlannedSession> {
+        val base = SportSessions.endurance(d, n, age, cali, hardAllowed)
+        val fit = cali.sports.fitness[d]
+        // An event week is kept whatever the log says: the day is the day.
+        if (fit?.easeIn == true && cali.sports.weeksLeft(d).let { it == null || it > 1 }) {
+            val p = cali.sports.of(d)
+            return if (p?.get("goal") == "START") EndurancePrograms.week(base, d, p, age, cali) else EndurancePrograms.easeIn(base)
+        }
+        val p = cali.sports.of(d) ?: return base.map { EndurancePrograms.withPace(it, fit) }
+        return EndurancePrograms.week(base, d, p, age, cali)
+    }
+
+    private fun conditioning(d: Discipline, i: Int, age: TrainingAge, cali: CaliInput, hard: Boolean): PlannedSession {
+        val p = cali.sports.of(d) ?: return SportSessions.conditioning(d, i, age, cali, hard)
+        return when {
+            d == Discipline.CROSSFIT -> StudioPrograms.crossfit(i, p, age, cali, hard)
+            // Past the hard day budget the week needs an easier session, whatever the goal.
+            !hard && !cali.deload -> SportSessions.conditioning(d, i, age, cali, hard)
+            else -> StudioPrograms.hiit(i, p, age, cali)
+        }
     }
 
     private fun gym(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, equipment: Set<Equipment>, cali: CaliInput): List<PlannedSession> {
@@ -552,6 +615,8 @@ object HybridPlanner {
         val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
         /** How each muscle has answered its training; empty until the log can say. */
         val answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
+        /** The user's own program for each sport. */
+        val sports: SportContext = SportContext(),
     ) {
         val band: Int get() = OlderAdult.band(ageYears)
     }
