@@ -54,7 +54,12 @@ jobs:
       - name: Put the coach in front of the camera
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg v4l2loopback-dkms "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" > /dev/null || true
+          # One at a time: a package this machine does not have must not stop the others.
+          for p in ffmpeg "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" v4l2loopback-dkms; do
+            sudo apt-get install -y -qq "$p" > /dev/null || echo "No $p"
+          done
+          sudo dkms status || true
+          ls "/lib/modules/$(uname -r)/kernel/drivers/media/v4l2-core" || true
           if sudo modprobe v4l2loopback devices=1 video_nr=0 exclusive_caps=1 card_label=coach && [ -e /dev/video0 ]; then
             sudo chmod 666 /dev/video0
             nohup ffmpeg -loglevel error -re -stream_loop -1 -i app/src/main/res/raw/coach_turn_360.mp4 \
@@ -107,6 +112,7 @@ jobs:
           ./gradlew :app:assembleRelease -PemulatorAbi=x86_64 --no-daemon -q
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks app/debug.keystore --ks-pass pass:android --out scan.apk \
             "$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
+          unzip -l scan.apk 'lib/*' | awk '{print $4}'
 
       - name: Scan
         env:

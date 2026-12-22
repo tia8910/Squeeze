@@ -12,12 +12,16 @@ import os
 import subprocess
 import sys
 import time
+import zipfile
 
 import tour
+from PIL import Image
+
 from tour import PKG, adb, dump, open_link, sh, shot, tap, tap_text
 
 MAPPING = sys.argv[3] if len(sys.argv) > 3 else ""
 found = []
+noted = []
 
 
 def named(stack):
@@ -39,6 +43,16 @@ def crash(where):
     plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
     print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")
     return True
+
+
+def notes():
+    """What the app itself noted about an error it survived."""
+    log = adb("logcat", "-d", "-v", "raw", "-s", "SqueezeNote:E", t=30).strip()
+    log = "\n".join(l for l in log.splitlines() if not l.startswith("-----"))
+    if log:
+        noted.append(log.splitlines()[1] if len(log.splitlines()) > 1 else log)
+        print("   the app noted:\n" + named(log[:3000]))
+    adb("logcat", "-b", "main", "-c")
 
 
 def look(name):
@@ -73,7 +87,10 @@ def begin(way=None):
     time.sleep(6)
 
 
-def finish(what, wait=150):
+reports = 0
+
+
+def finish(what, wait=240):
     """From a photo taken to a saved record."""
     end = time.time() + wait
     while time.time() < end:
@@ -84,6 +101,8 @@ def finish(what, wait=150):
             print("   the photo was read")
         if any(n.text == "Retake" for n in nodes):
             look(what + " result")
+            global reports
+            reports += 1
             for _ in range(8):
                 if tap_text(dump(), "Save"):
                     print("   saved")
@@ -114,27 +133,68 @@ def step(name, run):
     except Exception as e:
         print("   the test itself failed:", repr(e))
     crash(name)
+    notes()
     tour.revive(name)
 
 
-def gallery():
-    adb("push", "app/src/main/res/drawable-nodpi/coach2_front.jpg", "/sdcard/Pictures/coach.jpg")
-    sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/coach.jpg")
+PICTURES = "app/src/main/res/drawable-nodpi/"
+count = 0
+
+
+def upload(im):
+    """Puts a picture on the phone and picks it, as the newest photo there."""
+    global count
+    count += 1
+    im.convert("RGB").save("pick.jpg", quality=95)
+    name = f"/sdcard/Pictures/pick{count}.jpg"
+    adb("push", "pick.jpg", name)
     sh("content call --uri content://media --method scan_volume --arg external_primary")
-    begin()
-    press("Upload a photo")
+    time.sleep(2)
+    if not press("Upload a photo"):
+        return False
     time.sleep(6)
     nodes = dump()
-    print("   picker: " + " | ".join(n.desc or n.text for n in nodes if n.desc or n.text)[:400])
-    photo = next((n for n in nodes if n.desc.startswith("Photo taken") or n.desc.startswith("Photo")), None)
+    photo = next((n for n in nodes if n.desc.startswith("Photo taken") or n.desc.startswith("Photo ")), None)
     if not photo:
-        photo = next((n for n in nodes if n.click and n.box[2] - n.box[0] > 200 and n.box[3] - n.box[1] > 200), None)
-    if not photo:
-        return print("   no photo to pick")
+        print("   no photo to pick: " + " | ".join(n.desc or n.text for n in nodes if n.desc or n.text)[:300])
+        return False
     tap(photo)
     time.sleep(2)
     tap_text(dump(), "Add", "Done", "Select")
-    finish("photo from the gallery")
+    return True
+
+
+def photos(front, *more):
+    """The three photo scan: the front, then whichever others are given, then the report."""
+    def run():
+        begin()
+        what = "3 photo scan"
+        if not upload(front()):
+            return
+        for name, picture in more:
+            for _ in range(40):
+                if crash(what + ", reading the photo before the " + name):
+                    return
+                if tap_text(dump(), name):
+                    break
+                time.sleep(2)
+            else:
+                return look("no " + name)
+            time.sleep(4)
+            if not upload(picture()):
+                return
+        finish(what)
+    return run
+
+
+def picture(name, crop=None):
+    def get():
+        im = Image.open(PICTURES + name)
+        if crop:
+            w, h = im.size
+            im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+        return im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+    return get
 
 
 def camera():
@@ -181,11 +241,20 @@ def live(link, *start, seconds=40):
 
 def main():
     os.makedirs(tour.OUT, exist_ok=True)
-    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    # The app ships for ARM. Where a library has no Intel version the phone is told to run the ARM
+    # code, which this phone can.
+    libs = set(zipfile.ZipFile(sys.argv[1]).namelist())
+    both = all(n.replace("arm64-v8a", "x86_64") in libs for n in libs if n.startswith("lib/arm64-v8a/"))
+    print("   processors:", sh("getprop ro.product.cpu.abilist").strip(), "| every library for Intel:", both)
+    print(adb("install", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
     adb("logcat", "-b", "crash", "-c")
     tour.onboard(tour.density_now())
     crash("start")
-    step("Photo from the gallery", gallery)
+    front = picture("coach_front.jpg")
+    side, back = ("Side photo", picture("coach2_side.jpg")), ("Back photo", picture("coach_back.jpg"))
+    step("3 photos, whole body", photos(front, side, back))
+    step("Front only, filling the picture", photos(picture("coach_front.jpg", (0.1, 0.09, 0.9, 0.90))))
+    step("3 photos, cut at the knees", photos(picture("coach2_front.jpg"), side, ("Back photo", picture("coach2_back.jpg"))))
     step("Photo from the camera", camera)
     step("Auto camera", auto)
     step("360 turn", turn)
@@ -193,9 +262,10 @@ def main():
     step("Video check", live("video", "Start recording", seconds=60))
     step("Meal scan", live("meal", seconds=20))
     step("Form coach", live("form", seconds=15))
-    print(f"\nDone. Stopped during: {found or 'nothing'}")
+    print(f"\nDone. Stopped during: {found or 'nothing'}. Errors survived: {noted or 'none'}. Reports made: {reports}")
     print(adb("shell", "dumpsys", "meminfo", PKG)[:900])
-    if found:
+    # A run in which no photo was ever read proves nothing.
+    if found or noted or not reports:
         sys.exit(1)
 
 

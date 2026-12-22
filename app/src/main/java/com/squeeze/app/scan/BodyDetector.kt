@@ -276,7 +276,11 @@ class BodyDetector @Inject constructor(
      */
     suspend fun detect(bitmap: Bitmap): DetectionResult = lock.withLock {
         runCatching { detectUpright(bitmap) }
-            .getOrElse { DetectionResult.Failure(DetectionFailure.SegmentationFailed) }
+            .getOrElse {
+                // The person is told the photo is hard to read, which may not be true: keep why.
+                com.squeeze.app.data.CrashNote.write(context, "The body finder failed", it)
+                DetectionResult.Failure(DetectionFailure.SegmentationFailed)
+            }
     }
 
     /**

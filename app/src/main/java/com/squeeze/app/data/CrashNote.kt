@@ -23,6 +23,7 @@ object CrashNote {
         runCatching {
             val text = "Squeeze ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.SDK_INT}, " +
                 "${Build.MANUFACTURER} ${Build.MODEL}\n$what\n${error.stackTraceToString()}"
+            android.util.Log.e("SqueezeNote", text.take(3_500))
             file(context).writeText(text.take(MAX))
         }
     }
