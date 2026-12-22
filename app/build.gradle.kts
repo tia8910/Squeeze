@@ -105,6 +105,8 @@ android {
         // 2019 runs arm64-v8a. Add "x86_64" here to run on an emulator.
         ndk {
             abiFilters += listOf("arm64-v8a")
+            // Only the emulator tour asks for this (tools/tour); it is not in any build that ships.
+            providers.gradleProperty("emulatorAbi").orNull?.let { abiFilters += it }
         }
 
 

@@ -1,0 +1,68 @@
+name: App tour
+
+# Walks every screen of the real app on an emulator and reports what a user would trip over:
+# faint text, tiny or nameless buttons, overlaps, crashes. See tools/tour/tour.py.
+# It takes a while, so it runs when the tour itself changes, or by hand.
+on:
+  pull_request:
+    paths:
+      - "tools/tour/**"
+      - ".github/workflows/tour.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tour-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tour:
+    name: App tour
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Android SDK and emulator
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+            "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # The emulator is an Intel phone; the app ships for ARM only.
+      - name: Build
+        run: ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
+
+      - name: Walk the app
+        run: |
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          pip install --quiet pillow==11.0.0
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
+          emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          python3 -u tools/tour/tour.py "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" tour
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-tour
+          path: tour/
+          retention-days: 14
+          if-no-files-found: warn

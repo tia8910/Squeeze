@@ -158,6 +158,8 @@ private const val NAV_DEBOUNCE_MS = 600L
 fun SqueezeApp(
     openRequest: String? = null,
     onOpened: () -> Unit = {},
+    /** The user is past the first questions and inside the app. */
+    onHome: () -> Unit = {},
     viewModel: SqueezeViewModel = hiltViewModel(),
 ) {
     val landingSeen by viewModel.landingSeen.collectAsStateWithLifecycle()
@@ -216,6 +218,8 @@ fun SqueezeApp(
         )
         return
     }
+
+    LaunchedEffect(Unit) { onHome() }
 
     // Ages 13 to 17: no body fat or weight targets, and no dates to reach them by, anywhere.
     val teenProfile = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear)
@@ -630,7 +634,7 @@ fun SqueezeApp(
                         loadPhoto = viewModel::loadPhoto,
                         analysisFor = viewModel::analysisFor,
                         goalProgress = state.goalProgress,
-                        onEditGoal = { go(Destination.SETTINGS.route) },
+                        onEditGoal = { goToTab(Destination.SETTINGS) },
                         onStartScan = { go(ROUTE_SCAN) },
                         onAddMeasurement = { go(ROUTE_ADD_MEASUREMENT) },
                         onDelete = { measurement ->

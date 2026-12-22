@@ -1,0 +1,297 @@
+"""Walks the real app on an emulator and says what a user would trip over.
+
+For every screen, in several setups (dark, light, a small phone with large text): text that is hard
+to read against what is behind it, buttons too small to hit or with no name for a screen reader,
+text drawn over other text or squeezed into a column of letters, and crashes. Everything is written
+as text to the log; the screenshots are kept beside it.
+
+    python3 tools/tour/tour.py app.apk out/
+"""
+import io
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+from PIL import Image
+
+PKG = "fit.squeeze.app.debug"
+ACT = PKG + "/com.squeeze.app.MainActivity"
+LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "physique", "morning", "alarm", "story", "journey",
+         "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat"]
+# Screens that change with the setup enough to be worth seeing in every one.
+CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress"]
+NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
+OUT = sys.argv[2]
+crashes = 0
+
+
+def adb(*a, raw=False, t=60):
+    try:
+        r = subprocess.run(["adb", *a], capture_output=True, timeout=t).stdout
+    except subprocess.TimeoutExpired:
+        r = b""
+    return r if raw else r.decode("utf8", "replace")
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+class Node:
+    def __init__(self, e, parent):
+        self.parent = parent
+        self.text = e.get("text", "").strip()
+        self.desc = e.get("content-desc", "").strip()
+        self.cls = e.get("class", "").split(".")[-1]
+        self.click = e.get("clickable") == "true" or e.get("checkable") == "true"
+        self.enabled = e.get("enabled") == "true"
+        self.scroll = e.get("scrollable") == "true"
+        self.pkg = e.get("package", "")
+        self.box = tuple(map(int, re.findall(r"-?\d+", e.get("bounds", "[0,0][0,0]"))))
+        self.kids = [Node(k, self) for k in e]
+
+    def walk(self):
+        yield self
+        for k in self.kids:
+            yield from k.walk()
+
+    def words(self):
+        return " ".join(w for n in self.walk() for w in (n.text, n.desc) if w)
+
+
+def dump():
+    for _ in range(4):
+        sh("uiautomator dump --compressed /sdcard/w.xml")
+        x = sh("cat /sdcard/w.xml")
+        if "<hierarchy" in x:
+            try:
+                return [n for e in ET.fromstring(x[x.index("<?xml"):]) for n in Node(e, None).walk()]
+            except ET.ParseError:
+                pass
+        time.sleep(1)
+    return []
+
+
+def shot(name):
+    b = adb("exec-out", "screencap", "-p", raw=True)
+    try:
+        im = Image.open(io.BytesIO(b)).convert("RGB")
+        im.save(os.path.join(OUT, name + ".jpg"), quality=80)
+        return im
+    except Exception:
+        return None
+
+
+def tap(n):
+    x0, y0, x1, y1 = n.box
+    sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
+
+
+def tap_text(nodes, *want):
+    for w in want:
+        for n in nodes:
+            if n.enabled and (n.text == w or n.desc == w):
+                tap(n)
+                return w
+    return None
+
+
+def lum(c):
+    def f(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+
+def contrast(im, box):
+    x0, y0, x1, y1 = box
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(im.width, x1), min(im.height, y1)
+    if x1 - x0 < 6 or y1 - y0 < 6:
+        return None
+    c = im.crop((x0, y0, x1, y1))
+    c.thumbnail((400, 400))
+    ls = sorted(map(lum, c.getdata()))
+    mid = ls[len(ls) // 2]
+    # The ground is the middle value; the letters are whichever end stands further from it.
+    lo, hi = ls[int(len(ls) * 0.02)], ls[int(len(ls) * 0.98) - 1]
+    return max((mid + 0.05) / (lo + 0.05), (hi + 0.05) / (mid + 0.05))
+
+
+def judge(name, nodes, im, density):
+    dp = lambda px: px * 160 / density
+    said = []
+    mine = [n for n in nodes if n.pkg == PKG]
+    texts = [n for n in mine if n.text]
+    for n in mine:
+        w, h = dp(n.box[2] - n.box[0]), dp(n.box[3] - n.box[1])
+        on = n.box[1] >= 0 and im and n.box[3] < im.height - 2 and h > 2
+        if n.click and on:
+            if not n.words():
+                said.append(f"NO NAME   {n.cls} {w:.0f}x{h:.0f}dp at {n.box}")
+            if min(w, h) < 40:
+                said.append(f"SMALL     {w:.0f}x{h:.0f}dp '{n.words()[:50]}'")
+        if n.text and on:
+            if w < 34 and h > 60 and len(n.text) > 4:
+                said.append(f"SQUEEZED  {w:.0f}x{h:.0f}dp '{n.text[:50]}'")
+            c = contrast(im, n.box)
+            if c and c < (3.0 if h > 30 else 4.3) and n.enabled and not (n.parent and not n.parent.enabled):
+                said.append(f"FAINT     {c:.1f}:1 '{n.text[:60]}'")
+    for i, a in enumerate(texts):
+        for b in texts[i + 1:]:
+            x = min(a.box[2], b.box[2]) - max(a.box[0], b.box[0])
+            y = min(a.box[3], b.box[3]) - max(a.box[1], b.box[1])
+            if x > 8 and y > 8:
+                small = min((n.box[2] - n.box[0]) * (n.box[3] - n.box[1]) for n in (a, b))
+                family = a in list(b.walk()) or b in list(a.walk())
+                if small and x * y / small > 0.35 and not family:
+                    said.append(f"OVERLAP   '{a.text[:36]}' with '{b.text[:36]}'")
+    for s in dict.fromkeys(said):
+        print("   !", s)
+    return texts
+
+
+def crashed(where):
+    global crashes
+    log = adb("logcat", "-d", "-b", "crash")
+    if "FATAL" in log or "beginning of crash" in log and PKG in log:
+        crashes += 1
+        print(f"!!! CRASH on {where}\n" + "\n".join(log.splitlines()[:45]))
+        adb("logcat", "-b", "crash", "-c")
+
+
+def see(name, density, pages=6):
+    print(f"\n=== {name}")
+    told = set()
+    before = None
+    for page in range(pages):
+        nodes = dump()
+        im = shot(f"{name.replace('/', '_')}_{page}")
+        if not nodes:
+            print("   (nothing could be read)")
+            break
+        if not any(n.pkg == PKG for n in nodes):
+            print("   not in the app:", nodes[0].pkg, " | ".join(n.text for n in nodes if n.text)[:200])
+            break
+        texts = judge(name, nodes, im, density)
+        seen = [n.text for n in texts]
+        fresh = [t for t in seen if t not in told]
+        told.update(fresh)
+        print(f"   [{page}] " + " | ".join(t.replace("\n", " ") for t in fresh))
+        now = [(n.text, n.box) for n in texts]
+        if now == before or not any(n.scroll for n in nodes):
+            break
+        before = now
+        w, h = im.size if im else (1080, 2400)
+        sh(f"input swipe {w // 2} {int(h * .72)} {w // 2} {int(h * .3)} 500")
+        time.sleep(1.2)
+    crashed(name)
+
+
+def open_link(link, wait=3.5):
+    sh(f"am start -W -n {ACT} -a android.intent.action.VIEW -d https://squeeze.fit/open/{link}")
+    time.sleep(wait)
+
+
+def density_now():
+    return int(re.findall(r"\d+", sh("wm density"))[-1])
+
+
+def onboard(density):
+    sh(f"am start -W -n {ACT}")
+    time.sleep(9)
+    done = 0
+    for i in range(16):
+        nodes = dump()
+        im = shot(f"start_{i:02d}")
+        print(f"\n=== start {i}")
+        texts = judge("start", nodes, im, density)
+        print("   " + " | ".join(n.text for n in texts))
+        words = [n.text for n in texts]
+        if any(n.pkg != PKG and "permission" in n.pkg for n in nodes):
+            print("   ! a permission question here")
+            tap_text(nodes, "Don’t allow", "Don't allow")
+            time.sleep(1)
+            continue
+        if "Man" in words:
+            tap_text(nodes, "Man")
+            time.sleep(1)
+            nodes = dump()
+        hit = tap_text(nodes, *NEXT)
+        if not hit:
+            t = next((n for n in nodes if re.match(r"Train \d day", n.text)), None)
+            if t:
+                tap(t)
+                hit = t.text
+        print("   tapped:", hit)
+        if hit is None:
+            break
+        done += 1
+        time.sleep(3.5 if hit != "Show me my plan" else 6)
+    crashed("start")
+    return done
+
+
+def record(density, kg, waist, neck):
+    """One tape measurement, typed the way a user would."""
+    open_link("scan")
+    nodes = dump()
+    print("   scan offers:", " | ".join(n.text or n.desc for n in nodes if n.text or n.desc)[:900])
+    hit = tap_text(nodes, "Type my measurements", "Enter by hand", "Tape measure", "I have a tape", "Manual", "Use a tape instead")
+    if not hit:
+        n = next((n for n in nodes if re.search(r"tape|by hand|type", n.text, re.I)), None)
+        if not n:
+            return
+        tap(n)
+    time.sleep(2.5)
+    for value in (kg, neck, waist):
+        fields = [n for n in dump() if n.cls == "EditText"]
+        i = {kg: 0, neck: 1, waist: 2}[value]
+        if len(fields) <= i:
+            break
+        tap(fields[i])
+        time.sleep(.8)
+        sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 6)
+        sh(f"input text {value}")
+    see("add measurement", density, 3)
+    for _ in range(5):
+        if tap_text(dump(), "Save measurement"):
+            break
+        sh("input swipe 540 1700 540 700 300")
+    time.sleep(4)
+    see("celebration", density, 3)
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {k} 0")
+    # Permissions are asked for the way a user meets them.
+    sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS")
+    adb("logcat", "-b", "crash", "-c")
+    d = density_now()
+    onboard(d)
+    see("home, first time", d)
+    record(d, "82", "88", "39")
+    for l in LINKS:
+        open_link(l)
+        see("dark " + l, d)
+    print("\n\n##### light")
+    sh(f"am force-stop {PKG}")
+    sh(f"run-as {PKG} sed -i 's/>DARK</>LIGHT</' shared_prefs/squeeze_ui.xml")
+    for l in CORE:
+        open_link(l, 7 if l == CORE[0] else 3.5)
+        see("light " + l, d)
+    print("\n\n##### small phone, large text")
+    sh("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
+    time.sleep(3)
+    for l in CORE:
+        open_link(l, 5)
+        see("small " + l, 320, 5)
+    print(f"\nDone. Crashes: {crashes}")
+
+
+main()
