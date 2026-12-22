@@ -112,6 +112,8 @@ data class AiScanner(
     val muscleRegions: Map<MuscleGroup, List<CropRegion>> = emptyMap(),
     val activeGroup: MuscleGroup? = null,
     val muscleScores: Map<MuscleGroup, Double> = emptyMap(),
+    /** The person in the photo as points of light; null when their outline could not be told. */
+    val hologram: com.squeeze.core.motion.HoloBody? = null,
 )
 
 data class ScanUiState(
@@ -134,6 +136,8 @@ data class ScanUiState(
     val proportions: List<Proportion> = emptyList(),
     /** Alignment read from pose landmarks the scan produced anyway. */
     val posture: List<PostureFinding> = emptyList(),
+    /** The person scanned, in light, to turn round on the result. Not saved. */
+    val hologram: com.squeeze.core.motion.HoloBody? = null,
     /** The photo came out blurred, which reads every muscle low. */
     val blurred: Boolean = false,
     /** The front photo the result was read from, for the hero; never leaves the phone. */
@@ -657,6 +661,8 @@ class ScanViewModel @Inject constructor(
 
         val isMale = Sex.valueOf(profile.sex) == Sex.MALE
         val aiRegion = front.geometry?.let(AppearanceEstimator::region)
+        val hologram = frontBitmap?.let { photo -> withContext(Dispatchers.Default) { detector.hologram(photo, front.geometry) } }
+        val lightFrom = android.os.SystemClock.elapsedRealtime()
         val scanner = frontBitmap?.let { photo ->
             AiScanner(
                 photo = photo,
@@ -664,6 +670,7 @@ class ScanViewModel @Inject constructor(
                 landmarks = front.geometry,
                 aiRegion = aiRegion,
                 aiRuns = isMale,
+                hologram = hologram,
             )
         }
         scanner?.let(::showScanner)
@@ -1029,7 +1036,10 @@ class ScanViewModel @Inject constructor(
             showScanner(
                 (live ?: scanner).copy(stage = ScannerStage.DONE, reading = reading, activeGroup = null),
             )
-            delay(if (reading != null) VERDICT_DWELL_MS else BODY_FOUND_DWELL_MS)
+            val dwell = if (reading != null) VERDICT_DWELL_MS else BODY_FOUND_DWELL_MS
+            // However quick the phone was, the laser gets to cross the whole photo.
+            val lit = android.os.SystemClock.elapsedRealtime() - lightFrom
+            delay(maxOf(dwell, if (hologram != null) LASER_MS + BODY_FOUND_DWELL_MS - lit else 0L))
         }
 
         // The tape equation on the girths this photograph produced, carrying the same
@@ -1090,6 +1100,7 @@ class ScanViewModel @Inject constructor(
             appearanceShown = appearanceShown,
             unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
             blurred = blurred,
+            hologram = hologram,
             jump = jump,
             previousReadings = context?.readings.orEmpty().filter { it.first < LocalDate.now().toEpochDay() },
             profile = profile.toScanProfile(),
@@ -1293,6 +1304,9 @@ private fun ProfileEntity.toScanProfile() = Profile(
     birthYear = birthYear,
     sex = Sex.valueOf(sex),
 )
+
+/** How long the laser takes to cross the photo and turn it into light. */
+internal const val LASER_MS = 2_200L
 
 /** Framings of each muscle group read on the main photo: see ClipAppearance.readMuscles. */
 private const val MAIN_LOOKS = 4

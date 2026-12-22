@@ -1,6 +1,7 @@
 package com.squeeze.app.ui
 
 import com.squeeze.app.ui.components.OrbitOverlay
+import com.squeeze.app.ui.motion.TabReveal
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -346,9 +347,12 @@ fun SqueezeApp(
     }
     // The one confirmation surface for every screen: saves, deletes and their Undo.
     val notice = remember { com.squeeze.app.ui.components.NoticeState() }
+    // Light, water and gold over the whole screen, for the few moments that earn them.
+    val screenFx = com.squeeze.app.ui.motion.rememberScreenFx()
     androidx.compose.runtime.CompositionLocalProvider(
         com.squeeze.app.ui.components.LocalFemaleCoach provides (state.profile?.sex == com.squeeze.core.model.Sex.FEMALE),
         com.squeeze.app.ui.components.LocalNotice provides notice,
+        com.squeeze.app.ui.motion.LocalScreenFx provides screenFx,
     ) {
     Box(Modifier.fillMaxSize()) {
     // The living background: a slow aurora behind the main tabs (faint by day). Screens there
@@ -491,15 +495,26 @@ fun SqueezeApp(
                 // short enough that navigation never feels slower for it.
                 // With animations off on the phone, screens simply swap.
                 enterTransition = {
-                    if (reducedMotion) {
+                    val tabs = betweenTabs()
+                    // Asked before the arriving tab is composed, which reads it.
+                    TabOpening.on = tabs && !reducedMotion
+                    if (reducedMotion || tabs) {
                         androidx.compose.animation.EnterTransition.None
                     } else {
                         fadeIn(tween(260)) + slideInVertically(tween(300, easing = com.squeeze.app.ui.motion.MotionSpec.EaseOut)) { it / 18 } +
                             androidx.compose.animation.scaleIn(tween(300), initialScale = 0.98f)
                     }
                 },
-                exitTransition = { if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) },
+                exitTransition = {
+                    when {
+                        reducedMotion -> androidx.compose.animation.ExitTransition.None
+                        // The tab being left stays put under the circle that opens over it.
+                        betweenTabs() -> androidx.compose.animation.ExitTransition.KeepUntilTransitionsFinished
+                        else -> fadeOut(tween(120))
+                    }
+                },
                 popEnterTransition = {
+                    TabOpening.on = false
                     if (reducedMotion) {
                         androidx.compose.animation.EnterTransition.None
                     } else {
@@ -508,7 +523,7 @@ fun SqueezeApp(
                 },
                 popExitTransition = { if (reducedMotion) androidx.compose.animation.ExitTransition.None else fadeOut(tween(120)) },
             ) {
-                composable(Destination.COMPOSITION.route) {
+                tab(Destination.COMPOSITION.route) {
                     CompositionScreen(
                         trend = state.bodyFatTrend,
                         weightTrend = state.weightTrend,
@@ -597,7 +612,7 @@ fun SqueezeApp(
                     )
                 }
 
-                composable(Destination.INSIGHTS.route) {
+                tab(Destination.INSIGHTS.route) {
                     com.squeeze.app.ui.insights.InsightsScreen(
                         bodyFat = state.bodyFatTrend,
                         lean = state.leanMassTrend,
@@ -613,7 +628,7 @@ fun SqueezeApp(
                     )
                 }
 
-                composable(Destination.TRAINING.route) {
+                tab(Destination.TRAINING.route) {
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
                             "Your training week",
@@ -800,7 +815,7 @@ fun SqueezeApp(
                     )
                 }
 
-                composable(Destination.NUTRITION.route) {
+                tab(Destination.NUTRITION.route) {
                     if (!isPro) {
                         com.squeeze.app.ui.pro.ProLocked(
                             "Your nutrition plan",
@@ -861,7 +876,7 @@ fun SqueezeApp(
                     )
                 }
 
-                composable(Destination.SETTINGS.route) {
+                tab(Destination.SETTINGS.route) {
                     val blockScreenshots by viewModel.blockScreenshots
                         .collectAsStateWithLifecycle()
                     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
@@ -1104,8 +1119,30 @@ fun SqueezeApp(
             onDone = { proWelcome = false },
         )
     }
+    com.squeeze.app.ui.motion.ScreenFxHost(screenFx)
     }
     }
+}
+
+private val TAB_ROUTES = setOf(
+    Destination.COMPOSITION.route, Destination.INSIGHTS.route, Destination.TRAINING.route,
+    Destination.NUTRITION.route, Destination.SETTINGS.route,
+)
+
+/** From one tab straight to another. */
+private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.betweenTabs(): Boolean =
+    initialState.destination.route in TAB_ROUTES && targetState.destination.route in TAB_ROUTES && initialState.id != targetState.id
+
+/**
+ * A tab's destination. Coming from another tab it opens out of the steel plate as a growing
+ * circle (see [com.squeeze.app.ui.motion.TabReveal]); from anywhere else it keeps the short fade.
+ */
+private fun androidx.navigation.NavGraphBuilder.tab(route: String, content: @Composable () -> Unit) =
+    composable(route) { TabReveal(on = TabOpening.on, content = content) }
+
+/** Whether the screen now arriving is a tab opened from another tab. */
+private object TabOpening {
+    var on = false
 }
 
 /** Each tab's line icon in the Orbit. */

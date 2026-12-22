@@ -148,6 +148,8 @@ data class WorkoutLogUiState(
     val unsavedSets: Int = 0,
     /** The teen program: no sets to failure, at least [com.squeeze.core.model.Teen.MIN_RIR] in the tank. */
     val teen: Boolean = false,
+    /** A record set just now, until its moment on screen is over. */
+    val record: NewRecord? = null,
 ) {
     val estimatedKcal: Int
         get() = ActivityCalories.netKcal(if (strength) Sport.STRENGTH else sport, intensity, minutes, weightKg)
@@ -660,7 +662,10 @@ class WorkoutLogViewModel @Inject constructor(
         // once per exercise, so the cheer still means something on the third good set.
         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.PLATE)
         val record = exercise.isRecord(weightKg, reps) && cheered.add(exercise.name)
-        if (record) com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
+        if (record) {
+            com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.CHEER, delayMs = 450)
+            _state.update { it.copy(record = NewRecord(exercise.name, weightKg, reps)) }
+        }
         // Then a word from the coach: a new best, the last planned set, or a word on the set.
         val logged = _state.value.todaysSets.groupingBy { it.exerciseName }.eachCount()
         val done = (logged[exercise.name] ?: 0) + 1 == exercise.prescription.sets
@@ -700,6 +705,11 @@ class WorkoutLogViewModel @Inject constructor(
     /** Undo for [deleteSet]: the set comes back as it was. */
     fun restoreSet(set: LoggedSetEntity) {
         viewModelScope.launch { edits.withLock { coach.restoreSet(set) }; refresh() }
+    }
+
+    /** The record's moment is over. */
+    fun recordSeen() {
+        _state.update { it.copy(record = null) }
     }
 
     /** Ends the rest early. */

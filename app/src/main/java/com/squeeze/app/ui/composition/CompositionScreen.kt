@@ -159,11 +159,9 @@ fun CompositionScreen(
             onStartScan = onStartScan,
             emptyLine = if (latest == null) emptyHeroLine(measurements) else null,
             facts = summary?.facts,
-            // Parallax: the hero drifts a little slower than the list as it scrolls away.
-            // Read in the layer only, so scrolling never recomposes it.
-            modifier = Modifier.graphicsLayer {
-                translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
-            },
+            // The coach drifts slower than the list. Read in the layer only, so scrolling never
+            // recomposes it.
+            scrolled = { scroll.value },
         )
 
         // The shortcuts this user opens most, then the road to their target.

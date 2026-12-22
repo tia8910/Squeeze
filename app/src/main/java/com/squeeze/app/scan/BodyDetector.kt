@@ -365,6 +365,36 @@ class BodyDetector @Inject constructor(
         }.getOrNull()
     }
 
+    /**
+     * The person in a photo as points of light, for the scan to draw them with. Made on the
+     * phone from the photo already in memory, and kept no longer than the scan. Null when the
+     * outline cannot be told, and the scan then shows the photo alone.
+     *
+     * @param pose the joints already found in this photo
+     */
+    suspend fun hologram(bitmap: Bitmap, pose: FrontPoseGeometry?): com.squeeze.core.motion.HoloBody? = lock.withLock {
+        runCatching {
+            ensureLoaded()
+            val small = downscaleForParts(bitmap)
+            try {
+                val mask = partSegmenter?.segment(BitmapImageBuilder(small).build())?.categoryMask()?.orElse(null) ?: return@runCatching null
+                val person = PartMaskReader.person(mask) ?: return@runCatching null
+                // The photo at the mask's own size, so a point and its brightness line up.
+                val sized = if (small.width == mask.width && small.height == mask.height) small else Bitmap.createScaledBitmap(small, mask.width, mask.height, true)
+                val luma = IntArray(sized.width * sized.height)
+                sized.getPixels(luma, 0, sized.width, 0, 0, sized.width, sized.height)
+                if (sized !== small) sized.recycle()
+                for (i in luma.indices) {
+                    val p = luma[i]
+                    luma[i] = (299 * ((p shr 16) and 0xFF) + 587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000
+                }
+                com.squeeze.core.motion.HoloBody.fromPhoto(person, luma, mask.width, pose)
+            } finally {
+                if (small !== bitmap) small.recycle()
+            }
+        }.getOrNull()
+    }
+
     /** Pose geometry for one frame, or null when no usable body is in it. */
     private fun geometryOf(bitmap: Bitmap): FrontPoseGeometry? {
         val result = poseLandmarker?.detect(BitmapImageBuilder(bitmap).build()) ?: return null

@@ -1,6 +1,5 @@
 package com.squeeze.app.ui.composition
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,9 +7,17 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,37 +40,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squeeze.app.R
 import com.squeeze.app.i18n.tr
-import com.squeeze.app.ui.components.LocalFemaleCoach
 import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.app.ui.components.entrance
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.motion.CountUp
 import com.squeeze.app.ui.motion.attentionPulse
 import com.squeeze.app.ui.motion.pressClickable
-import com.squeeze.app.ui.motion.refreshSweep
 import com.squeeze.app.ui.motion.rememberReducedMotion
 import com.squeeze.app.ui.motion.rememberSweep
 import com.squeeze.core.bodycomp.GoalProgress
@@ -82,9 +79,9 @@ private val HeroIce = Color(0xFF9CCBFF)
 private val HeroNavyInk = Color(0xFF0B1B3F)
 
 /**
- * The living hero, first on the home: body fat in a breathing ring on the left, the coach on
- * the right fading into the card, the goal line under the number, and the one next action as a
- * white pill at the foot. With no reading yet the ring waits empty and the pill starts the scan.
+ * The living hero, first on the home and edge to edge: the coach at work, body fat large over
+ * him, the way to the goal as a line of light, and the one next action as a white pill at the
+ * foot. With no reading yet the pill starts the first scan.
  */
 @Composable
 internal fun LivingHero(
@@ -104,9 +101,9 @@ internal fun LivingHero(
     emptyLine: String? = null,
     /** What today's call is decided from; without it the action follows the time of day. */
     facts: com.squeeze.core.brain.BrainFacts? = null,
+    /** How far the list has scrolled, read while drawing: the coach drifts slower than the page. */
+    scrolled: () -> Int = { 0 },
 ) {
-    val reduce = rememberReducedMotion()
-    val female = LocalFemaleCoach.current
     val goal = target?.takeIf { !teen }
     val pick = if (latest == null) {
         NextPick(
@@ -126,70 +123,47 @@ internal fun LivingHero(
         }
     }
     val (tapped, markTapped) = rememberNextActionTapped()
-    val shape = SqueezeShape.Card
-    // The coach floats a few dp up and down, about six seconds a breath.
-    val float: State<Float> = if (reduce) {
-        remember { mutableFloatStateOf(0f) }
-    } else {
-        rememberInfiniteTransition(label = "coachFloat").animateFloat(
-            -1f, 1f,
-            infiniteRepeatable(tween(3_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "float",
-        )
-    }
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(
+    val shape = RoundedCornerShape(32.dp)
+    Column(
         modifier
-            .fillMaxWidth()
+            .bleed(PAGE_SIDE)
             .entrance(0)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF12306A), Color(0xFF0B1E47), Color(0xFF071430))))
-            .border(1.dp, HeroBlueLight.copy(alpha = 0.38f), shape)
-            .refreshSweep(),
+            .background(HeroNight),
     ) {
-        // The coach, top right, fading into the card on the side that faces the ring.
-        val photo = rememberPoseImage(if (female) R.drawable.pose_f_front_double_biceps else R.drawable.pose_m_front_double_biceps, sample = 1)
-        if (photo != null) {
-            Image(
-                bitmap = photo,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .width(168.dp)
-                    .height(228.dp)
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
-                        translationY = float.value * 4.dp.toPx()
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            Brush.horizontalGradient(
-                                if (rtl) listOf(Color.Black, Color.Black, Color.Transparent) else listOf(Color.Transparent, Color.Black, Color.Black),
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                        drawRect(
-                            Brush.verticalGradient(0f to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
+        Box(Modifier.fillMaxWidth().height(if (latest == null) 330.dp else 410.dp).clipToBounds()) {
+            // The coach at work behind the number, drifting slower than the page as it scrolls.
+            com.squeeze.app.ui.components.CoachClip(
+                R.raw.coach_hero,
+                Modifier.fillMaxSize().graphicsLayer {
+                    val y = scrolled()
+                    translationY = y * 0.3f
+                    val grow = 1f + (y / 5_000f).coerceIn(0f, 0.18f)
+                    scaleX = grow
+                    scaleY = grow
+                },
+                poster = R.drawable.coach_hero_poster,
             )
-        }
-        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 18.dp)) {
-            Box(Modifier.size(172.dp), contentAlignment = Alignment.Center) {
-                val fraction = latest?.let {
-                    if (goal != null && startLevel != null && startLevel > goal) {
-                        ((startLevel - it.level) / (startLevel - goal)).toFloat()
-                    } else {
-                        (it.level / 40.0).toFloat()
-                    }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to HeroNight.copy(alpha = 0.45f),
+                        0.2f to Color.Transparent,
+                        0.45f to Color.Transparent,
+                        0.8f to HeroNight.copy(alpha = 0.86f),
+                        1f to HeroNight,
+                    ),
+                ),
+            )
+            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = PAGE_SIDE)) {
+                HeroNumber(latest)
+                if (goal != null && latest != null) {
+                    val fraction = if (startLevel != null && startLevel > goal) ((startLevel - latest.level) / (startLevel - goal)).toFloat() else 0f
+                    GoalLight(fraction, Modifier.fillMaxWidth().padding(top = 6.dp).height(38.dp))
                 }
-                HeroRing(fraction, ring = 148.dp, stroke = 10.dp, reduce = reduce, modifier = Modifier.size(172.dp))
-                HeroRingCentre(latest)
             }
+        }
+        Column(Modifier.fillMaxWidth().padding(start = PAGE_SIDE, end = PAGE_SIDE, bottom = 20.dp)) {
             if (latest != null) {
                 if (goal != null) {
                     androidx.compose.material3.Text(
@@ -286,12 +260,24 @@ private fun goalLine(goal: Double, progress: GoalProgress?): String {
     return if (pace != null) base + " · " + tr(pace) else base
 }
 
-/** The number in the ring, a smaller %, and BODY FAT under it; a scan mark when empty. */
+/** The page's side margin, which the hero reaches past to the screen's edges. */
+private val PAGE_SIDE = 22.dp
+
+private val HeroNight = Color(0xFF050B18)
+
+/** Widens this past the page's side margin of [side], to the edges of the screen. */
+private fun Modifier.bleed(side: Dp): Modifier = layout { measurable, constraints ->
+    val extra = side.roundToPx() * 2
+    val wide = constraints.maxWidth + extra
+    val placed = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+    layout(constraints.maxWidth, placed.height) { placed.place(-extra / 2, 0) }
+}
+
+/** Body fat, large over the coach; what to do instead while there is none. */
 @Composable
-private fun HeroRingCentre(latest: TrendPoint?) {
+private fun HeroNumber(latest: TrendPoint?) {
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.semantics(mergeDescendants = true) {
+        Modifier.semantics(mergeDescendants = true) {
             contentDescription = if (latest != null) {
                 tr("Body fat") + " " + "%.1f".format(latest.level) + "%"
             } else {
@@ -299,17 +285,62 @@ private fun HeroRingCentre(latest: TrendPoint?) {
             }
         },
     ) {
+        Text("Body fat", color = HeroSub, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         if (latest != null) {
             Row(verticalAlignment = Alignment.Bottom) {
                 CountUp(latest.level, { "⁦%.1f⁩".format(it) }) { shown ->
-                    androidx.compose.material3.Text(shown, color = HeroWhite, fontSize = 38.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-1).sp)
+                    androidx.compose.material3.Text(shown, color = HeroWhite, fontFamily = com.squeeze.app.ui.theme.Outfit, fontSize = 84.sp, lineHeight = 88.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-2.5).sp, maxLines = 1)
                 }
-                androidx.compose.material3.Text("%", color = HeroSub, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp, start = 1.dp))
+                androidx.compose.material3.Text("%", color = HeroIce, fontFamily = com.squeeze.app.ui.theme.Outfit, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
             }
         } else {
-            Icon(com.squeeze.app.ui.components.LineIcons.Scan, contentDescription = null, tint = HeroBlueLight, modifier = Modifier.size(30.dp))
+            Text("Your number starts here", color = HeroWhite, fontFamily = com.squeeze.app.ui.theme.Outfit, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 2.dp, bottom = 4.dp))
         }
-        com.squeeze.app.ui.components.Eyebrow("Body fat", color = HeroSub, modifier = Modifier.padding(top = 2.dp))
+    }
+}
+
+/**
+ * The way to the goal as a line of light: blue as far as the user has come, a spark running along
+ * it, a ring breathing where they stand and an open ring at the goal.
+ */
+@Composable
+private fun GoalLight(fraction: Float, modifier: Modifier) {
+    val still = rememberReducedMotion()
+    val shown = rememberSweep(fraction.coerceIn(0.03f, 0.97f), durationMillis = 1_500, delayMillis = 350)
+    var seen by remember { mutableStateOf(true) }
+    val seconds = com.squeeze.app.ui.motion.rememberSeconds(running = seen && !still)
+    val whole = remember { Path() }
+    val walked = remember { Path() }
+    Canvas(modifier.onGloballyPositioned { c -> c.boundsInWindow().let { seen = it.width > 1f && it.height > 1f } }) {
+        val t = seconds()
+        val pad = 8.dp.toPx()
+        fun at(f: Float): Offset {
+            val x = pad + (size.width - pad * 2) * f
+            return Offset(x, size.height * (0.32f + 0.12f * f) + kotlin.math.sin(f * 3.1f) * size.height * 0.26f)
+        }
+        fun Path.trace(to: Float) {
+            rewind()
+            val steps = (48 * to).toInt().coerceAtLeast(1)
+            for (k in 0..steps) at(to * k / steps).let { if (k == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
+        }
+        whole.trace(1f)
+        drawPath(whole, Color.White.copy(alpha = 0.2f), style = Stroke(3.dp.toPx(), cap = StrokeCap.Round))
+        val f = shown.value
+        walked.trace(f)
+        drawPath(walked, Brush.horizontalGradient(listOf(HeroBlue, HeroIce), 0f, at(f).x.coerceAtLeast(1f)), style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+        val me = at(f)
+        if (!still) {
+            val run = (t / 1.6f) % 1f
+            for (k in 0..6) {
+                val g = (run - k * 0.022f) * f
+                if (g > 0f) drawCircle(Color.White.copy(alpha = 1f - k / 7f), (2.6f - k * 0.25f).dp.toPx(), at(g))
+            }
+            val b = (t / 1.7f) % 1f
+            drawCircle(HeroIce.copy(alpha = 0.8f * (1f - b)), (6f + 11f * b).dp.toPx(), me, style = Stroke(1.5.dp.toPx()))
+        }
+        drawCircle(HeroWhite, 6.dp.toPx(), me)
+        drawCircle(HeroNight, 5.dp.toPx(), at(1f))
+        drawCircle(HeroWhite, 5.dp.toPx(), at(1f), style = Stroke(2.dp.toPx()))
     }
 }
 
@@ -380,70 +411,6 @@ private fun HeroStat(label: String, kg: Double?, modifier: Modifier) {
             } else {
                 androidx.compose.material3.Text("·", color = HeroWhite, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
             }
-        }
-    }
-}
-
-/**
- * The hero ring: a soft blue glow breathing behind it, a faint track, and a gradient arc that
- * sweeps to [fraction] with a bright tip. With [fraction] null the track is dashed and waits.
- * Everything that moves is read in draw, so the ring never recomposes per frame.
- */
-@Composable
-private fun HeroRing(fraction: Float?, ring: Dp, stroke: Dp, reduce: Boolean, modifier: Modifier = Modifier) {
-    val shown = rememberSweep(fraction ?: 0f)
-    val breath: State<Float> = if (reduce) {
-        remember { mutableFloatStateOf(0.5f) }
-    } else {
-        rememberInfiniteTransition(label = "heroBreath").animateFloat(
-            0f, 1f,
-            infiniteRepeatable(tween(2_200, easing = LinearEasing), RepeatMode.Reverse),
-            label = "breath",
-        )
-    }
-    Canvas(modifier) {
-        val w = stroke.toPx()
-        val r = (ring.toPx() - w) / 2f
-        val c = center
-        val b = breath.value
-        // The glow: a soft blue light round the ring, swelling and easing about every 4 s.
-        val reach = size.minDimension / 2f
-        drawCircle(
-            Brush.radialGradient(
-                0f to HeroBlue.copy(alpha = 0.10f + 0.08f * b),
-                (r / reach).coerceIn(0f, 1f) to HeroBlue.copy(alpha = 0.26f + 0.16f * b),
-                1f to Color.Transparent,
-                center = c,
-                radius = reach,
-            ),
-            radius = reach,
-            center = c,
-        )
-        val topLeft = Offset(c.x - r, c.y - r)
-        val arcSize = Size(r * 2, r * 2)
-        if (fraction == null) {
-            drawCircle(
-                HeroIce.copy(alpha = 0.35f + 0.2f * b),
-                radius = r,
-                center = c,
-                style = Stroke(w * 0.5f, cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(w * 0.2f, w * 1.3f))),
-            )
-            return@Canvas
-        }
-        drawCircle(Color.White.copy(alpha = 0.10f), radius = r, center = c, style = Stroke(w))
-        val sweep = 360f * shown.value
-        if (sweep > 0.5f) {
-            rotate(-90f, c) {
-                drawArc(
-                    Brush.sweepGradient(0f to HeroBlue, 0.6f to HeroBlueLight, 1f to HeroIce, center = c),
-                    0f, sweep, false, topLeft, arcSize,
-                    style = Stroke(w, cap = StrokeCap.Round),
-                )
-            }
-            val a = Math.toRadians((sweep - 90f).toDouble())
-            val end = Offset(c.x + r * kotlin.math.cos(a).toFloat(), c.y + r * kotlin.math.sin(a).toFloat())
-            drawCircle(Color.White.copy(alpha = 0.22f + 0.2f * b), radius = w * (0.85f + 0.25f * b), center = end)
-            drawCircle(Color.White, radius = w * 0.3f, center = end)
         }
     }
 }

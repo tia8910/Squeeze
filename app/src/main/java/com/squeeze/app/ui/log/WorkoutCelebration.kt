@@ -48,8 +48,12 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun WorkoutFinishedOverlay(visible: Boolean, onDismiss: () -> Unit) {
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(visible) {
         if (!visible) return@LaunchedEffect
+        com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.WHOOSH)
+        fx.play(com.squeeze.app.ui.motion.Fx.PULSE)
         haptics.confirm()
         delay(140)
         haptics.confirm()

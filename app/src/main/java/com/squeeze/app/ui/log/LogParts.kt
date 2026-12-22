@@ -136,25 +136,47 @@ private fun Ring(fraction: Float, size: androidx.compose.ui.unit.Dp, stroke: and
     }
 }
 
-/** The rest between sets: a blue ring counting down, with Skip. */
+/** The rest between sets: a panel of light that drains as the time runs out, with Skip. */
 @Composable
 internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) {
+    val still = com.squeeze.app.ui.motion.rememberReducedMotion()
+    // Glides from second to second, so the light drains instead of stepping.
+    val level by androidx.compose.animation.core.animateFloatAsState(
+        left.toFloat() / total.coerceAtLeast(1),
+        if (still) androidx.compose.animation.core.snap<Float>() else androidx.compose.animation.core.tween<Float>(1_000, easing = androidx.compose.animation.core.LinearEasing),
+        label = "rest level",
+    )
+    val seconds = com.squeeze.app.ui.motion.rememberSeconds(running = !still)
+    val wave = remember { androidx.compose.ui.graphics.Path() }
     // Night blue in both themes, so the rest stands out from the white exercise cards.
     Row(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Brand.Navy).padding(12.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Brand.Navy)
+            .drawBehind {
+                val edge = size.width * level
+                val t = seconds()
+                wave.rewind()
+                wave.moveTo(0f, 0f)
+                var y = 0f
+                while (y <= size.height + 8f) {
+                    wave.lineTo(edge + if (still) 0f else kotlin.math.sin(y / 26f + t * 4.4f) * 5.dp.toPx(), y)
+                    y += 8f
+                }
+                wave.lineTo(0f, size.height)
+                wave.close()
+                drawPath(wave, Brush.horizontalGradient(listOf(Brand.BlueDeep, Brand.Blue), 0f, size.width))
+            }
+            .padding(start = 18.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ring(left.toFloat() / total.coerceAtLeast(1), 48.dp, 5.dp) {
-            androidx.compose.material3.Text(
-                "${left / 60}:${(left % 60).toString().padStart(2, '0')}",
-                color = Color.White, fontSize = 15.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light,
-            )
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+        androidx.compose.material3.Text(
+            "${left / 60}:${(left % 60).toString().padStart(2, '0')}",
+            color = Color.White, fontSize = 34.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        )
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text("Rest", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(
-                next?.let { com.squeeze.app.i18n.tr("Next: {0}").replace("{0}", it) } ?: com.squeeze.app.i18n.tr("Your next set is ready when the ring closes"),
-                color = Soft,
+                next?.let { com.squeeze.app.i18n.tr("Next: {0}").replace("{0}", it) } ?: com.squeeze.app.i18n.tr("Your next set is ready when the light runs out"),
+                color = Color.White,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
             )
@@ -163,7 +185,7 @@ internal fun RestRing(total: Int, left: Int, next: String?, onSkip: () -> Unit) 
             Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable(onClick = onSkip).padding(horizontal = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("Skip", color = Brand.BlueLight, fontWeight = FontWeight.ExtraBold)
+            Text("Skip", color = Color.White, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
@@ -177,6 +199,7 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
     fun left() = (total - ((android.os.SystemClock.elapsedRealtime() - startedAt) / 1000).toInt()).coerceIn(0, total)
     var secondsLeft by remember(startedAt, total) { mutableIntStateOf(left()) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
     LaunchedEffect(startedAt, total) {
         val counted = secondsLeft > 0
         var beat = secondsLeft <= 3
@@ -198,6 +221,8 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
         // Rest ran out while it was on screen: one ring of the bell. Skipping it is quiet.
         if (counted) {
             com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.BELL)
+            // Seen from across the gym floor: the screen's edges light up.
+            fx.play(com.squeeze.app.ui.motion.Fx.EDGE)
             onDone()
         }
     }
@@ -368,6 +393,10 @@ internal fun ExerciseAccordion(
             var rir by remember(exercise.name, todays.size, teen) { mutableIntStateOf(p.rir.coerceIn(minRir, 3)) }
             val repStep = if (hold) 5 else 1
             val step = Coaching.increment(exercise.compound, exercise.lowerBody)
+            // A barbell lift shows its bar, loaded with the plates to put on it.
+            if (!hold && weightHint(exercise.name) == WHOLE_BAR) {
+                com.squeeze.app.ui.motion.Barbell(kg, todays.size, Modifier.fillMaxWidth().height(104.dp))
+            }
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (!hold) Stepper(com.squeeze.app.i18n.tr("KG"), if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(java.util.Locale.ENGLISH, kg), Modifier.weight(1f), { haptics.tick(); kg = (kg - step).coerceAtLeast(0.0) }, { haptics.tick(); kg += step })
@@ -474,6 +503,8 @@ internal fun rememberSessionSeconds(startedAt: Long): Int {
     return secs
 }
 
+private const val WHOLE_BAR = "Whole bar with plates"
+
 /**
  * How the weight is entered for [name]: the whole bar with plates, one dumbbell, the stack, or
  * the extra weight on a bodyweight move. Null when the kind of equipment is not known.
@@ -489,7 +520,7 @@ internal fun weightHint(name: String): String? {
         else -> return null
     }
     return when (kind) {
-        com.squeeze.core.program.Equipment.BARBELL -> "Whole bar with plates"
+        com.squeeze.core.program.Equipment.BARBELL -> WHOLE_BAR
         com.squeeze.core.program.Equipment.DUMBBELL -> "One dumbbell"
         com.squeeze.core.program.Equipment.MACHINE, com.squeeze.core.program.Equipment.CABLE -> "Stack weight"
         com.squeeze.core.program.Equipment.BODYWEIGHT -> "Extra weight only, 0 for none"

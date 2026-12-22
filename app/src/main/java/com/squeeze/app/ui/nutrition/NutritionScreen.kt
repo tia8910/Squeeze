@@ -173,6 +173,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val eaten = if (isToday) state.eaten else emptyList()
     val target = dayPlan.macros
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
+    val soundContext = androidx.compose.ui.platform.LocalContext.current
 
     Box(Modifier.entrance(0)) {
         FuelHero(
@@ -183,6 +185,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
             waterLitres = plan.waterLitres,
             waterMl = state.waterMl,
             onAddWater = { haptics.tick(); viewModel.addGlass() },
+            grams = Triple(eaten.sumOf { it.proteinG }, eaten.sumOf { it.carbsG }, eaten.sumOf { it.fatG }),
+            meals = eaten.size,
         )
     }
     Box(Modifier.entrance(1)) {
@@ -259,7 +263,14 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
                 Box(Modifier.weight(1f)) {
                     FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) {
                         // A firm buzz for a meal ticked, a light one for a tick taken back.
-                        if (meal.name in ticked) haptics.tick() else haptics.confirm()
+                        if (meal.name in ticked) {
+                            haptics.tick()
+                        } else {
+                            haptics.confirm()
+                            // A meal is a moment, not a tap: it pours, and the screen splashes.
+                            com.squeeze.app.audio.GymSounds.play(soundContext, com.squeeze.app.audio.GymSound.POUR)
+                            fx.play(com.squeeze.app.ui.motion.Fx.SPLASH)
+                        }
                         viewModel.toggleEaten(meal)
                     }
                 }

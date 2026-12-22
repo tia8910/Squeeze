@@ -3,7 +3,6 @@ package com.squeeze.app.ui.nutrition
 import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,12 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -99,8 +94,9 @@ internal fun FuelPills(goal: String, pace: String) {
 }
 
 /**
- * The day at a glance: calories left as a ring, eaten against the target, and water a glass at
- * a time. The water figure is the same store as the glasses card below it.
+ * The day at a glance: the shaker filling with what was eaten, calories left on it, eaten against
+ * the target, and water a glass at a time. The water figure is the same store as the glasses card
+ * below it.
  */
 @Composable
 internal fun FuelHero(
@@ -111,54 +107,46 @@ internal fun FuelHero(
     waterLitres: Double,
     waterMl: Int = 0,
     onAddWater: () -> Unit = {},
+    /** Grams of protein, carbs and fat eaten so far. */
+    grams: Triple<Int, Int, Int> = Triple(0, 0, 0),
+    /** Meals ticked today: one more pours into the shaker. */
+    meals: Int = 0,
 ) {
     val left = (target - eaten).coerceAtLeast(0)
-    // Sweeps from empty when Fuel opens, then from where it was as meals are ticked.
-    val sweep = com.squeeze.app.ui.motion.rememberSweep(eaten.toFloat() / target.coerceAtLeast(1))
-    Row(
+    val kcal = listOf(grams.first * 4, grams.second * 4, grams.third * 9)
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(SqueezeShape.Sheet)
-            .background(Brush.linearGradient(listOf(Color(0xFF0E4BD8), Brand.Navy)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF12306A), Brand.Navy)))
             .padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(124.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(124.dp)) {
-                val stroke = 13.dp.toPx()
-                val inset = stroke / 2
-                val arc = Size(size.width - stroke, size.height - stroke)
-                drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                drawArc(com.squeeze.app.ui.theme.Golden.BlueLight, -90f, 360f * sweep.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                com.squeeze.app.ui.motion.CountUp(
-                    (if (isToday) left else target).toDouble(),
-                    { kotlin.math.round(it).toLong().toString() },
-                ) { shown ->
-                    androidx.compose.material3.Text(shown, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+        Text(
+            if (training) "TRAINING DAY" else "REST DAY",
+            color = Color(0xFFB9D3FF),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 1.2.sp,
+        )
+        com.squeeze.app.ui.motion.Shaker(
+            kcal = kcal,
+            target = target,
+            number = if (isToday) left else target,
+            caption = tr(if (isToday) "kcal left" else "kcal target"),
+            pours = meals,
+            describe = tr("{0} of {1} kcal eaten").replace("{0}", "$eaten").replace("{1}", "$target"),
+            modifier = Modifier.fillMaxWidth().height(252.dp),
+        )
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
+                com.squeeze.app.ui.motion.CountUp(eaten.toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
+                    androidx.compose.material3.Text(shown, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                 }
-                Text(if (isToday) "kcal left" else "kcal target", color = Color(0xFFB9D3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFB9D3FF), fontSize = 13.sp)
             }
         }
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(
-                if (training) "TRAINING DAY" else "REST DAY",
-                color = Color(0xFFB9D3FF),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.2.sp,
-            )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 4.dp)) {
-                    com.squeeze.app.ui.motion.CountUp(eaten.toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
-                        androidx.compose.material3.Text(shown, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    androidx.compose.material3.Text(tr(" / $target kcal"), color = Color(0xFFB9D3FF), fontSize = 13.sp)
-                }
-            }
-            if (isToday) WaterRow(waterLitres, waterMl, onAddWater)
-        }
+        if (isToday) WaterRow(waterLitres, waterMl, onAddWater)
     }
 }
 
@@ -216,7 +204,7 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
     ) {
         listOf(
             Triple("Protein", target.proteinG to (eaten?.first), Color(0xFF1768FF)),
-            Triple("Carbs", target.carbsG to (eaten?.second), Brand.IconBlueLight),
+            Triple("Carbs", target.carbsG to (eaten?.second), Color(0xFF64B6FF)),
             Triple("Fat", target.fatG to (eaten?.third), Color(0xFF7C8DB5)),
         ).forEach { (label, values, colour) ->
             val (goal, got) = values

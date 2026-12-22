@@ -99,6 +99,12 @@ object PartMaskReader {
         }.toMap()
     }
 
+    /** Which pixels of a part mask are the person at all, whatever part of them. */
+    fun person(mask: MPImage): BooleanArray? {
+        val labels = copyLabels(mask, mask.width, mask.height) ?: return null
+        return BooleanArray(labels.size) { labels[it].toInt() != 0 }
+    }
+
     private fun copyLabels(mask: MPImage, width: Int, height: Int): ByteArray? {
         val buffer = ByteBufferExtractor.extract(mask)
         val pixels = width * height

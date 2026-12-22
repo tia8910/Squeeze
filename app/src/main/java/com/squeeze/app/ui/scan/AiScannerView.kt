@@ -88,7 +88,7 @@ fun AiScannerView(scanner: AiScanner, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         ScannerHeader(scanner.stage)
-        ScannedPhoto(scanner)
+        if (scanner.hologram != null) LightScan(scanner, scanner.hologram) else ScannedPhoto(scanner)
         StageList(scanner)
         if (scanner.aiRuns && scanner.stage >= ScannerStage.AI_READING) AiVerdict(scanner)
         if (scanner.muscleRegions.isNotEmpty() && scanner.stage >= ScannerStage.MUSCLES) {
