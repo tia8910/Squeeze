@@ -369,19 +369,24 @@ object MealBuilder {
                 .map { (food, grams) -> food to (min(grams.sum(), food.maxGrams.toDouble()) / 5).roundToInt() * 5 }
                 .filter { (_, grams) -> grams > 0 }
 
+            assemble(plan.share.slot.label, portions, plan.share.vegetables)
+        }
+    }
+
+    /** A meal from its [portions], with what they supply. Vegetables count for micronutrients only. */
+    internal fun assemble(name: String, portions: List<Pair<Food, Int>>, vegetables: Boolean): Meal {
             val p = portions.sumOf { (f, g) -> f.protein * g / 100 }
             val c = portions.sumOf { (f, g) -> f.carbs * g / 100 }
             val f = portions.sumOf { (food, g) -> food.fat * g / 100 }
-            val vegetables = plan.share.vegetables
             val items = portions.map { (food, grams) -> FoodPortion(food.name, grams) } +
-                if (vegetables) listOf(FoodPortion("Vegetables (not counted)", FoodLibrary.VEGETABLE_GRAMS)) else emptyList()
+                if (vegetables) listOf(FoodPortion(VEGETABLES, FoodLibrary.VEGETABLE_GRAMS)) else emptyList()
             val micros = Micronutrient.entries.associateWith { nutrient ->
                 portions.sumOf { (food, grams) -> (food.micros[nutrient] ?: 0.0) * grams / 100 } +
                     if (vegetables) (FoodLibrary.VEGETABLES[nutrient] ?: 0.0) * FoodLibrary.VEGETABLE_GRAMS / 100 else 0.0
             }
 
-            Meal(
-                name = plan.share.slot.label,
+            return Meal(
+                name = name,
                 items = items,
                 macros = Macros(
                     calories = (p * 4 + c * 4 + f * 9).roundToInt(),
@@ -391,15 +396,16 @@ object MealBuilder {
                 ),
                 micros = micros,
             )
-        }
     }
+
+    internal const val VEGETABLES = "Vegetables (not counted)"
 
     /**
      * Grams of the protein food and the carb food that hit both targets at once — two
      * equations, two unknowns — falling back to one at a time when the foods are too alike
      * to separate or the exact answer would need a negative portion.
      */
-    private fun solve(protein: Double, carbs: Double, pf: Food?, cf: Food?): Pair<Double, Double> {
+    internal fun solve(protein: Double, carbs: Double, pf: Food?, cf: Food?): Pair<Double, Double> {
         if (pf == null && cf == null) return 0.0 to 0.0
         if (pf == null) return 0.0 to carbs / cf!!.carbs * 100
         if (cf == null) return protein / pf.protein * 100 to 0.0

@@ -83,6 +83,11 @@ data class NutritionInputs(
      * agrees on one number; null works it out from [weightKg] and [bodyFatPercent].
      */
     val leanMassKg: Double? = null,
+    /** Calories logged on each of the last four weeks' days with anything logged, today left out. */
+    val eatenPerDay: List<Int> = emptyList(),
+    /** The weight trend's slope and how sure it is, kg a week, significant or not. */
+    val weightSlopeKgPerWeek: Double? = null,
+    val weightSlopeStdDev: Double? = null,
 )
 
 data class Macros(val calories: Int, val proteinG: Int, val carbsG: Int, val fatG: Int)
@@ -126,6 +131,8 @@ data class NutritionPlan(
     val sodiumMg: Int,
     val reasoning: List<String>,
     val warnings: List<String>,
+    /** What the food log and the scale say the user really burns; null until they can. */
+    val realBurn: RealBurn? = null,
 )
 
 /**
@@ -261,7 +268,7 @@ object NutritionPlanner {
         }
         // Exercise calories above rest, per day, for the energy availability floor.
         val exerciseKcal = logged ?: input.plannedExerciseKcalPerDay ?: (bmr * 0.05 * days)
-        val maintenance = if (logged != null) {
+        val formula = if (logged != null) {
             reasoning += "You logged ${input.loggedSessions} sessions in two weeks, about " +
                 "${logged.roundToInt()} kcal a day. Your daily burn is about " +
                 "${(bmr * BASE_ACTIVITY + logged).roundToInt()} kcal."
@@ -278,6 +285,16 @@ object NutritionPlanner {
             bmr * activity
         }
 
+        // What was eaten against what the weight did is this body's own answer. It takes over from
+        // the formula as it earns trust, and then the weekly correction has nothing left to fix.
+        val real = if (teen) null else RealBurn.of(input.eatenPerDay, input.weightSlopeKgPerWeek, input.weightSlopeStdDev, formula.roundToInt())
+        val maintenance = real?.let { formula * (1 - it.trust) + it.kcal * it.trust } ?: formula
+        val learnt = real != null && real.trust >= RealBurn.LEADS
+        if (real != null && real.trust > 0.0) {
+            reasoning += "You logged ${real.days} full days at about ${real.averageIntake} kcal. With your weight, that says you burn " +
+                "about ${real.kcal} kcal. The plan uses ${maintenance.roundToInt()} kcal."
+        }
+
         // ── What the goal asks for ───────────────────────────────────────────────────────
         val intended = intendedRate(input, leanMass, teen, reasoning, warnings)
 
@@ -285,10 +302,10 @@ object NutritionPlanner {
         // The loop remembers: a stored adjustment carries over, and a check-in a week or more
         // after it moves it by half the new gap, so a correction that worked is not undone
         // the moment the trend is back on plan.
-        val carried = input.previousAdjustmentKcal
+        val carried = input.previousAdjustmentKcal.takeIf { !learnt }
         val due = carried == null || (input.previousAdjustmentDaysAgo ?: Long.MAX_VALUE) >= CHECK_IN_DAYS
         var adjustment = carried ?: 0
-        val observed = input.weightTrendKgPerWeek
+        val observed = input.weightTrendKgPerWeek.takeIf { !learnt }
         if (observed != null && (input.trendDays ?: 0) >= MIN_TREND_DAYS) {
             val gap = observed - intended
             if (abs(gap) > DEAD_BAND_KG_PER_WEEK && due) {
@@ -436,6 +453,7 @@ object NutritionPlanner {
             sodiumMg = MicroTargets.sodiumMg(days),
             reasoning = reasoning,
             warnings = warnings,
+            realBurn = real,
         )
     }
 
