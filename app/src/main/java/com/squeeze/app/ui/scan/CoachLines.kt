@@ -385,6 +385,15 @@ internal object CoachLines {
             "pc_arms_2" to "Arms slightly out from your body.",
             "pc_arms_3" to "Give your arms a little space.",
         ),
+        "Stand your phone more upright. It is leaning." to listOf(
+            "cam_upright" to "Stand your phone more upright. It is leaning.",
+        ),
+        "It is too dark for a sharp photo. Turn on more light." to listOf(
+            "cam_dark" to "It is too dark for a sharp photo. Turn on more light.",
+        ),
+        "Keep holding." to listOf(
+            "cam_keep" to "Keep holding.",
+        ),
         "Perfect. Hold still." to listOf(
             "pc_hold" to "Perfect. Hold still.",
             "pc_hold_2" to "That's it. Freeze right there.",

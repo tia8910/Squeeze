@@ -30,6 +30,10 @@ import com.squeeze.core.physique.JudgesCard
 import com.squeeze.core.physique.PoseMatcher
 import com.squeeze.core.physique.StageJudging
 import com.squeeze.core.physique.VideoCheck
+import com.squeeze.app.scan.PhotoQuality
+import com.squeeze.core.scan.FrameQuality
+import com.squeeze.core.scan.MuscleFusion
+import com.squeeze.core.scan.MuscleRead
 import com.squeeze.core.scan.AppearanceEstimator
 import com.squeeze.core.scan.MuscleBalanceAnalysis
 import com.squeeze.core.scan.MuscleGroup
@@ -112,6 +116,7 @@ class VideoCheckViewModel @Inject constructor(
     private val profileDao: ProfileDao,
     private val composition: BodyCompositionRepository,
     private val coach: CoachRepository,
+    private val detector: com.squeeze.app.scan.BodyDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(VideoCheckUi())
@@ -123,7 +128,10 @@ class VideoCheckViewModel @Inject constructor(
     private val lockedAt = mutableMapOf<VideoCheck.Step, Long>()
     private val stepJoints = mutableMapOf<VideoCheck.Step, Map<Int, Joint>>()
     private val allFrames = mutableListOf<TurnScan.Frame>()
-    private val frontExtras = mutableListOf<Bitmap>()
+    private val frontExtras = mutableListOf<FrontFrame>()
+
+    /** One more front frame, with its own joints: a crop cut by another frame's lands beside the muscle. */
+    private class FrontFrame(val photo: Bitmap, val joints: Map<Int, Joint>, val ms: Long, val blur: Double)
     private var posesHit = 0
 
     /** Whether the best frame of each pose showed the whole body, head to feet. */
@@ -138,7 +146,7 @@ class VideoCheckViewModel @Inject constructor(
     private var pending: Pending? = null
     var weightKg: Double? = null
 
-    private class Pending(val record: VideoCheckRecord, val entity: MeasurementEntity?, val photos: Map<VideoCheck.Step, Bitmap>, val scores: Map<MuscleGroup, Double>)
+    private class Pending(val record: VideoCheckRecord, val entity: MeasurementEntity?, val photos: Map<VideoCheck.Step, Bitmap>, val scores: Map<MuscleGroup, Double>, val hidden: Set<MuscleGroup>)
 
     init {
         // A recording cut off by the app closing left a folder with no report: remove it.
@@ -349,6 +357,8 @@ class VideoCheckViewModel @Inject constructor(
                 b.frame?.let { photos[plan.step] = it }
                 stepFull[plan.step] = b.full
                 b.joints?.let { stepJoints[plan.step] = it }
+                // The best front frame leads the read, so its copy among the extras would count twice.
+                if (plan.step == VideoCheck.Step.FRONT) frontExtras.removeAll { it.ms == b.ms }
                 if (b.ok) posesHit++
             }
             _state.value = _state.value.copy(photos = photos, framesRead = total, framesTotal = total, poseRead = plans.size)
@@ -370,6 +380,7 @@ class VideoCheckViewModel @Inject constructor(
         var ok = false
         var full = false
         var joints: Map<Int, Joint>? = null
+        var ms = -1L
     }
 
     /**
@@ -380,21 +391,32 @@ class VideoCheckViewModel @Inject constructor(
      */
     private fun readFrame(plan: PosePlan, t: Long, frame: Bitmap, reader: TurnFrameReader, best: Best): Map<Int, Joint>? {
         val pose = plan.step.pose ?: run { frame.recycle(); return null }
-        val read = reader.read(frame, t, heightCm, null)
+        val read = reader.read(frame, t, heightCm, null, female = profile?.sex == Sex.FEMALE)
         read.frame?.let { allFrames += it }
         if (read.joints.isEmpty()) {
             frame.recycle()
             return null
         }
         val ok = PoseMatcher.match(pose, read.joints).ok
-        if (plan.step == VideoCheck.Step.FRONT && ok && read.fullBody && frontExtras.size < FRONT_FRAMES) {
-            frontExtras += frame.copy(Bitmap.Config.ARGB_8888, false)
+        // Between poses the body is moving, and a smeared frame reads every muscle low.
+        val blur = PhotoQuality.blur(frame)
+        if (plan.step == VideoCheck.Step.FRONT && ok && read.fullBody) {
+            val b = blur ?: FrameQuality.SHARP
+            // The sharpest few are kept, not the first few.
+            val worst = frontExtras.maxByOrNull { it.blur }
+            if (frontExtras.size < FRONT_FRAMES || (worst != null && b < worst.blur)) {
+                if (frontExtras.size >= FRONT_FRAMES && worst != null) {
+                    frontExtras -= worst
+                    worst.photo.recycle()
+                }
+                frontExtras += FrontFrame(frame.copy(Bitmap.Config.ARGB_8888, false), read.joints, t, b)
+            }
         }
         // The pose is held in the second half of its time; the first is the turn into it.
         val mid = lockedAt[plan.step]?.takeIf { it > plan.from && it <= plan.to }?.let { it - VideoCheck.Hold.HOLD_MS / 2 }
             ?: (plan.from + (plan.to - plan.from) * 0.65).toLong()
         val score = (if (ok) 2.0 else 0.0) + (if (read.fullBody) 1.0 else 0.0) -
-            kotlin.math.abs(t - mid) / (plan.to - plan.from + 1).toDouble()
+            kotlin.math.abs(t - mid) / (plan.to - plan.from + 1).toDouble() - FrameQuality.penalty(blur)
         if (score > best.score) {
             best.frame?.recycle()
             best.frame = frame
@@ -402,6 +424,7 @@ class VideoCheckViewModel @Inject constructor(
             best.ok = ok
             best.full = read.fullBody
             best.joints = read.joints
+            best.ms = t
         } else {
             frame.recycle()
         }
@@ -473,41 +496,55 @@ class VideoCheckViewModel @Inject constructor(
             // the average are steadier than any single frame. Men only: the model's wordings
             // were written for men's physiques.
             val front = photos.getValue(VideoCheck.Step.FRONT)
-            val fronts = listOf(front) + frontExtras
             val frontGeometry = stepJoints[VideoCheck.Step.FRONT]?.let(LiveRead::geometry)
+            val frontAspect = front.width.toDouble() / front.height
             val male = p.sex == Sex.MALE
-            val region = frontGeometry?.let(AppearanceEstimator::region)
+            // Every frame with its own joints, the pose's best first and then the sharpest.
+            val fronts = listOf(front to frontGeometry) +
+                frontExtras.sortedBy { it.blur }.map { it.photo to LiveRead.geometry(it.joints) }
             val visual = if (male) withContext(Dispatchers.Default) {
-                VideoCheck.median(fronts.mapNotNull { clip.read(it, region)?.percent })
+                VideoCheck.median(fronts.mapNotNull { (photo, g) -> clip.read(photo, g?.let(AppearanceEstimator::region))?.percent })
             } else null
-            val perCrop = mutableMapOf<MuscleGroup, List<Double>>()
             val scores = mutableMapOf<MuscleGroup, Double>()
+            val armReads = mutableListOf<Pair<List<Double>, Int>>()
+            val hidden = mutableSetOf<MuscleGroup>()
             if (male && frontGeometry != null) {
-                val regions = PhysiqueRegions.regions(frontGeometry, front.width.toDouble() / front.height) - MuscleGroup.V_TAPER
+                // A sleeve is not an arm: groups mostly under clothing are not scored.
+                val look = withContext(Dispatchers.Default) { detector.look(front) }
+                look?.let { hidden += PhysiqueAnalysis.hiddenGroups(it.visibility, it.visibility.keys) - MuscleGroup.V_TAPER }
                 val reads = withContext(Dispatchers.Default) {
-                    fronts.take(MUSCLE_FRAMES).mapIndexed { i, f ->
-                        if (i == 0) clip.readMuscles(f, regions, perCrop = perCrop) else clip.readMuscles(f, regions)
+                    fronts.take(MUSCLE_FRAMES).mapNotNull { (photo, g) ->
+                        val geometry = g ?: return@mapNotNull null
+                        val regions = PhysiqueRegions.regions(geometry, photo.width.toDouble() / photo.height) - MuscleGroup.V_TAPER - hidden
+                        val sides = mutableMapOf<MuscleGroup, List<Double>>()
+                        val read = clip.readMuscles(photo, regions, perCrop = sides)
+                        armReads += sides[MuscleGroup.ARMS].orEmpty() to MUSCLE_LOOKS
+                        MuscleRead(read, MUSCLE_LOOKS)
                     }
                 }
-                reads.flatMap { it.keys }.toSet().forEach { g ->
-                    reads.mapNotNull { it[g] }.takeIf { it.isNotEmpty() }?.let { scores[g] = it.average() }
-                }
+                scores += MuscleFusion.combine(reads).mapValues { it.value.value }
                 // Back width from the back lat spread, where it shows most.
                 val backStep = listOf(VideoCheck.Step.BACK_LAT_SPREAD, VideoCheck.Step.BACK).firstOrNull { photos[it] != null && stepJoints[it] != null }
                 if (backStep != null) {
                     val back = photos.getValue(backStep)
                     val backGeometry = stepJoints[backStep]?.let(LiveRead::geometry)
                     if (backGeometry != null) {
-                        val width = PhysiqueRegions.regions(backGeometry, back.width.toDouble() / back.height)
-                            .filterKeys { it == MuscleGroup.V_TAPER }
-                        scores += withContext(Dispatchers.Default) { clip.readMuscles(back, width) }
+                        val covered = withContext(Dispatchers.Default) { detector.look(back) }
+                            ?.visibility?.get(MuscleGroup.V_TAPER)?.let { it < PhysiqueAnalysis.MIN_VISIBLE } ?: false
+                        if (covered) {
+                            hidden += MuscleGroup.V_TAPER
+                        } else {
+                            val width = PhysiqueRegions.regions(backGeometry, back.width.toDouble() / back.height)
+                                .filterKeys { it == MuscleGroup.V_TAPER }
+                            scores += withContext(Dispatchers.Default) { clip.readMuscles(back, width) }
+                        }
                     }
                 }
             }
             mark(3)
 
-            val posture = frontGeometry?.let { PostureAnalysis.analyse(it) }.orEmpty()
-            val armPair = perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }
+            val posture = frontGeometry?.let { PostureAnalysis.analyse(it, aspect = frontAspect) }.orEmpty()
+            val armPair = MuscleFusion.sides(armReads)
             val symmetry = listOfNotNull(
                 armPair?.let { (l, r) -> MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, l, r) },
             )
@@ -527,7 +564,7 @@ class VideoCheckViewModel @Inject constructor(
             val estimate = runCatching { composition.preview(p, entity) }.getOrNull()
                 ?: BodyFatCalculator.navy(p, c)
             val report = PhysiqueAnalysis.report(
-                scores, goal,
+                scores, goal, hidden,
                 bodyFatPercent = estimate?.percent,
                 female = p.sex == Sex.FEMALE,
                 measuredFromPhoto = true,
@@ -537,7 +574,7 @@ class VideoCheckViewModel @Inject constructor(
                 muscleScores = scores.values,
                 bodyFatPercent = estimate?.percent,
                 female = p.sex == Sex.FEMALE,
-                pairs = listOfNotNull(armPair?.let { it[0] to it[1] }),
+                pairs = listOfNotNull(armPair),
                 posesHit = posesHit,
                 posesTotal = VideoCheck.steps.size,
             )
@@ -556,7 +593,7 @@ class VideoCheckViewModel @Inject constructor(
                 posture = posture,
                 symmetry = symmetry,
             )
-            pending = Pending(record, entity.takeIf { estimate != null }, photos, scores)
+            pending = Pending(record, entity.takeIf { estimate != null }, photos, scores, hidden)
             mark(5)
             _state.value = _state.value.copy(stage = CheckStage.REPORT, estimate = estimate, report = report, posture = posture, judges = judges)
         }
@@ -585,7 +622,7 @@ class VideoCheckViewModel @Inject constructor(
                 val own = p.photos[VideoCheck.Step.FRONT]?.let { withContext(Dispatchers.IO) { photoStore.save(it) } }
                 measurementDao.insert(entity.copy(photoId = own))
             }
-            if (p.scores.isNotEmpty()) coach.savePhysique(LocalDate.now().toEpochDay(), goal, p.scores)
+            if (p.scores.isNotEmpty()) coach.savePhysique(LocalDate.now().toEpochDay(), goal, p.scores, p.hidden)
             _state.value = _state.value.copy(saved = true, saving = false)
         }
     }
@@ -631,5 +668,8 @@ class VideoCheckViewModel @Inject constructor(
         /** Poses that must be clearly hit before the video is judged at all. */
         const val MIN_POSES = 3
         const val MUSCLE_FRAMES = 3
+
+        /** Framings of each group read on every one of them. */
+        const val MUSCLE_LOOKS = 4
     }
 }

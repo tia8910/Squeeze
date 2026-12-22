@@ -337,6 +337,13 @@ object PhysiqueAnalysis {
      */
     const val RELATIVE_GAP = 0.1
 
+    /**
+     * The smallest change between two scans that is shown as one. A scan settles each group to
+     * about 5 points, so two scans of the same body differ by up to 10 by chance; calling a
+     * three point move progress was reading the camera.
+     */
+    const val REAL_CHANGE = 0.12
+
     fun development(score: Double): Development = when {
         score >= DEVELOPED_AT -> Development.DEVELOPED
         score < LAGGING_BELOW -> Development.LAGGING

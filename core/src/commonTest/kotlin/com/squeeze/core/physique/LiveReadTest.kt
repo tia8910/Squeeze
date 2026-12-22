@@ -40,6 +40,19 @@ class LiveReadTest {
     }
 
     @Test
+    fun `in a mirror image the other shoulder is the high one`() {
+        val seen = assertNotNull(LiveRead.metrics(standing(leftShoulderY = 0.27), true, mirrored = true).shoulderTiltDegrees)
+        assertTrue(seen < 0)
+    }
+
+    @Test
+    fun `the frame's shape is allowed for in the tilt`() {
+        val square = assertNotNull(LiveRead.metrics(standing(leftShoulderY = 0.28), true).shoulderTiltDegrees)
+        val upright = assertNotNull(LiveRead.metrics(standing(leftShoulderY = 0.28), true, aspect = 0.75).shoulderTiltDegrees)
+        assertTrue(upright > square * 1.25, "$upright against $square")
+    }
+
+    @Test
     fun `one arm flared and one tucked costs symmetry`() {
         val even = assertNotNull(LiveRead.metrics(standing(), true).symmetry)
         val flared = assertNotNull(LiveRead.metrics(standing(leftElbowX = 0.80), true).symmetry)

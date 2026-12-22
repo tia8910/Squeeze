@@ -3117,6 +3117,18 @@
    "id": "form_show_your_shoulders",
    "en": "Show your shoulders.",
    "screen": "Show your shoulders."
+  },
+  {
+   "id": "cam_upright",
+   "en": "Stand your phone more upright. It is leaning."
+  },
+  {
+   "id": "cam_dark",
+   "en": "It is too dark for a sharp photo. Turn on more light."
+  },
+  {
+   "id": "cam_keep",
+   "en": "Keep holding."
   }
  ],
  "model": {

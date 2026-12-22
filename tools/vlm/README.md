@@ -127,3 +127,27 @@ It separates the trained bodies from the untrained one on every group. It is not
 the bodybuilder's shoulders read average because he is flexing with his arms up, and the
 same lean man's chest moves 0.2 between framings. The app shows it as a coach's impression,
 in three bands, not as a measurement.
+
+### What moves a reading
+
+Measured on the shipped 48.5 MB model with the app's own coach and pose pictures (made, not
+real people, so this says how steady a reading is, not how right it is). Root mean square
+shift of a muscle score out of 100:
+
+| change to the photo | shift |
+|---|---|
+| blur of 0.2% of its height | 10 |
+| blur of 0.4% | 22 |
+| blur of 0.8% | 42 to 47, and body fat reads 2.3 higher |
+| light halved | 7 |
+| two stops darker | 14 |
+| shrunk to a 640 pixel camera frame | 11 |
+| crop nudged by a few per cent, one look | 9 |
+| the same, four looks averaged | 6.6 |
+
+So the sharpest shot of a burst is the one read, blurred shots are taken again
+(`FrameQuality`), several shots are settled together (`MuscleFusion`), the physique check
+reads its photo as well as its live frames, and a change under 12 points is not shown as one.
+
+Tried and dropped: brightening a dark photo before reading it (made the shift larger, 7 to 12
+at half light), mirroring half of the looks, and more looks per photo for the machine scanner.

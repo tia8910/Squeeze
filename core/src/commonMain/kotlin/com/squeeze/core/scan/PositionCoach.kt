@@ -36,8 +36,9 @@ object PositionCoach {
      * @param pose the frame's landmarks
      * @param framing how much of the body is in frame
      * @param aspect the frame's width over its height
-     * @param mirrored true for the front camera, whose picture is a mirror of the person's view,
-     *   so left and right instructions are swapped to stay correct from where they stand
+     * @param mirrored true when [pose] was found in a mirror image. Frames analysed straight
+     *   from either camera are not mirrored; only a selfie preview is
+     * @param facingAway true for the back photo, where the person's left is the picture's left
      * @param side true for the side-on photo, where arm and centring checks do not apply
      * @return the single most important instruction, or null when the position is right
      */
@@ -47,6 +48,7 @@ object PositionCoach {
         aspect: Double,
         mirrored: Boolean,
         side: Boolean = false,
+        facingAway: Boolean = false,
     ): String? {
         val shoulderY = (pose.shoulderLeft.y + pose.shoulderRight.y) / 2.0
         val hipY = (pose.hipLeft.y + pose.hipRight.y) / 2.0
@@ -72,8 +74,9 @@ object PositionCoach {
         val centre = (pose.shoulderLeft.x + pose.shoulderRight.x + pose.hipLeft.x + pose.hipRight.x) / 4.0
         if (centre < CENTRE_MIN || centre > CENTRE_MAX) {
             // Body on the picture's left. Seen from the rear camera, that is the person's right,
-            // so they move to their left to reach the middle; the front camera is the mirror.
-            val towardOwnLeft = (centre < CENTRE_MIN) != mirrored
+            // so they move to their left to reach the middle. A mirror image swaps that, and so
+            // does standing with their back to the camera.
+            val towardOwnLeft = (centre < CENTRE_MIN) != (mirrored != facingAway)
             return if (towardOwnLeft) "Take a small step to your left." else "Take a small step to your right."
         }
 

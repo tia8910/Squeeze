@@ -131,6 +131,7 @@ class PhysiqueCheckViewModel @Inject constructor(
     private val profiles: com.squeeze.app.data.db.ProfileDao,
     private val deferred: com.squeeze.app.data.DeferredDeletes,
     private val measurements: com.squeeze.app.data.db.MeasurementDao,
+    private val detector: com.squeeze.app.scan.BodyDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PhysiqueState())
@@ -150,6 +151,16 @@ class PhysiqueCheckViewModel @Inject constructor(
 
     @Volatile private var reading = false
 
+    /** This pose's live reads so far: what is shown is all of them settled, not the last one. */
+    private val liveReads = mutableListOf<com.squeeze.core.scan.MuscleRead>()
+
+    /** Groups under clothing in this pose, told from its first frame; null until then. */
+    private val _covered = MutableStateFlow<Set<com.squeeze.core.scan.MuscleGroup>?>(null)
+    val covered: StateFlow<Set<com.squeeze.core.scan.MuscleGroup>?> = _covered.asStateFlow()
+
+    /** Counts up on every new pose, so a read that finishes late is dropped, not shown. */
+    private var liveRound = 0
+
     init {
         viewModelScope.launch {
             _readsMuscles.value = withContext(Dispatchers.IO) { profiles.get()?.sex == "MALE" }
@@ -163,38 +174,50 @@ class PhysiqueCheckViewModel @Inject constructor(
         if (groups.isEmpty()) return
         val geometry = com.squeeze.core.physique.LiveRead.geometry(joints) ?: return
         reading = true
-        viewModelScope.launch(Dispatchers.Default) {
+        val round = liveRound
+        viewModelScope.launch {
             try {
-                val regions = com.squeeze.core.scan.PhysiqueRegions
-                    .regions(geometry, frame.width.toDouble() / frame.height)
-                    .filterKeys { it in groups }
-                val scores = clip.readMuscles(frame, regions, augment = false)
-                if (scores.isNotEmpty()) _live.value = _live.value.filterKeys { it in groups } + scores
+                val hidden = _covered.value ?: withContext(Dispatchers.Default) { hiddenIn(detector.look(frame)) }
+                    .also { if (round == liveRound) _covered.value = it }
+                val scores = withContext(Dispatchers.Default) {
+                    val regions = com.squeeze.core.scan.PhysiqueRegions
+                        .regions(geometry, frame.width.toDouble() / frame.height)
+                        .filterKeys { it in groups && it !in hidden }
+                    clip.readMuscles(frame, regions, augment = false)
+                }
+                if (scores.isNotEmpty() && round == liveRound) {
+                    liveReads += com.squeeze.core.scan.MuscleRead(scores, looks = 1)
+                    _live.value = com.squeeze.core.scan.MuscleFusion.combine(liveReads).mapValues { it.value.value }
+                }
             } finally {
                 reading = false
             }
         }
     }
 
+    /** The groups [look] shows mostly clothing over: a sleeve is not an arm. */
+    private fun hiddenIn(look: com.squeeze.app.scan.BodyLook?): Set<com.squeeze.core.scan.MuscleGroup> =
+        look?.let { com.squeeze.core.scan.PhysiqueAnalysis.hiddenGroups(it.visibility, it.visibility.keys) }.orEmpty()
+
     /** A new pose starts with a clean read, so last pose's numbers never show under this one. */
     fun clearLive() {
+        liveRound++
+        liveReads.clear()
+        _covered.value = null
         _live.value = emptyMap()
     }
 
     /**
-     * Keeps the front pose's live read as today's physique read, so strengths and focus areas
-     * follow it. Only a relaxed read is kept: flexing reads every group higher, and a week of
-     * flexed reads against relaxed ones would show progress that is not there.
+     * Keeps [scores] as today's physique read, so strengths and focus areas follow it. Only a
+     * relaxed read is kept: flexing reads every group higher, and a week of flexed reads against
+     * relaxed ones would show progress that is not there.
      */
-    fun keepFrontRead() {
-        val scores = _live.value
-        if (scores.isEmpty()) return
-        viewModelScope.launch {
-            val goal = withContext(Dispatchers.IO) { profiles.get()?.goal }
-                ?.let { runCatching { com.squeeze.core.model.Goal.valueOf(it) }.getOrNull() }
-                ?: com.squeeze.core.model.Goal.HYPERTROPHY
-            coach.savePhysique(today, goal, scores)
-        }
+    private suspend fun keepRead(
+        goal: com.squeeze.core.model.Goal,
+        scores: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+        hidden: Set<com.squeeze.core.scan.MuscleGroup>,
+    ) {
+        if (scores.isNotEmpty()) coach.savePhysique(today, goal, scores, hidden)
     }
 
     private val today get() = LocalDate.now().toEpochDay()
@@ -202,8 +225,17 @@ class PhysiqueCheckViewModel @Inject constructor(
     /** One pose of this check as it was captured: its steady reading and the muscle read then. */
     private class PoseCapture(
         val metrics: com.squeeze.core.physique.LiveMetrics?,
-        val scores: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+        val live: List<com.squeeze.core.scan.MuscleRead>,
+        val covered: Set<com.squeeze.core.scan.MuscleGroup>,
         val flexed: Boolean,
+        /** The photo itself, once it has landed: sharper than a live frame, and read more closely. */
+        val still: kotlinx.coroutines.CompletableDeferred<Bitmap?> = kotlinx.coroutines.CompletableDeferred(),
+    )
+
+    /** One pose's muscles settled from its photo and its live frames, and what clothing hid. */
+    private class PoseRead(
+        val scores: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+        val hidden: Set<com.squeeze.core.scan.MuscleGroup>,
     )
 
     /** This check's readings while each pose was held, and each pose as it was captured. */
@@ -214,6 +246,10 @@ class PhysiqueCheckViewModel @Inject constructor(
     /** The report of the check just finished; null until it is ready, or when nothing was captured. */
     private val _report = MutableStateFlow<com.squeeze.core.physique.PhysiqueCheckReport?>(null)
     val report: StateFlow<com.squeeze.core.physique.PhysiqueCheckReport?> = _report.asStateFlow()
+
+    /** True while the photos are read for the report. */
+    private val _building = MutableStateFlow(false)
+    val building: StateFlow<Boolean> = _building.asStateFlow()
 
     /** Every saved report, newest first. */
     private val _reports = MutableStateFlow<List<SavedPhysiqueReport>?>(null)
@@ -237,10 +273,43 @@ class PhysiqueCheckViewModel @Inject constructor(
     fun noteCaptured(pose: PhysiquePose, flexed: Boolean) {
         captured[pose] = PoseCapture(
             com.squeeze.core.physique.PhysiqueCheckReports.steady(heldFrames[pose].orEmpty()),
-            _live.value,
+            liveReads.toList(),
+            _covered.value.orEmpty(),
             flexed,
         )
         heldFrames.remove(pose)
+    }
+
+    /** The photo of [pose] has landed, or could not be taken. */
+    fun noteStill(pose: PhysiquePose, photo: Bitmap?) {
+        captured[pose]?.still?.complete(photo)
+    }
+
+    /**
+     * The muscles of one captured pose. The photo is read the way a saved scan is, four looks at
+     * each group, and the live frames count beside it: the live camera's small frames alone moved
+     * a score by 11 points against the full photo.
+     */
+    private suspend fun readPose(pose: PhysiquePose, shot: PoseCapture): PoseRead {
+        val groups = com.squeeze.core.physique.LiveRead.groupsFor(pose)
+        if (!_readsMuscles.value || groups.isEmpty()) return PoseRead(emptyMap(), emptySet())
+        val photo = kotlinx.coroutines.withTimeoutOrNull(STILL_WAIT_MS) { shot.still.await() }
+        return withContext(Dispatchers.Default) {
+            val look = photo?.let { detector.look(it) }
+            val hidden = (if (look != null && look.visibility.isNotEmpty()) hiddenIn(look) else shot.covered).intersect(groups)
+            val still = if (photo == null || look == null || com.squeeze.app.scan.PhotoQuality.blurred(photo)) {
+                null
+            } else {
+                val regions = com.squeeze.core.scan.PhysiqueRegions
+                    .regions(look.geometry, photo.width.toDouble() / photo.height)
+                    .filterKeys { it in groups && it !in hidden }
+                com.squeeze.core.scan.MuscleRead(clip.readMuscles(photo, regions), looks = 4)
+            }
+            val scores = com.squeeze.core.scan.MuscleFusion.combine(listOfNotNull(still) + shot.live)
+                .filterKeys { it !in hidden }
+                .mapValues { it.value.value }
+            PoseRead(scores, hidden)
+        }
     }
 
     /**
@@ -255,51 +324,69 @@ class PhysiqueCheckViewModel @Inject constructor(
             _report.value = null
             return
         }
-        viewModelScope.launch {
-            val (profile, bodyFat) = withContext(Dispatchers.IO) { profiles.get() to latestBodyFat() }
-            val goal = profile?.goal?.let { runCatching { com.squeeze.core.model.Goal.valueOf(it) }.getOrNull() }
-                ?: com.squeeze.core.model.Goal.HYPERTROPHY
-            val front = shots[PhysiquePose.FRONT]
-            val back = shots[PhysiquePose.BACK]
-            val scores = buildMap<com.squeeze.core.scan.MuscleGroup, Double> {
-                back?.scores?.let { putAll(it) }
-                // The front shows most groups best; back width shows most from behind.
-                front?.scores?.let { putAll(it) }
-                back?.scores?.get(com.squeeze.core.scan.MuscleGroup.V_TAPER)?.let { put(com.squeeze.core.scan.MuscleGroup.V_TAPER, it) }
+        _report.value = null
+        _building.value = true
+        // Finishes even if the screen is left meanwhile: reading the photos takes a few seconds,
+        // and the check is not lost to a quick tap on Done.
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
+            try {
+                buildReport(shots)
+            } finally {
+                _building.value = false
             }
-            val square = listOfNotNull(front?.metrics, back?.metrics)
-            val result = com.squeeze.core.physique.PhysiqueCheckResult(
-                recordedAt = System.currentTimeMillis(),
-                goal = goal,
-                female = profile?.sex == com.squeeze.core.model.Sex.FEMALE.name,
-                flexed = (front ?: back ?: shots.values.first()).flexed,
-                posesCaptured = shots.size,
-                posesTotal = PhysiquePose.entries.size,
-                scores = scores,
-                symmetry = square.mapNotNull { it.symmetry }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
-                // From the front only: seen from behind, left and right swap.
-                shoulderTiltDegrees = front?.metrics?.shoulderTiltDegrees,
-                shoulderToHip = front?.metrics?.shoulderToHip ?: back?.metrics?.shoulderToHip,
-                poseMatch = shots.values.mapNotNull { it.metrics?.match }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
-                bodyFatPercent = bodyFat,
-            )
-            val previous = withContext(Dispatchers.IO) {
-                val before = runCatching {
-                    checks.withPose(PhysiqueCheckEntity.REPORT).firstNotNullOfOrNull { com.squeeze.core.physique.PhysiqueCheckReports.decode(it.photoId) }
-                }.getOrNull()
-                runCatching {
-                    checks.insert(
-                        PhysiqueCheckEntity(
-                            epochDay = today,
-                            pose = PhysiqueCheckEntity.REPORT,
-                            photoId = com.squeeze.core.physique.PhysiqueCheckReports.encode(result),
-                        ),
-                    )
-                }
-                before
-            }
-            _report.value = com.squeeze.core.physique.PhysiqueCheckReports.build(result, previous)
         }
+    }
+
+    private suspend fun buildReport(shots: Map<PhysiquePose, PoseCapture>) {
+        val (profile, bodyFat) = withContext(Dispatchers.IO) { profiles.get() to latestBodyFat() }
+        val goal = profile?.goal?.let { runCatching { com.squeeze.core.model.Goal.valueOf(it) }.getOrNull() }
+            ?: com.squeeze.core.model.Goal.HYPERTROPHY
+        val front = shots[PhysiquePose.FRONT]
+        val back = shots[PhysiquePose.BACK]
+        val frontRead = front?.let { readPose(PhysiquePose.FRONT, it) }
+        val backRead = back?.let { readPose(PhysiquePose.BACK, it) }
+        val width = com.squeeze.core.scan.MuscleGroup.V_TAPER
+        val scores = buildMap<com.squeeze.core.scan.MuscleGroup, Double> {
+            backRead?.scores?.let { putAll(it) }
+            // The front shows most groups best; back width is the back photo's call alone,
+            // since from the front a raised arm or a loose shirt is as wide as a lat.
+            frontRead?.scores?.let { putAll(it - width) }
+        }
+        val hidden = (frontRead?.hidden.orEmpty() + backRead?.hidden.orEmpty()) - scores.keys
+        if (front != null && !front.flexed && back?.flexed != true) withContext(Dispatchers.IO) { keepRead(goal, scores, hidden) }
+        val square = listOfNotNull(front?.metrics, back?.metrics)
+        val result = com.squeeze.core.physique.PhysiqueCheckResult(
+            recordedAt = System.currentTimeMillis(),
+            goal = goal,
+            female = profile?.sex == com.squeeze.core.model.Sex.FEMALE.name,
+            flexed = (front ?: back ?: shots.values.first()).flexed,
+            posesCaptured = shots.size,
+            posesTotal = PhysiquePose.entries.size,
+            scores = scores,
+            hidden = hidden,
+            symmetry = square.mapNotNull { it.symmetry }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
+            // From the front only: seen from behind, left and right swap.
+            shoulderTiltDegrees = front?.metrics?.shoulderTiltDegrees,
+            shoulderToHip = front?.metrics?.shoulderToHip ?: back?.metrics?.shoulderToHip,
+            poseMatch = shots.values.mapNotNull { it.metrics?.match }.takeIf { it.isNotEmpty() }?.average()?.let { kotlin.math.round(it).toInt() },
+            bodyFatPercent = bodyFat,
+        )
+        val previous = withContext(Dispatchers.IO) {
+            val before = runCatching {
+                checks.withPose(PhysiqueCheckEntity.REPORT).firstNotNullOfOrNull { com.squeeze.core.physique.PhysiqueCheckReports.decode(it.photoId) }
+            }.getOrNull()
+            runCatching {
+                checks.insert(
+                    PhysiqueCheckEntity(
+                        epochDay = today,
+                        pose = PhysiqueCheckEntity.REPORT,
+                        photoId = com.squeeze.core.physique.PhysiqueCheckReports.encode(result),
+                    ),
+                )
+            }
+            before
+        }
+        _report.value = com.squeeze.core.physique.PhysiqueCheckReports.build(result, previous)
     }
 
     /** The latest known body fat: a lab result first, else the photo estimates. */
@@ -502,10 +589,12 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
         Stage.DONE -> {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val report by viewModel.report.collectAsStateWithLifecycle()
+            val buildingReport by viewModel.building.collectAsStateWithLifecycle()
             val notice = com.squeeze.app.ui.components.LocalNotice.current
             DoneStep(
                 state = state,
                 report = report,
+                reading = buildingReport,
                 onReports = {
                     reportsFrom = Stage.DONE
                     stage = Stage.REPORTS
@@ -723,6 +812,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
     var flexed by remember { mutableStateOf(false) }
     val live by viewModel.live.collectAsStateWithLifecycle()
     val readsMuscles by viewModel.readsMuscles.collectAsStateWithLifecycle()
+    val covered by viewModel.covered.collectAsStateWithLifecycle()
     val currentPose by androidx.compose.runtime.rememberUpdatedState(pose)
     var lastRead by remember { mutableStateOf(0L) }
 
@@ -782,18 +872,24 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     val rotation = image.imageInfo.rotationDegrees
                     image.close()
                     // Shrunk on this thread before it is turned, so only one small copy lives on.
-                    val small = bitmap?.let { com.squeeze.app.scan.PhotoLoader.shrink(it, 1600) } ?: return
+                    val small = bitmap?.let { com.squeeze.app.scan.PhotoLoader.shrink(it, 1600) } ?: run {
+                        ContextCompat.getMainExecutor(context).execute { viewModel.noteStill(current, null) }
+                        return
+                    }
                     val upright = small.uprightAndMirrored(rotation, mirror)
                     if (upright !== small) small.recycle()
                     ContextCompat.getMainExecutor(context).execute {
                         // One shutter, for a photo that was actually taken.
                         com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
                         com.squeeze.app.ui.components.Haptics.confirm(shutterView)
+                        viewModel.noteStill(current, upright)
                         onCaptured(current, upright)
                     }
                 }
 
-                override fun onError(exception: ImageCaptureException) = Unit
+                override fun onError(exception: ImageCaptureException) {
+                    ContextCompat.getMainExecutor(context).execute { viewModel.noteStill(current, null) }
+                }
             },
         )
     }
@@ -805,7 +901,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         if (now < listenFrom) return@LaunchedEffect
         val m = PoseMatcher.match(pose, joints)
         match = m
-        if (m.ok) viewModel.noteHeld(pose, com.squeeze.core.physique.LiveRead.metrics(joints, poseHeld = true))
+        if (m.ok) viewModel.noteHeld(pose, com.squeeze.core.physique.LiveRead.metrics(joints, poseHeld = true, aspect = frameAspect.toDouble(), mirrored = front))
         if (!m.ok) {
             holdFrom = null
             count = 0
@@ -825,9 +921,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
         }
         if (now - start >= HOLD_SECONDS * 1000L) {
             captured = true
-            takePhoto()
+            // Noted first: the photo reports back to the pose it belongs to.
             viewModel.noteCaptured(pose, flexed)
-            if (pose == PhysiquePose.FRONT && !flexed) viewModel.keepFrontRead()
+            takePhoto()
             voice.say(if (index < PhysiquePose.entries.lastIndex) "Got it." else "Got it. That is all four.", force = true)
         }
     }
@@ -1014,7 +1110,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                 .padding(18.dp),
         ) {
             val metrics = remember(joints, match) {
-                com.squeeze.core.physique.LiveRead.metrics(joints, match?.ok == true)
+                com.squeeze.core.physique.LiveRead.metrics(joints, match?.ok == true, frameAspect.toDouble(), mirrored = front)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 listOf(false to "Relaxed", true to "Flexed").forEach { (isFlex, label) ->
@@ -1033,7 +1129,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     )
                 }
             }
-            LiveReadCard(metrics = metrics, live = live, readsMuscles = readsMuscles, pose = pose)
+            LiveReadCard(metrics = metrics, live = live, covered = covered.orEmpty(), readsMuscles = readsMuscles, pose = pose)
             val start = holdFrom
             val progress = if (captured) 1f else if (start == null) 0f else ((SystemClock.elapsedRealtime() - start) / (HOLD_SECONDS * 1000f)).coerceIn(0f, 1f)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
@@ -1070,6 +1166,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
 
 private const val HOLD_SECONDS = 3
 
+/** How long the report waits for a pose's photo to land before using the live frames alone. */
+private const val STILL_WAIT_MS = 4_000L
+
 /** How often the muscle read runs: often enough to feel live, rare enough to keep the phone cool. */
 private const val LIVE_READ_MS = 1500L
 
@@ -1081,6 +1180,7 @@ private const val LIVE_READ_MS = 1500L
 private fun LiveReadCard(
     metrics: com.squeeze.core.physique.LiveMetrics,
     live: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+    covered: Set<com.squeeze.core.scan.MuscleGroup>,
     readsMuscles: Boolean,
     pose: PhysiquePose,
 ) {
@@ -1138,6 +1238,10 @@ private fun LiveReadCard(
                 val fill by androidx.compose.animation.core.animateFloatAsState((score ?: 0.0).toFloat(), tween(600), label = "live")
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 5.dp)) {
                     Text(group.label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.width(84.dp))
+                    if (group in covered) {
+                        Text("Under clothing, not scored", color = Color(0xFF93A3C4), fontSize = 11.sp, maxLines = 1)
+                        return@Row
+                    }
                     Box(Modifier.weight(1f).height(7.dp).clip(SqueezeShape.Pill).background(Color(0x1AFFFFFF))) {
                         Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).fillMaxHeight().clip(SqueezeShape.Pill).background(colour))
                     }
@@ -1183,6 +1287,7 @@ private fun LiveTile(value: String, label: String, colour: Color, modifier: Modi
 private fun DoneStep(
     state: PhysiqueState,
     report: com.squeeze.core.physique.PhysiqueCheckReport?,
+    reading: Boolean,
     onReports: () -> Unit,
     onRetake: () -> Unit,
     onDelete: () -> Unit,
@@ -1212,7 +1317,11 @@ private fun DoneStep(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
-            Text("Same poses, same distance, every week.", color = muted, fontSize = 13.sp)
+            Text(
+                if (reading) "Reading your photos. Your report is on its way." else "Same poses, same distance, every week.",
+                color = muted,
+                fontSize = 13.sp,
+            )
         }
 
         if (state.today.isNotEmpty()) {
