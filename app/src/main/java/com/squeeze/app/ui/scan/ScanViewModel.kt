@@ -392,6 +392,9 @@ class ScanViewModel @Inject constructor(
     private var extraShots: List<Bitmap> = emptyList()
     private var extraFronts: List<ExtraFront> = emptyList()
 
+    /** The back photo, kept until back width is read from it. */
+    private var backBitmap: Bitmap? = null
+
     /** Another front shot of the burst: what was measured on it, and the shot itself for the looks. */
     private class ExtraFront(val body: DetectedBody, val photo: Bitmap)
 
@@ -573,6 +576,7 @@ class ScanViewModel @Inject constructor(
                     }
                     ScanStep.BACK -> {
                         backBody = detection.body
+                        backBitmap = detector.orientForStorage(bitmap, detection.body.quarterTurnsApplied)
                         backAspectRatio = uprightAspect
                     }
                     else -> {
@@ -941,9 +945,9 @@ class ScanViewModel @Inject constructor(
         val allRegions = front.geometry?.let { PhysiqueRegions.regions(it, aspect) }.orEmpty()
         // Back width is a back photo's call. From the front, the widest row of the outline is
         // as likely to be a raised arm or a loose shirt as a lat.
-        val hidden = PhysiqueAnalysis.hiddenGroups(front.visibility, allRegions.keys) +
+        var hidden = PhysiqueAnalysis.hiddenGroups(front.visibility, allRegions.keys) +
             girthCheck.untrusted.filter { it in allRegions.keys } +
-            listOfNotNull(MuscleGroup.V_TAPER.takeIf { back == null && it in allRegions.keys })
+            listOfNotNull(MuscleGroup.V_TAPER.takeIf { it in allRegions.keys })
         val muscleRegions = allRegions - hidden
         var live = scanner?.copy(
             stage = ScannerStage.MUSCLES,
@@ -986,7 +990,8 @@ class ScanViewModel @Inject constructor(
                 }
                 val scores = com.squeeze.core.scan.MuscleFusion
                     .combine(listOf(com.squeeze.core.scan.MuscleRead(main, MAIN_LOOKS)) + others)
-                    .mapValues { it.value.value }
+                    .mapValues { it.value.value } + readBackWidth(back)
+                hidden = hidden - scores.keys
                 live = live?.copy(muscleScores = scores)
                 val goal = runCatching { Goal.valueOf(profile.goal) }.getOrDefault(Goal.HYPERTROPHY)
                 val (measuredStrong, measuredWeak) =
@@ -1068,6 +1073,7 @@ class ScanViewModel @Inject constructor(
         val blurred = frontBitmap?.let { photo -> withContext(Dispatchers.Default) { com.squeeze.app.scan.PhotoQuality.blurred(photo) } } ?: false
         // The other shots have been read; only the main one is kept.
         extraFronts = emptyList()
+        backBitmap = null
 
         // Read before the update, so nothing suspends inside it and overwrites a change made
         // on the main thread meanwhile.
@@ -1130,6 +1136,17 @@ class ScanViewModel @Inject constructor(
                 ?.let { PostureAnalysis.analyse(it, front.framing.hipsInShot, frontAspectRatio) }
                 .orEmpty(),
         ) }
+    }
+
+    /** Back width, read from the back photo; empty without one, or with a shirt over it. */
+    private suspend fun readBackWidth(back: DetectedBody?): Map<MuscleGroup, Double> {
+        val photo = backBitmap ?: return emptyMap()
+        val pose = back?.geometry ?: return emptyMap()
+        val covered = back.visibility[MuscleGroup.V_TAPER]?.let { it < PhysiqueAnalysis.MIN_VISIBLE } ?: false
+        if (covered) return emptyMap()
+        val region = PhysiqueRegions.regions(pose, photo.width.toDouble() / photo.height)
+            .filterKeys { it == MuscleGroup.V_TAPER }
+        return withContext(Dispatchers.Default) { appearanceModel.readMuscles(photo, region) }
     }
 
     /**
@@ -1244,6 +1261,7 @@ class ScanViewModel @Inject constructor(
         extraShots.forEach { runCatching { it.recycle() } }
         extraShots = emptyList()
         extraFronts = emptyList()
+        backBitmap = null
         sideBody = null
         backBody = null
         frontAspectRatio = 1.0

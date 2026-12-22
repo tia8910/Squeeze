@@ -805,7 +805,7 @@ fun PhysiqueCard(
                 }
                 if (MuscleGroup.V_TAPER in report.hidden) {
                     Text(
-                        "Back width needs a back photo.",
+                        "Back width needs a back photo without a shirt.",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )
