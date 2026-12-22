@@ -80,7 +80,12 @@ class MachineScanViewModel @Inject constructor(
                 _state.value = _state.value.copy(analysing = false, error = "Machine scan isn't available on this phone.")
                 return@launch
             }
-            _state.value = _state.value.copy(analysing = false, match = match)
+            val blurred = withContext(Dispatchers.Default) { com.squeeze.app.scan.PhotoQuality.blurred(photo) }
+            _state.value = _state.value.copy(
+                analysing = false,
+                match = match,
+                error = "This photo is blurred. Hold still and retake it for a surer answer.".takeIf { blurred && !match.confident },
+            )
             // The best guess's guide is always shown — a coach who is 55% sure it is a lat
             // pulldown still tells you how to use it, and offers the other options.
             // The guess is offered, not announced: the screen asks "is this it?" and the guide

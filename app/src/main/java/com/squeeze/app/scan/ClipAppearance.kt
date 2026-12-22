@@ -53,9 +53,11 @@ class ClipAppearance @Inject constructor(
      *
      * @param region the part of [photo] to show it — see [AppearanceEstimator.region]; null
      *   shows the whole photograph
+     * @param extras other photos of the same body from the same moment, each with its own torso
+     *   region: one look each, so a breath or a shadow in one photo cannot set the figure
      */
     @Synchronized
-    fun read(photo: Bitmap, region: CropRegion? = null): AppearanceReading? {
+    fun read(photo: Bitmap, region: CropRegion? = null, extras: List<Pair<Bitmap, CropRegion?>> = emptyList()): AppearanceReading? {
         if (unavailable) return null
         return runCatching {
             val loaded = session ?: load() ?: return null
@@ -74,7 +76,15 @@ class ClipAppearance @Inject constructor(
                     if (input !== photo) input.recycle()
                 }
             }
-            AppearanceEstimator.readSteady(looks, sets)
+            val others = extras.mapNotNull { (other, framed) ->
+                val input = framed?.let { crop(other, it) } ?: other
+                try {
+                    embed(loaded, input)
+                } finally {
+                    if (input !== other) input.recycle()
+                }
+            }
+            AppearanceEstimator.readSteady(looks + others, sets)
         }.getOrNull()
     }
 

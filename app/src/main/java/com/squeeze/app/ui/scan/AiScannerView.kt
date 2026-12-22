@@ -774,7 +774,8 @@ fun PhysiqueCard(
                                 ) "Hidden" else tone.label,
                                 tone.color,
                             )
-                            change?.takeIf { kotlin.math.abs(it) >= 0.03 }?.let {
+                            // Smaller moves are two photos of the same muscle, not progress.
+                            change?.takeIf { kotlin.math.abs(it) >= com.squeeze.core.scan.PhysiqueAnalysis.REAL_CHANGE }?.let {
                                 Text(
                                     "${if (it > 0) "▲" else "▼"} ${(kotlin.math.abs(it) * 100).toInt()}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -804,7 +805,7 @@ fun PhysiqueCard(
                 }
                 if (MuscleGroup.V_TAPER in report.hidden) {
                     Text(
-                        "Back width needs a back photo.",
+                        "Back width needs a back photo without a shirt.",
                         style = MaterialTheme.typography.bodySmall,
                         color = muted,
                     )

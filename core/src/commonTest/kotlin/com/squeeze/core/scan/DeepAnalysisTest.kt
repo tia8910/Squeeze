@@ -167,10 +167,11 @@ class PostureAnalysisTest {
         hipLeftY: Double = 0.55,
         hipRightY: Double = 0.55,
     ) = FrontPoseGeometry(
-        shoulderLeft = PosePoint(0.40, shoulderLeftY),
-        shoulderRight = PosePoint(0.60, shoulderRightY),
-        hipLeft = PosePoint(0.44, hipLeftY),
-        hipRight = PosePoint(0.56, hipRightY),
+        // Facing the camera, a person's left is on the picture's right.
+        shoulderLeft = PosePoint(0.60, shoulderLeftY),
+        shoulderRight = PosePoint(0.40, shoulderRightY),
+        hipLeft = PosePoint(0.56, hipLeftY),
+        hipRight = PosePoint(0.44, hipRightY),
     )
 
     @Test
@@ -210,6 +211,31 @@ class PostureAnalysisTest {
         )
 
         assertTrue(findings.none { it.name == "Counter-rotation" })
+    }
+
+    @Test
+    fun `a level person facing the camera reads level, not half a turn`() {
+        PostureAnalysis.analyse(geometry()).forEach { assertEquals(0.0, it.degrees, 1e-9) }
+    }
+
+    @Test
+    fun `the higher side is named, positive for the left`() {
+        val f = PostureAnalysis.analyse(geometry(shoulderRightY = 0.34)).first()
+        assertTrue(f.degrees > 0)
+        assertTrue(f.interpretation.startsWith("Your left shoulder"))
+    }
+
+    @Test
+    fun `an upright frame's shape is allowed for`() {
+        // 0.02 of the height over 0.2 of the width of a 3 to 4 photo: atan(0.02 / 0.15).
+        val f = PostureAnalysis.analyse(geometry(shoulderRightY = 0.32), aspect = 0.75).first()
+        assertEquals(7.6, f.degrees, 0.1)
+    }
+
+    @Test
+    fun `a finding saved while level read as 180 is not believed`() {
+        assertTrue(!PostureAnalysis.believable(PostureFinding("Shoulder level", 179.0, "", true)))
+        assertTrue(PostureAnalysis.believable(PostureFinding("Shoulder level", -4.0, "", true)))
     }
 
     @Test

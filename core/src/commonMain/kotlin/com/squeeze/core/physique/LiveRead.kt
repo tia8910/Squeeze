@@ -1,5 +1,6 @@
 package com.squeeze.core.physique
 
+import com.squeeze.core.form.CameraFrame
 import com.squeeze.core.form.Joint
 import com.squeeze.core.scan.FrontPoseGeometry
 import com.squeeze.core.scan.MuscleGroup
@@ -67,7 +68,13 @@ object LiveRead {
         PhysiquePose.QUARTER, PhysiquePose.SIDE -> emptySet()
     }
 
-    fun metrics(joints: Map<Int, Joint>, poseHeld: Boolean): LiveMetrics {
+    /**
+     * @param aspect the frame's width over its height, so angles are the body's and not the frame's
+     * @param mirrored true when the joints were found in a mirror image, as on a selfie preview:
+     *   the model then calls the person's right side their left, and the tilt is turned back
+     */
+    fun metrics(raw: Map<Int, Joint>, poseHeld: Boolean, aspect: Double = 1.0, mirrored: Boolean = false): LiveMetrics {
+        val joints = CameraFrame.toSquare(raw, aspect)
         fun seen(i: Int) = joints[i]?.takeIf { it.visibility >= MIN_VISIBILITY }
         val inView = KEY.count { seen(it) != null }.toDouble() / KEY.size
         // Held is the coach's call; until then the score cannot pass the line it means.
@@ -77,7 +84,7 @@ object LiveRead {
         val rs = seen(SHOULDER_RIGHT)
         val lh = seen(HIP_LEFT)
         val rh = seen(HIP_RIGHT)
-        val tilt = if (ls != null && rs != null) tilt(ls, rs) else null
+        val tilt = if (ls != null && rs != null) tilt(ls, rs).let { if (mirrored) -it else it } else null
 
         val shoulderWidth = if (ls != null && rs != null) hypot(ls.x - rs.x, ls.y - rs.y) else null
         val hipWidth = if (lh != null && rh != null) hypot(lh.x - rh.x, lh.y - rh.y) else null

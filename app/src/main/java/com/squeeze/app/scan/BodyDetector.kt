@@ -345,6 +345,26 @@ class BodyDetector @Inject constructor(
         return 0
     }
 
+    /**
+     * Where the joints are in a photo already the right way up, and how much bare skin each
+     * muscle group's region shows, for the checks that read muscles without measuring girths.
+     * Null when nobody is found; an empty [BodyLook.visibility] means clothing could not be told.
+     */
+    suspend fun look(bitmap: Bitmap): BodyLook? = lock.withLock {
+        runCatching {
+            ensureLoaded()
+            val geometry = geometryOf(bitmap) ?: return@runCatching null
+            val small = downscaleForParts(bitmap)
+            val visibility = try {
+                partSegmenter?.segment(BitmapImageBuilder(small).build())?.categoryMask()?.orElse(null)
+                    ?.let { PartMaskReader.visibility(it, geometry) }
+            } finally {
+                if (small !== bitmap) small.recycle()
+            }
+            BodyLook(geometry, visibility.orEmpty())
+        }.getOrNull()
+    }
+
     /** Pose geometry for one frame, or null when no usable body is in it. */
     private fun geometryOf(bitmap: Bitmap): FrontPoseGeometry? {
         val result = poseLandmarker?.detect(BitmapImageBuilder(bitmap).build()) ?: return null
@@ -744,3 +764,9 @@ class BodyDetector @Inject constructor(
         const val LANDMARK_ANKLE_RIGHT = 28
     }
 }
+
+/** A body found in a photo: its joints, and the share of bare skin over each muscle group. */
+data class BodyLook(
+    val geometry: FrontPoseGeometry,
+    val visibility: Map<com.squeeze.core.scan.MuscleGroup, Double>,
+)

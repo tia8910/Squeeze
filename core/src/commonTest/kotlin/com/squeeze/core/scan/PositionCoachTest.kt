@@ -45,6 +45,10 @@ class PositionCoachTest {
         )
         assertEquals("Take a small step to your left.", advise(left))
         assertEquals("Take a small step to your right.", advise(left, mirrored = true))
+        assertEquals(
+            "Take a small step to your right.",
+            PositionCoach.advice(left, ScanFraming.FULL_BODY, 0.56, mirrored = false, facingAway = true),
+        )
     }
 
     @Test

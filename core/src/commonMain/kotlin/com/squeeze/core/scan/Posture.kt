@@ -89,12 +89,15 @@ object PostureAnalysis {
      *   construction. Printing "hips sit level" from it would be the app inventing a finding
      *   about a part of the body it never looked at — the same fault as reporting a
      *   height-and-weight figure as a scan result.
+     * @param aspect the photo's width over its height. Landmarks are fractions of each, so on
+     *   an upright photo an angle taken straight from them reads about a third too small.
      */
     fun analyse(
         geometry: FrontPoseGeometry,
         hipsObserved: Boolean = true,
+        aspect: Double = 1.0,
     ): List<PostureFinding> = buildList {
-        val shoulderTilt = tiltDegrees(geometry.shoulderLeft, geometry.shoulderRight)
+        val shoulderTilt = tiltDegrees(geometry.shoulderLeft, geometry.shoulderRight, aspect)
         add(
             PostureFinding(
                 name = "Shoulder level",
@@ -117,7 +120,7 @@ object PostureAnalysis {
 
         if (!hipsObserved) return@buildList
 
-        val hipTilt = tiltDegrees(geometry.hipLeft, geometry.hipRight)
+        val hipTilt = tiltDegrees(geometry.hipLeft, geometry.hipRight, aspect)
         add(
             PostureFinding(
                 name = "Hip level",
@@ -156,17 +159,23 @@ object PostureAnalysis {
     }
 
     /**
-     * Signed angle of the line between two points, in degrees.
+     * How far the line between the person's own left and right points is off level, in degrees.
      *
-     * Positive means the left-hand point sits higher in the image. Image y grows downward,
-     * so the sign is flipped to match how a person would describe it.
+     * Positive means their left sits higher. Image y grows downward. Which of the two is further
+     * across the picture does not matter: someone facing the camera has their left on the
+     * picture's right, and taking the angle from left to right without allowing for that gave
+     * 180 degrees for a person standing perfectly level.
      */
-    fun tiltDegrees(left: PosePoint, right: PosePoint): Double {
-        val dx = right.x - left.x
+    fun tiltDegrees(left: PosePoint, right: PosePoint, aspect: Double = 1.0): Double {
+        val dx = abs(right.x - left.x) * aspect
         val dy = right.y - left.y
         if (dx == 0.0 && dy == 0.0) return 0.0
         return atan2(dy, dx).toDegrees()
     }
+
+    /** False for a finding saved while level shoulders read as 180 degrees. */
+    fun believable(finding: PostureFinding): Boolean =
+        finding.degrees.isFinite() && abs(finding.degrees) < if (finding.name == "Counter-rotation") 90.0 else 45.0
 
     private fun describeTilt(tilt: Double, level: String, tilted: String): String =
         if (abs(tilt) < NOTABLE_DEGREES) level else tilted

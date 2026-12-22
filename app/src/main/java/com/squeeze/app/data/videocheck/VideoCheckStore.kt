@@ -236,7 +236,7 @@ class VideoCheckStore @Inject constructor(
             }.toMap(),
             posture = o.optJSONArray("posture").objects().map {
                 PostureFinding(it.getString("name"), it.getDouble("degrees"), it.getString("interpretation"), it.getBoolean("notable"))
-            },
+            }.filter(com.squeeze.core.scan.PostureAnalysis::believable),
             symmetry = o.optJSONArray("symmetry").objects().mapNotNull {
                 val group = runCatching { MuscleGroup.valueOf(it.getString("group")) }.getOrNull() ?: return@mapNotNull null
                 val side = runCatching { BodySide.valueOf(it.getString("weaker")) }.getOrNull() ?: return@mapNotNull null

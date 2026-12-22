@@ -134,6 +134,8 @@ data class ScanUiState(
     val proportions: List<Proportion> = emptyList(),
     /** Alignment read from pose landmarks the scan produced anyway. */
     val posture: List<PostureFinding> = emptyList(),
+    /** The photo came out blurred, which reads every muscle low. */
+    val blurred: Boolean = false,
     /** The front photo the result was read from, for the hero; never leaves the phone. */
     val resultPhoto: Bitmap? = null,
     /** Needed on the result screen to preview body fat as the user corrects a value. */
@@ -388,7 +390,16 @@ class ScanViewModel @Inject constructor(
     private var frontBody: DetectedBody? = null
     /** The burst's other front shots, before and after detection. See ShotAverage. */
     private var extraShots: List<Bitmap> = emptyList()
-    private var extraFronts: List<DetectedBody> = emptyList()
+    private var extraFronts: List<ExtraFront> = emptyList()
+
+    /** The back photo, kept until back width is read from it. */
+    private var backBitmap: Bitmap? = null
+
+    /** Another front shot of the burst: what was measured on it, and the shot itself for the looks. */
+    private class ExtraFront(val body: DetectedBody, val photo: Bitmap)
+
+    /** A dark room or a leaning phone is mentioned for a while, then the photo is taken anyway. */
+    private val patient = com.squeeze.core.scan.PatientAdvice()
     private var sideBody: DetectedBody? = null
     private var backBody: DetectedBody? = null
     private var frontAspectRatio: Double = 1.0
@@ -439,6 +450,7 @@ class ScanViewModel @Inject constructor(
     private fun moveToCapture(step: ScanStep) {
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
         capturing = step
+        patient.reset()
         _state.value = _state.value.copy(step = step, failure = null)
     }
 
@@ -462,9 +474,10 @@ class ScanViewModel @Inject constructor(
      * @return advice the user can act on, or null when the frame is worth shooting
      */
     /**
-     * @param mirrored true for the front camera, so spoken left and right stay correct
+     * @param frame straight from the camera, upright and not mirrored, whichever camera it is
+     * @param phoneLean degrees the phone leans from upright, or null when it cannot tell
      */
-    suspend fun checkFraming(frame: Bitmap, mirrored: Boolean = false): String? = withContext(Dispatchers.Default) {
+    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null): String? = withContext(Dispatchers.Default) {
         when (val result = detector.detect(frame)) {
             // A usable photo can still cost accuracy. The coach asks for the position that
             // gives the best reading: head to feet, centred, arms relaxed and clear, level.
@@ -473,10 +486,16 @@ class ScanViewModel @Inject constructor(
                     pose = pose,
                     framing = result.body.framing,
                     aspect = frame.width.toDouble() / frame.height,
-                    mirrored = mirrored,
+                    mirrored = false,
                     side = _state.value.step == ScanStep.SIDE,
+                    facingAway = _state.value.step == ScanStep.BACK,
                 )
-            }
+            } ?: patient.next(
+                // The body is right; now what the camera itself can lose.
+                com.squeeze.core.scan.PhoneLevel.advice(phoneLean)
+                    ?: "It is too dark for a sharp photo. Turn on more light.".takeIf { com.squeeze.app.scan.PhotoQuality.tooDark(frame) },
+                android.os.SystemClock.elapsedRealtime(),
+            )
             is DetectionResult.Failure -> when (val reason = result.reason) {
                 DetectionFailure.NoPersonDetected -> "Step into frame."
                 DetectionFailure.BodyNotFullyVisible,
@@ -557,6 +576,7 @@ class ScanViewModel @Inject constructor(
                     }
                     ScanStep.BACK -> {
                         backBody = detection.body
+                        backBitmap = detector.orientForStorage(bitmap, detection.body.quarterTurnsApplied)
                         backAspectRatio = uprightAspect
                     }
                     else -> {
@@ -586,9 +606,13 @@ class ScanViewModel @Inject constructor(
                         extraFronts = shots.mapNotNull { shot ->
                             val read = (withContext(Dispatchers.Default) { runCatching { detector.detect(shot) }.getOrNull() } as? DetectionResult.Success)
                                 ?.body?.takeIf { it.quarterTurnsApplied == turns }
-                            // Only the reading is kept; the extra frame itself is done with.
-                            if (shot !== bitmap && shot !== frontBitmap) shot.recycle()
-                            read
+                            if (read == null) {
+                                if (shot !== bitmap && shot !== frontBitmap) shot.recycle()
+                                null
+                            } else {
+                                // Kept until the looks are read, the same way up as it was measured.
+                                ExtraFront(read, detector.orientForStorage(shot, turns))
+                            }
                         }
                     }
                 }
@@ -735,7 +759,8 @@ class ScanViewModel @Inject constructor(
         // that is not the body into the width a girth is read from. Those sites are dropped here,
         // before anything downstream can turn them into a strength or a weak point.
         // The burst's other front shots, measured the same way and merged site by site.
-        val burstGirths = extraFronts.mapNotNull { extra ->
+        val burst = extraFronts
+        val burstGirths = burst.map { it.body }.mapNotNull { extra ->
             val scale = extra.scale ?: return@mapNotNull null
             runCatching {
                 BodyScanAnalyser(
@@ -877,7 +902,16 @@ class ScanViewModel @Inject constructor(
         val reading = frontBitmap
             ?.takeIf { isMale }
             ?.let { bitmap ->
-                withContext(Dispatchers.Default) { appearanceModel.read(bitmap, aiRegion) }
+                withContext(Dispatchers.Default) {
+                    appearanceModel.read(
+                        bitmap,
+                        aiRegion,
+                        // The burst's other shots, each cropped by its own joints.
+                        extras = burst.mapNotNull { extra ->
+                            extra.body.geometry?.let(AppearanceEstimator::region)?.let { extra.photo to it }
+                        },
+                    )
+                }
             }
         val appearance = reading?.let {
             BodyFatEstimate(
@@ -911,9 +945,9 @@ class ScanViewModel @Inject constructor(
         val allRegions = front.geometry?.let { PhysiqueRegions.regions(it, aspect) }.orEmpty()
         // Back width is a back photo's call. From the front, the widest row of the outline is
         // as likely to be a raised arm or a loose shirt as a lat.
-        val hidden = PhysiqueAnalysis.hiddenGroups(front.visibility, allRegions.keys) +
+        var hidden = PhysiqueAnalysis.hiddenGroups(front.visibility, allRegions.keys) +
             girthCheck.untrusted.filter { it in allRegions.keys } +
-            listOfNotNull(MuscleGroup.V_TAPER.takeIf { back == null && it in allRegions.keys })
+            listOfNotNull(MuscleGroup.V_TAPER.takeIf { it in allRegions.keys })
         val muscleRegions = allRegions - hidden
         var live = scanner?.copy(
             stage = ScannerStage.MUSCLES,
@@ -925,7 +959,7 @@ class ScanViewModel @Inject constructor(
             ?.let { bitmap ->
                 live?.let(::showScanner)
                 val perCrop = mutableMapOf<MuscleGroup, List<Double>>()
-                val scores = withContext(Dispatchers.Default) {
+                val main = withContext(Dispatchers.Default) {
                     appearanceModel.readMuscles(
                         bitmap,
                         muscleRegions,
@@ -940,6 +974,25 @@ class ScanViewModel @Inject constructor(
                         },
                     )
                 }
+                // Then the burst's other shots, one look each: a second photo a moment later
+                // steadies a score more than another crop of the first.
+                val armReads = mutableListOf(perCrop[MuscleGroup.ARMS].orEmpty() to MAIN_LOOKS)
+                val others = withContext(Dispatchers.Default) {
+                    burst.mapNotNull { extra ->
+                        val pose = extra.body.geometry ?: return@mapNotNull null
+                        val regions = PhysiqueRegions.regions(pose, extra.photo.width.toDouble() / extra.photo.height)
+                            .filterKeys { it in main }
+                        val each = mutableMapOf<MuscleGroup, List<Double>>()
+                        val read = appearanceModel.readMuscles(extra.photo, regions, perCrop = each, augment = false)
+                        armReads += each[MuscleGroup.ARMS].orEmpty() to 1
+                        com.squeeze.core.scan.MuscleRead(read, looks = 1)
+                    }
+                }
+                val scores = com.squeeze.core.scan.MuscleFusion
+                    .combine(listOf(com.squeeze.core.scan.MuscleRead(main, MAIN_LOOKS)) + others)
+                    .mapValues { it.value.value } + readBackWidth(back)
+                hidden = hidden - scores.keys
+                live = live?.copy(muscleScores = scores)
                 val goal = runCatching { Goal.valueOf(profile.goal) }.getOrDefault(Goal.HYPERTROPHY)
                 val (measuredStrong, measuredWeak) =
                     MeasuredParts.from(result.circumferences, Sex.valueOf(profile.sex))
@@ -963,7 +1016,7 @@ class ScanViewModel @Inject constructor(
                     measuredFromPhoto = true,
                     // Both upper arms in frame give two crops, the person's left first.
                     symmetry = listOfNotNull(
-                        perCrop[MuscleGroup.ARMS]?.takeIf { it.size == 2 }?.let { (left, right) ->
+                        com.squeeze.core.scan.MuscleFusion.sides(armReads)?.let { (left, right) ->
                             com.squeeze.core.scan.MuscleBalanceAnalysis.pair(MuscleGroup.ARMS, left, right)
                         },
                     ),
@@ -1017,6 +1070,11 @@ class ScanViewModel @Inject constructor(
             null
         }
 
+        val blurred = frontBitmap?.let { photo -> withContext(Dispatchers.Default) { com.squeeze.app.scan.PhotoQuality.blurred(photo) } } ?: false
+        // The other shots have been read; only the main one is kept.
+        extraFronts = emptyList()
+        backBitmap = null
+
         // Read before the update, so nothing suspends inside it and overwrites a change made
         // on the main thread meanwhile.
         val previousPhysique = physique?.let { coach.physiqueBefore(LocalDate.now().toEpochDay()) }
@@ -1031,6 +1089,7 @@ class ScanViewModel @Inject constructor(
             appearance = appearance,
             appearanceShown = appearanceShown,
             unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
+            blurred = blurred,
             jump = jump,
             previousReadings = context?.readings.orEmpty().filter { it.first < LocalDate.now().toEpochDay() },
             profile = profile.toScanProfile(),
@@ -1074,9 +1133,20 @@ class ScanViewModel @Inject constructor(
             // Shoulder level always; hip level only when the hips were in the picture. An
             // inferred hip line is level because the prior is level, not because the body is.
             posture = front.geometry
-                ?.let { PostureAnalysis.analyse(it, front.framing.hipsInShot) }
+                ?.let { PostureAnalysis.analyse(it, front.framing.hipsInShot, frontAspectRatio) }
                 .orEmpty(),
         ) }
+    }
+
+    /** Back width, read from the back photo; empty without one, or with a shirt over it. */
+    private suspend fun readBackWidth(back: DetectedBody?): Map<MuscleGroup, Double> {
+        val photo = backBitmap ?: return emptyMap()
+        val pose = back?.geometry ?: return emptyMap()
+        val covered = back.visibility[MuscleGroup.V_TAPER]?.let { it < PhysiqueAnalysis.MIN_VISIBLE } ?: false
+        if (covered) return emptyMap()
+        val region = PhysiqueRegions.regions(pose, photo.width.toDouble() / photo.height)
+            .filterKeys { it == MuscleGroup.V_TAPER }
+        return withContext(Dispatchers.Default) { appearanceModel.readMuscles(photo, region) }
     }
 
     /**
@@ -1191,6 +1261,7 @@ class ScanViewModel @Inject constructor(
         extraShots.forEach { runCatching { it.recycle() } }
         extraShots = emptyList()
         extraFronts = emptyList()
+        backBitmap = null
         sideBody = null
         backBody = null
         frontAspectRatio = 1.0
@@ -1222,6 +1293,9 @@ private fun ProfileEntity.toScanProfile() = Profile(
     birthYear = birthYear,
     sex = Sex.valueOf(sex),
 )
+
+/** Framings of each muscle group read on the main photo: see ClipAppearance.readMuscles. */
+private const val MAIN_LOOKS = 4
 
 /** How long the landmarks the pose model found stay on screen before moving on. */
 private const val BODY_FOUND_DWELL_MS = 900L

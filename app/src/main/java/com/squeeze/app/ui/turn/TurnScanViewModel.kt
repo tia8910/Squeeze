@@ -203,8 +203,15 @@ class TurnScanViewModel @Inject constructor(
         read.frame?.let { frames += it }
 
         // The frame that faced the camera most squarely, kept for the appearance read.
-        val span = read.shoulderSpan ?: 0.0
-        if (read.frame != null && read.fullBody && span > bestSpan) {
+        // Turning smears a frame, and a smeared one reads softer than the body is, so sharpness
+        // counts against width. Only frames wide enough to win are looked at.
+        val wide = read.shoulderSpan ?: 0.0
+        val span = if (read.frame != null && read.fullBody && wide > bestSpan) {
+            wide * (1.0 - com.squeeze.core.scan.FrameQuality.penalty(com.squeeze.app.scan.PhotoQuality.blur(frame)) / 2).coerceAtLeast(0.0)
+        } else {
+            0.0
+        }
+        if (span > bestSpan) {
             bestSpan = span
             bestFront?.recycle()
             bestFront = frame.copy(Bitmap.Config.ARGB_8888, false)

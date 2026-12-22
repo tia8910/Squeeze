@@ -514,7 +514,7 @@ private fun CaptureStep(
      * auto-capture is that the frame it fires on has already passed the same checks the scan
      * will apply afterwards, so a photo it takes cannot be rejected for framing.
      */
-    onCheckFraming: suspend (Bitmap, Boolean) -> String?,
+    onCheckFraming: suspend (Bitmap, Double?) -> String?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -550,6 +550,12 @@ private fun CaptureStep(
     var voiceOn by remember { mutableStateOf(voicePrefs.getBoolean("voice_guide", true)) }
     val voice = remember { VoiceGuide(context) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    // A leaning phone stretches one end of the body and shrinks every girth.
+    val phoneLean = remember { com.squeeze.app.scan.PhoneLean(context) }
+    androidx.compose.runtime.DisposableEffect(autoDetect) {
+        if (autoDetect) phoneLean.start()
+        onDispose { phoneLean.stop() }
+    }
     LaunchedEffect(autoDetect, voiceOn) {
         if (autoDetect && voiceOn) {
             delay(600)
@@ -582,22 +588,46 @@ private fun CaptureStep(
     ) { uri: Uri? -> uri?.let(onPhotoPicked) }
 
     // The front photo is a burst of three, half a second apart; its girths are the median
-    // of the three, so one breath or twist cannot move them. Side and back stay single.
+    // of the three, so one breath or twist cannot move them, and the sharpest leads. Side and
+    // back need one. A blurred shot reads muscles low, so it is taken again, twice at most.
     val burst = if (step == ScanStep.FRONT) 3 else 1
     val mainHandler = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
     // The photo landing is felt as well as heard: a firm buzz with the shutter.
     val shutterView = androidx.compose.ui.platform.LocalView.current
 
-    fun shoot() {
+    // True from the first shutter until the burst is handed over, so the auto camera does not
+    // start counting down again behind it.
+    var shooting by remember(step) { mutableStateOf(false) }
+
+    fun shoot(announce: Boolean = false) {
+        if (shooting) return
+        shooting = true
         captureFailed = false
-        val shots = mutableListOf<Bitmap>()
+        val shots = mutableListOf<Pair<Bitmap, Double?>>()
         fun deliver() {
-            if (shots.isEmpty()) {
+            val best = com.squeeze.core.scan.FrameQuality.best(shots.map { it.second }, limit = burst)
+            if (best.isEmpty()) {
+                shooting = false
                 captureFailed = true
             } else {
-                onExtraShots(shots.drop(1))
-                onCapture(shots.first())
+                shots.forEachIndexed { i, (shot, _) -> if (i !in best) shot.recycle() }
+                val hand = {
+                    shooting = false
+                    onExtraShots(best.drop(1).map { shots[it].first })
+                    onCapture(shots[best.first()].first)
+                }
+                if (announce) {
+                    voice.say("Got it.", force = true)
+                    // Moving on closes the voice, so the words get to finish.
+                    mainHandler.postDelayed(hand, GOT_IT_MS)
+                } else {
+                    hand()
+                }
             }
+        }
+        fun enough(taken: Int): Boolean {
+            val sharp = shots.count { (_, blur) -> (blur ?: 0.0) < com.squeeze.core.scan.FrameQuality.BLURRED }
+            return sharp >= burst || taken >= burst + RETAKES
         }
         fun take(n: Int) {
             imageCapture.takePicture(
@@ -608,6 +638,7 @@ private fun CaptureStep(
                         // only the finished bitmap goes back to the main thread.
                         val bitmap = image.decodeToBitmap()
                         image.close()
+                        val blur = bitmap?.let { com.squeeze.app.scan.PhotoQuality.blur(it) }
                         mainHandler.post {
                             // Only on a frame that actually decoded, once per burst. A shutter
                             // for a capture that produced nothing would say the opposite of
@@ -617,9 +648,9 @@ private fun CaptureStep(
                                     com.squeeze.app.audio.GymSounds.play(context, com.squeeze.app.audio.GymSound.SHUTTER)
                                     com.squeeze.app.ui.components.Haptics.confirm(shutterView)
                                 }
-                                shots += bitmap
+                                shots += bitmap to blur
                             }
-                            if (bitmap != null && n + 1 < burst) {
+                            if (bitmap != null && !enough(n + 1)) {
                                 mainHandler.postDelayed({ take(n + 1) }, BURST_GAP_MS)
                             } else {
                                 deliver()
@@ -677,16 +708,16 @@ private fun CaptureStep(
             val upright = com.squeeze.app.scan.PhotoLoader.upright(frame, degrees)
 
             scope.launch {
-                val hint = onCheckFraming(upright, useFrontCamera)
+                val hint = onCheckFraming(upright, phoneLean.degrees)
                 framingHint = hint
-                if (voiceOn && hint != null && countdown == 0) voice.say(hint)
+                if (voiceOn && hint != null && countdown == 0 && !shooting) voice.say(hint)
 
                 if (hint == null) {
                     goodStreak++
                     // Consecutive good frames, not one. A single frame catches the moment an
                     // arm happens to swing clear and fires while the user is still walking
                     // into place.
-                    if (goodStreak >= AUTO_DETECT_CONFIRMATIONS && countdown == 0) {
+                    if (goodStreak >= AUTO_DETECT_CONFIRMATIONS && countdown == 0 && !shooting) {
                         goodStreak = 0
                         busy.set(false)
 
@@ -719,8 +750,10 @@ private fun CaptureStep(
                         countdown = 0
                         if (!abandoned) {
                             // The shutter sounds from the capture itself, once, on success.
-                            shoot()
-                            if (voiceOn) voice.say("Got it.", force = true)
+                            // Three front shots follow it: "Got it" waits for the last, or
+                            // the person walks off during the ones still to come.
+                            if (voiceOn && burst > 1) voice.say("Keep holding.", force = true)
+                            shoot(announce = voiceOn)
                         }
                         return@launch
                     }
@@ -1539,6 +1572,7 @@ private fun ResultStep(
             state.jump?.takeIf { fromAi }?.let {
                 "Very different from your last %.1f%%. Retake in the same spot and light to confirm.".format(it.lastPercent)
             },
+            "This photo is a little blurred, so muscles read low. Wipe the lens, add light and retake.".takeIf { state.blurred },
             "Your angles disagree. Retake facing the light, arms a hand away.".takeIf { fromAi && state.unsteadyRead },
             when {
                 com.squeeze.core.scan.PhotoIssue.ARM_RAISED in state.photoIssues ||
@@ -1646,6 +1680,12 @@ private fun ResultStep(
  */
 /** The pause between the front burst's shots. */
 private const val BURST_GAP_MS = 450L
+
+/** Extra shots taken when some of the burst came out blurred. */
+private const val RETAKES = 2
+
+/** Time for "Got it." to be heard before the scan moves on. */
+private const val GOT_IT_MS = 700L
 
 private fun ImageProxy.decodeToBitmap(): Bitmap? {
     val plane = planes.firstOrNull() ?: return null

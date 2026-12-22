@@ -86,11 +86,12 @@ class PhysiqueCheckReportTest {
 
     @Test
     fun `the change since last time compares muscles only when held the same way`() {
-        val before = result(at = 1L, scores = mapOf(MuscleGroup.SHOULDERS to 0.6, MuscleGroup.CHEST to 0.5), symmetry = 85, tilt = 4.0)
+        val before = result(at = 1L, scores = mapOf(MuscleGroup.SHOULDERS to 0.5, MuscleGroup.CHEST to 0.44), symmetry = 85, tilt = 4.0)
         val now = result(at = 2L, scores = mapOf(MuscleGroup.SHOULDERS to 0.7, MuscleGroup.CHEST to 0.5), symmetry = 90, tilt = 1.0)
         val change = assertNotNull(PhysiqueCheckReports.build(now, before).change)
         assertTrue(change.sameStance)
-        assertEquals(10, change.muscles[MuscleGroup.SHOULDERS])
+        assertEquals(20, change.muscles[MuscleGroup.SHOULDERS])
+        // Six points is within what two photos of one body differ by.
         assertEquals(0, change.muscles[MuscleGroup.CHEST])
         assertEquals(5, change.symmetry)
         assertEquals(18, change.posture)
@@ -102,6 +103,15 @@ class PhysiqueCheckReportTest {
         assertFalse(mixed.sameStance)
         assertTrue(mixed.muscles.isEmpty())
         assertNull(mixed.muscularity)
+    }
+
+    @Test
+    fun `a group under clothing is kept as such, and is no weak point`() {
+        val r = result(scores = mapOf(MuscleGroup.SHOULDERS to 0.7, MuscleGroup.ARMS to 0.2)).copy(hidden = setOf(MuscleGroup.LEGS, MuscleGroup.ARMS))
+        val back = assertNotNull(PhysiqueCheckReports.decode(PhysiqueCheckReports.encode(r)))
+        assertEquals(r.hidden, back.hidden)
+        val report = PhysiqueCheckReports.build(back)
+        assertTrue(report.weakPoints.none { it.title == "Arms" || it.title == "Legs" })
     }
 
     @Test

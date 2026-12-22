@@ -35,6 +35,8 @@ data class PhysiqueCheckResult(
     val shoulderToHip: Double?,
     val poseMatch: Int?,
     val bodyFatPercent: Double?,
+    /** Groups under clothing in the photos: not scored, and never named a weak point. */
+    val hidden: Set<MuscleGroup> = emptySet(),
 )
 
 /** One line of a report: what it is about, and what was found. */
@@ -108,6 +110,7 @@ object PhysiqueCheckReports {
         val muscles = PhysiqueAnalysis.report(
             result.scores,
             result.goal,
+            hidden = result.hidden,
             bodyFatPercent = result.bodyFatPercent,
             female = result.female,
             measuredFromPhoto = true,
@@ -198,6 +201,7 @@ object PhysiqueCheckReports {
         val beforeMuscles = PhysiqueAnalysis.report(
             before.scores,
             before.goal,
+            hidden = before.hidden,
             bodyFatPercent = before.bodyFatPercent,
             female = before.female,
             measuredFromPhoto = true,
@@ -212,13 +216,16 @@ object PhysiqueCheckReports {
             symmetry = diff(nowParts.symmetry, was.symmetry),
             posture = diff(nowParts.posture, was.posture),
             muscles = if (same) {
-                nowParts.muscles.mapNotNull { (g, v) -> was.muscles[g]?.let { g to v - it } }.toMap()
+                nowParts.muscles.mapNotNull { (g, v) -> was.muscles[g]?.let { g to real(v - it) } }.toMap()
             } else {
                 emptyMap()
             },
             sameStance = same,
         )
     }
+
+    /** Zero for a move small enough to be the camera's. */
+    private fun real(points: Int): Int = if (abs(points) < PhysiqueAnalysis.REAL_CHANGE * 100) 0 else points
 
     private fun pct(v: Double) = (v.coerceIn(0.0, 1.0) * 100).roundToInt()
 
@@ -236,6 +243,7 @@ object PhysiqueCheckReports {
         r.shoulderToHip?.takeIf { it.isFinite() }?.let { add("frame=$it") }
         r.poseMatch?.let { add("match=$it") }
         r.bodyFatPercent?.takeIf { it.isFinite() }?.let { add("bf=$it") }
+        r.hidden.forEach { add("$HIDDEN_PREFIX${it.name}=1") }
         r.scores.forEach { (g, s) -> if (s.isFinite()) add("$SCORE_PREFIX${g.name}=$s") }
     }.joinToString(";")
 
@@ -266,11 +274,13 @@ object PhysiqueCheckReports {
             shoulderToHip = map["frame"]?.toDoubleOrNull(),
             poseMatch = map["match"]?.toIntOrNull(),
             bodyFatPercent = map["bf"]?.toDoubleOrNull(),
+            hidden = MuscleGroup.entries.filter { map["$HIDDEN_PREFIX${it.name}"] == "1" }.toSet(),
         )
     }
 
     private const val FORMAT = 1
     private const val SCORE_PREFIX = "s."
+    private const val HIDDEN_PREFIX = "h."
 
     /**
      * One pose's reading out of the many frames it was held for: the middle value of each
