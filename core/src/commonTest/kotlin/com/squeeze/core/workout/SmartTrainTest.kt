@@ -112,7 +112,9 @@ class SmartTrainTest {
         val ahead = r.week.days.filter { it.index >= today && !it.rest }
         assertEquals(days.count { it >= today } + 1, ahead.size)
         assertTrue(r.notes.isNotEmpty() && r.moved.isNotEmpty())
-        assertEquals(week.days.take(today), r.week.days.take(today))
+        assertTrue(r.week.days[days[0]].rest)
+        assertEquals(week.days[days[1]], r.week.days[days[1]])
+        assertEquals(week.trainingDays, r.week.trainingDays)
     }
 
     @Test
@@ -161,5 +163,16 @@ class SmartTrainTest {
         assertTrue(up.getValue(MuscleGroup.CHEST) >= base.getValue(MuscleGroup.CHEST), "$up $base")
         assertTrue(down.getValue(MuscleGroup.CHEST) < base.getValue(MuscleGroup.CHEST), "$down $base")
         assertEquals(sets(emptyMap(), true), sets(mapOf(MuscleGroup.CHEST to Answer.GROWING), true))
+    }
+
+    @Test
+    fun `a taken machine has other ways to train the same muscle`() {
+        val all = com.squeeze.core.program.Equipment.entries.toSet()
+        val s = ExerciseSwaps.of("Barbell Bench Press", MuscleGroup.CHEST, all, TrainingAge.NOVICE, taken = setOf("Incline Dumbbell Press"))
+        assertTrue(s.isNotEmpty() && s.size <= 3)
+        assertTrue("Barbell Bench Press" !in s && "Incline Dumbbell Press" !in s)
+        assertEquals("Dumbbell Bench Press", s.first())
+        assertTrue(ExerciseSwaps.of("Back Squat", MuscleGroup.QUADS, setOf(com.squeeze.core.program.Equipment.BODYWEIGHT), TrainingAge.NOVICE).none { it == "Leg Press" })
+        assertTrue(ExerciseSwaps.of("Zercher thing", null, all, TrainingAge.NOVICE).isEmpty())
     }
 }

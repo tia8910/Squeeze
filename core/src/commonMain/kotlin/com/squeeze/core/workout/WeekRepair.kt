@@ -23,7 +23,7 @@ data class RepairedWeek(val week: HybridWeek, val notes: List<String>, val moved
  * With room for every session, each keeps its day where it can and the missed ones take the
  * free days, away from days that train the same muscles. Without room, the session whose muscles
  * the others already train gives way, and what still does not fit shares a day as key lifts only.
- * Days already gone, and a today already trained, stay as they are.
+ * Trained days, and a today already trained, stay as they are.
  */
 object WeekRepair {
 
@@ -110,7 +110,8 @@ object WeekRepair {
         val on = best!!.withIndex().associate { (i, day) -> day to groups[i] }
 
         val days = week.days.map { d ->
-            if (d.index < from) d else d.copy(sessions = on[d.index]?.let { g -> if (g.size == 1) g.single().sessions else listOf(share(g.map { it.sessions.first() })) }.orEmpty())
+            // A session that moved is on its new day only, so it is not counted twice.
+            if (d.index in missed) d.copy(sessions = emptyList()) else if (d.index < from) d else d.copy(sessions = on[d.index]?.let { g -> if (g.size == 1) g.single().sessions else listOf(share(g.map { it.sessions.first() })) }.orEmpty())
         }
         val moved = on.filter { (day, g) -> g.size > 1 || g.single().day != day }.keys
         val late = missed.mapNotNull { m -> on.entries.firstOrNull { (_, g) -> g.any { it.day == m } }?.let { m to it.key } }

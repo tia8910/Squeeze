@@ -11,12 +11,9 @@ import com.squeeze.app.data.db.LoggedSetEntity
 import com.squeeze.app.data.db.MeasurementDao
 import com.squeeze.app.data.db.ProfileDao
 import com.squeeze.core.model.Goal
-import com.squeeze.core.model.TrainingAge
-import com.squeeze.core.program.ExerciseLibrary
 import com.squeeze.core.program.MuscleGroup
 import com.squeeze.core.workout.ActivityCalories
 import com.squeeze.core.workout.Coaching
-import com.squeeze.core.workout.EquipmentCatalog
 import com.squeeze.core.workout.Intensity
 import com.squeeze.core.workout.LoggedSet
 import com.squeeze.core.workout.Prescription
@@ -53,6 +50,8 @@ data class ExerciseEntry(
     val bestReps: Int? = null,
     /** A hold, logged and shown in seconds instead of reps. */
     val hold: Boolean = false,
+    /** What can stand in for it when the machine is taken. */
+    val swaps: List<String> = emptyList(),
 ) {
     /**
      * True when this set beats every set of this exercise ever logged before today: a heavier
@@ -175,7 +174,6 @@ class WorkoutLogViewModel @Inject constructor(
     val state: StateFlow<WorkoutLogUiState> = _state.asStateFlow()
 
     private var goal = Goal.HYPERTROPHY
-    private var age = TrainingAge.INTERMEDIATE
     private var weak: Set<MuscleGroup> = emptySet()
     private var lighter = false
 
@@ -184,9 +182,6 @@ class WorkoutLogViewModel @Inject constructor(
 
     /** The teen program: every set leaves at least Teen.MIN_RIR reps in the tank. */
     private var teen = false
-
-    /** The user's age from their birth year, for the older adult rules; null when unknown. */
-    private var ageYears: Int? = null
 
     /**
      * The best set of each exercise before today, from the whole history: estimated max under
@@ -241,8 +236,6 @@ class WorkoutLogViewModel @Inject constructor(
         viewModelScope.launch {
             profileDao.get()?.let { p ->
                 goal = runCatching { Goal.valueOf(p.goal) }.getOrDefault(Goal.HYPERTROPHY)
-                age = runCatching { TrainingAge.valueOf(p.trainingAge) }.getOrDefault(TrainingAge.INTERMEDIATE)
-                ageYears = java.time.LocalDate.now().year - p.birthYear
             }
             weak = coach.aiWeakTrainingGroups(goal).toSet()
             lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
@@ -251,7 +244,7 @@ class WorkoutLogViewModel @Inject constructor(
             val lastTrained = runCatching {
                 coach.recentSessions(60).filter { it.sport == Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
             }.getOrNull()
-            easeIn = lastTrained != null && today - lastTrained >= EASE_IN_DAYS
+            easeIn = lastTrained != null && today - lastTrained >= com.squeeze.app.data.LiftBook.EASE_IN_DAYS
             runCatching { coach.progress() }.getOrNull()?.let { all ->
                 val e1rm = mutableMapOf<String, Double>()
                 val reps = mutableMapOf<String, Int>()
@@ -336,7 +329,11 @@ class WorkoutLogViewModel @Inject constructor(
         val picks = week.days.flatMap { d ->
             d.sessions
                 .filter { it.discipline.kind == com.squeeze.core.workout.DisciplineKind.STRENGTH && it.items.any { i -> i.prescription != null } }
-                .map { PlanPick(d.name, d.index == today, it) }
+                .map { session ->
+                    // Today's is the one Train shows: fitted to the time, with the swaps made there.
+                    val fitted = if (d.index == today) coach.forToday(session).let { f -> session.copy(items = f.items, minutes = f.minutes) } else session
+                    PlanPick(d.name, d.index == today, fitted)
+                }
         }.sortedByDescending { it.today }
         _state.update { it.copy(plan = picks) }
         val todays = picks.firstOrNull { it.today } ?: return
@@ -577,74 +574,47 @@ class WorkoutLogViewModel @Inject constructor(
         return true
     }
 
-    private suspend fun entry(name: String, knownGroup: MuscleGroup?): ExerciseEntry {
-        val library = ExerciseLibrary.ALL.firstOrNull { it.name == name }
-        val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
-        val group = knownGroup ?: library?.primary ?: machine?.group
-        val compound = library?.compound ?: machine?.compound ?: false
-        // Lower body load steps only for a whole bar, stack or sled: a dumbbell is logged as one
-        // dumbbell, so a dumbbell leg move goes up by a dumbbell step, not five kilos a hand.
-        val lowerBody = Coaching.usesLowerBodySteps(group in LOWER, name)
-        val base = planned[name] ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
-        // Teens leave at least two reps in the tank on every set: no sets to failure.
-        val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(com.squeeze.core.model.Teen.MIN_RIR)) else base
-        val last = coach.lastSession(name, workoutDay())
-        val planNext = Coaching.next(last, prescription, compound, lowerBody)
-        val hold = isHold(name)
-        val bests = Triple(bestE1rm[name], bestReps[name], hold)
-        // Back after a week or more away: about 10% off the last load, so "we ease in" is true.
-        val next = if (easeIn && !lighter) {
-            val top = last.filter { it.reps > 0 }.maxOfOrNull { it.weightKg }?.takeIf { it > 0.0 }
-            if (top == null) {
-                planNext
-            } else {
-                val eased = Coaching.backOff(top, Coaching.increment(compound, lowerBody)).coerceAtLeast(Coaching.increment(compound, lowerBody))
-                // English here; the screen translates it sentence by sentence.
-                planNext.copy(weightKg = eased, reps = prescription.reps, reason = "Back after a break: ${fmtKg(eased)} kg today, then build up.")
-            }
-        } else {
-            planNext
-        }
-        if (!lighter) return entryOf(name, group, prescription, next, last, compound, lowerBody, bests)
+    /** The log before today, read once: loads are decided from every earlier session. */
+    private var book: com.squeeze.app.data.LiftBook? = null
 
-        // A tired morning: one set fewer, one more rep in the tank and about 7.5% less load.
-        val p = prescription.copy(sets = (prescription.sets - 1).coerceAtLeast(1), rir = prescription.rir + 1)
-        val step = Coaching.increment(compound, lowerBody)
-        val easier = next.weightKg?.takeIf { it > 0.0 }?.let { kg -> tiredLoad(kg, step) }
-        val suggestion = if (easier == null) {
-            next
-        } else {
-            next.copy(
-                weightKg = easier,
-                // English here; the screen translates it sentence by sentence.
-                reason = next.reason + " Tired today: ${fmtKg(easier)} kg, ${p.rir} in the tank.",
-            )
-        }
-        return entryOf(name, group, p, suggestion, last, compound, lowerBody, bests)
+    private suspend fun entry(name: String, knownGroup: MuscleGroup?): ExerciseEntry {
+        val lift = (book ?: coach.liftBook(workoutDay()).also { book = it }).call(name, knownGroup, planned[name])
+        return ExerciseEntry(
+            name = name,
+            group = lift.group,
+            prescription = lift.prescription,
+            suggestion = lift.suggestion,
+            lastSets = coach.lastSession(name, workoutDay()),
+            weakPoint = lift.group in weak,
+            compound = lift.compound,
+            lowerBody = lift.lowerBody,
+            bestE1rm = bestE1rm[name],
+            bestReps = bestReps[name],
+            hold = isHold(name),
+            swaps = coach.swapsFor(name, lift.group, _state.value.exercises.map { it.name }.toSet() + planned.keys),
+        )
     }
 
-    private fun entryOf(
-        name: String,
-        group: MuscleGroup?,
-        prescription: Prescription,
-        suggestion: Suggestion,
-        last: List<LoggedSet>,
-        compound: Boolean,
-        lowerBody: Boolean,
-        bests: Triple<Double?, Int?, Boolean>,
-    ) = ExerciseEntry(
-        name = name,
-        group = group,
-        prescription = prescription,
-        suggestion = suggestion,
-        lastSets = last,
-        weakPoint = group in weak,
-        compound = compound,
-        lowerBody = lowerBody,
-        bestE1rm = bests.first,
-        bestReps = bests.second,
-        hold = bests.third,
-    )
+    /**
+     * The machine is taken: does [to] instead, in the same place and with the same sets. Only
+     * before the first set, so nothing logged loses its card.
+     */
+    fun swapExercise(from: ExerciseEntry, to: String) {
+        if (to in adding || _state.value.exercises.any { it.name == to } || _state.value.todaysSets.any { it.exerciseName == from.name }) return
+        adding += to
+        viewModelScope.launch {
+            try {
+                building.withLock {
+                    loaded.await()
+                    planned.remove(from.name)?.let { planned[to] = it }
+                    val entry = entry(to, from.group)
+                    _state.update { s -> s.copy(exercises = s.exercises.map { if (it.name == from.name) entry else it }) }
+                }
+            } finally {
+                adding -= to
+            }
+        }
+    }
 
     fun logSet(exercise: ExerciseEntry, weightKg: Double, reps: Int, rir: Int?) {
         if (reps <= 0) return
@@ -816,15 +786,11 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     private companion object {
-        val LOWER = setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.CALVES)
         const val KEY_STARTED_AT = "session_started_at"
         const val KEY_FIRST_SET = "session_first_set"
         const val KEY_LAST_SET = "session_last_set"
         const val KEY_FINISHED = "session_finished"
         const val KEY_DAY = "session_day"
-
-        /** Days away after which the loads ease in. */
-        const val EASE_IN_DAYS = 8
 
         /** The longest strength session the log will record. */
         const val MAX_MINUTES = 180
@@ -834,12 +800,6 @@ class WorkoutLogViewModel @Inject constructor(
 
         /** A working set and the rest after it, in minutes, for sets logged after the fact. */
         const val MIN_PER_SET = 2.5
-
-        /** About 7.5% under [kg], on the plates the exercise moves in, and always below it. */
-        fun tiredLoad(kg: Double, step: Double): Double {
-            val down = ((kg * 0.925) / step).roundToInt() * step
-            return (if (down >= kg) kg - step else down).coerceAtLeast(0.0)
-        }
 
         fun fmtKg(kg: Double): String =
             if (kg % 1.0 == 0.0) kg.toInt().toString() else ((kg * 10).roundToInt() / 10.0).toString()

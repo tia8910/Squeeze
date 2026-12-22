@@ -42,6 +42,15 @@ data class NutritionUiState(
     val waterMl: Int = 0,
     /** Foods ticked off this week's shopping list. */
     val bought: Set<String> = emptySet(),
+    /** Food eaten outside the plan today, as logged. */
+    val foods: List<com.squeeze.app.data.LoggedFood> = emptyList(),
+    /** Today's meals the user is not going to eat, by name. */
+    val skipped: Set<String> = emptySet(),
+    /** Today's food trades: meal, from, to. */
+    val foodSwaps: List<Triple<String, String, String>> = emptyList(),
+    /** What is being typed in "What did you eat?", and the foods read from it. */
+    val typed: String = "",
+    val read: List<com.squeeze.core.nutrition.ReadFood> = emptyList(),
 )
 
 /**
@@ -70,9 +79,15 @@ class NutritionViewModel @Inject constructor(
             val water = coach.waterMlToday()
             val bought = coach.boughtThisWeek()
             val eaten = coach.mealsEatenToday()
+            val foods = coach.foodsToday()
+            val skipped = coach.skippedMeals()
+            val foodSwaps = coach.foodSwaps()
             _state.update {
                 it.copy(
                     loading = false,
+                    foods = foods,
+                    skipped = skipped,
+                    foodSwaps = foodSwaps,
                     context = context,
                     // Ticks not built into meals yet survive a trip to another tab.
                     favourites = if (it.favouritesDirty) it.favourites else favourites,
@@ -137,14 +152,73 @@ class NutritionViewModel @Inject constructor(
             // One tick at a time: two quick taps would otherwise both read the same "eaten".
             eatenLock.withLock {
                 val eaten = _state.value.eaten.any { it.mealName == meal.name }
+                if (!eaten && meal.name in _state.value.skipped) coach.setMealSkipped(meal.name, false)
                 coach.setMealEaten(meal, !eaten)
-                val now = coach.mealsEatenToday()
-                _state.update { it.copy(eaten = now) }
+                readDay()
             }
         }
     }
 
     private val eatenLock = Mutex()
+
+    /** Today's log and changes, read back after one of them was written. */
+    private suspend fun readDay() {
+        val eaten = coach.mealsEatenToday()
+        val foods = coach.foodsToday()
+        val skipped = coach.skippedMeals()
+        val swaps = coach.foodSwaps()
+        _state.update { it.copy(eaten = eaten, foods = foods, skipped = skipped, foodSwaps = swaps) }
+    }
+
+    /** Reads what is typed as it is typed. Amounts the user set by hand stay while the line grows. */
+    fun type(line: String) {
+        val before = _state.value.read.associateBy { it.text }
+        val read = com.squeeze.core.nutrition.FoodReader.read(line).map { r -> before[r.text]?.takeIf { it.food == r.food } ?: r }
+        _state.update { it.copy(typed = line, read = read) }
+    }
+
+    /** More or less of the food at [index] on the line. */
+    fun moreOf(index: Int, up: Boolean) = _state.update { s ->
+        s.copy(
+            read = s.read.mapIndexed { i, r ->
+                if (i != index) return@mapIndexed r
+                val step = r.food?.each ?: if (r.grams >= 100) 25 else 5
+                r.copy(grams = (r.grams + if (up) step else -step).coerceIn(5, 3000), sure = true)
+            },
+        )
+    }
+
+    /** Logs every food read from the line and clears it. */
+    fun logTyped() {
+        val foods = _state.value.read.filter { it.food != null }
+        if (foods.isEmpty()) return
+        _state.update { it.copy(typed = "", read = emptyList()) }
+        viewModelScope.launch {
+            eatenLock.withLock {
+                coach.logFoods(foods)
+                readDay()
+            }
+        }
+    }
+
+    fun removeFood(food: com.squeeze.app.data.LoggedFood) = change { coach.removeFood(food) }
+
+    fun restoreFood(food: com.squeeze.app.data.LoggedFood) = change { coach.restoreFood(food) }
+
+    fun skip(meal: String, skipped: Boolean) = change { coach.setMealSkipped(meal, skipped) }
+
+    fun swapFood(swap: com.squeeze.core.nutrition.FoodSwap) = change { coach.swapFood(swap.meal, swap.from, swap.to) }
+
+    fun undoFoodSwaps() = change { coach.clearFoodSwaps() }
+
+    private fun change(write: suspend () -> Unit) {
+        viewModelScope.launch {
+            eatenLock.withLock {
+                write()
+                readDay()
+            }
+        }
+    }
 
     /** Looks the typed food up on the phone: the app's own foods first, then the catalogue. */
     fun findFood(query: String) {

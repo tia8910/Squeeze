@@ -89,7 +89,10 @@ object DayBalance {
                 )
             }
         }
-        val meals = plan.map { DayMeal(now[it.name] ?: it, it, state(it)) }
+        // An eaten meal shows what was eaten, which may have been a resized one.
+        fun had(m: Meal): Meal? = eaten[m.name]?.takeIf { abs(it.calories - m.macros.calories) >= 30 }
+            ?.let { resized(m, it.proteinG.toDouble(), it.carbsG.toDouble(), it.fatG.toDouble()).copy(macros = it) }
+        val meals = plan.map { DayMeal(now[it.name] ?: had(it) ?: it, it, state(it)) }
         val ends = meals.filter { it.state == MealState.OPEN }.map { it.meal.macros }
         return BalancedDay(
             meals = meals,

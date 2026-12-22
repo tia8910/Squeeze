@@ -277,14 +277,23 @@ private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.Ima
 
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
 @Composable
-internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
+internal fun FuelMealCard(
+    meal: Meal,
+    done: Boolean?,
+    /** The meal as planned, when today has changed its amounts. */
+    was: Meal? = null,
+    skipped: Boolean = false,
+    /** Skips the meal, or takes the skip back; null on days that are not today. */
+    onSkip: (() -> Unit)? = null,
+    onToggle: () -> Unit,
+) {
     val training = meal.name == "Around training"
     val (icon, colours) = mealLook(meal.name)
     val shape = SqueezeShape.Card
     Column(
         Modifier
             .fillMaxWidth()
-            .alpha(if (done == true) 0.7f else 1f)
+            .alpha(if (done == true) 0.7f else if (skipped) 0.5f else 1f)
             // A tappable meal sinks under the finger; the whole card, ripple inside its corners.
             .then(if (done != null) Modifier.pressClickable(shape = shape, onClick = onToggle) else Modifier.clip(shape))
             .background(
@@ -339,7 +348,7 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
                         maxLines = 1,
                     )
                     androidx.compose.material3.Text(
-                        "⁦${item.grams} ${tr("g")}⁩",
+                        (was?.items?.firstOrNull { it.food == item.food }?.grams?.takeIf { it != item.grams }?.let { tr("was {0}").replace("{0}", "$it") + "   " } ?: "") + "⁦${item.grams} ${tr("g")}⁩",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = fuelMuted(),
@@ -348,9 +357,20 @@ internal fun FuelMealCard(meal: Meal, done: Boolean?, onToggle: () -> Unit) {
             }
         }
 
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), colours.first())
             MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), Brand.IconBlueLight)
+            if (onSkip != null && done != true) {
+                Box(Modifier.weight(1f))
+                Text(
+                    if (skipped) "Eat it after all" else "Skip",
+                    color = com.squeeze.app.ui.components.Ink.accent,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClick = onSkip).padding(horizontal = 12.dp, vertical = 12.dp),
+                )
+            }
         }
     }
 }

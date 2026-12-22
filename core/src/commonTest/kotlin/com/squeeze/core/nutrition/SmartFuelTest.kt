@@ -125,4 +125,11 @@ class SmartFuelTest {
         val teen = input.copy(ageYears = 15)
         assertEquals(NutritionPlanner.plan(teen).average, NutritionPlanner.plan(eats.copy(ageYears = 15)).average)
     }
+
+    @Test
+    fun `a week with no training left still has a plan`() {
+        val p = NutritionPlanner.plan(input.copy(trainingDaysPerWeek = 0, trainingDays = List(7) { false }))
+        assertEquals(7, p.week.size)
+        assertTrue(p.week.all { it.macros.calories > 1200 })
+    }
 }

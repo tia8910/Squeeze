@@ -153,6 +153,54 @@ fun Hologram(
 
 private const val TURN = 0.42f
 
+/**
+ * The coach's body in light with the muscles of [lit] glowing, for showing what a session
+ * trains. It sways instead of turning, so the front stays in view.
+ */
+@Composable
+fun MuscleHologram(body: HoloBody?, lit: Set<com.squeeze.core.scan.MuscleGroup>, describe: String, modifier: Modifier = Modifier) {
+    val still = rememberReducedMotion()
+    var seen by remember { mutableStateOf(true) }
+    val seconds = rememberSeconds(running = seen && !still)
+    val look = remember { com.squeeze.core.motion.StageLook().apply { litShare = 1f } }
+    val frame = remember { com.squeeze.core.motion.StageFrame() }
+    val paint = remember {
+        Paint().apply {
+            isAntiAlias = false
+            strokeCap = Paint.Cap.SQUARE
+        }
+    }
+    val last = remember { floatArrayOf(0f) }
+    Canvas(
+        modifier
+            .onGloballyPositioned { c -> c.boundsInWindow().let { seen = it.width > 1f && it.height > 1f } }
+            .semantics { contentDescription = describe },
+    ) {
+        val points = body ?: return@Canvas
+        val t = seconds()
+        val dt = (t - last[0]).coerceIn(0f, 0.1f)
+        last[0] = t
+        // Muscles come up and fade like a lamp, and the lit ones breathe.
+        val ease = if (still) 1f else (dt * 3.2f).coerceAtMost(1f)
+        com.squeeze.core.scan.MuscleGroup.entries.forEach { g ->
+            val to = if (g in lit) (if (still) 1f else 0.9f + 0.18f * kotlin.math.sin(t * 2.4f)) else 0f
+            look.lit[g.ordinal] += (to - look.lit[g.ordinal]) * ease
+        }
+        look.angle = if (still) 0f else kotlin.math.sin(t * 0.55f) * 0.6f
+        val tall = min(size.height * 0.93f, size.width * 0.92f / points.spread.coerceAtLeast(0.2f))
+        val top = size.height * 0.02f
+        plinth(Offset(size.width / 2, top + tall * 0.985f), tall, if (still) null else t)
+        frame.project(points, look, size.width / 2, top, tall, size.width, t)
+        paint.strokeWidth = 1.6.dp.toPx()
+        val canvas = drawContext.canvas.nativeCanvas
+        for (l in HoloInk.indices) {
+            if (frame.count[l] == 0) continue
+            paint.color = HoloInk[l]
+            canvas.drawPoints(frame.points[l], 0, frame.count[l], paint)
+        }
+    }
+}
+
 /** The ring he stands on, with a light running round it when [seconds] is given. */
 internal fun DrawScope.plinth(at: Offset, tall: Float, seconds: Float?) {
     for (k in 0..2) {

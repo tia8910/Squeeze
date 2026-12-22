@@ -72,6 +72,28 @@ data class TrainingUiState(
     val loaded: Boolean = false,
     /** True from the tap on Create or Save until the new week is read back. */
     val building: Boolean = false,
+    /** Today's strength session as the time, the day and the machines make it. */
+    val today: SmartToday? = null,
+    /** The week with the user's changes to it, and what was missed. */
+    val weekView: com.squeeze.app.data.WeekView? = null,
+    /** How each muscle answers its training, once the log can say. */
+    val answers: Map<com.squeeze.core.program.MuscleGroup, com.squeeze.core.program.MuscleAnswer> = emptyMap(),
+)
+
+/** One of today's lifts. [from] is the plan's own exercise when this one stands in for it. */
+data class LiftToday(val lift: com.squeeze.app.data.LiftCall, val from: String?, val swaps: List<String>)
+
+/**
+ * @param full the lifts before any are left out for time
+ * @param minutes the time the user has; null for the whole session
+ */
+data class SmartToday(
+    val session: PlannedSession,
+    val fitted: com.squeeze.core.workout.FittedSession,
+    val lifts: List<LiftToday>,
+    val fullMinutes: Int,
+    val minutes: Int?,
+    val feel: com.squeeze.app.ui.composition.Readiness?,
 )
 
 /**
@@ -187,7 +209,10 @@ class TrainingViewModel @Inject constructor(
 
     private suspend fun loadWeek() {
         run {
-            val week = coach.week()
+            val view = coach.weekView()
+            val week = view?.repaired?.week
+            val smart = runCatching { smartToday(week) }.getOrNull()
+            val answers = runCatching { coach.muscleAnswers() }.getOrDefault(emptyMap())
             val cali = runCatching { coach.caliState() }.getOrNull()
             // The weight Fuel prices the planned week with (the smoothed trend), so the burn shown
             // here is the burn the nutrition plan adds.
@@ -211,6 +236,9 @@ class TrainingViewModel @Inject constructor(
                     plannedKcalPerDay = week?.netKcalPerDay(weight)?.toInt(),
                     goal = goal ?: it.goal,
                     loaded = true,
+                    weekView = view,
+                    today = smart,
+                    answers = answers,
                 )
             }
         }
@@ -226,14 +254,86 @@ class TrainingViewModel @Inject constructor(
         refreshWeek()
     }
 
-    /** Hands a planned session to the log screen. */
+    /** The log as it was when this screen last loaded, so the slider answers at once. */
+    private var book: com.squeeze.app.data.LiftBook? = null
+    private var swaps: Map<String, List<String>> = emptyMap()
+
+    private suspend fun smartToday(week: HybridWeek?): SmartToday? {
+        val session = week?.days?.getOrNull(java.time.LocalDate.now().dayOfWeek.value - 1)?.sessions
+            ?.firstOrNull { s -> s.items.any { it.prescription != null } } ?: return null
+        book = coach.liftBook()
+        val names = coach.forToday(session).items.map { it.name }.toSet() + session.items.map { it.name }
+        // Swaps are looked up for every lift, so one that comes back with more time has them too.
+        val chosen = coach.dayChoices().swaps
+        swaps = session.items.filter { it.prescription != null }.associate { i ->
+            val now = chosen[i.name] ?: i.name
+            now to coach.swapsFor(now, i.group, names)
+        }
+        return today(session)
+    }
+
+    private fun today(session: PlannedSession): SmartToday? {
+        val log = book ?: return null
+        val choices = coach.dayChoices()
+        val fitted = coach.forToday(session)
+        val whole = session.items.filter { it.prescription != null }
+        return SmartToday(
+            session = session,
+            fitted = fitted,
+            lifts = fitted.items.filter { it.prescription != null }.map { item ->
+                LiftToday(
+                    lift = log.call(item.name, item.group, item.prescription),
+                    from = choices.swaps.entries.firstOrNull { it.value == item.name }?.key,
+                    swaps = swaps[item.name].orEmpty(),
+                )
+            },
+            fullMinutes = com.squeeze.core.workout.SessionFit.minutes(whole),
+            minutes = choices.minutes,
+            feel = coach.feelToday(),
+        )
+    }
+
+    /** The time there is today; null for the whole session. Answers as the slider moves. */
+    fun setMinutes(minutes: Int?) {
+        coach.setDayMinutes(minutes)
+        _state.update { s -> s.copy(today = s.today?.let { today(it.session) }) }
+    }
+
+    fun setFeel(feel: com.squeeze.app.ui.composition.Readiness) {
+        coach.setFeel(feel)
+        _state.update { s -> s.copy(today = s.today?.copy(feel = feel)) }
+        refreshWeek()
+    }
+
+    fun swap(from: String, to: String) {
+        coach.swapToday(from, to)
+        refreshWeek()
+    }
+
+    /** Saves a change to this week and lays the rest of it out again. */
+    fun editWeek(edits: com.squeeze.core.workout.WeekEdits) {
+        coach.saveWeekEdits(edits)
+        refreshWeek()
+    }
+
+    /** Brings missed sessions into the days left, free days included. */
+    fun moveMissed() {
+        val view = _state.value.weekView ?: return
+        val today = java.time.LocalDate.now().dayOfWeek.value - 1
+        val free = view.planned.days.filter { it.rest && it.index >= today }.map { it.index }.toSet()
+        editWeek(view.edits.copy(move = true, extra = free))
+    }
+
+    /** Hands a planned session to the log screen; today's goes as the user has fitted it. */
     fun startLog(session: PlannedSession) {
+        val today = _state.value.week?.days?.getOrNull(java.time.LocalDate.now().dayOfWeek.value - 1)?.sessions.orEmpty()
+        val fitted = if (session in today) coach.forToday(session) else com.squeeze.core.workout.FittedSession(session.items, session.minutes)
         coach.pendingLog = PendingLog(
             sport = session.discipline.sport,
             title = session.title,
-            minutes = session.minutes,
+            minutes = fitted.minutes,
             intensity = session.intensity,
-            exercises = session.items.filter { it.prescription != null },
+            exercises = fitted.items.filter { it.prescription != null },
         )
     }
 

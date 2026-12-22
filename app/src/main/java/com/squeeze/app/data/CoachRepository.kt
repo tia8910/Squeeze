@@ -113,12 +113,13 @@ class CoachRepository @Inject constructor(
     /** Hands today's first planned session to the log screen. */
     suspend fun prepareTodaysSession() {
         val session = todaysSessions(week()).firstOrNull() ?: return
+        val today = forToday(session)
         pendingLog = PendingLog(
             sport = session.discipline.sport,
             title = session.title,
-            minutes = session.minutes,
+            minutes = today.minutes,
             intensity = session.intensity,
-            exercises = session.items.filter { it.prescription != null },
+            exercises = today.items.filter { it.prescription != null },
         )
     }
 
@@ -157,7 +158,8 @@ class CoachRepository @Inject constructor(
         // The same rule as the Fuel tab: the programme's sessions when there is one, otherwise
         // the meal plan's own training and rest days, so both screens show the same targets.
         val todayIndex = LocalDate.now().dayOfWeek.value - 1
-        val trainingToday = nutrition?.trainingDays?.getOrNull(todayIndex)
+        val trainingToday = nutrition?.trainedToday?.takeIf { it }
+            ?: nutrition?.trainingDays?.getOrNull(todayIndex)
             ?: week?.let { todaysSessions(it).isNotEmpty() }
             ?: nutrition?.plan?.week?.getOrNull(todayIndex)?.let { "training" in it.name }
             ?: false
@@ -333,7 +335,7 @@ class CoachRepository @Inject constructor(
         val planned = todaysSessions(week)
         val plan = nutrition?.plan
         val target = plan?.let { p ->
-            val training = nutrition?.trainingDays?.getOrNull(index) ?: planned.isNotEmpty()
+            val training = nutrition?.trainedToday == true || nutrition?.trainingDays?.getOrNull(index) ?: planned.isNotEmpty()
             if (training) p.trainingDay else p.restDay
         }
         val lastScan = listOfNotNull(
@@ -362,7 +364,7 @@ class CoachRepository @Inject constructor(
                 proteinTarget = target?.proteinG,
                 caloriesEaten = eaten.sumOf { it.calories },
                 caloriesTarget = target?.calories,
-                mealsLeft = plan?.week?.getOrNull(index)?.meals.orEmpty().filter { it.name !in eatenNames }.map { m ->
+                mealsLeft = nutrition?.dayPlan(index, today = true)?.meals.orEmpty().filter { it.name !in eatenNames && it.name !in skippedMeals() }.map { m ->
                     com.squeeze.core.brain.MealLeft(m.name, m.items.map { it.food }, m.macros.proteinG, m.macros.calories)
                 },
                 waterMl = waterMlToday(),
@@ -392,6 +394,7 @@ class CoachRepository @Inject constructor(
         .orEmpty()
 
     suspend fun saveDisciplines(chosen: Set<Discipline>) {
+        if (disciplines().isEmpty()) trainingPrefs.edit().putLong(KEY_WEEK_SINCE, LocalDate.now().toEpochDay()).apply()
         val existing = profileDao.get() ?: return
         profileDao.upsert(existing.copy(disciplines = chosen.joinToString(",") { it.name }))
     }
@@ -465,8 +468,156 @@ class CoachRepository @Inject constructor(
     suspend fun aiWeakTrainingGroups(goal: Goal): List<TrainingGroup> =
         aiWeakPoints(goal).map { it.group }.distinct()
 
-    /** The combined week for the chosen sports, or null before any are chosen. */
-    suspend fun week(): HybridWeek? {
+    /** This week as it stands: the plan, with the days the user moved or took off. */
+    suspend fun week(): HybridWeek? = repairedWeek()?.week
+
+    /** This week, and what the user's own changes to it did. */
+    suspend fun repairedWeek(): com.squeeze.core.workout.RepairedWeek? {
+        val planned = plannedWeek() ?: return null
+        val edits = weekEdits()
+        if (!edits.any) return com.squeeze.core.workout.RepairedWeek(planned, emptyList(), emptySet())
+        return com.squeeze.core.workout.WeekRepair.repair(planned, LocalDate.now().dayOfWeek.value - 1, settledDays(planned), edits)
+    }
+
+    /** Planned days already gone this week that were not trained, 0 for Monday. */
+    suspend fun missedDays(): List<Int> = plannedWeek()
+        ?.let { com.squeeze.core.workout.WeekRepair.missed(it, LocalDate.now().dayOfWeek.value - 1, settledDays(it)) }
+        .orEmpty()
+
+    /** Days this week with a session saved or sets logged, 0 for Monday. */
+    private suspend fun trainedThisWeek(): Set<Int> {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        return (activityDao.since(monday).map { it.epochDay } + workoutDao.since(monday).map { it.epochDay }).map { (it - monday).toInt() }.toSet()
+    }
+
+    /** Trained days, and planned days from before there was a week to train: nothing was missed then. */
+    private suspend fun settledDays(week: HybridWeek): Set<Int> {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        val since = (trainingPrefs.getLong(KEY_WEEK_SINCE, Long.MIN_VALUE)).let { if (it <= monday) 0 else (it - monday).toInt() }
+        return trainedThisWeek() + week.days.filter { !it.rest && it.index < since }.map { it.index }
+    }
+
+    /** The week with everything Train needs to change it: the plan's own days, and what was missed. */
+    suspend fun weekView(): WeekView? {
+        val planned = plannedWeek() ?: return null
+        val today = LocalDate.now().dayOfWeek.value - 1
+        val settled = settledDays(planned)
+        val edits = weekEdits()
+        val repair = com.squeeze.core.workout.WeekRepair
+        return WeekView(
+            repaired = if (edits.any) repair.repair(planned, today, settled, edits) else com.squeeze.core.workout.RepairedWeek(planned, emptyList(), emptySet()),
+            planned = planned,
+            missed = repair.missed(planned, today, settled),
+            edits = edits,
+        )
+    }
+
+    /** How the user said they feel today; null when not asked yet. */
+    fun feelToday(): com.squeeze.app.ui.composition.Readiness? = com.squeeze.app.ui.composition.ReadinessStore.today(context)
+
+    fun setFeel(r: com.squeeze.app.ui.composition.Readiness) = com.squeeze.app.ui.composition.ReadinessStore.save(context, r)
+
+    /** What the user changed about this week. A new Monday starts with none. */
+    fun weekEdits(): com.squeeze.core.workout.WeekEdits {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        if (trainingPrefs.getLong(KEY_EDITS_WEEK, Long.MIN_VALUE) != monday) return com.squeeze.core.workout.WeekEdits()
+        fun days(key: String) = trainingPrefs.getStringSet(key, emptySet()).orEmpty().mapNotNull { it.toIntOrNull() }.toSet()
+        return com.squeeze.core.workout.WeekEdits(trainingPrefs.getBoolean(KEY_EDITS_MOVE, false), days(KEY_EDITS_OFF), days(KEY_EDITS_EXTRA))
+    }
+
+    fun saveWeekEdits(edits: com.squeeze.core.workout.WeekEdits) {
+        trainingPrefs.edit()
+            .putLong(KEY_EDITS_WEEK, LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay())
+            .putBoolean(KEY_EDITS_MOVE, edits.move)
+            .putStringSet(KEY_EDITS_OFF, edits.off.map { it.toString() }.toSet())
+            .putStringSet(KEY_EDITS_EXTRA, edits.extra.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    /**
+     * How each muscle answers its training, from the sets before this week, so the plan does not
+     * change under a week that has begun.
+     */
+    suspend fun muscleAnswers(): Map<TrainingGroup, com.squeeze.core.program.MuscleAnswer> {
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        val rows = workoutDao.since(monday - BLOCK_LOOKBACK_DAYS)
+        val groups = rows.mapNotNull { r -> runCatching { TrainingGroup.valueOf(r.muscleGroup) }.getOrNull()?.let { r.exerciseName to it } }.toMap()
+        return withContext(Dispatchers.Default) {
+            com.squeeze.core.program.VolumeResponse.of(rows.map { DatedSet(it.epochDay, it.exerciseName, LoggedSet(it.weightKg, it.reps, it.rir)) }, groups, monday)
+        }
+    }
+
+    /** The log before [before], ready to decide today's loads. */
+    suspend fun liftBook(before: Long = LocalDate.now().toEpochDay()): LiftBook {
+        val profile = profileDao.get()
+        val goal = profile?.let { runCatching { Goal.valueOf(it.goal) }.getOrNull() } ?: Goal.HYPERTROPHY
+        val lastTrained = activityDao.since(before - 60).filter { it.sport == Sport.STRENGTH.name && it.epochDay < before }.maxOfOrNull { it.epochDay }
+        val sets = allSets().filter { it.epochDay < before }
+        val weak = aiWeakTrainingGroups(goal).toSet()
+        val feel = com.squeeze.app.ui.composition.ReadinessStore.today(context)
+        return withContext(Dispatchers.Default) {
+            LiftBook(
+                sessions = ProgressAnalysis.sessions(sets),
+                goal = goal,
+                age = profile?.let { runCatching { TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: TrainingAge.INTERMEDIATE,
+                weak = weak,
+                teen = profile?.let { isTeen(it) } ?: false,
+                ageYears = profile?.let { LocalDate.now().year - it.birthYear },
+                lighter = feel == com.squeeze.app.ui.composition.Readiness.TIRED,
+                great = feel == com.squeeze.app.ui.composition.Readiness.GREAT,
+                easeIn = lastTrained != null && before - lastTrained >= LiftBook.EASE_IN_DAYS,
+            )
+        }
+    }
+
+    // ── Today's session, as the user has the time and the machines for ───────────────────
+
+    fun dayChoices(): DayChoices {
+        if (trainingPrefs.getLong(KEY_TODAY, Long.MIN_VALUE) != LocalDate.now().toEpochDay()) return DayChoices()
+        return DayChoices(
+            minutes = trainingPrefs.getInt(KEY_TODAY_MINUTES, 0).takeIf { it > 0 },
+            swaps = trainingPrefs.getStringSet(KEY_TODAY_SWAPS, emptySet()).orEmpty()
+                .mapNotNull { row -> row.split('>').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap(),
+        )
+    }
+
+    private fun saveDayChoices(c: DayChoices) {
+        trainingPrefs.edit()
+            .putLong(KEY_TODAY, LocalDate.now().toEpochDay())
+            .putInt(KEY_TODAY_MINUTES, c.minutes ?: 0)
+            .putStringSet(KEY_TODAY_SWAPS, c.swaps.map { (a, b) -> "$a>$b" }.toSet())
+            .apply()
+    }
+
+    /** The time there is for today's session; null for all of it. */
+    fun setDayMinutes(minutes: Int?) = saveDayChoices(dayChoices().copy(minutes = minutes))
+
+    /** Does [to] instead of [from] today. Trading back to the plan's own exercise undoes it. */
+    fun swapToday(from: String, to: String) {
+        val c = dayChoices()
+        val first = c.swaps.entries.firstOrNull { it.value == from }?.key ?: from
+        saveDayChoices(c.copy(swaps = if (first == to) c.swaps - first else c.swaps + (first to to)))
+    }
+
+    /** What can stand in for [name] with the equipment there is. */
+    suspend fun swapsFor(name: String, group: TrainingGroup?, taken: Set<String>): List<String> {
+        val level = profileDao.get()?.let { runCatching { TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: TrainingAge.NOVICE
+        return com.squeeze.core.workout.ExerciseSwaps.of(name, group, savedEquipment(), level, taken)
+    }
+
+    /** [session] as today's choices make it. Sessions with nothing to load stay as planned. */
+    fun forToday(session: PlannedSession): com.squeeze.core.workout.FittedSession {
+        val c = dayChoices()
+        val names = session.items.map { it.name }.toSet()
+        val items = session.items.map { i -> c.swaps[i.name]?.takeIf { it !in names }?.let { i.copy(name = it) } ?: i }
+        if (c.minutes == null || items.none { it.prescription != null }) {
+            return com.squeeze.core.workout.FittedSession(items, session.minutes)
+        }
+        return com.squeeze.core.workout.SessionFit.fit(items, c.minutes)
+    }
+
+    /** The plan for the week, before the user's own changes to it; null before a sport is chosen. */
+    private suspend fun plannedWeek(): HybridWeek? {
         val stored = profileDao.get() ?: return null
         val chosen = disciplines().takeIf { it.isNotEmpty() } ?: return null
         val profile = stored.toDomain()
@@ -501,6 +652,8 @@ class CoachRepository @Inject constructor(
             // The planner spaces hard sessions and leg days on the weekdays the user really trains.
             trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
             split = savedSplit(),
+            // Sets follow how each muscle has answered so far.
+            answers = runCatching { muscleAnswers() }.getOrDefault(emptyMap()).mapValues { it.value.answer },
         )
         return onChosenWeekdays(planned)
     }
@@ -612,7 +765,7 @@ class CoachRepository @Inject constructor(
             trainedDays = trained,
             proteinByDay = protein,
             proteinTarget = runCatching { nutritionPlan()?.plan?.trainingDay?.proteinG }.getOrNull(),
-            plannedPerWeek = week?.trainingDays ?: profileDao.get()?.trainingDaysPerWeek ?: 3,
+            plannedPerWeek = runCatching { plannedWeek()?.trainingDays }.getOrNull() ?: profileDao.get()?.trainingDaysPerWeek ?: 3,
             usualDays = week?.days?.filter { it.sessions.isNotEmpty() }?.map { it.index }?.toSet().orEmpty(),
             lifts = lifts,
             climbs = runCatching { caliState().climbed }.getOrNull().orEmpty(),
@@ -758,11 +911,81 @@ class CoachRepository @Inject constructor(
                 ),
             )
         }
-        com.squeeze.app.notify.Reminders.noteMealsEaten(
-            context,
-            mealLogDao.forDay(today).map { it.mealName }.toSet(),
-        )
+        noteMeals()
     }
+
+    /** The meal reminders skip what was eaten, and what the user said they are skipping. */
+    private suspend fun noteMeals() {
+        val names = mealLogDao.forDay(LocalDate.now().toEpochDay()).map { it.mealName }.filterNot { it.startsWith(FOOD_PREFIX) }
+        com.squeeze.app.notify.Reminders.noteMealsEaten(context, names.toSet() + skippedMeals())
+    }
+
+    // ── Today off the plan: food typed in, meals skipped, one food for another ───────────
+
+    /** Food eaten today outside the plan, in the order it was logged. */
+    suspend fun foodsToday(): List<LoggedFood> = mealsEatenToday().mapNotNull(::loggedFood)
+
+    private fun loggedFood(row: com.squeeze.app.data.db.MealLogEntity): LoggedFood? {
+        if (!row.mealName.startsWith(FOOD_PREFIX)) return null
+        val parts = row.mealName.split('|')
+        val macros = com.squeeze.core.nutrition.Macros(row.calories, row.proteinG, row.carbsG, row.fatG)
+        return LoggedFood(row.mealName, parts.getOrNull(1).orEmpty(), parts.getOrNull(2)?.toIntOrNull() ?: 0, macros)
+    }
+
+    suspend fun logFoods(foods: List<com.squeeze.core.nutrition.ReadFood>) {
+        val stamp = System.currentTimeMillis()
+        foods.forEachIndexed { i, read ->
+            val food = read.food ?: return@forEachIndexed
+            val m = food.macros(read.grams)
+            mealLogDao.insert(
+                com.squeeze.app.data.db.MealLogEntity(
+                    epochDay = LocalDate.now().toEpochDay(),
+                    mealName = FOOD_PREFIX + food.name.replace('|', ' ') + "|${read.grams}|${stamp + i}",
+                    calories = m.calories, proteinG = m.proteinG, carbsG = m.carbsG, fatG = m.fatG,
+                ),
+            )
+        }
+    }
+
+    suspend fun removeFood(food: LoggedFood) = mealLogDao.remove(LocalDate.now().toEpochDay(), food.key)
+
+    /** Puts back a food just removed (Undo). */
+    suspend fun restoreFood(food: LoggedFood) = mealLogDao.insert(
+        com.squeeze.app.data.db.MealLogEntity(
+            epochDay = LocalDate.now().toEpochDay(), mealName = food.key,
+            calories = food.macros.calories, proteinG = food.macros.proteinG, carbsG = food.macros.carbsG, fatG = food.macros.fatG,
+        ),
+    )
+
+    private fun todaysSet(key: String): Set<String> =
+        if (fuelPrefs.getLong(KEY_FUEL_DAY, Long.MIN_VALUE) != LocalDate.now().toEpochDay()) emptySet()
+        else fuelPrefs.getStringSet(key, emptySet()).orEmpty().toSet()
+
+    private fun saveTodaysSet(key: String, value: Set<String>) {
+        val other = if (key == KEY_SKIPPED) KEY_FOOD_SWAPS else KEY_SKIPPED
+        val kept = todaysSet(other)
+        fuelPrefs.edit().putLong(KEY_FUEL_DAY, LocalDate.now().toEpochDay()).putStringSet(key, value).putStringSet(other, kept).apply()
+    }
+
+    /** Names of today's meals the user is not going to eat. */
+    fun skippedMeals(): Set<String> = todaysSet(KEY_SKIPPED)
+
+    suspend fun setMealSkipped(name: String, skipped: Boolean) {
+        saveTodaysSet(KEY_SKIPPED, if (skipped) skippedMeals() + name else skippedMeals() - name)
+        noteMeals()
+    }
+
+    /** One food for another in today's meals: meal, from, to. */
+    fun foodSwaps(): List<Triple<String, String, String>> =
+        todaysSet(KEY_FOOD_SWAPS).mapNotNull { row -> row.split('>').takeIf { it.size == 4 } }.sortedBy { it[0].toLongOrNull() ?: 0L }.map { Triple(it[1], it[2], it[3]) }
+
+    fun swapFood(meal: String, from: String, to: String) =
+        saveTodaysSet(KEY_FOOD_SWAPS, todaysSet(KEY_FOOD_SWAPS) + "${System.currentTimeMillis()}>$meal>$from>$to")
+
+    fun clearFoodSwaps() = saveTodaysSet(KEY_FOOD_SWAPS, emptySet())
+
+    /** True when something was trained today, planned or not. */
+    suspend fun trainedToday(): Boolean = (LocalDate.now().dayOfWeek.value - 1) in trainedThisWeek()
 
     /**
      * Everything the badges are worked out from, read fresh each time so they always agree
@@ -842,7 +1065,8 @@ class CoachRepository @Inject constructor(
         val today = LocalDate.now().toEpochDay()
         val since = today - 7 * 105
         val trained = (workoutDao.since(since).map { it.epochDay } + activityDao.since(since).map { it.epochDay }).toSet()
-        val planned = runCatching { week()?.trainingDays }.getOrNull() ?: profileDao.get()?.trainingDaysPerWeek ?: 3
+        // The plan itself: a day taken off this week does not change what past weeks are held to.
+        val planned = runCatching { plannedWeek()?.trainingDays }.getOrNull() ?: profileDao.get()?.trainingDaysPerWeek ?: 3
         return com.squeeze.core.insights.Insights.streakWeeks(
             com.squeeze.core.insights.InsightInput(
                 today = today,
@@ -1133,6 +1357,12 @@ class CoachRepository @Inject constructor(
             trainingDays = dayFlags,
             // The lean mass the Body tab, Insights and Your story show, so Fuel shows it too.
             leanMassKg = snapshot.leanMassTrend.lastOrNull()?.level,
+            // What was eaten against what the weight did: the user's own burn. Weigh-ins that
+            // stopped say nothing about the days since.
+            eatenPerDay = mealLogDao.since(today - EATEN_WINDOW_DAYS).filter { it.epochDay < today }
+                .groupBy { it.epochDay }.map { (_, rows) -> rows.sumOf { it.calories } },
+            weightSlopeKgPerWeek = weightTrend.lastOrNull()?.takeIf { weightTrend.size >= 3 && today - latestWeight.epochDay <= 14 }?.weeklyChange,
+            weightSlopeStdDev = weightTrend.lastOrNull()?.weeklyChangeStdDev,
             previousAdjustmentKcal = storedAdjustment,
             previousAdjustmentDaysAgo = storedAdjustment?.let { today - adjustmentDay },
         )
@@ -1153,6 +1383,7 @@ class CoachRepository @Inject constructor(
             hasPhysique = physiqueDao.latest() != null,
             teen = teen,
             trainingDays = dayFlags,
+            trainedToday = trainedToday(),
         )
     }
 
@@ -1185,6 +1416,23 @@ class CoachRepository @Inject constructor(
         const val GLASS_ML = 250
         const val KEY_EQUIPMENT = "equipment"
         const val KEY_SPLIT = "split"
+        const val KEY_WEEK_SINCE = "week_since"
+        const val KEY_EDITS_WEEK = "edits_week"
+        const val KEY_EDITS_MOVE = "edits_move"
+        const val KEY_EDITS_OFF = "edits_off"
+        const val KEY_EDITS_EXTRA = "edits_extra"
+        const val KEY_TODAY = "today_day"
+        const val KEY_TODAY_MINUTES = "today_minutes"
+        const val KEY_TODAY_SWAPS = "today_swaps"
+
+        /** Rows of the meal log that are food typed in, not a meal of the plan. */
+        const val FOOD_PREFIX = "food|"
+        const val KEY_FUEL_DAY = "changes_day"
+        const val KEY_SKIPPED = "skipped_meals"
+        const val KEY_FOOD_SWAPS = "food_swaps"
+
+        /** Days of eating the real burn is learnt from. */
+        const val EATEN_WINDOW_DAYS = 28L
         const val TEEN_MIN_AGE = 13
         const val TEEN_ADULT_AGE = 18
         const val KEY_SKILL = "skill"
@@ -1229,7 +1477,19 @@ data class NutritionContext(
     val teen: Boolean = false,
     /** Monday to Sunday, true where the planned week has a session; null without a week. */
     val trainingDays: List<Boolean>? = null,
-)
+    /** Something was trained today, so today is fuelled as a training day whatever the week said. */
+    val trainedToday: Boolean = false,
+) {
+    /**
+     * The meals of day [index], Monday first. A rest day that was trained after all gets a
+     * training day's meals, with the carbs that day needs.
+     */
+    fun dayPlan(index: Int, today: Boolean): com.squeeze.core.nutrition.DayPlan? {
+        val planned = plan.week.getOrNull(index) ?: return null
+        if (!today || !trainedToday || "training" in planned.name) return planned
+        return plan.week.firstOrNull { "training" in it.name } ?: planned
+    }
+}
 
 /**
  * Everything on one card: where the user is in their journey, and a line from every feature.
@@ -1282,6 +1542,18 @@ data class InsightLog(
 
 /** A saved AI physique read: scores for the groups it could see, and the ones it could not. */
 data class PhysiqueRead(val scores: Map<MuscleGroup, Double>, val hidden: Set<MuscleGroup>)
+
+/**
+ * This week for the Train screen.
+ *
+ * @param planned the week before the user's changes; [missed] its days gone by untrained
+ */
+data class WeekView(
+    val repaired: com.squeeze.core.workout.RepairedWeek,
+    val planned: HybridWeek,
+    val missed: List<Int>,
+    val edits: com.squeeze.core.workout.WeekEdits,
+)
 
 /** One muscle group's week: sets logged since Monday against sets planned. */
 data class VolumeRow(val group: TrainingGroup, val done: Int, val planned: Int, val weakPoint: Boolean)

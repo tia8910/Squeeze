@@ -257,6 +257,15 @@ fun TrainingScreen(
 
         if (Discipline.CALISTHENICS in state.disciplines) CoachLine(coachLineFor(state.cali))
 
+        // Today decided: the muscles it lights, the time and energy there is, and every load.
+        state.today?.takeIf { todayIndex !in state.doneDays }?.let { today ->
+            SmartTodayCard(today, onFeel = viewModel::setFeel, onMinutes = viewModel::setMinutes)
+            TodaysLifts(today.lifts, onSwap = viewModel::swap)
+        }
+        state.weekView?.let { view ->
+            WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek)
+        }
+
         Box(Modifier.entrance(0)) {
             DayCards(week, selected, todayIndex, state.doneDays) { selected = it }
         }
@@ -290,6 +299,7 @@ fun TrainingScreen(
         }
 
         if (state.volume.isNotEmpty()) VolumeBars(state.volume)
+        SetsThatSuit(state.answers, state.volume)
 
         // Every tool as one quiet list: the icon, the name, what it does.
         Column {

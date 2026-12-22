@@ -165,11 +165,11 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val plan = context.plan
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     val selected = state.selectedDay ?: todayIndex
-    val dayPlan = plan.week.getOrNull(selected) ?: return
     val isToday = selected == todayIndex
+    val dayPlan = context.dayPlan(selected, isToday) ?: return
     // Training days follow the planned week, so Fuel and the week agree on which days train.
     val trainingDays = context.trainingDays?.takeIf { it.size == plan.week.size } ?: plan.week.map { "training" in it.name }
-    val training = trainingDays.getOrElse(selected) { "training" in dayPlan.name }
+    val training = "training" in dayPlan.name || trainingDays.getOrElse(selected) { false }
     val eaten = if (isToday) state.eaten else emptyList()
     val target = dayPlan.macros
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
@@ -202,11 +202,30 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         onSelect = viewModel::selectDay,
     )
     val ticked = eaten.map { it.mealName }.toSet()
+    // Today as it is going: trades made, and the open meals resized around what really happened.
+    val planned = remember(dayPlan, state.foodSwaps, isToday) {
+        if (!isToday) dayPlan.meals else dayPlan.meals.map { m ->
+            state.foodSwaps.filter { it.first == m.name }.fold(m) { now, (_, from, to) -> com.squeeze.core.nutrition.DayBalance.trade(now, from, to) ?: now }
+        }
+    }
+    val day = remember(planned, eaten, state.skipped, isToday) {
+        val names = planned.map { it.name }.toSet()
+        fun macros(e: com.squeeze.app.data.db.MealLogEntity) = Macros(e.calories, e.proteinG, e.carbsG, e.fatG)
+        com.squeeze.core.nutrition.DayBalance.balance(
+            plan = planned,
+            target = target,
+            eaten = eaten.filter { it.mealName in names }.associate { it.mealName to macros(it) },
+            others = eaten.filter { it.mealName !in names }.map(::macros),
+            skipped = if (isToday) state.skipped else emptySet(),
+            teen = context.teen,
+        )
+    }
     if (isToday) {
-        val next = dayPlan.meals.firstOrNull { it.name !in ticked }
+        FoodComposer(state, viewModel)
+        val next = day.meals.firstOrNull { it.state == com.squeeze.core.nutrition.MealState.OPEN }?.meal
         val proteinLeft = (target.proteinG - eaten.sumOf { it.proteinG }).toInt()
         com.squeeze.app.ui.training.CoachLine(
-            when {
+            balanceNote(day, state, context.teen) ?: when {
                 next == null -> "Every meal logged. Finish your water and sleep well."
                 proteinLeft > 0 -> "%d g of protein left today. %s covers a good part of it.".format(proteinLeft, next.name)
                 else -> "Protein is done for today. Keep %s light and easy.".format(next.name)
@@ -228,7 +247,9 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     // Times follow the day's training: a meal before the session and one after it.
     val times = com.squeeze.core.nutrition.FuelDay.mealTimes(dayPlan.meals.size, training, state.trainingTime)
     val timeColor = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) androidx.compose.ui.graphics.Color(0xFF8DB3FF) else androidx.compose.ui.graphics.Color(0xFF1768FF)
-    dayPlan.meals.forEachIndexed { i, meal ->
+    day.meals.forEachIndexed { i, dayMeal ->
+        val meal = dayMeal.meal
+        val skipped = dayMeal.state == com.squeeze.core.nutrition.MealState.SKIPPED
         val slot = times.getOrNull(i)
         Column {
             if (slot != null && slot.slot != com.squeeze.core.nutrition.TrainingSlot.NORMAL) {
@@ -261,7 +282,13 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
                     )
                 }
                 Box(Modifier.weight(1f)) {
-                    FuelMealCard(meal, done = if (isToday) meal.name in ticked else null) {
+                    FuelMealCard(
+                        meal,
+                        done = if (isToday) meal.name in ticked else null,
+                        was = dayMeal.planned.takeIf { dayMeal.changed },
+                        skipped = skipped,
+                        onSkip = if (isToday) ({ haptics.tick(); viewModel.skip(meal.name, !skipped) }) else null,
+                    ) {
                         // A firm buzz for a meal ticked, a light one for a tick taken back.
                         if (meal.name in ticked) {
                             haptics.tick()
@@ -278,9 +305,12 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         }
     }
     if (isToday) {
+        GapSwapCard(day, context, state, viewModel)
         // No sound: a tap on a button stays silent.
         WaterCard(plan.waterLitres, state.waterMl / 250) { glasses -> viewModel.setWater(glasses) }
     }
+
+    if (isToday && !context.teen) RealBurnCard(plan)
 
     if (plan.adjustmentKcal != 0 && !context.teen) {
         NoticePill(
