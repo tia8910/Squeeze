@@ -114,6 +114,9 @@ fun GoalSection(
     onGoalChange: (Goal, Double?, Double?, Long?) -> Unit,
     modifier: Modifier = Modifier,
     teen: Boolean = false,
+    /** The lowest body fat, and the lightest healthy weight for the height, that may be aimed for. */
+    lowestFat: Int = 8,
+    lightestKg: Double? = null,
 ) {
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
     val today = LocalDate.now()
@@ -139,12 +142,15 @@ fun GoalSection(
                 ?: 12,
         )
     }
+    // Null until a length is picked: saving another change keeps the date that was already set.
+    var picked by remember(targetEpochDay) { mutableStateOf<Int?>(null) }
     var justSaved by remember { mutableStateOf(false) }
 
     val fat = fatText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
     val weight = weightText.trim().replace(',', '.').latinDigits().toDoubleOrNull()
-    val fatValid = fat != null && fat in 3.0..60.0
-    val weightValid = weight != null && weight in 30.0..300.0
+    val fatValid = fat != null && fat in lowestFat.toDouble()..60.0
+    val lightest = kotlin.math.ceil(lightestKg ?: 30.0).toInt().coerceAtLeast(30)
+    val weightValid = weight != null && weight in lightest.toDouble()..300.0
 
     // At least one target, and nothing typed that cannot be read. A teen has no targets to
     // give: the choice of goal alone is saved.
@@ -152,7 +158,7 @@ fun GoalSection(
         ((askFat && fatValid) || (askWeight && weightValid)) &&
             (fatText.isBlank() || fatValid) && (weightText.isBlank() || weightValid)
         )
-    val deadline = today.plusWeeks(weeks.toLong())
+    val deadline = targetEpochDay?.takeIf { picked == null && it > today.toEpochDay() }?.let(LocalDate::ofEpochDay) ?: today.plusWeeks(weeks.toLong())
     val hasGoal = targetBodyFatPercent != null || targetWeightKg != null
 
     BrandCard(modifier.fillMaxWidth()) {
@@ -196,7 +202,7 @@ fun GoalSection(
                 label = { Text("Target body fat (%)") },
                 isError = fatText.isNotBlank() && !fatValid,
                 supportingText = if (fatText.isNotBlank() && !fatValid) {
-                    { Text("Enter a percentage between 3 and 60.") }
+                    { Text("Enter a percentage between $lowestFat and 60.") }
                 } else {
                     null
                 },
@@ -213,7 +219,7 @@ fun GoalSection(
                 label = { Text("Target weight (kg)") },
                 isError = weightText.isNotBlank() && !weightValid,
                 supportingText = if (weightText.isNotBlank() && !weightValid) {
-                    { Text("Enter a weight between 30 and 300 kg.") }
+                    { Text(if (lightest > 30) "The lightest healthy weight for your height is $lightest kg." else "Enter a weight between 30 and 300 kg.") }
                 } else {
                     null
                 },
@@ -236,7 +242,7 @@ fun GoalSection(
             HORIZONS.forEach { horizon ->
                 FilterChip(
                     selected = weeks == horizon,
-                    onClick = { justSaved = false; weeks = horizon },
+                    onClick = { justSaved = false; weeks = horizon; picked = horizon },
                     label = { Text("${horizon}w") },
                 )
             }
