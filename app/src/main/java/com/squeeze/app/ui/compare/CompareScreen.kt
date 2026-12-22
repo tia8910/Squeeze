@@ -131,10 +131,12 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Compare", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text("Same pose, same light, side by side", style = MaterialTheme.typography.bodyMedium, color = muted)
 
-        if (state.loading) return@Column
+        if (state.loading) {
+            Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) { com.squeeze.app.ui.components.OrbitLoader() }
+            return@Column
+        }
 
         if (state.photoScans < 2) {
             Column(
@@ -219,7 +221,8 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
                 Text("⇆", color = Color(0xFF0B1B3F), fontWeight = FontWeight.Bold)
             }
             Tag(before?.let { day(it.epochDay) } ?: "", Modifier.align(Alignment.TopStart))
-            Tag("Today", Modifier.align(Alignment.TopEnd))
+            // The newest scan is only "Today" on the day it was taken.
+            Tag(after?.let { if (it.epochDay == LocalDate.now().toEpochDay()) "Today" else day(it.epochDay) } ?: "", Modifier.align(Alignment.TopEnd))
         }
         Slider(value = split, onValueChange = { split = it }, valueRange = 0.05f..0.95f)
         }

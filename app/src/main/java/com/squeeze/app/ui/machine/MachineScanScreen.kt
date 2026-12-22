@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -131,7 +133,8 @@ fun MachineScanScreen(
                     .padding(8.dp)
                     .clip(CircleShape)
                     .background(Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.BlueLight, com.squeeze.app.ui.theme.Brand.Blue)))
-                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Take a photo"), onClick = shoot),
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Take a photo"), role = androidx.compose.ui.semantics.Role.Button, onClick = shoot)
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Take a photo") },
             )
             RoundIcon(com.squeeze.app.ui.components.LineIcons.Camera, com.squeeze.app.i18n.tr("Retake"), onClick = shoot)
         }
@@ -426,8 +429,9 @@ private fun WorkoutOnMachine(
                 Text(guide.steps.getOrNull(1) ?: "", style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.OutlinedTextField(
                     value = minutes,
-                    onValueChange = { minutes = it },
+                    onValueChange = { t -> minutes = t.filter(Char::isDigit).take(3) },
                     label = { Text("Minutes") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -476,8 +480,9 @@ private fun WorkoutOnMachine(
                     var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("45") }
                     androidx.compose.material3.OutlinedTextField(
                         value = minutes,
-                        onValueChange = { minutes = it },
+                        onValueChange = { t -> minutes = t.filter(Char::isDigit).take(3) },
                         label = { Text("Session length (min)") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )

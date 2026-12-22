@@ -285,6 +285,9 @@ class PhysiqueCheckViewModel @Inject constructor(
         if (frames.size < MAX_HELD_FRAMES) frames += metrics
     }
 
+    /** Whether any pose of this check has its photo. */
+    val anyCaptured: Boolean get() = captured.isNotEmpty()
+
     /** The photo of [pose] took itself: the pose's reading and muscle read are kept for the report. */
     fun noteCaptured(pose: PhysiquePose, flexed: Boolean) {
         captured[pose] = PoseCapture(
@@ -581,6 +584,15 @@ fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewMod
     var reportsFrom by remember { mutableStateOf(Stage.INTRO) }
     val context = LocalContext.current
     LaunchedEffect(stage) { if (stage != Stage.LIVE) viewModel.load() }
+    // Back in the middle keeps what was captured: straight to its report, or to the start with none.
+    androidx.activity.compose.BackHandler(enabled = stage == Stage.LIVE) {
+        if (viewModel.anyCaptured) {
+            viewModel.finish()
+            stage = Stage.DONE
+        } else {
+            stage = Stage.INTRO
+        }
+    }
     when (stage) {
         Stage.INTRO -> IntroStep(
             onStart = {
@@ -998,7 +1010,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             com.squeeze.app.ui.components.KeepScreenOn()
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
-            LaunchedEffect(front) {
+            val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+            LaunchedEffect(front, turned) {
+                previewView.display?.rotation?.let { capture.targetRotation = it }
                 val provider = awaitProvider(context)
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val analysis = ImageAnalysis.Builder()

@@ -121,6 +121,15 @@ fun AddMeasurementScreen(
         ) {
             Text("Save measurement")
         }
+        if (!form.canSave) {
+            Text(
+                if (form.hasMistake) "Fix the number marked in red to save." else "Type at least one number to save.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

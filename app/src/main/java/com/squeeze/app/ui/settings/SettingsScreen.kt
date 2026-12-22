@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.settings
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,6 +114,9 @@ fun SettingsScreen(
     val level = levelFor(sessions)
     val fraction = level.next?.let { (sessions - level.from).toFloat() / (it - level.from) } ?: 1f
     val teen = TeenUi.isTeen(birthYear)
+    // The same lowest target as the first questions: someone already under it may hold where they are.
+    val lowestFat = com.squeeze.core.bodycomp.StartingTarget.floor(sex ?: Sex.MALE).toInt()
+        .let { floor -> currentBodyFatPercent?.let { minOf(floor, it.toInt()) } ?: floor }.coerceAtLeast(3)
     val levelLine = if (level.next != null && level.next - sessions == 1) {
         com.squeeze.app.i18n.tr("1 more session to reach {1}").replace("{1}", com.squeeze.app.i18n.tr(level.nextName ?: ""))
     } else if (level.next != null) {
@@ -175,6 +179,7 @@ fun SettingsScreen(
                 },
                 onMore = { sheet = "goal" },
                 teen = teen,
+                lowest = lowestFat,
             )
         }
 
@@ -299,6 +304,8 @@ fun SettingsScreen(
                 targetEpochDay = targetEpochDay,
                 onGoalChange = onGoalChange,
                 teen = teen,
+                lowestFat = lowestFat,
+                lightestKg = heightCm?.let { com.squeeze.core.nutrition.NutritionPlanner.minSafeWeightKg(it) },
             )
         }
         "remind" -> TileSheet({ sheet = null }) { ReminderCard() }
@@ -706,13 +713,13 @@ private fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().switchRow(checked, onCheckedChange).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         com.squeeze.app.ui.components.PremiumIcon(icon, size = 34.dp)
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -843,14 +850,14 @@ private fun ReminderCard() {
 @Composable
 private fun KindRow(title: String, detail: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 50.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        Modifier.fillMaxWidth().switchRow(checked, onCheckedChange).padding(start = 50.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

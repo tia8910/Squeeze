@@ -28,10 +28,10 @@ object Golden {
     val GoldSoft = Color(0xFFFDE68A)
 
     /** The main action: the app's own icon blue gradient. */
-    val Action = Brush.linearGradient(listOf(BlueLight, Blue, BlueDeep))
+    val Action = Brush.linearGradient(0f to BlueLight, 0.32f to Blue, 1f to BlueDeep)
 
-    /** A primary button on a dark photo: brand blue. */
-    val Button = Brush.linearGradient(listOf(BlueLight, BlueDeep))
+    /** A primary button on a dark photo: brand blue. The light stays in the corner, clear of the white words. */
+    val Button = Brush.linearGradient(0f to BlueLight, 0.32f to Blue, 1f to BlueDeep)
 
     /** Hero cards without video: navy into brand blue, with a faint warm glint. */
     val Card = Brush.linearGradient(listOf(BlueDeep, Navy, Color(0xFF241A0A)))

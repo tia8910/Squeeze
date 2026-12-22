@@ -177,6 +177,8 @@ class BackupCodec @Inject constructor(
             "sound", "coach_lines", "squeeze_stopwatch", "squeeze_profile_extra", "morning_routine",
             // The weekdays picked in onboarding: without them a restored week trains on other days.
             "squeeze_training_days",
+            // Flexibility days, and where the user is tight.
+            "squeeze_flex",
             // The 360° scan's own readings, which the next scan is compared with.
             "squeeze_turn",
         )

@@ -83,6 +83,8 @@ data class TrainingUiState(
     /** Each sport program at a glance. */
     val programs: List<com.squeeze.core.workout.SportRead> = emptyList(),
     val teen: Boolean = false,
+    /** Who the flexibility sessions are for. */
+    val flex: com.squeeze.app.data.FlexPerson = com.squeeze.app.data.FlexPerson(),
 )
 
 /** One of today's lifts. [from] is the plan's own exercise when this one stands in for it. */
@@ -248,6 +250,7 @@ class TrainingViewModel @Inject constructor(
             val programs = runCatching { coach.sportReads() }.getOrDefault(emptyList())
             val answers = runCatching { coach.muscleAnswers() }.getOrDefault(emptyMap())
             val cali = runCatching { coach.caliState() }.getOrNull()
+            val flex = runCatching { coach.flexPerson() }.getOrDefault(com.squeeze.app.data.FlexPerson())
             // The weight Fuel prices the planned week with (the smoothed trend), so the burn shown
             // here is the burn the nutrition plan adds.
             val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
@@ -274,6 +277,7 @@ class TrainingViewModel @Inject constructor(
                     today = smart,
                     programs = programs,
                     answers = answers,
+                    flex = flex,
                 )
             }
         }

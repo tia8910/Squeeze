@@ -209,6 +209,9 @@ internal object VoiceClips {
         "Hold it" to listOf("vc_hold_it"),
         "That is it, hold" to listOf("vc_locked"),
         "All ten done. Analysing your video now." to listOf("vc_done"),
+        com.squeeze.core.workout.Flexibility.SWITCH_CUE to listOf("flex_switch"),
+        com.squeeze.core.workout.Flexibility.HALF_CUE to listOf("flex_half"),
+        com.squeeze.core.workout.Flexibility.DONE_CUE to listOf("flex_done"),
     )
 
     /**
@@ -247,6 +250,7 @@ internal object VoiceClips {
         CoachLines.idFor(text)?.let { return listOf(it) }
         CHEERS.indexOf(text).takeIf { it >= 0 }?.let { return listOf("sw_cheer_" + (it + 1).toString().padStart(2, '0')) }
         reused[text]?.let { return it }
+        com.squeeze.core.workout.Flexibility.moves.firstOrNull { it.cue == text }?.let { return listOf("flex_${it.id}") }
         goodRep.matchEntire(text)?.let { m ->
             val n = m.groupValues[1].toInt()
             // Past thirty the count itself is left to the phone voice.

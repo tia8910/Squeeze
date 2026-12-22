@@ -404,6 +404,25 @@ class ScanViewModel @Inject constructor(
 
     /** A dark room or a leaning phone is mentioned for a while, then the photo is taken anyway. */
     private val patient = com.squeeze.core.scan.PatientAdvice()
+
+    /** Its own patience, so a leaning phone does not use up the time given to fix the light. */
+    private val lightPatient = com.squeeze.core.scan.PatientAdvice(15_000L)
+    private val steadyLight = com.squeeze.core.scan.SteadyLight()
+    private val _light = MutableStateFlow<com.squeeze.core.scan.LightReading?>(null)
+
+    /** The light in the camera's view right now; null until it has been read. */
+    val light: StateFlow<com.squeeze.core.scan.LightReading?> = _light.asStateFlow()
+
+    /** Reads the light alone, for when the person takes the photo themselves. */
+    suspend fun checkLight(frame: Bitmap, ev: Double?) = withContext(Dispatchers.Default) {
+        judgeLight(frame, null, ev)
+        Unit
+    }
+
+    private fun judgeLight(frame: Bitmap, pose: com.squeeze.core.scan.FrontPoseGeometry?, ev: Double?) =
+        steadyLight.next(
+            com.squeeze.app.scan.CameraLight.read(frame, pose, ev, sideOn = _state.value.step == ScanStep.SIDE),
+        ).also { _light.value = it }
     private var sideBody: DetectedBody? = null
     private var backBody: DetectedBody? = null
     private var frontAspectRatio: Double = 1.0
@@ -455,7 +474,20 @@ class ScanViewModel @Inject constructor(
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
         capturing = step
         patient.reset()
+        lightPatient.reset()
+        steadyLight.reset()
+        _light.value = null
         _state.value = _state.value.copy(step = step, failure = null)
+    }
+
+    /**
+     * One step back inside the scan: from an extra photo to the choice of extras, from the first
+     * photo to the weight. False when there is no earlier step to go to.
+     */
+    fun back(): Boolean = when (_state.value.step) {
+        ScanStep.SIDE, ScanStep.BACK -> true.also { _state.value = _state.value.copy(step = ScanStep.OPTIONAL_EXTRAS, failure = null) }
+        ScanStep.FRONT -> true.also { _state.value = _state.value.copy(step = ScanStep.WEIGHT, failure = null) }
+        else -> false
     }
 
     /** Measures from whatever has been captured so far; the front photo alone is enough. */
@@ -480,9 +512,13 @@ class ScanViewModel @Inject constructor(
     /**
      * @param frame straight from the camera, upright and not mirrored, whichever camera it is
      * @param phoneLean degrees the phone leans from upright, or null when it cannot tell
+     * @param ev how much light the camera is working with, see [com.squeeze.app.scan.CameraLight]
      */
-    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null): String? = withContext(Dispatchers.Default) {
-        when (val result = detector.detect(frame)) {
+    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null, ev: Double? = null): String? = withContext(Dispatchers.Default) {
+        val result = detector.detect(frame)
+        val light = judgeLight(frame, (result as? DetectionResult.Success)?.body?.geometry, ev)
+        val now = android.os.SystemClock.elapsedRealtime()
+        when (result) {
             // A usable photo can still cost accuracy. The coach asks for the position that
             // gives the best reading: head to feet, centred, arms relaxed and clear, level.
             is DetectionResult.Success -> result.body.geometry?.let { pose ->
@@ -494,13 +530,15 @@ class ScanViewModel @Inject constructor(
                     side = _state.value.step == ScanStep.SIDE,
                     facingAway = _state.value.step == ScanStep.BACK,
                 )
-            } ?: patient.next(
+            }
                 // The body is right; now what the camera itself can lose.
-                com.squeeze.core.scan.PhoneLevel.advice(phoneLean)
-                    ?: "It is too dark for a sharp photo. Turn on more light.".takeIf { com.squeeze.app.scan.PhotoQuality.tooDark(frame) },
-                android.os.SystemClock.elapsedRealtime(),
-            )
-            is DetectionResult.Failure -> when (val reason = result.reason) {
+                ?: patient.next(com.squeeze.core.scan.PhoneLevel.advice(phoneLean), now)
+                ?: lightPatient.next(light?.kind?.advice, now)
+            // Nobody can be found in the dark, so asking for a step to the side would not help.
+            is DetectionResult.Failure -> lightPatient.next(
+                light?.kind?.takeIf { it == com.squeeze.core.scan.LightKind.DARK }?.advice,
+                now,
+            ) ?: when (val reason = result.reason) {
                 DetectionFailure.NoPersonDetected -> "Step into frame."
                 DetectionFailure.BodyNotFullyVisible,
                 DetectionFailure.BodyCropped,

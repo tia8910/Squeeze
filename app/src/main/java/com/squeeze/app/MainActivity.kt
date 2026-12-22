@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.biometric.BiometricManager
@@ -209,6 +210,8 @@ class MainActivity : FragmentActivity() {
         // The animated logo plays on a cold start only, not after a rotation or process restore.
         val coldStart = savedInstanceState == null
         setContent {
+            // The questions are answered and Home is up.
+            var settledIn by remember { mutableStateOf(false) }
             var showIntro by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(coldStart) }
             // Read here rather than inside SqueezeApp so the lock screen — which renders
             // before the main UI exists — already wears the user's chosen theme.
@@ -249,6 +252,7 @@ class MainActivity : FragmentActivity() {
                                 SqueezeApp(
                                     openRequest = openRequest.takeIf { unlocked },
                                     onOpened = { openRequest = null },
+                                    onHome = { settledIn = true },
                                 )
                             }
                         }
@@ -260,11 +264,11 @@ class MainActivity : FragmentActivity() {
                         androidx.compose.runtime.LaunchedEffect(unlocked) {
                             if (unlocked) appUpdates.check(updateLauncher)
                         }
-                        // Asked once, after the welcome screen, so it never covers the intro.
-                        val landingSeen by uiSettings.landingSeen.collectAsState()
-                        androidx.compose.runtime.LaunchedEffect(unlocked, landingSeen) {
+                        // Asked once, on Home: in the middle of the first questions there is no
+                        // reason yet to say yes.
+                        androidx.compose.runtime.LaunchedEffect(unlocked, settledIn) {
                             val reminders = com.squeeze.app.notify.Reminders
-                            if (unlocked && landingSeen &&
+                            if (unlocked && settledIn &&
                                 android.os.Build.VERSION.SDK_INT >= 33 &&
                                 reminders.enabled(this@MainActivity) &&
                                 !reminders.permissionAsked(this@MainActivity) &&

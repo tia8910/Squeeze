@@ -112,6 +112,7 @@ private const val ROUTE_TURN_SCAN = "turn_scan"
 private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
+private const val ROUTE_FLEX = "flexibility"
 private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
@@ -146,7 +147,7 @@ private const val LABEL_ROUTE = "label"
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
-    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING,
+    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX,
     ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
@@ -158,6 +159,8 @@ private const val NAV_DEBOUNCE_MS = 600L
 fun SqueezeApp(
     openRequest: String? = null,
     onOpened: () -> Unit = {},
+    /** The user is past the first questions and inside the app. */
+    onHome: () -> Unit = {},
     viewModel: SqueezeViewModel = hiltViewModel(),
 ) {
     val landingSeen by viewModel.landingSeen.collectAsStateWithLifecycle()
@@ -216,6 +219,8 @@ fun SqueezeApp(
         )
         return
     }
+
+    LaunchedEffect(Unit) { onHome() }
 
     // Ages 13 to 17: no body fat or weight targets, and no dates to reach them by, anywhere.
     val teenProfile = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear)
@@ -276,6 +281,7 @@ fun SqueezeApp(
             "form" -> ROUTE_FORM
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
+            "flex" -> ROUTE_FLEX
             "alarm" -> ROUTE_ALARM
             "story" -> ROUTE_STORY
             "pro" -> ROUTE_PRO
@@ -300,6 +306,9 @@ fun SqueezeApp(
             else -> null
         }
 
+    // The sport and the moment Train opened flexibility for; null opens it on today.
+    var flexFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+
     // The move a link asked to see, shown over Train.
     var linkedGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -307,6 +316,8 @@ fun SqueezeApp(
     fun openLink(text: String?): Boolean {
         val link = com.squeeze.core.link.AppLinks.parse(text) ?: return false
         val route = routeFor(link.screen) ?: return false
+        // A guide still open would cover the screen this link leads to.
+        linkedGuide = null
         when (link.screen) {
             "stopwatch" -> {
                 val timer = com.squeeze.app.timer.WorkoutTimer
@@ -469,6 +480,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_PROGRESS -> "Your progress"
                 currentRoute == ROUTE_FORM -> "Form coach"
                 currentRoute == ROUTE_MORNING -> "Morning activation"
+                currentRoute == ROUTE_FLEX -> "Flexibility"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
                 currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_ROAD -> "Your road"
@@ -482,9 +494,11 @@ fun SqueezeApp(
                 activeTab == Destination.NUTRITION -> "Nutrition"
                 else -> "You"
             }
+            // The arrow is the Back button: a screen that asks before losing something asks here too.
+            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             EditorialTopBar(
                 title = title,
-                onBack = if (isFullScreenTask) ({ navController.popBackStack(); Unit }) else null,
+                onBack = if (isFullScreenTask) ({ back?.onBackPressed() ?: run { navController.popBackStack() }; Unit }) else null,
             )
         },
         bottomBar = {
@@ -630,7 +644,7 @@ fun SqueezeApp(
                         loadPhoto = viewModel::loadPhoto,
                         analysisFor = viewModel::analysisFor,
                         goalProgress = state.goalProgress,
-                        onEditGoal = { go(Destination.SETTINGS.route) },
+                        onEditGoal = { goToTab(Destination.SETTINGS) },
                         onStartScan = { go(ROUTE_SCAN) },
                         onAddMeasurement = { go(ROUTE_ADD_MEASUREMENT) },
                         onDelete = { measurement ->
@@ -744,6 +758,7 @@ fun SqueezeApp(
                         onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
                         onMorningRoutine = { go(ROUTE_MORNING) },
                         onStopwatch = { go(ROUTE_STOPWATCH) },
+                        onFlex = { sport, kind -> flexFor = "${sport.name},${kind.name}"; go(ROUTE_FLEX) },
                         onOpenYou = { goToTab(Destination.SETTINGS) },
                     )
                 }
@@ -847,6 +862,19 @@ fun SqueezeApp(
                         return@composable
                     }
                     com.squeeze.app.ui.morning.MorningRoutineScreen(onDone = { navController.popBackStack() })
+                }
+
+                composable(ROUTE_FLEX) {
+                    if (!isPro) {
+                        locked(com.squeeze.core.pro.ProFeature.TRAIN)
+                        return@composable
+                    }
+                    val asked = remember { flexFor?.split(',').also { flexFor = null } }
+                    com.squeeze.app.ui.flex.FlexScreen(
+                        sport = asked?.getOrNull(0)?.let { s -> com.squeeze.core.workout.Discipline.entries.firstOrNull { it.name == s } },
+                        kind = asked?.getOrNull(1)?.let { s -> com.squeeze.core.workout.FlexKind.entries.firstOrNull { it.name == s } },
+                        onDone = { navController.popBackStack() },
+                    )
                 }
 
                 composable(ROUTE_SHARE) {

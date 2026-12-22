@@ -275,11 +275,10 @@ fun PrimaryButton(
                 .background(
                     if (enabled) {
                         Brush.linearGradient(
-                            listOf(
-                                Brand.IconBlueLight,
-                                MaterialTheme.colorScheme.primary,
-                                if (dark) Brand.Blue else Brand.BlueDeep,
-                            ),
+                            // The light stays in the corner: white words on it are hard to read.
+                            0f to Brand.IconBlueLight,
+                            0.32f to Brand.Blue,
+                            1f to Brand.BlueDeep,
                         )
                     } else {
                         androidx.compose.ui.graphics.SolidColor(disabledFill)

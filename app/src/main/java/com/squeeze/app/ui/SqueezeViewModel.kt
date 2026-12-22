@@ -154,6 +154,7 @@ class SqueezeViewModel @Inject constructor(
 
         viewModelScope.launch {
             val existing = profileDao.get()
+            if (!disciplines.isNullOrEmpty() && existing?.disciplines.isNullOrEmpty()) coach.planStarted()
             profileDao.upsert(
                 ProfileEntity(
                     id = 1,

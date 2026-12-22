@@ -267,17 +267,20 @@ internal fun GoalTrack(
     onTarget: (Double) -> Unit,
     onMore: () -> Unit,
     teen: Boolean = false,
+    /** The lowest target offered, the same as the first questions allow. */
+    lowest: Int = 8,
 ) {
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
     val line = if (dark) Brand.DarkLine else Brand.Line
-    var t by remember(target) { mutableStateOf((target ?: 15.0).toFloat()) }
+    var t by remember(target) { mutableStateOf((target ?: (lowest + 7.0)).toFloat()) }
+    val highest = 40
     Column(
         Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Panel).background(card).border(1.dp, line, com.squeeze.app.ui.components.SqueezeShape.Panel).padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("YOUR GOAL", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            Text("More", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clickable(onClick = onMore).padding(4.dp))
+            Text("More", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.clip(SqueezeShape.Pill).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onMore).padding(horizontal = 12.dp, vertical = 12.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // The teen program: grow or hold, no cut.
@@ -308,7 +311,7 @@ internal fun GoalTrack(
             Column(Modifier.padding(top = 12.dp)) {
                 Box(Modifier.fillMaxWidth()) {
                     current?.let { now ->
-                        val f = ((now - 6) / 24).toFloat().coerceIn(0f, 1f)
+                        val f = ((now - lowest) / (highest - lowest)).toFloat().coerceIn(0f, 1f)
                         Row(Modifier.fillMaxWidth()) {
                             if (f > 0f) Spacer(Modifier.weight(f))
                             Text(com.squeeze.app.i18n.tr("Now") + " ⁦%.0f%%⁩".format(now), color = com.squeeze.app.ui.components.Ink.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
@@ -320,8 +323,8 @@ internal fun GoalTrack(
                     value = t,
                     onValueChange = { t = Math.round(it).toFloat() },
                     onValueChangeFinished = { onTarget(t.toDouble()) },
-                    valueRange = 6f..30f,
-                    steps = 23,
+                    valueRange = lowest.toFloat()..highest.toFloat(),
+                    steps = highest - lowest - 1,
                     colors = SliderDefaults.colors(thumbColor = MaterialTheme.colorScheme.primary, activeTrackColor = MaterialTheme.colorScheme.primary, inactiveTrackColor = line, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 )
             }
@@ -330,7 +333,9 @@ internal fun GoalTrack(
             java.time.LocalDate.ofEpochDay(it).format(java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.squeeze.app.i18n.Translator.formatLocale()))
         }
         Text(
-            if (by != null) {
+            if (target == null) {
+                com.squeeze.app.i18n.tr("Slide to set your target")
+            } else if (by != null) {
                 com.squeeze.app.i18n.tr("Reach {0}% by {1}").replace("{0}", "⁦${t.toInt()}⁩").replace("{1}", by)
             } else {
                 com.squeeze.app.i18n.tr("Reach {0}%").replace("{0}", "⁦${t.toInt()}⁩")

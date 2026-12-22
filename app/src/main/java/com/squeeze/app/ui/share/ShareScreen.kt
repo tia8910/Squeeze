@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.share
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.content.ContentValues
 import android.content.Context
@@ -19,6 +20,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -158,7 +160,11 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
     var withWeight by remember { mutableStateOf(false) }
     val photo by viewModel.photo.collectAsStateWithLifecycle()
     val hasPhoto by viewModel.hasPhoto.collectAsStateWithLifecycle()
-    val s = stats ?: return
+    val s = stats
+    if (s == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.squeeze.app.ui.components.OrbitLoader() }
+        return
+    }
     val shown = photo?.takeIf { withPhoto }
     val weight = s.weightKg?.takeIf { withWeight }
     val card = remember(s, style, showFat, shown, weight) { renderCard(context, s, style, showFat && s.bodyFatChange != null, shown, weight) }
@@ -170,8 +176,6 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Share your progress", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-
         val viewer = com.squeeze.app.ui.components.rememberPhotoViewer()
         Image(
             card.asImageBitmap(),
@@ -193,7 +197,8 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                         .clip(SqueezeShape.Tile)
                         .background(Brush.linearGradient(listOf(Color(a), Color(c))))
                         .border(3.dp, if (style == i) MaterialTheme.colorScheme.onSurface else Color.Transparent, SqueezeShape.Tile)
-                        .clickable(onClickLabel = "Use style ${i + 1}") { style = i },
+                        .selectable(selected = style == i, role = androidx.compose.ui.semantics.Role.RadioButton) { style = i }
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Style {0}").replace("{0}", "${i + 1}") },
                 )
             }
         }
@@ -205,11 +210,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(showFat) { showFat = it }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Show body fat change", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = showFat, onCheckedChange = { showFat = it })
+                Switch(checked = showFat, onCheckedChange = null)
             }
         }
 
@@ -220,11 +226,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(withPhoto) { withPhoto = it; if (it) viewModel.loadPhoto() }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Include my photo", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = withPhoto, onCheckedChange = { withPhoto = it; if (it) viewModel.loadPhoto() })
+                Switch(checked = withPhoto, onCheckedChange = null)
             }
         }
 
@@ -235,11 +242,12 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
                     .clip(SqueezeShape.Tile)
                     .background(MaterialTheme.colorScheme.surface)
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Tile)
+                    .switchRow(withWeight) { withWeight = it }
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Show my weight", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = withWeight, onCheckedChange = { withWeight = it })
+                Switch(checked = withWeight, onCheckedChange = null)
             }
         }
 

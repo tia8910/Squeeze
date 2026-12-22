@@ -73,6 +73,16 @@ object FuelDay {
     /** Glasses of 250 ml for [litres] of water. */
     fun glasses(litres: Double): Int = ceil(litres * 4).toInt().coerceIn(4, 20)
 
+    /** Water drunk and the day's goal: "0 / 3 L", "1.25 / 2.8 L". */
+    fun waterLine(glasses: Int, litres: Double): String {
+        fun short(hundredths: Int): String {
+            val rest = hundredths % 100
+            val tail = if (rest == 0) "" else if (rest % 10 == 0) ".${rest / 10}" else "." + rest.toString().padStart(2, '0')
+            return "${hundredths / 100}$tail"
+        }
+        return "${short(glasses * 25)} / ${short((litres * 10).roundToInt() * 10)} L"
+    }
+
     /** Everything the [days] ask for, summed by food and grouped the way a shop is. */
     fun shoppingList(days: List<DayPlan>): Map<FoodGroup?, List<ShoppingItem>> =
         days.flatMap { it.meals }.flatMap { it.items }

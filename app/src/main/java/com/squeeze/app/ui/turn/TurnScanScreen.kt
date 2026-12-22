@@ -113,6 +113,13 @@ fun TurnScanScreen(
         if (state.step == TurnStep.HOLD || state.step == TurnStep.TURNING) voice.say(state.cue)
     }
 
+    val leave = com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = (state.step == TurnStep.READING || state.step == TurnStep.RESULT) && !state.saved,
+        title = "Leave this scan?",
+        detail = "It is not saved yet.",
+        onLeave = onClose,
+    )
+
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.step) {
             TurnStep.INTRO -> Intro(
@@ -138,7 +145,7 @@ fun TurnScanScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose)
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = leave)
                     .padding(top = 10.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
             )
@@ -261,6 +268,7 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(Unit) { onDispose { executor.shutdown() } }
+    val cameraLight = remember { com.squeeze.app.scan.CameraLight() }
     val front = viewModel.lensFacing == CameraCharacteristics.LENS_FACING_FRONT
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
@@ -268,9 +276,10 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
         // The camera is running: the screen stays awake.
         com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        LaunchedEffect(front) {
+        val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+        LaunchedEffect(front, turned) {
             val provider = awaitProvider(context)
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            val preview = cameraLight.listenTo(Preview.Builder()).build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
@@ -291,7 +300,7 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                 proxy.close()
                 if (frame == null) return@setAnalyzer
                 val upright = frame.uprightAndMirrored(rotation, mirror = false)
-                viewModel.onFrame(upright, SystemClock.uptimeMillis())
+                viewModel.onFrame(upright, SystemClock.uptimeMillis(), cameraLight.ev)
             }
             provider.unbindAll()
             runCatching {
@@ -310,16 +319,22 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                 ),
             ),
         )
-        Text(
-            state.cue,
-            color = Color.White,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 13.sp,
-            modifier = Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp).fillMaxWidth()
-                .clip(SqueezeShape.Tile)
-                .background(if (state.done) Color(0x4D22C55E) else Color(0x4736A0FF))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        )
+        Column(
+            Modifier.statusBarsPadding().padding(top = 56.dp, start = 16.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                state.cue,
+                color = Color.White,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth()
+                    .clip(SqueezeShape.Tile)
+                    .background(if (state.done) Color(0x4D22C55E) else Color(0x4736A0FF))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+            com.squeeze.app.ui.components.LightChip(state.light)
+        }
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

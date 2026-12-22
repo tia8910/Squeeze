@@ -99,14 +99,15 @@ class AskCoachViewModel @Inject constructor(
         }
     }
 
-    fun ask(question: String) {
+    fun ask(question: String): Boolean {
         val q = question.trim().take(MAX_QUESTION)
-        val f = facts?.now(context) ?: return
-        if (q.isEmpty()) return
+        val f = facts?.now(context) ?: return false
+        if (q.isEmpty()) return false
         _state.update { s ->
             val asked = (s.asked + Asked(q, CoachBrain.answer(q, f))).takeLast(MAX_KEPT)
             s.copy(asked = asked, suggestions = notAsked(asked))
         }
+        return true
     }
 
     /** The suggestions not asked yet. */
@@ -139,8 +140,8 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
     val list = rememberLazyListState()
     LaunchedEffect(state.asked.size) { if (state.asked.isNotEmpty()) list.animateScrollToItem(state.asked.size) }
     val send = {
-        viewModel.ask(text)
-        text = ""
+        // The words stay in the box until they are asked: a Send while the log is still read loses nothing.
+        if (viewModel.ask(text)) text = ""
     }
 
     Column(Modifier.fillMaxSize()) {

@@ -47,4 +47,12 @@ class FuelDayTest {
         val chicken = list.values.flatten().first { it.food == "Chicken breast" }
         assertEquals(2500, chicken.grams)
     }
+
+    @Test
+    fun `the water line always shows how much was drunk`() {
+        assertEquals("0 / 3 L", FuelDay.waterLine(0, 3.0))
+        assertEquals("0.25 / 2.8 L", FuelDay.waterLine(1, 2.8))
+        assertEquals("2.5 / 2.8 L", FuelDay.waterLine(10, 2.8))
+        assertEquals("10 / 3.1 L", FuelDay.waterLine(40, 3.1))
+    }
 }

@@ -144,6 +144,13 @@ fun VideoCheckScreen(
         }
     }
 
+    val leave = com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = !state.saved && !state.saving && (state.stage == CheckStage.RECORDING || state.stage == CheckStage.ANALYSING || state.stage == CheckStage.REPORT),
+        title = if (state.stage == CheckStage.RECORDING) "Stop this check?" else "Leave without saving?",
+        detail = if (state.stage == CheckStage.RECORDING) "The recording will be removed." else "The video and its report will be removed.",
+        onLeave = onClose,
+    )
+
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.stage) {
             CheckStage.INTRO -> Intro(
@@ -160,7 +167,7 @@ fun VideoCheckScreen(
             }
             CheckStage.FAILED -> Failed(state.failure.orEmpty(), viewModel::again)
         }
-        TopBar(state, onClose)
+        TopBar(state, leave)
     }
 }
 
@@ -196,8 +203,9 @@ private fun TopBar(state: VideoCheckUi, onClose: () -> Unit) {
 @Composable
 private fun Intro(onStart: () -> Unit, onRecords: () -> Unit, cameraBlocked: Boolean = false) {
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(top = 60.dp, start = 20.dp, end = 20.dp, bottom = 20.dp),
+        // The title and the close button stay put, so the page scrolls below them, not under them.
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = 60.dp).verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
     ) {
         androidx.compose.foundation.Image(
             androidx.compose.ui.res.painterResource(VideoCheck.Step.FRONT_DOUBLE_BICEPS.posePhoto(com.squeeze.app.ui.components.LocalFemaleCoach.current)),

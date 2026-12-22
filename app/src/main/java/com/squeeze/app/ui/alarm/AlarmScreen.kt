@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.alarm
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.Manifest
 import android.content.Intent
@@ -182,15 +183,15 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 .border(1.dp, Accent.copy(alpha = 0.6f), SqueezeShape.Sheet).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().switchRow(s.enabled) {
+                    change(s.copy(enabled = it))
+                    if (it) askForRingPermissions()
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("WAKE ME AT", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = s.enabled,
-                    onCheckedChange = {
-                        change(s.copy(enabled = it))
-                        if (it) askForRingPermissions()
-                    },
-                )
+                Switch(checked = s.enabled, onCheckedChange = null)
             }
             val setTimeLabel = com.squeeze.app.i18n.tr("Set time")
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -367,9 +368,10 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     Text("“" + com.squeeze.app.i18n.tr(ALARM_LINES.getValue(v).first()) + "”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape)
-                        .background(if (playing == v) Accent else MaterialTheme.colorScheme.primary)
-                        .clickable { preview(v) },
+                    Modifier.size(48.dp).clip(CircleShape)
+                        .background(if (playing == v) Accent else Brand.Blue)
+                        .clickable(role = Role.Button) { preview(v) }
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr(if (playing == v) "Stop" else "Listen") },
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF081C45) else Color.White, fontWeight = FontWeight.ExtraBold)
@@ -529,11 +531,11 @@ private fun Choices(options: List<Int>, selected: Int, label: (Int) -> String, o
 
 @Composable
 private fun OptionRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().switchRow(checked, onChange).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }

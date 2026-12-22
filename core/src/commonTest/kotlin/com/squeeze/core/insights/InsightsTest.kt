@@ -72,6 +72,16 @@ class InsightsTest {
     }
 
     @Test
+    fun `days before there was a plan are not missed`() {
+        fun missed(since: Long?) = Insights.findings(input(), usualDays = setOf(0, 2, 4), planSince = since).firstOrNull { it.kind == FindingKind.MISSED_DAY }
+        assertEquals(null, missed(today), "joined today")
+        assertEquals(null, missed(today - 13), "two weeks are too few to say")
+        assertEquals(null, missed(null))
+        assertTrue(missed(today - 28)!!.detail.contains("of the last 4"), missed(today - 28)!!.detail)
+        assertTrue(missed(today - 200)!!.detail.contains("Missed 6 of the last 6"))
+    }
+
+    @Test
     fun `a rising lift and a streak are noticed`() {
         val trained = (today - 7 * 5 + 1..today).filter { (it - 19_996L) % 7 < 4 }.toSet()
         val f = Insights.findings(

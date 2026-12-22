@@ -1,5 +1,6 @@
 package com.squeeze.app.ui.celebration
 
+import com.squeeze.app.ui.components.switchRow
 import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import android.content.Intent
@@ -116,9 +117,9 @@ fun CelebrationScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, onViewProgress)
+            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back", onViewProgress)
             Spacer(Modifier.weight(1f))
-            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, onViewProgress)
+            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, "Close", onViewProgress)
         }
 
         SavedRing(progress = contentAlpha.value, modifier = Modifier.scale(markScale.value))
@@ -174,17 +175,17 @@ fun CelebrationScreen(
             )
         }
         BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().switchRow(remind) { on ->
+                    remind = on
+                    if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
+                    com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bell, Modifier.padding(end = 12.dp), size = 36.dp)
                 Text("Remind me next week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(
-                    checked = remind,
-                    onCheckedChange = { on ->
-                        remind = on
-                        if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
-                        com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
-                    },
-                )
+                Switch(checked = remind, onCheckedChange = null)
             }
         }
 
@@ -230,18 +231,18 @@ fun CelebrationScreen(
 
 /** A round glass button for the top row. */
 @Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val dark = LocalIsDarkTheme.current
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (dark) Color(0xFF101A2C) else Color(0xFFEFF3FA))
             .border(1.dp, if (dark) Color(0xFF22304A) else Color(0xFFD9E1EE), androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
+        androidx.compose.material3.Icon(icon, contentDescription = com.squeeze.app.i18n.tr(label), tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
     }
 }
 

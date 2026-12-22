@@ -244,6 +244,16 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
     var remaining by remember { mutableIntStateOf(plan[0].second.seconds) }
     var paused by remember { mutableStateOf(false) }
     val (moveIndex, segment) = plan[at]
+    // The phone lies on the floor for five minutes: the screen stays on, except while paused.
+    if (!paused) com.squeeze.app.ui.components.KeepScreenOn()
+    val stop = com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = true,
+        title = "Stop the routine?",
+        detail = "Today will not count toward your streak.",
+        leave = "Stop",
+        stay = "Keep going",
+        onLeave = onStop,
+    )
     val move = Routine[moveIndex]
 
     LaunchedEffect(at, paused) {
@@ -344,7 +354,7 @@ private fun Running(streak: Int, onFinish: () -> Unit, onStop: () -> Unit) {
         }
 
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f)) { Text("Stop", color = Color.White) }
+            OutlinedButton(onClick = stop, modifier = Modifier.weight(1f)) { Text("Stop", color = Color.White) }
             OutlinedButton(
                 onClick = {
                     // Skip to the first segment of the next move.

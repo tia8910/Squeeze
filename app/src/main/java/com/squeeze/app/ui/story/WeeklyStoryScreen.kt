@@ -244,7 +244,7 @@ fun WeeklyStoryScreen(
             Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.size(40.dp).clip(SqueezeShape.Pill).background(Color(0x6607101F)).clickable(onClick = onClose),
+                    Modifier.size(48.dp).clip(SqueezeShape.Pill).background(Color(0x6607101F)).clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) { androidx.compose.material3.Text("✕", color = Color.White, fontSize = 18.sp) }
             }

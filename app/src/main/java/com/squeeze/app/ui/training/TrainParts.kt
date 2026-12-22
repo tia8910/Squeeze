@@ -408,7 +408,7 @@ internal fun DayHero(
             isToday -> "TODAY"
             else -> dayShort(day.index).uppercase()
         }
-        Text(eyebrow, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color.White.copy(alpha = 0.75f))
+        Text(eyebrow, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Color.White.copy(alpha = 0.95f))
         if (session == null) {
             Text("Rest day", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Color.White, modifier = Modifier.padding(top = 6.dp))
             Text("Walk, stretch, sleep well. This is where results are built.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))

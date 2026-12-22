@@ -167,7 +167,7 @@ object Insights {
             .sortedByDescending { it.series.size }
             .take(limit)
 
-    fun findings(input: InsightInput, usualDays: Set<Int> = emptySet()): List<Finding> {
+    fun findings(input: InsightInput, usualDays: Set<Int> = emptySet(), planSince: Long? = null): List<Finding> {
         val out = mutableListOf<Finding>()
 
         // Protein: weeks with five good days against the rest, by lean mass change.
@@ -199,21 +199,21 @@ object Insights {
             out += Finding(FindingKind.STALL, "${l.name} has stalled", "Three sessions without a new best. Swap the rep range for two weeks.")
         }
 
-        // The weekday most often missed, among the days the user usually trains.
-        if (usualDays.isNotEmpty()) {
-            val missed = usualDays.associateWith { wd ->
-                (1..6).count { w ->
-                    val day = lastWeekday(input.today, wd) - (w - 1) * 7
-                    day !in input.trainedDays
+        // The weekday most often missed, among the days the user usually trains. Only weeks that
+        // had a plan count: someone who joined yesterday has missed nothing.
+        val from = listOfNotNull(planSince, input.trainedDays.minOrNull()).minOrNull()
+        if (usualDays.isNotEmpty() && from != null) {
+            val gone = usualDays.associateWith { wd ->
+                (0..5).map { lastWeekday(input.today, wd) - it * 7 }.filter { it >= from }
+            }
+            gone.mapValues { (_, days) -> days.count { it !in input.trainedDays } }
+                .maxByOrNull { it.value }?.takeIf { it.value >= 3 }?.let { (wd, n) ->
+                    out += Finding(
+                        FindingKind.MISSED_DAY,
+                        "${DAY_NAMES[wd]} is your most missed day",
+                        "Missed $n of the last ${gone.getValue(wd).size}. Move it to a day that suits you better.",
+                    )
                 }
-            }
-            missed.maxByOrNull { it.value }?.takeIf { it.value >= 3 }?.let { (wd, n) ->
-                out += Finding(
-                    FindingKind.MISSED_DAY,
-                    "${DAY_NAMES[wd]} is your most missed day",
-                    "Missed $n of the last 6. Move it to a day that suits you better.",
-                )
-            }
         }
 
         val streak = streakWeeks(input)

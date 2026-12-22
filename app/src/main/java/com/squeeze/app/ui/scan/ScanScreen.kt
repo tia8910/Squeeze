@@ -70,6 +70,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.squeeze.app.ui.components.repeatPress
 import com.squeeze.app.ui.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,7 +85,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.input.ImeAction
@@ -139,6 +140,7 @@ fun ScanScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val light by viewModel.light.collectAsStateWithLifecycle()
     // Kept for permission checks only; photo decoding lives in the ViewModel now so the
     // upload path has visible states end to end.
 
@@ -185,10 +187,19 @@ fun ScanScreen(
 
     LaunchedEffect(state.saved) { if (state.saved) onFinished() }
 
+    // Back goes one step back; with a photo taken and nothing saved yet, it asks first.
+    androidx.activity.compose.BackHandler(enabled = state.step == ScanStep.FRONT || state.step == ScanStep.SIDE || state.step == ScanStep.BACK) { viewModel.back() }
+    com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = (state.step == ScanStep.OPTIONAL_EXTRAS || state.step == ScanStep.ANALYSING || state.step == ScanStep.RESULT) && !state.saving && !state.saved,
+        title = "Leave this scan?",
+        detail = "It is not saved yet.",
+        onLeave = onClose,
+    )
+
     when (state.step) {
         ScanStep.WEIGHT -> WeightStep(
             onClose = onClose,
-            knownWeightKg = state.knownWeightKg,
+            knownWeightKg = state.enteredWeightKg ?: state.knownWeightKg,
             heightCm = state.profileHeightCm,
             onConfirm = viewModel::confirmWeight,
             onTurnScan = onTurnScan,
@@ -206,7 +217,7 @@ fun ScanScreen(
 
         ScanStep.FRONT, ScanStep.SIDE, ScanStep.BACK -> CaptureStep(
             step = state.step,
-            onClose = onClose,
+            onClose = { viewModel.back() },
             failure = state.failure,
             profileMissing = state.profileMissing,
             hasCameraPermission = hasCameraPermission,
@@ -227,6 +238,8 @@ fun ScanScreen(
             onExtraShots = viewModel::onExtraFrontShots,
             onPhotoPicked = viewModel::onPhotoPicked,
             onCheckFraming = viewModel::checkFraming,
+            onCheckLight = viewModel::checkLight,
+            light = light,
         )
 
         ScanStep.ANALYSING -> state.scanner?.let { AiScannerView(it) } ?: AnalysingStep()
@@ -301,7 +314,7 @@ private fun WeightStep(
                     ),
                 ),
             )
-            GlassRound(androidx.compose.material.icons.Icons.Rounded.Close, onClose, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
+            GlassRound(androidx.compose.material.icons.Icons.Rounded.Close, "Close", onClose, Modifier.align(Alignment.TopStart).statusBarsPadding().padding(16.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("BODY SCAN", color = com.squeeze.app.ui.theme.Brand.BlueLight, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
                 Text("Stand where the coach shows you", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 4.dp))
@@ -405,7 +418,7 @@ private fun WeightStep(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().clickable { onConfirm(null) }.padding(vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { onConfirm(null) }.padding(vertical = 14.dp),
             )
 
             androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
@@ -416,28 +429,9 @@ private fun WeightStep(
 /** A round minus or plus: a tap moves one step, holding it keeps going, faster. */
 @Composable
 private fun RoundStep(symbol: String, onClick: () -> Unit) {
-    val step by androidx.compose.runtime.rememberUpdatedState(onClick)
-    val scope = rememberCoroutineScope()
     Box(
         Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        step()
-                        val repeat = scope.launch {
-                            delay(400)
-                            var gap = 120L
-                            while (true) {
-                                step()
-                                delay(gap)
-                                gap = (gap - 10).coerceAtLeast(40L)
-                            }
-                        }
-                        tryAwaitRelease()
-                        repeat.cancel()
-                    },
-                )
-            },
+            .repeatPress(com.squeeze.app.i18n.tr(if (symbol == "+") "More weight" else "Less weight"), onClick),
         contentAlignment = Alignment.Center,
     ) { androidx.compose.material3.Text(symbol, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface) }
 }
@@ -459,7 +453,7 @@ private fun ScanWay(
     Column {
         com.squeeze.app.ui.components.Hairline()
         Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (selected) ink.accent else ink.mute, modifier = Modifier.size(22.dp))
@@ -481,17 +475,17 @@ private fun ScanWay(
 
 /** A round glass button over the camera or the coach video. */
 @Composable
-private fun GlassRound(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GlassRound(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(42.dp)
+            .size(48.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(androidx.compose.ui.graphics.Color(0x8C07101F))
             .border(1.dp, androidx.compose.ui.graphics.Color(0x29FFFFFF), androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = com.squeeze.app.i18n.tr(label), tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -514,7 +508,10 @@ private fun CaptureStep(
      * auto-capture is that the frame it fires on has already passed the same checks the scan
      * will apply afterwards, so a photo it takes cannot be rejected for framing.
      */
-    onCheckFraming: suspend (Bitmap, Double?) -> String?,
+    onCheckFraming: suspend (Bitmap, Double?, Double?) -> String?,
+    /** Reads only the light, while the user takes the photo themselves. */
+    onCheckLight: suspend (Bitmap, Double?) -> Unit,
+    light: com.squeeze.core.scan.LightReading?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -569,6 +566,12 @@ private fun CaptureStep(
         }
     }
 
+    val cameraLight = remember { com.squeeze.app.scan.CameraLight() }
+
+    // The screen turns without restarting: photos and frames keep the right way up.
+    val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+    val shownOn = androidx.compose.ui.platform.LocalView.current
+
     // Held so the zoom control has something to talk to. CameraControl only exists once a
     // camera is bound, so this is null until the provider callback has run.
     var camera by remember { mutableStateOf<Camera?>(null) }
@@ -581,6 +584,13 @@ private fun CaptureStep(
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .build()
+    }
+
+    LaunchedEffect(turned) {
+        shownOn.display?.rotation?.let {
+            imageCapture.targetRotation = it
+            imageAnalysis.targetRotation = it
+        }
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -675,11 +685,7 @@ private fun CaptureStep(
     // body turned away from the lens — because both are decided before the shutter and no
     // amount of later arithmetic can undo either.
     LaunchedEffect(autoDetect, step) {
-        if (!autoDetect) {
-            imageAnalysis.clearAnalyzer()
-            framingHint = null
-            return@LaunchedEffect
-        }
+        if (!autoDetect) framingHint = null
 
         // Read on the analyser's own thread; only the hint goes back to the main thread.
         val busy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -708,7 +714,13 @@ private fun CaptureStep(
             val upright = com.squeeze.app.scan.PhotoLoader.upright(frame, degrees)
 
             scope.launch {
-                val hint = onCheckFraming(upright, phoneLean.degrees)
+                if (!autoDetect) {
+                    // The person is taking the photo: only the light is watched.
+                    onCheckLight(upright, cameraLight.ev)
+                    busy.set(false)
+                    return@launch
+                }
+                val hint = onCheckFraming(upright, phoneLean.degrees, cameraLight.ev)
                 framingHint = hint
                 if (voiceOn && hint != null && countdown == 0 && !shooting) voice.say(hint)
 
@@ -773,28 +785,22 @@ private fun CaptureStep(
             // update lambda. That lambda runs on every recomposition — every countdown tick,
             // every zoom nudge — and each run called unbindAll() and rebound the camera,
             // which is why the preview stuttered and the lens sometimes came back detached.
-            LaunchedEffect(useFrontCamera, autoDetect) {
+            LaunchedEffect(useFrontCamera) {
                 val provider = ProcessCameraProvider.getInstance(context).awaitProvider()
-                val preview = CameraPreview.Builder().build().also {
+                val preview = cameraLight.listenTo(CameraPreview.Builder()).build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
                 provider.unbindAll()
+                val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
+                else CameraSelector.DEFAULT_BACK_CAMERA
+                // Frames are always watched, for the light; the heavy models run on them only
+                // while the auto camera is on. A camera that cannot do all three at once still
+                // takes photos.
                 camera = runCatching {
-                    val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
-                    else CameraSelector.DEFAULT_BACK_CAMERA
-
-                    // The analyser is only bound when the user asked for it. It runs the
-                    // same pose and segmentation models the scan itself uses, which is not
-                    // something to have running against the battery on every capture screen.
-                    if (autoDetect) {
-                        provider.bindToLifecycle(
-                            lifecycleOwner, selector, preview, imageCapture, imageAnalysis,
-                        )
-                    } else {
-                        provider.bindToLifecycle(
-                            lifecycleOwner, selector, preview, imageCapture,
-                        )
-                    }
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis)
+                }.recoverCatching {
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                 }.getOrNull()
                 zoomRatio = 1f
 
@@ -862,7 +868,14 @@ private fun CaptureStep(
             modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            PoseHeader(step = step, onClose = onClose, holding = countdown > 0)
+            PoseHeader(
+                step = step,
+                onClose = onClose,
+                holding = countdown > 0,
+                light = light.takeIf { hasCameraPermission },
+                watching = hasCameraPermission,
+                advise = !autoDetect,
+            )
             // Nothing but the viewfinder while the camera is live and the guide is closed.
             //
             // Not even the step card. Somebody standing three metres away on a ten-second
@@ -1182,7 +1195,16 @@ private fun ResultFigure(value: String, label: String, modifier: Modifier) {
 
 /** The pose header: back, a bar per pose, which pose this is, and the coach doing it. */
 @Composable
-private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
+private fun PoseHeader(
+    step: ScanStep,
+    onClose: () -> Unit,
+    holding: Boolean,
+    light: com.squeeze.core.scan.LightReading?,
+    /** The camera is on, so there is light to judge. */
+    watching: Boolean,
+    /** Say here what to do about the light; the auto camera says it in its own words. */
+    advise: Boolean,
+) {
     val gold = Color(0xFF36A0FF) // the blue accent: progress, not a record
     val index = when (step) {
         ScanStep.SIDE -> 1
@@ -1196,7 +1218,7 @@ private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, onClose)
+            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClose)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { i ->
                     Box(
@@ -1206,15 +1228,26 @@ private fun PoseHeader(step: ScanStep, onClose: () -> Unit, holding: Boolean) {
                 }
             }
         }
-        Row(verticalAlignment = Alignment.Top) {
-            Text(
-                com.squeeze.app.i18n.tr("{0} of 3").replace("{0}", "⁦${index + 1}⁩") + " · " + com.squeeze.app.i18n.tr(name),
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 12.dp, vertical = 7.dp),
-            )
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    com.squeeze.app.i18n.tr("{0} of 3").replace("{0}", "⁦${index + 1}⁩") + " · " + com.squeeze.app.i18n.tr(name),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+                if (watching) com.squeeze.app.ui.components.LightChip(light)
+                light?.kind?.advice?.takeIf { advise }?.let {
+                    Text(
+                        it,
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clip(SqueezeShape.Tile).background(Color(0xB307101F)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                }
+            }
             // The coach doing this pose, small, so the user copies it from across the room.
             Box(
                 Modifier.size(width = 84.dp, height = 112.dp).clip(SqueezeShape.Panel)
