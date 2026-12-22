@@ -1053,6 +1053,18 @@ class CoachRepository @Inject constructor(
                 context,
                 week?.days?.filter { it.sessions.isNotEmpty() }?.map { it.index + 1 }?.toSet(),
             )
+            week?.let { w ->
+                val today = LocalDate.now().dayOfWeek.value - 1
+                com.squeeze.app.notify.Reminders.noteWeek(
+                    context,
+                    w.days.map { d ->
+                        d.sessions.firstOrNull()?.let { s ->
+                            val fitted = if (d.index == today) forToday(s) else com.squeeze.core.workout.FittedSession(s.items, s.minutes)
+                            com.squeeze.core.brain.TrainingDay(s.title, fitted.minutes, fitted.items.filter { it.prescription != null }.take(3).map { it.name })
+                        }
+                    },
+                )
+            }
             lastScan?.let { com.squeeze.app.notify.Reminders.noteScan(context, it) }
         }
     }
@@ -1374,6 +1386,7 @@ class CoachRepository @Inject constructor(
             fuelPrefs.edit().putInt(KEY_ADJUSTMENT, plan.adjustmentKcal).putLong(KEY_ADJUSTMENT_DAY, today)
                 .putString(KEY_ADJUSTMENT_BASIS, basis).apply()
         }
+        com.squeeze.app.notify.Reminders.noteWaterTarget(context, (plan.waterLitres * 1000).toInt())
         return NutritionContext(
             plan = plan,
             goal = profile.goal,

@@ -130,7 +130,9 @@ fun SettingsScreen(
     val alarmContext = androidx.compose.ui.platform.LocalContext.current
     val alarmLine = remember(sheet) {
         val a = com.squeeze.app.notify.CoachAlarm.load(alarmContext)
-        if (a.enabled) "%02d:%02d · ".format(a.minutes / 60, a.minutes % 60) + com.squeeze.app.i18n.tr(a.voice.label) else com.squeeze.app.i18n.tr("Off")
+        // The next ring, which may be on a day with its own time.
+        val at = com.squeeze.app.notify.CoachAlarm.next(a)?.let { it.hour * 60 + it.minute } ?: a.minutes
+        if (a.enabled) "%02d:%02d · ".format(at / 60, at % 60) + com.squeeze.app.i18n.tr(a.voice.label) else com.squeeze.app.i18n.tr("Off")
     }
 
     Column(
@@ -723,7 +725,9 @@ private fun ReminderCard() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val reminders = com.squeeze.app.notify.Reminders
     var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.enabled(context)) }
-    var time by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.time(context)) }
+    var time by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.trainingAt(context)) }
+    var smart by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.smartTime(context)) }
+    var quiet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.quietHours(context)) }
     var allowed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(reminders.canPost(context)) }
 
     val ask = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -739,7 +743,7 @@ private fun ReminderCard() {
             title = "Notifications",
             detail = when {
                 on && !allowed -> "Notifications are off. Tap to turn them on."
-                on -> "Choose what reaches you."
+                on -> "The ones you keep ignoring come less often."
                 else -> "Training, meals, progress and gentle nudges."
             },
             checked = on && allowed,
@@ -773,6 +777,41 @@ private fun ReminderCard() {
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            KindRow(
+                title = "Follow when I train",
+                detail = "The training reminder comes a little before your usual time.",
+                checked = smart,
+                onCheckedChange = {
+                    smart = it
+                    reminders.setSmartTime(context, it)
+                    time = reminders.trainingAt(context)
+                },
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(
+                Modifier.fillMaxWidth().padding(start = 50.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                fun pick(minute: Int, then: (Int) -> Unit) = android.app.TimePickerDialog(
+                    context, { _, h, m -> then(h * 60 + m) }, minute / 60, minute % 60, android.text.format.DateFormat.is24HourFormat(context),
+                ).show()
+                fun save(from: Int, until: Int) {
+                    quiet = from to until
+                    reminders.setQuietHours(context, from, until)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Quiet hours", style = MaterialTheme.typography.titleSmall)
+                    Text("Nothing but your alarm in these hours.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.TextButton(onClick = { pick(quiet.first) { save(it, quiet.second) } }) { Text("%d:%02d".format(quiet.first / 60, quiet.first % 60)) }
+                Text("to", style = MaterialTheme.typography.bodySmall)
+                androidx.compose.material3.TextButton(onClick = { pick(quiet.second) { save(quiet.first, it) } }) { Text("%d:%02d".format(quiet.second / 60, quiet.second % 60)) }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Row(
+                Modifier.fillMaxWidth().clickable { reminders.sendTest(context) }.padding(start = 50.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
+            ) { Text("Send me one now", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -782,6 +821,7 @@ private fun ReminderCard() {
                             { _, hour, minute ->
                                 time = java.time.LocalTime.of(hour, minute)
                                 reminders.setTime(context, time)
+                                smart = false
                             },
                             time.hour,
                             time.minute,

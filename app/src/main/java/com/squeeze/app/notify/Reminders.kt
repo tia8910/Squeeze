@@ -40,6 +40,8 @@ enum class ReminderKind(
     COMEBACK("Comeback", "A gentle nudge after 3 and 7 days away.", "comeback_v2", "Comeback reminders", false, "Open"),
     COACH("Coach", "Morning activation at 7:30, physique check on Saturdays.", "coach_v2", "Coach reminders", true, "Start"),
     TIPS("Daily tip", "One short tip every day at 11:00.", "tips_v1", "Daily tips", false, "Read"),
+    WATER("Water", "Only when you fall behind for the day.", "water_v1", "Water reminders", false, "Open Fuel"),
+    REST("Rest over", "Calls your next set when the phone is locked.", "rest_v1", "Rest timer", true, "Next set"),
 }
 
 /**
@@ -76,7 +78,13 @@ object Reminders {
     private const val KEY_SCAN_DAY = "scan_day"
     private const val KEY_TRAIN_WEEKDAYS = "train_weekdays"
     private const val KEY_CHANNELS = "channels_version"
-    private const val CHANNELS_VERSION = 3
+    private const val CHANNELS_VERSION = 4
+    private const val KEY_SMART = "smart_time"
+    private const val KEY_TIMES = "session_times"
+    private const val KEY_WEEK_PLAN = "week_plan"
+    private const val KEY_WATER_TARGET = "water_target_ml"
+    private const val KEY_QUIET_FROM = "quiet_from"
+    private const val KEY_QUIET_UNTIL = "quiet_until"
 
     /** Where a tapped notification should open: "form", "physique" or "morning". */
     const val EXTRA_OPEN = "com.squeeze.app.OPEN"
@@ -92,7 +100,17 @@ object Reminders {
     internal const val ACTION_TRIAL_DAY = "com.squeeze.app.REMIND_TRIAL_DAY"
     internal const val ACTION_LATER = "com.squeeze.app.REMIND_LATER"
     internal const val ACTION_TIP = "com.squeeze.app.REMIND_TIP"
+    internal const val ACTION_AGAIN = "com.squeeze.app.REMIND_AGAIN"
+    internal const val ACTION_LAST = "com.squeeze.app.REMIND_LAST_CALL"
+    internal const val ACTION_WATER = "com.squeeze.app.REMIND_WATER"
+    internal const val ACTION_GLASS = "com.squeeze.app.ADD_GLASS"
+    internal const val ACTION_REST = "com.squeeze.app.REST_OVER"
     internal const val EXTRA_ID = "notification_id"
+    internal const val EXTRA_TITLE = "title"
+    internal const val EXTRA_TEXT = "text"
+
+    /** Which kind of reminder was tapped, so the ones that help keep coming. */
+    const val EXTRA_KIND = "com.squeeze.app.KIND"
 
     private const val DAILY_ID = 1001
     private const val WEEKLY_ID = 1002
@@ -105,6 +123,19 @@ object Reminders {
     private const val TRIAL_ID = 1009
     private const val TRIAL_DAY_ID = 1010
     private const val TIP_ID = 1011
+    private const val LAST_ID = 1012
+    private const val WATER_ID = 1013
+    private const val REST_ID = 1014
+    private const val TEST_ID = 1015
+    private const val BED_ID = 1016
+    private const val MISSED_ID = 1017
+
+    /** The alarm's own notes: bedtime, and one that was slept through. */
+    private const val ALARM_NOTES_CHANNEL = "alarm_notes_v1"
+
+    /** How long Later waits. */
+    private const val LATER_MIN = 60L
+    private const val HOUR_MS = 3_600_000L
 
     /** The trial reminder's own channel, apart from the reminders the user switches off. */
     private const val TRIAL_CHANNEL = "trial_v1"
@@ -128,6 +159,8 @@ object Reminders {
     private val ROUTINE = LocalTime.of(7, 30)
     private val PHYSIQUE = LocalTime.of(10, 30)
     private val TIP = LocalTime.of(11, 0)
+    private val LAST_CALL = LocalTime.of(20, 30)
+    private val WATER = listOf(11, 14, 17, 20).map { LocalTime.of(it, 15) }
 
     /** The daily nudge: title, text, and where a tap opens (null for the app's home). */
     private val daily = listOf(
@@ -170,8 +203,39 @@ object Reminders {
     }
 
     fun setTime(context: Context, time: LocalTime) {
-        prefs(context).edit().putInt(KEY_HOUR, time.hour).putInt(KEY_MINUTE, time.minute).apply()
+        prefs(context).edit().putInt(KEY_HOUR, time.hour).putInt(KEY_MINUTE, time.minute).putBoolean(KEY_SMART, false).apply()
         if (enabled(context)) schedule(context)
+    }
+
+    /** Whether the training reminder follows when the user usually trains. On until they pick a time. */
+    fun smartTime(context: Context): Boolean = prefs(context).let { it.getBoolean(KEY_SMART, !it.contains(KEY_HOUR)) }
+
+    fun setSmartTime(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_SMART, on).apply()
+        schedule(context)
+    }
+
+    /** When the training reminder goes out: before the usual time once there is one, else the set time. */
+    fun trainingAt(context: Context): LocalTime {
+        if (!smartTime(context)) return time(context)
+        val minute = com.squeeze.core.brain.Nudges.trainingMinute(sessionTimes(context), planFor(context, LocalDate.now())?.minutes ?: 60)
+        return minute?.let { LocalTime.of(it / 60, it % 60) } ?: time(context)
+    }
+
+    private fun sessionTimes(context: Context): List<Int> =
+        prefs(context).getString(KEY_TIMES, "").orEmpty().split(',').mapNotNull { it.toIntOrNull() }
+
+    /** Quiet hours, in minutes after midnight: from, until. The same time twice turns them off. */
+    fun quietHours(context: Context): Pair<Int, Int> =
+        prefs(context).let { it.getInt(KEY_QUIET_FROM, 22 * 60) to it.getInt(KEY_QUIET_UNTIL, 7 * 60) }
+
+    fun setQuietHours(context: Context, from: Int, until: Int) =
+        prefs(context).edit().putInt(KEY_QUIET_FROM, from).putInt(KEY_QUIET_UNTIL, until).apply()
+
+    private fun quietNow(context: Context): Boolean {
+        val (from, until) = quietHours(context)
+        val now = LocalTime.now()
+        return com.squeeze.core.brain.Nudges.quiet(now.hour * 60 + now.minute, from, until)
     }
 
     /** True once the app has asked for the notification permission, so it asks only once by itself. */
@@ -191,7 +255,50 @@ object Reminders {
     fun noteSession(context: Context, day: Long = LocalDate.now().toEpochDay()) {
         val today = LocalDate.now().toEpochDay()
         val kept = sessionDays(context).filter { it > today - 21 }.toMutableSet().apply { add(day) }
-        prefs(context).edit().putStringSet(KEY_SESSIONS, kept.map { it.toString() }.toSet()).apply()
+        val now = LocalTime.now()
+        val times = if (day == today) (sessionTimes(context) + (now.hour * 60 + now.minute)).takeLast(12) else sessionTimes(context)
+        prefs(context).edit()
+            .putStringSet(KEY_SESSIONS, kept.map { it.toString() }.toSet())
+            .putString(KEY_TIMES, times.joinToString(","))
+            .apply()
+        // Trained: the reminder did its job, tapped or not.
+        noteOpened(context, ReminderKind.TRAINING)
+        dismiss(context, DAILY_ID)
+        dismiss(context, LAST_ID)
+    }
+
+    /** A reminder of [kind] was tapped: it is wanted, and comes as often as before. */
+    fun noteOpened(context: Context, kind: ReminderKind) {
+        prefs(context).edit().putInt("ignored_${kind.name}", 0).putInt("held_${kind.name}", 0).apply()
+    }
+
+    /**
+     * The week's sessions, Monday first, for naming today's: the title, its minutes and first
+     * lifts. Null on a rest day. Names only, nothing about the body.
+     */
+    fun noteWeek(context: Context, days: List<com.squeeze.core.brain.TrainingDay?>) {
+        val text = days.joinToString("\n") { d -> if (d?.title == null) "" else "${d.title}|${d.minutes ?: 0}|${d.lifts.joinToString(";")}" }
+        prefs(context).edit().putString(KEY_WEEK_PLAN, text).apply()
+    }
+
+    fun noteWaterTarget(context: Context, ml: Int) = prefs(context).edit().putInt(KEY_WATER_TARGET, ml).apply()
+
+    /** What the reminders know about training on [day]; null on a rest day or before a week exists. */
+    private fun planFor(context: Context, day: LocalDate): com.squeeze.core.brain.TrainingDay? {
+        val row = prefs(context).getString(KEY_WEEK_PLAN, null)?.split('\n')?.getOrNull(day.dayOfWeek.value - 1)?.takeIf { it.isNotEmpty() } ?: return null
+        val f = row.split('|')
+        val monday = day.with(DayOfWeek.MONDAY).toEpochDay()
+        val done = sessionDays(context).count { it in monday..day.toEpochDay() }
+        val weekdays = trainingWeekdays(context).orEmpty()
+        return com.squeeze.core.brain.TrainingDay(
+            title = f[0],
+            minutes = f.getOrNull(1)?.toIntOrNull()?.takeIf { it > 0 },
+            lifts = f.getOrNull(2)?.split(';')?.filter { it.isNotEmpty() }.orEmpty(),
+            done = done,
+            planned = weekdays.size,
+            left = weekdays.count { it > day.dayOfWeek.value },
+            streakWeeks = runCatching { WidgetData.read(context).streakWeeks }.getOrDefault(0),
+        )
     }
 
     /** The app was opened today; resets the comeback countdown. */
@@ -222,6 +329,7 @@ object Reminders {
 
     /** Meals ticked as eaten today, so meal reminders skip them. Meal names only. */
     fun noteMealsEaten(context: Context, names: Set<String>) {
+        if (names.isNotEmpty()) noteOpened(context, ReminderKind.MEALS)
         prefs(context).edit()
             .putLong(KEY_EATEN_DAY, LocalDate.now().toEpochDay())
             .putStringSet(KEY_EATEN, names)
@@ -308,9 +416,16 @@ object Reminders {
             now.toLocalDate().atTime(time).let { if (it.isAfter(now)) it else it.plusDays(1) }
 
         if (enabled(context, ReminderKind.TRAINING)) {
-            book(context, ACTION_DAILY, DAILY_ID, next(time(context)))
+            book(context, ACTION_DAILY, DAILY_ID, next(trainingAt(context)))
+            book(context, ACTION_LAST, LAST_ID, next(LAST_CALL))
         } else {
             unbook(context, ACTION_DAILY, DAILY_ID)
+            unbook(context, ACTION_LAST, LAST_ID)
+        }
+        if (enabled(context, ReminderKind.WATER) && prefs(context).getInt(KEY_WATER_TARGET, 0) > 0) {
+            book(context, ACTION_WATER, WATER_ID, WATER.map(::next).min())
+        } else {
+            unbook(context, ACTION_WATER, WATER_ID)
         }
         // The Sunday scan nudge has its own switch: it fits the free tier, the daily nag may not.
         if (enabled(context, ReminderKind.SCAN)) {
@@ -371,6 +486,8 @@ object Reminders {
         // The trial reminder stays booked: the master switch does not cover it.
         unbook(context, ACTION_TRIAL_DAY, TRIAL_DAY_ID)
         unbook(context, ACTION_TIP, TIP_ID)
+        unbook(context, ACTION_LAST, LAST_ID)
+        unbook(context, ACTION_WATER, WATER_ID)
     }
 
     /** The next trial-week note still ahead: its day and when, at 18:30. Null after the week. */
@@ -474,7 +591,7 @@ object Reminders {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val p = prefs(context)
         val made = ReminderKind.entries.all { manager.getNotificationChannel(it.channel) != null } &&
-            manager.getNotificationChannel(TRIAL_CHANNEL) != null
+            manager.getNotificationChannel(TRIAL_CHANNEL) != null && manager.getNotificationChannel(ALARM_NOTES_CHANNEL) != null
         if (made && p.getInt(KEY_CHANNELS, 0) >= CHANNELS_VERSION) return
         // A channel's importance is fixed once made, so the pop-up channels are new ones; the
         // old quiet ones go. Once per version, not on every post.
@@ -495,6 +612,10 @@ object Reminders {
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply { description = com.squeeze.app.i18n.tr("When your free trial ends.") },
         )
+        manager.createNotificationChannel(
+            NotificationChannel(ALARM_NOTES_CHANNEL, com.squeeze.app.i18n.tr("Sleep and alarm"), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = com.squeeze.app.i18n.tr("Your bedtime, and an alarm you slept through.") },
+        )
         p.edit().putInt(KEY_CHANNELS, CHANNELS_VERSION).apply()
     }
 
@@ -506,7 +627,7 @@ object Reminders {
         ?: runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.logo_squeeze) }.getOrNull()
             ?.also { logoBitmap = it }
 
-    /** Dismisses a notification from its Later button. */
+    /** Takes a notification away. */
     internal fun dismiss(context: Context, id: Int) {
         runCatching { NotificationManagerCompat.from(context).cancel(id) }
     }
@@ -533,20 +654,39 @@ object Reminders {
                 if (!restDay && !trainedToday) {
                     val count = prefs(context).getInt(KEY_COUNT, 0)
                     prefs(context).edit().putInt(KEY_COUNT, count + 1).apply()
-                    val (title, text, open) = daily[count % daily.size]
+                    val plan = planFor(context, today)
+                    val (title, text, open) = plan?.let { com.squeeze.core.brain.Nudges.training(it) }?.let { Triple(it.title, it.text, "train") }
+                        ?: daily[count % daily.size]
                     // Training and the form coach are Pro: a free user is sent to the scan.
                     if (isPro(context)) {
-                        post(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
+                        nudge(context, ReminderKind.TRAINING, DAILY_ID, title, text, open)
                     } else {
-                        post(context, ReminderKind.TRAINING, DAILY_ID, "Check in today", "A quick scan keeps your trend honest.", "scan")
+                        nudge(context, ReminderKind.TRAINING, DAILY_ID, "Check in today", "A quick scan keeps your trend honest.", "scan")
                     }
                 }
+            }
+
+            // The evening call, when leaving today out would leave the week short.
+            ACTION_LAST -> if (enabled(context, ReminderKind.TRAINING) && isPro(context) && trainingAt(context).isBefore(LAST_CALL.minusMinutes(90))) {
+                if (today.toEpochDay() !in sessionDays(context)) {
+                    planFor(context, today)?.let { com.squeeze.core.brain.Nudges.lastCall(it) }?.let {
+                        dismiss(context, DAILY_ID)
+                        nudge(context, ReminderKind.TRAINING, LAST_ID, it.title, it.text, "train")
+                    }
+                }
+            }
+
+            ACTION_WATER -> if (enabled(context, ReminderKind.WATER)) {
+                val target = prefs(context).getInt(KEY_WATER_TARGET, 0)
+                com.squeeze.core.brain.Nudges.glassesBehind(com.squeeze.app.data.WaterStore.today(context), target, LocalTime.now().hour)
+                    ?.let { com.squeeze.core.brain.Nudges.water(it) }
+                    ?.let { nudge(context, ReminderKind.WATER, WATER_ID, it.title, it.text, "fuel") }
             }
 
             // The tip of the day: its question as the title, and a tap opens the whole tip.
             ACTION_TIP -> if (enabled(context, ReminderKind.TIPS)) {
                 val tip = com.squeeze.core.coach.DailyTips.forDay(today.toEpochDay())
-                post(context, ReminderKind.TIPS, TIP_ID, tip.hook, tip.teaser, "tip")
+                nudge(context, ReminderKind.TIPS, TIP_ID, tip.hook, tip.teaser, "tip")
             }
 
             ACTION_TRIAL_DAY -> trialJourney[prefs(context).getInt(KEY_TRIAL_DAY, 0)]?.let { (title, text, open) ->
@@ -557,16 +697,16 @@ object Reminders {
                 // Skipped when a scan was saved in the last few days, Saturday's included.
                 val since = daysSinceScan(context, today.toEpochDay())
                 if (since == null || since >= 3) {
-                    post(context, ReminderKind.SCAN, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
+                    nudge(context, ReminderKind.SCAN, WEEKLY_ID, "Weekly check-in", "Scan today. See what changed.", "scan")
                 }
             }
 
             ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && isPro(context) && !eatenToday(context, "Lunch")) {
-                post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Your lunch is in Fuel, built for your goal.", "fuel")
+                nudge(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Your lunch is in Fuel, built for your goal.", "fuel")
             }
 
             ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && isPro(context) && !eatenToday(context, "Dinner")) {
-                post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Tonight's dinner is planned in Fuel.", "fuel")
+                nudge(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Tonight's dinner is planned in Fuel.", "fuel")
             }
 
             ACTION_ROUTINE -> if (enabled(context, ReminderKind.COACH) && isPro(context)) {
@@ -581,7 +721,7 @@ object Reminders {
                     } else {
                         routine[(todayDay % routine.size).toInt()]
                     }
-                    post(context, ReminderKind.COACH, ROUTINE_ID, title, text, "morning")
+                    nudge(context, ReminderKind.COACH, ROUTINE_ID, title, text, "morning")
                 }
             }
 
@@ -592,7 +732,7 @@ object Reminders {
                 )
                 // Skipped when a check or any scan was already taken in the last few days.
                 if (last == Long.MIN_VALUE || today.toEpochDay() - last >= 5) {
-                    post(
+                    nudge(
                         context, ReminderKind.COACH, PHYSIQUE_ID,
                         "Physique check day",
                         "Four poses, hands free. Same spot as last week.",
@@ -610,7 +750,7 @@ object Reminders {
                     kind == ReminderKind.PROGRESS -> "scan"
                     else -> null
                 }
-                post(context, kind, MORNING_ID, title, text, target)
+                nudge(context, kind, MORNING_ID, title, text, target)
             }
         }
     }
@@ -668,6 +808,127 @@ object Reminders {
         post(context, ReminderKind.PROGRESS, RECORD_ID, "New personal record", text, "insights")
     }
 
+    /**
+     * A reminder the user did not ask for just now: held in quiet hours, and held back when its
+     * kind keeps being ignored. See [com.squeeze.core.brain.Nudges.worthSending].
+     */
+    private fun nudge(context: Context, kind: ReminderKind, id: Int, title: String, text: String, target: String? = null) {
+        if (quietNow(context)) return
+        val p = prefs(context)
+        val ignored = p.getInt("ignored_${kind.name}", 0)
+        val held = p.getInt("held_${kind.name}", 0)
+        if (!com.squeeze.core.brain.Nudges.worthSending(ignored, held)) {
+            p.edit().putInt("held_${kind.name}", held + 1).apply()
+            return
+        }
+        // Ignored until tapped.
+        p.edit().putInt("ignored_${kind.name}", ignored + 1).putInt("held_${kind.name}", 0).apply()
+        post(context, kind, id, title, text, target)
+    }
+
+    /** A reminder put off comes back as it was, unless it has been dealt with meanwhile. */
+    internal fun postAgain(context: Context, intent: Intent) {
+        val kind = runCatching { ReminderKind.valueOf(intent.getStringExtra(EXTRA_KIND) ?: "") }.getOrNull() ?: return
+        val id = intent.getIntExtra(EXTRA_ID, 0)
+        if (!enabled(context) || !enabled(context, kind) || !canPost(context) || quietNow(context)) return
+        if (kind == ReminderKind.TRAINING && LocalDate.now().toEpochDay() in sessionDays(context)) return
+        if (id == LUNCH_ID && eatenToday(context, "Lunch")) return
+        if (id == DINNER_ID && eatenToday(context, "Dinner")) return
+        post(context, kind, id, intent.getStringExtra(EXTRA_TITLE) ?: return, intent.getStringExtra(EXTRA_TEXT).orEmpty(), intent.getStringExtra(EXTRA_OPEN))
+    }
+
+    /** Later: the notification goes and comes back in an hour. */
+    internal fun later(context: Context, intent: Intent) {
+        val id = intent.getIntExtra(EXTRA_ID, 0)
+        dismiss(context, id)
+        val kind = runCatching { ReminderKind.valueOf(intent.getStringExtra(EXTRA_KIND) ?: "") }.getOrNull() ?: return
+        noteOpened(context, kind)
+        val again = PendingIntent.getBroadcast(
+            context, id + 60_000,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_AGAIN).putExtras(intent),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        context.getSystemService(AlarmManager::class.java)
+            ?.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + LATER_MIN * 60_000L, again)
+    }
+
+    /** A glass from the notification's own button, logged without opening the app. */
+    internal fun addGlass(context: Context) {
+        val ml = com.squeeze.app.data.WaterStore.addGlass(context)
+        noteOpened(context, ReminderKind.WATER)
+        val target = prefs(context).getInt(KEY_WATER_TARGET, 0)
+        if (!canPost(context) || target <= 0) return dismiss(context, WATER_ID)
+        val left = ((target - ml) / 250.0).let { kotlin.math.ceil(it).toInt() }
+        val text = if (left > 0) "$left more ${if (left == 1) "glass" else "glasses"} today." else "That's your water done for today."
+        val done = NotificationCompat.Builder(context, ReminderKind.WATER.channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF1768FF.toInt())
+            .setContentTitle(com.squeeze.app.i18n.tr("Glass logged"))
+            .setContentText(com.squeeze.app.i18n.tr(text))
+            .setSilent(true)
+            .setTimeoutAfter(6_000L)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(WATER_ID, done) }
+    }
+
+    // ── The rest between sets, called with the phone locked ───────────────────────────────
+
+    /** True while the app is on screen, where the log's own timer makes the call. */
+    @Volatile
+    var inFront = false
+
+    private fun restIntent(context: Context, next: String?): PendingIntent = PendingIntent.getBroadcast(
+        context, REST_ID,
+        Intent(context, ReminderReceiver::class.java).setAction(ACTION_REST).putExtra(EXTRA_TEXT, next),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Books the call for the end of a rest. [next] is what comes after: "Bench Press, set 3". */
+    fun bookRest(context: Context, seconds: Int, next: String) {
+        dismiss(context, REST_ID)
+        if (!enabled(context) || !enabled(context, ReminderKind.REST) || !canPost(context)) return
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val at = android.os.SystemClock.elapsedRealtime() + seconds * 1000L
+        runCatching {
+            // On the second where Android allows it; a rest called minutes late is no use.
+            if (CoachAlarm.canBook(context)) {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, restIntent(context, next))
+            } else {
+                alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, restIntent(context, next))
+            }
+        }
+    }
+
+    fun cancelRest(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(restIntent(context, null))
+        dismiss(context, REST_ID)
+    }
+
+    internal fun restOver(context: Context, next: String?) {
+        if (inFront || !enabled(context) || !enabled(context, ReminderKind.REST) || !canPost(context)) return
+        post(context, ReminderKind.REST, REST_ID, "Rest over", next ?: "Next set.", "log")
+    }
+
+    // ── The alarm's notes, and a look at what a reminder is like ──────────────────────────
+
+    fun postBedtime(context: Context, title: String, text: String) = postAlarmNote(context, BED_ID, title, text)
+
+    fun postMissedAlarm(context: Context) =
+        postAlarmNote(context, MISSED_ID, "You slept through your alarm", "It rang for ten minutes. An earlier night helps more than a louder alarm.")
+
+    private fun postAlarmNote(context: Context, id: Int, title: String, text: String) {
+        // Before the first unlock after a reboot the settings behind this cannot be read.
+        runCatching { if (canPost(context)) post(context, ReminderKind.COACH, id, title, text, "alarm", channel = ALARM_NOTES_CHANNEL) }
+    }
+
+    /** Sends today's training reminder now, so the user sees what they will get. */
+    fun sendTest(context: Context) {
+        if (!canPost(context)) return
+        val day = planFor(context, LocalDate.now()) ?: (1L..6L).firstNotNullOfOrNull { planFor(context, LocalDate.now().plusDays(it)) }
+        val n = com.squeeze.core.brain.Nudges.training(day ?: com.squeeze.core.brain.TrainingDay(null))
+        post(context, ReminderKind.TRAINING, TEST_ID, n.title, n.text, "train")
+    }
+
     private fun post(
         context: Context,
         kind: ReminderKind,
@@ -681,6 +942,7 @@ object Reminders {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         target?.let { intent.putExtra(EXTRA_OPEN, it) }
+        intent.putExtra(EXTRA_KIND, kind.name)
         // One request code per notification, so each keeps its own destination.
         val open = PendingIntent.getActivity(
             context,
@@ -691,7 +953,8 @@ object Reminders {
         val later = PendingIntent.getBroadcast(
             context,
             id + 50_000,
-            Intent(context, ReminderReceiver::class.java).setAction(ACTION_LATER).putExtra(EXTRA_ID, id),
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_LATER).putExtra(EXTRA_ID, id)
+                .putExtra(EXTRA_KIND, kind.name).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_OPEN, target),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val logo = logo(context)
@@ -700,8 +963,26 @@ object Reminders {
             .setColor(0xFF1768FF.toInt())
             .setLargeIcon(logo)
             .setPriority(if (kind.popUp) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-            .addAction(0, com.squeeze.app.i18n.tr(kind.action), open)
-            .addAction(0, com.squeeze.app.i18n.tr("Later"), later)
+            .apply {
+                if (kind == ReminderKind.WATER) {
+                    val glass = PendingIntent.getBroadcast(
+                        context, id + 70_000, Intent(context, ReminderReceiver::class.java).setAction(ACTION_GLASS),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    addAction(0, com.squeeze.app.i18n.tr("Add a glass"), glass)
+                }
+                if (channel == ALARM_NOTES_CHANNEL) return@apply
+                addAction(0, com.squeeze.app.i18n.tr(kind.action), open)
+                if (kind != ReminderKind.REST && id != TEST_ID && channel != TRIAL_CHANNEL) addAction(0, com.squeeze.app.i18n.tr("In an hour"), later)
+                // Lunch at six is noise: a reminder goes when its moment has passed.
+                when (kind) {
+                    ReminderKind.MEALS, ReminderKind.WATER -> setTimeoutAfter(2 * HOUR_MS)
+                    ReminderKind.TRAINING, ReminderKind.COACH -> setTimeoutAfter(5 * HOUR_MS)
+                    ReminderKind.REST -> setTimeoutAfter(10 * 60_000L)
+                    ReminderKind.TIPS -> setTimeoutAfter(10 * HOUR_MS)
+                    else -> Unit
+                }
+            }
             .setContentTitle(com.squeeze.app.i18n.tr(title))
             .setContentText(com.squeeze.app.i18n.tr(text))
             .setStyle(NotificationCompat.BigTextStyle().bigText(com.squeeze.app.i18n.tr(text)))
@@ -717,8 +998,17 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Reminders.ACTION_LATER) {
-            Reminders.dismiss(context, intent.getIntExtra(Reminders.EXTRA_ID, 0))
+            Reminders.later(context, intent)
             return
+        }
+        when (intent.action) {
+            Reminders.ACTION_AGAIN -> return Reminders.postAgain(context, intent)
+            Reminders.ACTION_REST -> return Reminders.restOver(context, intent.getStringExtra(Reminders.EXTRA_TEXT))
+            Reminders.ACTION_GLASS -> {
+                Reminders.addGlass(context)
+                WidgetData.refreshAll(context)
+                return
+            }
         }
         intent.action?.let { Reminders.onAlarm(context, it) }
         Reminders.schedule(context)

@@ -460,6 +460,7 @@ class WorkoutLogViewModel @Inject constructor(
     fun restOver() = coachSays(com.squeeze.app.ui.scan.CoachLines.Moment.LOG_REST_DONE, delayMs = 900)
 
     override fun onCleared() {
+        com.squeeze.app.notify.Reminders.cancelRest(context)
         if (voiceHolder.isInitialized()) voice.shutdown()
         // Left without Finish: the sets logged here still count as today's session, saved
         // quietly, so the week, Fuel, streaks and reminders all see it.
@@ -682,8 +683,22 @@ class WorkoutLogViewModel @Inject constructor(
         _state.update { it.copy(record = null) }
     }
 
+    /** The phone calls the end of this rest itself, for when it is locked or in a pocket. */
+    private fun bookRest(sets: List<LoggedSetEntity>) {
+        val done = sets.groupingBy { it.exerciseName }.eachCount()
+        val exercises = _state.value.exercises
+        val next = exercises.firstOrNull { (done[it.name] ?: 0) < it.prescription.sets }
+        if (next == null) {
+            com.squeeze.app.notify.Reminders.cancelRest(context)
+            return
+        }
+        val rest = exercises.firstOrNull { it.name == sets.maxBy { s -> s.id }.exerciseName }?.prescription?.restSeconds ?: 90
+        com.squeeze.app.notify.Reminders.bookRest(context, rest, "${next.name}, set ${(done[next.name] ?: 0) + 1} of ${next.prescription.sets}.")
+    }
+
     /** Ends the rest early. */
     fun skipRest() {
+        com.squeeze.app.notify.Reminders.cancelRest(context)
         _state.update { it.copy(restSetId = null) }
     }
 
@@ -699,6 +714,7 @@ class WorkoutLogViewModel @Inject constructor(
             // for it, so it is not left unmarked and saved later as a small session of its own.
             pendingSets.toList().joinAll()
             refresh()
+            com.squeeze.app.notify.Reminders.cancelRest(context)
             val s = _state.value
             val day = workoutDay()
             markFinished(s.todaysSets.maxOfOrNull { it.id } ?: 0L)
@@ -777,6 +793,7 @@ class WorkoutLogViewModel @Inject constructor(
                 restStartedAt = if (justLogged != null) now else s.restStartedAt,
             )
         }
+        if (justLogged != null) bookRest(sets)
         // A card for every exercise with sets today, so a reopened log shows them all.
         addAll(
             sets.distinctBy { it.exerciseName }.map { set ->

@@ -3129,6 +3129,34 @@
   {
    "id": "cam_keep",
    "en": "Keep holding."
+  },
+  {
+   "id": "cd_minute_1",
+   "en": "One minute left. Empty the tank!"
+  },
+  {
+   "id": "cd_minute_2",
+   "en": "Last minute. Everything you have!"
+  },
+  {
+   "id": "cd_ten_1",
+   "en": "Ten seconds! All out!"
+  },
+  {
+   "id": "cd_ten_2",
+   "en": "Ten seconds. Finish strong!"
+  },
+  {
+   "id": "wake_squats",
+   "en": "Show me ten squats. Phone in your hand. Go!"
+  },
+  {
+   "id": "wake_sums",
+   "en": "Two quick sums, then you're free."
+  },
+  {
+   "id": "wake_done",
+   "en": "You're up. Good morning, champ!"
   }
  ],
  "model": {

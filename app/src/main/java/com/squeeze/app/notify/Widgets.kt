@@ -78,6 +78,9 @@ object WidgetData {
         )
     }
 
+    /** Today's workout by name, or null on a rest day or before there is a week. */
+    fun today(context: Context): String? = read(context).nextWorkout
+
     /** Redraws every placed widget of both sizes. */
     fun refreshAll(context: Context) {
         val manager = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return

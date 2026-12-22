@@ -161,7 +161,12 @@ private const val GO_MS = 900L
  *   back simply closes, and "Open app" asks for the phone to be unlocked first
  */
 @Composable
-fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {}) {
+fun StopwatchScreen(
+    overLockScreen: Boolean = false,
+    onOpenApp: () -> Unit = {},
+    /** Saves what was timed as a workout: its minutes and a name for it. */
+    onLogWorkout: ((Int, String) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val backDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
@@ -284,7 +289,7 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
             // The dial: a bezel of sixty ticks, the ring sweeping through the minute or the phase.
             val progress = when {
                 phase != null -> if (phase.kind == PhaseKind.DONE) 1f else phase.progress
-                mode == TimerMode.INTERVALS -> 0f
+                mode != TimerMode.STOPWATCH -> 0f
                 else -> (t % 60_000) / 60_000f
             }
             // The last ten seconds of a phase beat once a second: bright on the second, fading.
@@ -295,7 +300,7 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                 0f
             }
             val count = countdownDigit(phase)
-            val goFor = if (phase != null && phase.kind == PhaseKind.WORK && phase.doneMs < GO_MS && (phase.round == 1 || plan.breakS > 0)) {
+            val goFor = if (phase != null && phase.kind == PhaseKind.WORK && phase.doneMs < GO_MS && (phase.round == 1 || plan.breakS > 0 || mode == TimerMode.COUNTDOWN)) {
                 phase.doneMs / GO_MS.toFloat()
             } else {
                 null
@@ -306,6 +311,18 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                     .fillMaxWidth()
                     .padding(top = 18.dp)
                     .aspectRatio(1f)
+                    // The whole clock is the lap button: easy to hit with tired hands.
+                    .then(
+                        if (s.running && mode != TimerMode.INTERVALS) {
+                            Modifier.clickable(
+                                interactionSource = null,
+                                indication = null,
+                                onClickLabel = tr(if (mode == TimerMode.COUNTDOWN) "Round done" else "Lap"),
+                            ) { buzz(); WorkoutTimer.lap(context) }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .particles(sparks),
                 contentAlignment = Alignment.Center,
             ) {
@@ -323,11 +340,13 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                     else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         val label = when (kind) {
                             PhaseKind.READY -> "Get ready"
-                            PhaseKind.WORK -> "Work"
+                            PhaseKind.WORK -> if (mode == TimerMode.COUNTDOWN) "Time left" else "Work"
                             PhaseKind.BREAK -> "Break"
                             PhaseKind.DONE -> "Done"
                             null -> if (mode == TimerMode.STOPWATCH) {
                                 "Elapsed"
+                            } else if (mode == TimerMode.COUNTDOWN) {
+                                "Counts down"
                             } else {
                                 val total = plan.totalMs
                                 if (total == null) "Until you stop" else tr("Total {0}").replace("{0}", IntervalWords.clock(total - plan.leadInMs))
@@ -336,14 +355,18 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                         Eyebrow(label, color = ink)
                         if (phase != null && phase.kind != PhaseKind.DONE) {
                             BigTime(IntervalWords.clock(phase.leftMs), "", beat)
+                        } else if (mode == TimerMode.COUNTDOWN && phase == null) {
+                            BigTime(IntervalWords.clock(s.countdown.lengthMs), "", 0f)
                         } else if (mode == TimerMode.INTERVALS && phase == null) {
                             BigTime(IntervalWords.clock(plan.workMs), "", 0f)
                         } else {
-                            val shownMs = if (phase?.kind == PhaseKind.DONE) (plan.totalMs ?: t) - plan.leadInMs else t
+                            val shownMs = if (phase?.kind == PhaseKind.DONE) s.worked(t) else t
                             val (main, cents) = clock(shownMs)
                             BigTime(main, cents, 0f)
                         }
-                        if (phase != null) {
+                        if (mode == TimerMode.COUNTDOWN && phase != null && phase.kind != PhaseKind.READY) {
+                            CountedRounds(laps.size, s.mostRounds, ink)
+                        } else if (phase != null && mode == TimerMode.INTERVALS) {
                             RoundCounter(phase, plan, ink, reduce)
                         }
                         if (mode == TimerMode.STOPWATCH && laps.isNotEmpty()) {
@@ -359,7 +382,13 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
 
             // What the coach just said, so it reads with the sound off too.
             Text(
-                s.line.ifEmpty { if (mode == TimerMode.STOPWATCH) "Tap start. I'll keep you moving." else "Pick your work and break, then tap start." },
+                s.line.ifEmpty {
+                    when (mode) {
+                        TimerMode.STOPWATCH -> "Tap start. I'll keep you moving."
+                        TimerMode.INTERVALS -> "Pick your work and break, then tap start."
+                        TimerMode.COUNTDOWN -> "Do as many rounds as you can. Tap the clock after each one."
+                    }
+                },
                 color = if (s.line.isEmpty()) Ink.mute else Ink.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -376,6 +405,7 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                 finished = phase?.kind == PhaseKind.DONE,
                 secondLabel = when {
                     mode == TimerMode.STOPWATCH && s.running -> "Lap"
+                    mode == TimerMode.COUNTDOWN && s.running -> "Round"
                     overLockScreen -> "Stop"
                     else -> "Reset"
                 },
@@ -390,15 +420,45 @@ fun StopwatchScreen(overLockScreen: Boolean = false, onOpenApp: () -> Unit = {})
                 },
                 onSecond = {
                     buzz()
-                    if (mode == TimerMode.STOPWATCH && s.running) WorkoutTimer.lap(context) else WorkoutTimer.reset(context)
+                    if (mode != TimerMode.INTERVALS && s.running) WorkoutTimer.lap(context) else WorkoutTimer.reset(context)
                 },
+                onSkip = if (mode == TimerMode.INTERVALS && s.running) ({ buzz(); WorkoutTimer.skip(context) }) else null,
             )
 
-            if (mode == TimerMode.STOPWATCH) {
-                Laps(laps)
-            } else if (!s.started && !overLockScreen) {
-                PlanEditor(plan) { WorkoutTimer.setPlan(context, it) }
+            // Timed something worth keeping: one tap makes it a workout.
+            val workedMin = (s.worked(t) / 60_000).toInt()
+            if (onLogWorkout != null && !overLockScreen && !s.running && s.started && workedMin >= 3) {
+                val title = when (mode) {
+                    TimerMode.STOPWATCH -> "Timed workout"
+                    TimerMode.INTERVALS -> "Intervals"
+                    TimerMode.COUNTDOWN -> if (laps.isEmpty()) "Countdown" else "${laps.size} rounds in ${IntervalWords.short(s.lengthS)}"
+                }
+                Box(Modifier.padding(top = 22.dp)) {
+                    com.squeeze.app.ui.components.SecondaryButton("Save as a $workedMin minute workout", { onLogWorkout(workedMin, title) }, Modifier.fillMaxWidth())
+                }
             }
+
+            when (mode) {
+                TimerMode.STOPWATCH -> {
+                    LapPace(laps)
+                    Laps(laps)
+                }
+                TimerMode.COUNTDOWN -> {
+                    if (!s.started && !overLockScreen) CountdownEditor(s.lengthS) { WorkoutTimer.setLength(context, it) }
+                    LapPace(laps)
+                    Laps(laps, "Rounds", "Round")
+                }
+                TimerMode.INTERVALS -> if (!s.started && !overLockScreen) {
+                    Recipes(plan, s.saved, onPick = { WorkoutTimer.setPlan(context, it) }, onForget = { WorkoutTimer.forgetPlan(context, it) })
+                    PlanEditor(plan) { WorkoutTimer.setPlan(context, it) }
+                    if (plan !in s.saved && com.squeeze.core.timer.TimerRecipe.ALL.none { it.plan == plan }) {
+                        androidx.compose.material3.TextButton(onClick = { buzz(); WorkoutTimer.savePlan(context) }) {
+                            Text("Keep this timer", color = Ink.accent, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            if (!s.started && !overLockScreen) PastSessions(s.history.filter { it.mode == mode })
 
             if (!overLockScreen) {
                 Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -440,7 +500,7 @@ private fun LockHeader(onOpenApp: () -> Unit) {
 @Composable
 private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-        listOf(TimerMode.STOPWATCH to "Stopwatch", TimerMode.INTERVALS to "Intervals").forEach { (m, name) ->
+        listOf(TimerMode.STOPWATCH to "Stopwatch", TimerMode.INTERVALS to "Intervals", TimerMode.COUNTDOWN to "Countdown").forEach { (m, name) ->
             val on = m == mode
             Column(
                 Modifier
@@ -682,6 +742,8 @@ private fun Controls(
     secondLabel: String,
     onMain: () -> Unit,
     onSecond: () -> Unit,
+    /** On to the next round or break; null where there is nothing to skip. */
+    onSkip: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(top = 22.dp),
@@ -719,23 +781,30 @@ private fun Controls(
                 fontWeight = FontWeight.Bold,
             )
         }
-        // Keeps the main button centred.
-        Spacer(Modifier.size(68.dp))
+        if (onSkip != null) {
+            Box(
+                Modifier.size(68.dp).clip(CircleShape).border(1.dp, Ink.text.copy(alpha = 0.5f), CircleShape).clickable(onClick = onSkip),
+                contentAlignment = Alignment.Center,
+            ) { Text("Skip", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+        } else {
+            // Keeps the main button centred.
+            Spacer(Modifier.size(68.dp))
+        }
     }
 }
 
 @Composable
-private fun Laps(laps: List<Long>) {
+private fun Laps(laps: List<Long>, title: String = "Laps", one: String = "Lap") {
     if (laps.isEmpty()) return
     val best = if (laps.size >= 2) laps.min() else -1L
     val worst = if (laps.size >= 3) laps.max() else -1L
     Column(Modifier.padding(top = 26.dp)) {
-        Eyebrow("Laps", Modifier.padding(bottom = 6.dp))
+        Eyebrow(title, Modifier.padding(bottom = 6.dp))
         laps.indices.reversed().forEach { i ->
             val ms = laps[i]
             Hairline()
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Lap ${i + 1}", color = Ink.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Text(tr(one) + " ${i + 1}", color = Ink.sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 when (ms) {
                     best -> InkChip("Best", color = Ink.gold, modifier = Modifier.padding(end = 10.dp))
                     worst -> InkChip("Slowest", color = Ink.mute, modifier = Modifier.padding(end = 10.dp))
@@ -748,6 +817,155 @@ private fun Laps(laps: List<Long>) {
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Light,
                 )
+            }
+        }
+        Hairline()
+    }
+}
+
+/** "4 rounds", with the most done on this clock before to chase. */
+@Composable
+private fun CountedRounds(rounds: Int, most: Int?, color: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 6.dp)) {
+        Box(Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+            Text(if (rounds == 1) "1 round" else "$rounds rounds", color = color, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        if (most != null) {
+            Text(
+                if (rounds > most) "Your most ever" else "Your most is $most",
+                color = if (rounds > most) Ink.gold else Ink.sub,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 5.dp),
+            )
+        }
+    }
+}
+
+/** The laps as bars, the average across them, and what the pacing says. Three laps or more. */
+@Composable
+private fun LapPace(laps: List<Long>) {
+    val stats = remember(laps) { com.squeeze.core.timer.LapStats.of(laps) } ?: return
+    val shown = laps.takeLast(24)
+    val bar = Ink.accent
+    val best = Ink.gold
+    val rule = Ink.mute
+    Column(Modifier.padding(top = 26.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PaceFigure("Average", clock(stats.average).let { it.first + it.second })
+            PaceFigure("Best", clock(laps[stats.best]).let { it.first + it.second })
+            PaceFigure("Even pace", "${stats.steady}%")
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(72.dp).padding(top = 12.dp)
+                .semantics { contentDescription = "Laps side by side, ${stats.steady}% even" },
+        ) {
+            val top = shown.max().toFloat()
+            val gap = 4.dp.toPx()
+            val w = ((size.width + gap) / shown.size - gap).coerceAtMost(28.dp.toPx())
+            shown.forEachIndexed { i, ms ->
+                val h = size.height * (ms / top)
+                drawRoundRect(
+                    if (ms == laps[stats.best]) best else bar,
+                    Offset(i * (w + gap), size.height - h), Size(w, h),
+                    androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()),
+                )
+            }
+            val y = size.height * (1 - stats.average / top)
+            drawLine(rule, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        }
+        stats.line?.let { Text(it, color = Ink.text, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp)) }
+    }
+}
+
+@Composable
+private fun RowScope.PaceFigure(label: String, value: String) {
+    Column(Modifier.weight(1f)) {
+        Text(label, color = Ink.sub, fontSize = 13.sp, maxLines = 1)
+        Text("\u2066$value\u2069", color = Ink.text, fontFamily = Outfit, fontSize = 20.sp, maxLines = 1)
+    }
+}
+
+/** The length of a countdown: six quick picks and a stepper. */
+@Composable
+private fun CountdownEditor(lengthS: Int, onChange: (Int) -> Unit) {
+    val plan = com.squeeze.core.timer.CountdownPlan
+    Column(Modifier.padding(top = 26.dp)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            plan.PRESETS_S.forEach { s -> Pick(IntervalWords.short(s), on = s == lengthS, describe = IntervalWords.duration(s)) { onChange(s) } }
+        }
+        Spacer(Modifier.height(16.dp))
+        Stepper(
+            label = "Length",
+            display = IntervalWords.short(lengthS),
+            canDown = lengthS > plan.MIN_S,
+            canUp = lengthS < plan.MAX_S,
+            onDown = { onChange(plan.stepDown(lengthS)) },
+            onUp = { onChange(plan.stepUp(lengthS)) },
+        )
+        Hairline()
+    }
+}
+
+@Composable
+private fun Pick(label: String, on: Boolean, describe: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (on) Brand.Blue else Ink.chip)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = describe }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Text(
+            "\u2066$label\u2069", color = if (on) Color.White else Ink.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, modifier = Modifier.clearAndSetSemantics { },
+        )
+    }
+}
+
+/** Ways to train by the clock that have a name, and the timers the user kept. */
+@Composable
+private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (IntervalPlan) -> Unit, onForget: (IntervalPlan) -> Unit) {
+    fun numbers(p: IntervalPlan) = IntervalWords.short(p.workS) + " / " + IntervalWords.short(p.breakS) + if (p.unlimited) "" else " × ${p.rounds}"
+    Column(Modifier.padding(top = 26.dp)) {
+        Eyebrow("Workouts", Modifier.padding(bottom = 8.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.squeeze.core.timer.TimerRecipe.ALL.forEach { r -> Pick(r.name, on = r.plan == plan, describe = "${r.name}: ${r.detail}") { onPick(r.plan) } }
+        }
+        com.squeeze.core.timer.TimerRecipe.ALL.firstOrNull { it.plan == plan }?.let {
+            Text(it.detail, color = Ink.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+        }
+        if (saved.isNotEmpty()) {
+            Eyebrow("Your timers", Modifier.padding(top = 20.dp, bottom = 8.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                saved.forEach { p -> Pick(numbers(p), on = p == plan, describe = numbers(p)) { onPick(p) } }
+            }
+            if (plan in saved) {
+                androidx.compose.material3.TextButton(onClick = { onForget(plan) }) { Text("Remove this timer", color = Ink.accent) }
+            }
+        }
+    }
+}
+
+/** The last few sessions on this clock, so there is one to beat. */
+@Composable
+private fun PastSessions(sessions: List<com.squeeze.app.timer.TimerRecord>) {
+    if (sessions.isEmpty()) return
+    val day = remember { java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale()) }
+    Column(Modifier.padding(top = 26.dp)) {
+        Eyebrow("Last times", Modifier.padding(bottom = 6.dp))
+        sessions.take(5).forEach { r ->
+            Hairline()
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    java.time.LocalDate.ofEpochDay(r.day).format(day) + when {
+                        r.laps == 0 -> ""
+                        r.mode == TimerMode.COUNTDOWN -> ", ${r.laps} " + tr(if (r.laps == 1) "round" else "rounds")
+                        else -> ", ${r.laps} " + tr(if (r.laps == 1) "lap" else "laps")
+                    },
+                    color = Ink.sub, fontSize = 14.sp, modifier = Modifier.weight(1f),
+                )
+                Text("\u2066${IntervalWords.clock(r.ms, roundUp = false)}\u2069", color = Ink.text, fontFamily = Outfit, fontSize = 18.sp)
             }
         }
         Hairline()

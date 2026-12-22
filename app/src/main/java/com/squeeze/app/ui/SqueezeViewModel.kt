@@ -228,6 +228,16 @@ class SqueezeViewModel @Inject constructor(
         viewModelScope.launch { then(coach.prepareComeback()) }
     }
 
+    /** Hands a session just timed on the stopwatch to the log, ready to save. */
+    fun logTimed(minutes: Int, title: String) {
+        coach.pendingLog = com.squeeze.app.data.PendingLog(
+            sport = com.squeeze.core.workout.Sport.HIIT,
+            title = title,
+            minutes = minutes,
+            intensity = com.squeeze.core.workout.Intensity.MODERATE,
+        )
+    }
+
     /** The refresh in flight. A new one cancels it, so an older read cannot land last. */
     private var refreshJob: Job? = null
 

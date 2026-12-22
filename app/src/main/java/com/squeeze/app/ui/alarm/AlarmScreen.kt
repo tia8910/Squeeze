@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,11 +110,13 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
     // What Android allows: read again each time the screen comes back from Settings.
     var canNotify by remember { mutableStateOf(CoachAlarm.canNotify(context)) }
     var canFullScreen by remember { mutableStateOf(CoachAlarm.canShowFullScreen(context)) }
+    var volume by remember { mutableStateOf(CoachAlarm.volume(context)) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 canNotify = CoachAlarm.canNotify(context)
+                volume = CoachAlarm.volume(context)
                 canFullScreen = CoachAlarm.canShowFullScreen(context)
             }
         }
@@ -165,6 +168,8 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         }
     }
     var picking by remember { mutableStateOf(false) }
+    // The day whose own time is being picked, Monday 1.
+    var pickingDay by remember { mutableStateOf<Int?>(null) }
 
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
@@ -225,7 +230,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                         Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(SqueezeShape.Card)
                             .background(if (on) Accent else Color(0x6607101F))
                             .toggleable(value = on, role = Role.Checkbox) {
-                                change(s.copy(days = if (on) s.days - day else s.days + day))
+                                change(s.copy(days = if (on) s.days - day else s.days + day, own = if (on) s.own - day else s.own))
                             }
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
@@ -238,6 +243,68 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                         )
                     }
                 }
+            }
+        }
+
+        // One day off, and days with a time of their own.
+        val coming = CoachAlarm.next(s.copy(skipDay = null))
+        if (s.enabled && coming != null) {
+            val skipped = s.skipDay != null
+            val dayName = java.time.format.DateTimeFormatter.ofPattern("EEEE", com.squeeze.app.i18n.Translator.formatLocale())
+            Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                val shown = s.skipDay?.let { java.time.LocalDate.ofEpochDay(it) } ?: coming.toLocalDate()
+                OptionRow(
+                    "Skip ${shown.format(dayName)}",
+                    if (skipped) "Quiet that day. The rest ring as usual." else "Just this once",
+                    skipped,
+                ) { on -> change(s.copy(skipDay = if (on) coming.toLocalDate().toEpochDay() else null)) }
+            }
+        }
+        if (s.days.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(14.dp)) {
+                Text("Different time on a day", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                Text("Tap a day to give it its own time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    s.days.sorted().forEach { day ->
+                        val own = s.own[day]
+                        Text(
+                            com.squeeze.app.ui.training.dayShort(day - 1) + "  " + clockText(own ?: s.minutes),
+                            color = if (own != null) Color(0xFF081C45) else MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clip(SqueezeShape.Tile).background(if (own != null) Accent else line.copy(alpha = 0.5f))
+                                .clickable(role = Role.Button) { pickingDay = day }.padding(horizontal = 14.dp, vertical = 14.dp),
+                        )
+                    }
+                }
+                if (s.own.isNotEmpty()) TextButton(onClick = { change(s.copy(own = emptyMap())) }) { Text("Same time every day") }
+            }
+        }
+
+        pickingDay?.let { day ->
+            AlarmTimeDialog(
+                minutes = s.plan.minutesOn(day),
+                onDismiss = { pickingDay = null },
+                onSet = {
+                    pickingDay = null
+                    change(s.copy(own = if (it == s.minutes) s.own - day else s.own + (day to it)))
+                },
+            )
+        }
+
+        if (s.enabled && volume < 0.4f) {
+            Row(
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(card).border(1.5.dp, Accent, SqueezeShape.Panel).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Your alarm volume is low", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                    Text("You might sleep through it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = {
+                    CoachAlarm.turnUp(context)
+                    volume = CoachAlarm.volume(context)
+                }) { Text("Turn it up", fontWeight = FontWeight.ExtraBold) }
             }
         }
 
@@ -313,8 +380,51 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
             OptionRow("Then morning activation", "Five coached minutes start on their own", s.morningRoutine) { change(s.copy(morningRoutine = it)) }
             OptionRow("Gentle rise", "Starts soft, full volume in 30 seconds", s.gentleRise) { change(s.copy(gentleRise = it)) }
-            OptionRow("Snooze 5 min", "Once only", s.snooze) { change(s.copy(snooze = it)) }
+            OptionRow("Sunrise light", "The screen comes up slowly", s.sunrise) { change(s.copy(sunrise = it)) }
+            OptionRow("Vibrate", if (s.gentleRise) "Joins in if the voice isn't enough" else "From the first second", s.vibrate) { change(s.copy(vibrate = it)) }
+            OptionRow(
+                "Snooze",
+                if (s.snoozes == 1) "${s.snoozeMinutes} minutes, once" else "${s.snoozeMinutes} minutes, up to ${s.snoozes} times",
+                s.snooze,
+            ) { change(s.copy(snooze = it)) }
+            if (s.snooze) {
+                Choices(listOf(5, 10, 15), s.snoozeMinutes, { "$it min" }) { change(s.copy(snoozeMinutes = it)) }
+                Choices(listOf(1, 2, 3), s.snoozes, { if (it == 1) "Once" else "$it times" }) { change(s.copy(snoozes = it)) }
+            }
         }
+
+        Text("TO SWITCH IT OFF", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
+            com.squeeze.app.notify.WakeTask.entries.forEach { t ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = s.task == t, role = Role.RadioButton) { change(s.copy(task = t)) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(t.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    androidx.compose.material3.RadioButton(selected = s.task == t, onClick = null)
+                }
+            }
+        }
+
+        Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
+            val bed = CoachAlarm.bedtime(s)
+            OptionRow(
+                "Bedtime reminder",
+                if (bed != null) "In bed by ${clockText(bed.hour * 60 + bed.minute)}. I'll call you half an hour before." else "Know when to go to bed for the sleep you want",
+                s.sleepMinutes > 0,
+            ) { change(s.copy(sleepMinutes = if (it) 8 * 60 else 0)) }
+            if (s.sleepMinutes > 0) {
+                Choices(listOf(420, 450, 480, 510, 540), s.sleepMinutes, { if (it % 60 == 0) "${it / 60} h" else "${it / 60}.5 h" }) { change(s.copy(sleepMinutes = it)) }
+            }
+        }
+
+        com.squeeze.app.ui.components.SecondaryButton("Try it now", {
+            stop()
+            CoachAlarm.tryNow(context)
+        }, Modifier.fillMaxWidth())
 
         if (s.enabled && !CoachAlarm.canBook(context)) {
             Text(
@@ -399,6 +509,22 @@ private fun AlarmTimeDialog(minutes: Int, onDismiss: () -> Unit, onSet: (Int) ->
             }
         },
     )
+}
+
+/** A few numbers to pick one of, under the switch they belong to. */
+@Composable
+private fun Choices(options: List<Int>, selected: Int, label: (Int) -> String, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o ->
+            val on = o == selected
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(SqueezeShape.Tile)
+                    .background(if (on) Accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    .selectable(selected = on, role = Role.RadioButton) { onPick(o) },
+                contentAlignment = Alignment.Center,
+            ) { Text(label(o), color = if (on) Color(0xFF081C45) else MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        }
+    }
 }
 
 @Composable

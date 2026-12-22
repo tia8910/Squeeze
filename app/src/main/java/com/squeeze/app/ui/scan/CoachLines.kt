@@ -24,6 +24,9 @@ internal object CoachLines {
          * nothing is left, and in place of a rest call, since there is no next set.
          */
         LOG_PLAN_DONE,
+
+        /** A countdown with a minute, then ten seconds, still on it. */
+        MINUTE_LEFT, TEN_LEFT,
     }
 
     private val pools: Map<Moment, List<Pair<String, String>>> = mapOf(
@@ -152,6 +155,14 @@ internal object CoachLines {
             "iv_done_3" to "Finished! Be proud of that one.",
             "iv_done_4" to "That's a wrap, champ. Great work!",
             "iv_done_5" to "Session done. You showed up today!",
+        ),
+        Moment.MINUTE_LEFT to listOf(
+            "cd_minute_1" to "One minute left. Empty the tank!",
+            "cd_minute_2" to "Last minute. Everything you have!",
+        ),
+        Moment.TEN_LEFT to listOf(
+            "cd_ten_1" to "Ten seconds! All out!",
+            "cd_ten_2" to "Ten seconds. Finish strong!",
         ),
         // The workout log: the coach beside you between sets.
         Moment.LOG_START to listOf(
@@ -574,6 +585,7 @@ internal object CoachLines {
     private val quietToo = setOf(
         Moment.BEST, Moment.LOG_PR, Moment.LOG_REST_DONE, Moment.LOG_PLAN_DONE,
         Moment.WORK, Moment.HALF, Moment.ALMOST, Moment.LAST,
+        Moment.MINUTE_LEFT, Moment.TEN_LEFT,
     )
 
     /** Whether the coach says a line for [moment] at the Coach voice level [talk]. */
