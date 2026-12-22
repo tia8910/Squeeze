@@ -63,7 +63,7 @@ Deno.test("terms and accuracy pages render", async () => {
   const terms = await (await get("/terms")).text();
   assert(terms.includes("Terms of use") && terms.includes("Google Play"), "terms incomplete");
   const accuracy = await (await get("/accuracy")).text();
-  assert(accuracy.includes("&plusmn;4.0") && accuracy.includes("&plusmn;0.6"), "accuracy numbers missing");
+  assert(accuracy.includes("&plusmn;4.7") && accuracy.includes("&plusmn;0.6"), "accuracy numbers missing");
 });
 
 Deno.test("llms.txt files are served", async () => {
@@ -170,7 +170,7 @@ Deno.test("security headers are present on every response", async () => {
 });
 
 Deno.test("videos are served as mp4 and allowed by the policy", async () => {
-  const response = await get("/static/intro.mp4");
+  const response = await get("/static/coach-main.mp4");
   assert(response.status === 200, `expected 200, got ${response.status}`);
   assert(response.headers.get("content-type") === "video/mp4", "wrong video type");
   assert(
