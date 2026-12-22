@@ -26,6 +26,10 @@ CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "sto
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
 crashes = 0
+unread = []
+deaths = 0
+# How the phone draws. Software drawing can take the whole phone down, so each restart tries the next way.
+GPUS = ["swiftshader_indirect", "swangle_indirect", "guest"]
 
 
 def adb(*a, raw=False, t=60):
@@ -34,6 +38,37 @@ def adb(*a, raw=False, t=60):
     except subprocess.TimeoutExpired:
         r = b""
     return r if raw else r.decode("utf8", "replace")
+
+
+def alive():
+    return "yes" in adb("shell", "echo yes", t=20)
+
+
+def revive(where):
+    """Says why the phone stopped, then starts it again with its data as it was."""
+    global deaths
+    if alive():
+        return False
+    deaths += 1
+    print(f"!!! The phone itself stopped on {where} (stop {deaths})")
+    for why in ("tail -n 25 emulator.log", "sudo dmesg | grep -iE 'oom|killed|segfault|qemu' | tail -n 8", "free -m"):
+        print(subprocess.run(why, shell=True, capture_output=True, text=True).stdout)
+    if deaths > 8:
+        sys.exit("The phone keeps stopping")
+    subprocess.run("pkill -9 -f qemu-system; sleep 3; rm -f $ANDROID_AVD_HOME/tour.avd/*.lock", shell=True)
+    gpu = GPUS[deaths % len(GPUS)]
+    print("    starting it again, drawing with", gpu)
+    subprocess.Popen(f"nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu {gpu} "
+                     "-memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1",
+                     shell=True, start_new_session=True)
+    for _ in range(80):
+        time.sleep(4)
+        if adb("shell", "getprop sys.boot_completed", t=20).strip() == "1":
+            break
+    else:
+        return True
+    time.sleep(12)
+    return True
 
 
 def sh(cmd):
@@ -155,14 +190,26 @@ def judge(name, nodes, im, density):
 
 def crashed(where):
     global crashes
-    log = adb("logcat", "-d", "-b", "crash")
+    log = adb("logcat", "-d", "-b", "crash", t=20)
     if "FATAL" in log or "beginning of crash" in log and PKG in log:
         crashes += 1
         print(f"!!! CRASH on {where}\n" + "\n".join(log.splitlines()[:45]))
         adb("logcat", "-b", "crash", "-c")
 
 
-def see(name, density, pages=6):
+def see(name, density, pages=6, link=None):
+    """Reads a screen from top to bottom. If the phone stops on the way, starts it and reads once more."""
+    if read(name, density, pages):
+        return
+    if revive(name) and link:
+        open_link(link, 9)
+        if read(name + " again", density, pages):
+            return
+        revive(name)
+    unread.append(name)
+
+
+def read(name, density, pages):
     print(f"\n=== {name}")
     told = set()
     before = None
@@ -170,11 +217,13 @@ def see(name, density, pages=6):
         nodes = dump()
         im = shot(f"{name.replace('/', '_')}_{page}")
         if not nodes:
-            print("   (nothing could be read)")
-            break
+            print(f"   (nothing could be read) {sh('uiautomator dump /sdcard/w.xml 2>&1')[:200]}")
+            return False
         if not any(n.pkg == PKG for n in nodes):
             print("   not in the app:", nodes[0].pkg, " | ".join(n.text for n in nodes if n.text)[:200])
-            break
+            tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app")
+            crashed(name)
+            return False
         texts = judge(name, nodes, im, density)
         seen = [n.text for n in texts]
         fresh = [t for t in seen if t not in told]
@@ -188,6 +237,7 @@ def see(name, density, pages=6):
         sh(f"input swipe {w // 2} {int(h * .72)} {w // 2} {int(h * .3)} 500")
         time.sleep(1.2)
     crashed(name)
+    return True
 
 
 def open_link(link, wait=3.5):
@@ -274,24 +324,27 @@ def main():
     adb("logcat", "-b", "crash", "-c")
     d = density_now()
     onboard(d)
-    see("home, first time", d)
+    sh("sync")
+    see("home, first time", d, link="body")
     record(d, "82", "88", "39")
     for l in LINKS:
         open_link(l)
-        see("dark " + l, d)
+        see("dark " + l, d, link=l)
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
     sh(f"run-as {PKG} sed -i 's/>DARK</>LIGHT</' shared_prefs/squeeze_ui.xml")
     for l in CORE:
         open_link(l, 7 if l == CORE[0] else 3.5)
-        see("light " + l, d)
+        see("light " + l, d, link=l)
     print("\n\n##### small phone, large text")
     sh("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
     time.sleep(3)
     for l in CORE:
         open_link(l, 5)
-        see("small " + l, 320, 5)
-    print(f"\nDone. Crashes: {crashes}")
+        see("small " + l, 320, 5, link=l)
+    print(f"\nDone. Crashes: {crashes}. Phone stops: {deaths}. Screens not read: {len(unread)} {unread}")
+    if crashes or unread:
+        sys.exit(1)
 
 
 main()
