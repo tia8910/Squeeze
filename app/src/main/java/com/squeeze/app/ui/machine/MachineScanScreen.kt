@@ -426,8 +426,9 @@ private fun WorkoutOnMachine(
                 Text(guide.steps.getOrNull(1) ?: "", style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.OutlinedTextField(
                     value = minutes,
-                    onValueChange = { minutes = it },
+                    onValueChange = { t -> minutes = t.filter(Char::isDigit).take(3) },
                     label = { Text("Minutes") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -476,8 +477,9 @@ private fun WorkoutOnMachine(
                     var minutes by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("45") }
                     androidx.compose.material3.OutlinedTextField(
                         value = minutes,
-                        onValueChange = { minutes = it },
+                        onValueChange = { t -> minutes = t.filter(Char::isDigit).take(3) },
                         label = { Text("Session length (min)") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )

@@ -433,9 +433,9 @@ private fun RoundStep(symbol: String, onClick: () -> Unit) {
     Box(
         Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
             .semantics {
-                role = androidx.compose.ui.semantics.Role.Button
+                this.role = androidx.compose.ui.semantics.Role.Button
                 contentDescription = com.squeeze.app.i18n.tr(if (symbol == "+") "More weight" else "Less weight")
-                onClick { step(); true }
+                this.onClick(label = null) { step(); true }
             }
             .pointerInput(Unit) {
                 detectTapGestures(

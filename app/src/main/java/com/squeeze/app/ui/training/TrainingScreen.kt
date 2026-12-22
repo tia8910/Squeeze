@@ -111,6 +111,12 @@ fun TrainingScreen(
         return
     }
 
+    // Back while editing drops the edit and shows the week, as Cancel does.
+    androidx.activity.compose.BackHandler(enabled = editing && week != null) {
+        viewModel.dropSportEdits()
+        editing = false
+    }
+
     if (week == null || editing) {
         // ── Setup: sports, days, experience, time. One violet button builds the week. ──
         Box(Modifier.fillMaxSize()) {
