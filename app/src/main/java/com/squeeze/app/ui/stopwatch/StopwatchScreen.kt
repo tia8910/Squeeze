@@ -458,6 +458,11 @@ fun StopwatchScreen(
                     }
                 }
             }
+            if (!s.started && !overLockScreen && mode != TimerMode.STOPWATCH) {
+                androidx.compose.material3.TextButton(onClick = { shareTimer(context, s) }) {
+                    Text("Send this timer to a friend", color = Ink.accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (!s.started && !overLockScreen) PastSessions(s.history.filter { it.mode == mode })
 
             if (!overLockScreen) {
@@ -471,6 +476,26 @@ fun StopwatchScreen(
         }
 
         ConfettiLayer(trigger = confetti)
+    }
+}
+
+/** The timer as a link that opens it ready to start. */
+private fun shareTimer(context: Context, s: com.squeeze.app.timer.TimerState) {
+    val links = com.squeeze.core.link.AppLinks
+    val text = if (s.mode == TimerMode.COUNTDOWN) {
+        "Rounds in ${IntervalWords.short(s.lengthS)}. How many can you do? " + links.countdown(s.lengthS)
+    } else {
+        val p = s.plan
+        val rounds = if (p.unlimited) "" else ", ${p.rounds} rounds"
+        "${IntervalWords.short(p.workS)} on, ${IntervalWords.short(p.breakS)} off$rounds. Train with me: " + links.timer(p)
+    }
+    runCatching {
+        context.startActivity(
+            android.content.Intent.createChooser(
+                android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text),
+                null,
+            ),
+        )
     }
 }
 

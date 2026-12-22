@@ -87,6 +87,14 @@ fun NutritionScreen(
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(state.context?.favourites) { onPlanChanged() }
     var tab by rememberSaveable { mutableIntStateOf(NutritionTabs.take() ?: 0) }
+    // A link with a meal in it: typed in and read, for the user to check and log.
+    LaunchedEffect(com.squeeze.app.data.LinkInbox.food) {
+        com.squeeze.app.data.LinkInbox.food?.let {
+            com.squeeze.app.data.LinkInbox.food = null
+            tab = 0
+            viewModel.type(it)
+        }
+    }
 
     Column(
         modifier = Modifier

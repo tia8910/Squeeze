@@ -98,6 +98,8 @@ fun InsightsScreen(
     onSetGoal: () -> Unit,
     onOpenFuel: () -> Unit = {},
     onOpenStory: (() -> Unit)? = null,
+    /** Opens a place by its link name, such as "train". */
+    onOpen: (String) -> Unit = {},
     viewModel: InsightsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -121,7 +123,14 @@ fun InsightsScreen(
         targetBodyFat = if (teen) null else targetBodyFat,
         lifts = log?.lifts.orEmpty(),
         climbs = log?.climbs.orEmpty(),
+        setsByDay = log?.setsByDay.orEmpty(),
     )
+    // Shuffling the log a few thousand times takes a moment, so it is done off the screen.
+    val analysis by androidx.compose.runtime.produceState<Analysis?>(null, input) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { Analysis(com.squeeze.core.insights.Analyst.discoveries(input), com.squeeze.core.insights.Analyst.weekOdds(input), com.squeeze.core.insights.Analyst.changes(input)) }.getOrNull()
+        }
+    }
     val report = Insights.report(input, span)
     val findings = Insights.findings(input, log?.usualDays.orEmpty())
 
@@ -170,7 +179,12 @@ fun InsightsScreen(
             ScoreCard(report, span, teen, Modifier.entrance(0))
         }
         if (!teen) ForecastCard(Insights.forecast(input), bodyFat, onScan, onSetGoal, Modifier.entrance(1))
-        FindingsCard(findings, onOpenTraining)
+        analysis?.let { a ->
+            a.odds?.let { WeekOddsCard(it, onOpen) }
+            if (a.discoveries.isNotEmpty()) DiscoveriesCard(a.discoveries, onOpen)
+            if (a.changes.isNotEmpty()) ChangesCard(a.changes)
+        }
+        FindingsCard(findings, onOpenTraining, onOpen)
         StrengthCard(input)
         ConsistencyCard(input)
         BalanceCard(log?.balance.orEmpty(), pro, onOpenPro, onScan)
@@ -391,7 +405,7 @@ private fun ForecastChart(points: List<TrendPoint>, forecast: Forecast, modifier
 }
 
 @Composable
-private fun FindingsCard(findings: List<Finding>, onOpenTraining: () -> Unit) {
+private fun FindingsCard(findings: List<Finding>, onOpenTraining: () -> Unit, onOpen: (String) -> Unit) {
     SectionCard {
         Eyebrow("WHAT WE NOTICED")
         if (findings.isEmpty()) {
@@ -400,6 +414,7 @@ private fun FindingsCard(findings: List<Finding>, onOpenTraining: () -> Unit) {
         findings.take(4).forEach { f ->
             Row(
                 Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk)
+                    .clickable { onOpen(f.open) }
                     .then(if (f.kind == FindingKind.MISSED_DAY) Modifier.border(1.dp, Gold.copy(alpha = 0.35f), SqueezeShape.Panel) else Modifier)
                     .padding(12.dp),
             ) {

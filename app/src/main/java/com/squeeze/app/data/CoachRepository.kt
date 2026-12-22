@@ -110,6 +110,36 @@ class CoachRepository @Inject constructor(
         )
     }
 
+    /**
+     * The user's own plan for the locked screens: what is already worked out for them, with the
+     * loads and foods left for Pro. Null parts could not be worked out yet.
+     */
+    suspend fun proPreview(): ProPreview {
+        val week = runCatching { week() }.getOrNull()
+        val food = runCatching { nutritionPlan() }.getOrNull()
+        val today = LocalDate.now().dayOfWeek.value - 1
+        return ProPreview(
+            sessions = week?.days?.filter { !it.rest }?.map { d ->
+                val s = d.sessions.first()
+                ProPreview.Row(d.name, s.title, "${s.minutes} min", s.items.count { it.prescription != null })
+            }.orEmpty(),
+            calories = food?.dayPlan(today, today = true)?.macros?.calories,
+            protein = food?.dayPlan(today, today = true)?.macros?.proteinG,
+            meals = food?.dayPlan(today, today = true)?.meals?.map { ProPreview.Row(it.name, "${it.macros.calories} kcal", "${it.macros.proteinG} g protein", it.items.size) }.orEmpty(),
+        )
+    }
+
+    /** What the last 30 days in the app came to. */
+    suspend fun proValue(): com.squeeze.core.pro.ProValue {
+        val since = LocalDate.now().toEpochDay() - 29
+        return com.squeeze.core.pro.ProValue(
+            workouts = activityDao.since(since).size,
+            sets = workoutDao.since(since).size,
+            meals = mealLogDao.since(since).size,
+            features = FeatureStore.used(context).size,
+        )
+    }
+
     /** Hands today's first planned session to the log screen. */
     suspend fun prepareTodaysSession() {
         val session = todaysSessions(week()).firstOrNull() ?: return
@@ -770,6 +800,7 @@ class CoachRepository @Inject constructor(
             lifts = lifts,
             climbs = runCatching { caliState().climbed }.getOrNull().orEmpty(),
             balance = balance,
+            setsByDay = sets.groupingBy { it.epochDay }.eachCount(),
         )
     }
 
@@ -933,6 +964,7 @@ class CoachRepository @Inject constructor(
     }
 
     suspend fun logFoods(foods: List<com.squeeze.core.nutrition.ReadFood>) {
+        FeatureStore.noteRoute(context, com.squeeze.core.brain.Feature.TYPE_FOOD.route, pro = true)
         val stamp = System.currentTimeMillis()
         foods.forEachIndexed { i, read ->
             val food = read.food ?: return@forEachIndexed
@@ -1538,6 +1570,12 @@ data class DashboardSummary(
     val whatIf: com.squeeze.core.brain.WhatIfBase? = null,
 )
 
+/** A free user's own plan, as much of it as the locked screens show. */
+data class ProPreview(val sessions: List<Row> = emptyList(), val calories: Int? = null, val protein: Int? = null, val meals: List<Row> = emptyList()) {
+    /** @param parts exercises or foods inside, which open with Pro */
+    data class Row(val name: String, val title: String, val detail: String, val parts: Int)
+}
+
 /** One muscle in the latest body read, and how far it moved since the first one. */
 data class BalanceRow(val group: MuscleGroup, val score: Double, val change: Double?)
 
@@ -1551,6 +1589,8 @@ data class InsightLog(
     val lifts: Map<String, List<Pair<Long, Double>>>,
     val climbs: List<Pair<String, String>>,
     val balance: List<BalanceRow>,
+    /** Sets logged on each day. */
+    val setsByDay: Map<Long, Int> = emptyMap(),
 )
 
 /** A saved AI physique read: scores for the groups it could see, and the ones it could not. */

@@ -103,6 +103,11 @@ fun CompositionScreen(
     actions: HomeActions = HomeActions(),
     /** True when this user had Pro and it has ended. */
     lapsedPro: Boolean = false,
+    /** What the Pro offer and the trial are built from; null hides both. */
+    offerFacts: com.squeeze.core.pro.ProFacts? = null,
+    /** Opens a place by its link name, and one of the app's screens by its route. */
+    onOpenLink: (String) -> Unit = {},
+    onOpenRoute: (String) -> Unit = {},
 ) {
     // Coming back to the home replays one soft sweep of light across its cards.
     val resumes by com.squeeze.app.ui.motion.rememberResumeCount()
@@ -165,6 +170,18 @@ fun CompositionScreen(
 
         summary?.facts?.takeIf { latest != null }?.let { AskCoachBar(it, pro, actions.onAskCoach, Modifier.entrance(1)) }
 
+        // A trial is short: the parts that help this user most, ticked off as they are tried.
+        if (trialDaysLeft != null && offerFacts != null) {
+            com.squeeze.app.ui.pro.TrialCard(offerFacts, trialDaysLeft, onOpenRoute, Modifier.entrance(1))
+        }
+
+        // The part of the app that would help most and is not being used, with the reason.
+        if (trialDaysLeft == null) {
+            summary?.facts?.takeIf { latest != null }?.let { facts ->
+                RecommendedCard(facts, pro, scans = measurements.size, onOpen = onOpenLink, modifier = Modifier.entrance(1))
+            }
+        }
+
         // The setup, while it is open: three connected steps in place of the old step card.
         summary?.let {
             com.squeeze.app.ui.components.SetupJourneyCard(it.journey, onStep, Modifier.entrance(1))
@@ -209,12 +226,17 @@ fun CompositionScreen(
         }
 
         // A free user with a scan has the one thing Pro builds on, so this is where it pays.
-        if (!pro && latest != null) {
-            com.squeeze.app.ui.pro.ProTeaserCard(
-                headline = "Turn your scan into a plan",
-                detail = "Your week of training and meals, shaped around your body.",
-                onOpenPro = onOpenPro,
-            )
+        if (!pro && latest != null && !lapsedPro) {
+            val cardContext = androidx.compose.ui.platform.LocalContext.current
+            if (com.squeeze.app.data.FeatureStore.mayShowCard(cardContext)) {
+                val offer = offerFacts?.let { com.squeeze.core.pro.ProPitch.offer(it) }
+                com.squeeze.app.ui.pro.ProTeaserCard(
+                    headline = offer?.headline ?: "Turn your scan into a plan",
+                    detail = offer?.reasons?.firstOrNull()?.why ?: "Your week of training and meals, shaped around your body.",
+                    onOpenPro = onOpenPro,
+                    onClose = { com.squeeze.app.data.FeatureStore.closeCard(cardContext) },
+                )
+            }
         }
 
         if (trialDaysLeft != null && trialDaysLeft <= 1) {

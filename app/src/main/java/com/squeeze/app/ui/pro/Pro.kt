@@ -192,16 +192,28 @@ fun PaywallScreen(
     onOpen: (String) -> Unit = {},
     /** A purchase just went through here; the app takes the new member home and welcomes them. */
     onSubscribed: (() -> Unit)? = null,
+    /** The offer in this user's own terms. */
+    offer: com.squeeze.core.pro.ProOffer? = null,
+    /** What a member's last 30 days came to. */
+    value: com.squeeze.core.pro.ProValue? = null,
 ) {
     // Always the dark premium look, whatever the app theme: the one screen that is a showcase.
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PaywallContent(onClose, goalLine, viewModel, onOpen, onSubscribed)
+        PaywallContent(onClose, goalLine, viewModel, onOpen, onSubscribed, offer, value)
     }
 }
 
 @Composable
-private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: ProViewModel, onOpen: (String) -> Unit, onSubscribed: (() -> Unit)?) {
+private fun PaywallContent(
+    onClose: () -> Unit,
+    goalLine: String?,
+    viewModel: ProViewModel,
+    onOpen: (String) -> Unit,
+    onSubscribed: (() -> Unit)?,
+    offer: com.squeeze.core.pro.ProOffer?,
+    value: com.squeeze.core.pro.ProValue?,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Pro arriving while this screen is open is a purchase just made: welcome them in.
     val wasPro = remember { state.pro }
@@ -249,7 +261,8 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
       Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = if (showBar) barHeight + 12.dp else 0.dp)) {
         ProHero(
-            goalLine = goalLine,
+            goalLine = goalLine ?: offer?.line,
+            headline = offer?.headline,
             status = when {
                 state.pro && !state.debugUnlocked && state.trialDaysLeft != null ->
                     com.squeeze.app.ui.settings.trialLine(state.trialDaysLeft!!)
@@ -269,6 +282,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
             if (!showBar) message?.let { BillingNote(it, label) }
 
             if (state.pro && !state.debugUnlocked) {
+                value?.takeIf { it.worthSaying }?.let { ProValueCard(it, state.autoRenewing, onKeep = { openSubscriptions(context) }) }
                 ProMember(
                     planName = when {
                         state.plan == Products.REVIEW_ACCESS -> "Access code"
@@ -288,6 +302,7 @@ private fun PaywallContent(onClose: () -> Unit, goalLine: String?, viewModel: Pr
                 return@Column
             }
 
+            offer?.let { ProWhyCard(it) }
             ProDetails(scroll)
 
             if (state.plan == Products.REVIEW_ACCESS) {
@@ -647,66 +662,18 @@ private fun PlanCard(
 }
 
 /**
- * Shown in place of a Pro screen for someone without Pro: what is behind it and the way in.
- */
-@Composable
-fun ProLocked(title: String, detail: String, onUpgrade: () -> Unit) {
-    val trialDays = rememberOfferTrialDays()
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // The coach on video, the feature's name over it.
-        Box(Modifier.fillMaxWidth().height(300.dp).clip(SqueezeShape.Sheet)) {
-            com.squeeze.app.ui.components.CoachClip(
-                com.squeeze.app.R.raw.coach_pose_front_flexed,
-                Modifier.fillMaxSize(),
-                poster = com.squeeze.app.R.drawable.coach2_front,
-            )
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xF207101F))))
-            Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 28.dp, gold = true)
-                    Text("SQUEEZE PRO", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
-                }
-                Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
-                Text(detail, color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-        // What the unlock actually buys, so the button is a choice rather than a guess.
-        BrandCard(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PRO_FEATURES.take(4).forEach { (icon, name, line) ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        com.squeeze.app.ui.components.PremiumIcon(icon, size = 38.dp)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-        PrimaryButton(text = trialCta(trialDays), onClick = onUpgrade)
-        Text(
-            if (trialDays != null && trialDays > 0) "Nothing to pay today. Body scans are always free." else "Body scans are always free.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-/**
  * The one Pro prompt on the free screens: shown where Pro would act on something the user just
  * did, never as a banner on every screen. Free users only.
  */
 @Composable
-fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modifier: Modifier = Modifier) {
+fun ProTeaserCard(
+    headline: String,
+    detail: String,
+    onOpenPro: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Puts the card away for a while; longer each time. */
+    onClose: (() -> Unit)? = null,
+) {
     val trialDays = rememberOfferTrialDays()
     Column(
         modifier
@@ -740,6 +707,15 @@ fun ProTeaserCard(headline: String, detail: String, onOpenPro: () -> Unit, modif
             ) {
                 Text(trialCta(trialDays), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
+        }
+        if (onClose != null) {
+            Text(
+                "Not now",
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFFA9BAD9),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClose).padding(vertical = 14.dp),
+            )
         }
     }
 }
@@ -838,10 +814,12 @@ fun PlanOfferScreen(
     teen: Boolean = false,
     /** A purchase just went through here; the app takes the new member home and welcomes them. */
     onSubscribed: (() -> Unit)? = null,
+    /** The offer in this user's own terms. */
+    offer: com.squeeze.core.pro.ProOffer? = null,
 ) {
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        PlanOfferContent(goal, targetBodyFatPercent, targetEpochDay, onClose, viewModel, onFreeScan, onOpen, teen, onSubscribed)
+        PlanOfferContent(goal, targetBodyFatPercent, targetEpochDay, onClose, viewModel, onFreeScan, onOpen, teen, onSubscribed, offer)
     }
 }
 
@@ -856,6 +834,7 @@ private fun PlanOfferContent(
     onOpen: (String) -> Unit,
     teen: Boolean,
     onSubscribed: (() -> Unit)? = null,
+    pitch: com.squeeze.core.pro.ProOffer? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val plans by viewModel.plans.collectAsStateWithLifecycle()
@@ -908,7 +887,7 @@ private fun PlanOfferContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    "Unlock your whole coach.",
+                    pitch?.headline ?: "Unlock your whole coach.",
                     color = Color.White,
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Light,
@@ -917,12 +896,13 @@ private fun PlanOfferContent(
                 )
                 Text(goalLine, color = soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 Column(Modifier.padding(top = 18.dp)) {
-                    listOf(
+                    // This user's three best reasons, then the rest of it in a line.
+                    (pitch?.let { p -> p.reasons.map { it.feature.title + ". " + it.why } + "Form coach, physique check, machine scan and the rest of Pro" } ?: listOf(
                         "Live form coach that counts every rep",
                         "Physique and video checks, with a judges' card",
                         "Your training week and meals from foods you like",
                         "Machine scan and morning activation",
-                    ).forEach { line ->
+                    )).forEach { line ->
                         Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Check, contentDescription = null, tint = gold, modifier = Modifier.size(18.dp))
                             Text(line, color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
@@ -1053,17 +1033,17 @@ private fun rememberNick(): String? {
  * theme. Back closes it like Done.
  */
 @Composable
-fun ProWelcomeScreen(onStart: () -> Unit, onDone: () -> Unit) {
+fun ProWelcomeScreen(onStart: () -> Unit, onDone: () -> Unit, startLabel: String = "Start your first coached workout") {
     androidx.activity.compose.BackHandler(onBack = onDone)
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        ProWelcome(onStart = onStart, onDone = onDone)
+        ProWelcome(onStart = onStart, onDone = onDone, startLabel = startLabel)
     }
 }
 
 /** Right after subscribing: the crown, everything that just opened, and where to start. */
 @Composable
-private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
+private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit, startLabel: String = "Start your first coached workout") {
     val gold = Color(0xFFF5C55E)
     val nick = rememberNick()
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Color(0xFF050B18), Color(0xFF050B18))))) {
@@ -1099,7 +1079,7 @@ private fun ProWelcome(onStart: () -> Unit, onDone: () -> Unit) {
                 }
             }
             Text(
-                "Start your first coached workout",
+                startLabel,
                 color = Color(0xFF1A1205),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -1271,20 +1251,12 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
     }
 }
 
-/** The Pro tools a locked screen lists. Only what Pro truly unlocks. */
-private val PRO_FEATURES = listOf(
-    Triple(com.squeeze.app.ui.components.LineIcons.Mic, "Live form coach", "Your camera counts every rep. Your coach fixes your form out loud"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Train, "A training week built on your body", "Your weak points first, every set coached, the next weight ready"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Fuel, "Meals from foods you love", "Calories, macros and 11 micronutrients, timed around your training"),
-    Triple(com.squeeze.app.ui.components.LineIcons.Person, "Physique check", "A live read of every muscle as you pose, with symmetry and posture"),
-)
-
 /**
  * The top of the Pro screen: the coach live on video, the user's own goal as the headline, and
  * a close button that is always in reach.
  */
 @Composable
-private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onTitleLongPress: () -> Unit) {
+private fun ProHero(goalLine: String?, headline: String?, status: String?, onClose: () -> Unit, onTitleLongPress: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(440.dp)) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_welcome,
@@ -1322,7 +1294,7 @@ private fun ProHero(goalLine: String?, status: String?, onClose: () -> Unit, onT
                 Text("SQUEEZE PRO", color = Color(0xFFF5C55E), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
             }
             Text(
-                status ?: "Your whole plan, coached",
+                status ?: headline ?: "Your whole plan, coached",
                 color = Color.White,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
