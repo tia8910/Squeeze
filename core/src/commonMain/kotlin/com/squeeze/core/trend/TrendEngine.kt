@@ -127,8 +127,13 @@ class TrendEngine(private val processNoisePerDay: Double = DEFAULT_PROCESS_NOISE
             }
 
             // --- Update with H = [1, 0] ---
-            val r = obs.standardError * obs.standardError
             val innovation = obs.value - level
+            // A reading far outside what the trend expects is far more often the photo or the
+            // tape than the body, so it counts for less the further out it is. It still counts:
+            // when the next readings agree with it, the line follows them.
+            val plain = obs.standardError * obs.standardError
+            val surprise = innovation * innovation / (pLevel + plain).coerceAtLeast(VARIANCE_EPSILON)
+            val r = if (surprise > OUTLIER_SIGMA * OUTLIER_SIGMA) plain * surprise / (OUTLIER_SIGMA * OUTLIER_SIGMA) else plain
             val innovationVariance = pLevel + r
 
             // Guard against a zero-variance observation making the gain singular.
@@ -167,6 +172,9 @@ class TrendEngine(private val processNoisePerDay: Double = DEFAULT_PROCESS_NOISE
         private const val DAYS_PER_WEEK = 7.0
         private const val INITIAL_VELOCITY_VARIANCE = 1.0
         private const val VARIANCE_EPSILON = 1e-12
+
+        /** Standard deviations from the expected level past which a reading counts for less. */
+        private const val OUTLIER_SIGMA = 3.0
 
         /**
          * Process noise for body fat percentage, in (percentage points)^2 per day^3.

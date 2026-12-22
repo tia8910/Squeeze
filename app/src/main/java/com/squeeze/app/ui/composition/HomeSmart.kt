@@ -66,6 +66,7 @@ data class HomeActions(
     val onYourStory: () -> Unit = {},
     val onAskCoach: () -> Unit = {},
     val onRoad: () -> Unit = {},
+    val onComeback: () -> Unit = {},
     /** One of the quick shortcuts under the hero. */
     val onShortcut: (com.squeeze.core.brain.Shortcut) -> Unit = {},
     /** The signed in account icon on the home: opens the You tab. */
@@ -144,6 +145,7 @@ internal fun callPick(call: com.squeeze.core.brain.CoachCall, actions: HomeActio
     icon = when (call.kind) {
         com.squeeze.core.brain.CallKind.SCAN -> LineIcons.Scan
         com.squeeze.core.brain.CallKind.TRAIN, com.squeeze.core.brain.CallKind.EASY -> LineIcons.Train
+        com.squeeze.core.brain.CallKind.COMEBACK -> LineIcons.Bolt
         com.squeeze.core.brain.CallKind.PROTEIN -> LineIcons.Fuel
         com.squeeze.core.brain.CallKind.WATER -> LineIcons.Drop
         com.squeeze.core.brain.CallKind.MORNING -> LineIcons.Sun
@@ -160,6 +162,7 @@ internal fun callPick(call: com.squeeze.core.brain.CoachCall, actions: HomeActio
         com.squeeze.core.brain.BrainAction.FUEL -> actions.onFuel
         com.squeeze.core.brain.BrainAction.MORNING -> actions.onMorning
         com.squeeze.core.brain.BrainAction.INSIGHTS -> actions.onInsights
+        com.squeeze.core.brain.BrainAction.COMEBACK -> actions.onComeback
     },
 )
 

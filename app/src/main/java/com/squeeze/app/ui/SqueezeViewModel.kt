@@ -222,6 +222,11 @@ class SqueezeViewModel @Inject constructor(
         }
     }
 
+    /** Opens the short way back in the log; [then] hears whether there was one to open. */
+    fun startComeback(then: (Boolean) -> Unit) {
+        viewModelScope.launch { then(coach.prepareComeback()) }
+    }
+
     /** The refresh in flight. A new one cancels it, so an older read cannot land last. */
     private var refreshJob: Job? = null
 

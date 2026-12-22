@@ -16,12 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +63,8 @@ import com.squeeze.core.brain.MissionKind
 import com.squeeze.core.brain.Reroute
 import com.squeeze.core.brain.RoadPlan
 import com.squeeze.core.brain.RoadStatus
+import com.squeeze.core.brain.WhatIf
+import com.squeeze.core.brain.WhatIfBase
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlin.math.PI
@@ -179,6 +186,7 @@ private fun RoadDrawing(road: RoadPlan, modifier: Modifier) {
 @Composable
 fun RoadScreen(
     road: RoadPlan?,
+    whatIf: WhatIfBase?,
     progress: GoalProgress?,
     onEditGoal: () -> Unit,
     onReroute: (Reroute) -> Unit,
@@ -249,6 +257,8 @@ fun RoadScreen(
             }
         }
 
+        whatIf?.let { WhatIfCard(it, road, onReroute) }
+
         Card {
             Eyebrow("Checkpoints")
             road.checkpoints.forEach { StopRow(it, road) }
@@ -265,6 +275,78 @@ fun RoadScreen(
 @Composable
 private fun Card(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.homeCard().padding(16.dp), content = content)
+}
+
+/** Tries a change before making it: one more session, a little less food, and the day it brings. */
+@Composable
+private fun WhatIfCard(base: WhatIfBase, road: RoadPlan, onReroute: (Reroute) -> Unit) {
+    var sessions by rememberSaveable { mutableIntStateOf(0) }
+    var kcal by rememberSaveable { mutableIntStateOf(0) }
+    val r = WhatIf.arrival(base, sessions, kcal)
+    Card {
+        Eyebrow("What if?")
+        if (base.losing) {
+            Lever("Extra sessions a week", "$sessions", sessions > 0, sessions < WhatIf.MAX_EXTRA_SESSIONS, { sessions-- }, { sessions++ })
+        }
+        Lever(
+            if (base.losing) "Fewer calories a day" else "More calories a day", "$kcal",
+            kcal > 0, kcal < WhatIf.MAX_KCAL, { kcal -= WhatIf.KCAL_STEP }, { kcal += WhatIf.KCAL_STEP },
+        )
+        val day = r.day
+        val sooner = r.daysSooner ?: 0
+        Text(
+            if (day == null) "At this pace there is no date yet. Try a change." else "You reach ${GoalRoad.show(base.target, base.unit)} around ${date(day)}",
+            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Ink.text, modifier = Modifier.padding(top = 14.dp),
+        )
+        Text(
+            listOfNotNull(
+                when {
+                    sooner >= 14 -> "${(sooner / 7.0).roundToInt()} weeks sooner."
+                    sooner > 1 -> "$sooner days sooner."
+                    else -> null
+                },
+                if (r.capped) "This is as fast as is healthy for you, so more will not help." else null,
+                if (base.fromTrend) "An estimate from your own pace." else "An estimate from your meal plan, until your scans show a pace.",
+            ).joinToString(" "),
+            style = MaterialTheme.typography.bodySmall, color = if (sooner > 1) Ink.good else Ink.sub, modifier = Modifier.padding(top = 4.dp),
+        )
+        // Only offered when it says something new, and more than a week away.
+        if (day != null && kotlin.math.abs(day - road.deadline) > 3 && day - base.today >= 7) {
+            Text(
+                "Make this my date",
+                color = Ink.accent,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(top = 12.dp).clip(SqueezeShape.Pill).border(1.dp, Ink.accent, SqueezeShape.Pill)
+                    .clickable(role = Role.Button) { onReroute(Reroute("", "", base.target, day)) }
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Lever(label: String, value: String, canLess: Boolean, canMore: Boolean, less: () -> Unit, more: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Ink.text, modifier = Modifier.weight(1f))
+        LeverButton("−", com.squeeze.app.i18n.tr("Less"), canLess, less)
+        Text(
+            value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Ink.text,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 52.dp),
+        )
+        LeverButton("+", com.squeeze.app.i18n.tr("More"), canMore, more)
+    }
+}
+
+@Composable
+private fun LeverButton(sign: String, describe: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(Ink.chip)
+            .clickable(enabled = enabled, onClickLabel = describe, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(sign, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (enabled) Ink.accent else Ink.mute.copy(alpha = 0.5f))
+    }
 }
 
 @Composable

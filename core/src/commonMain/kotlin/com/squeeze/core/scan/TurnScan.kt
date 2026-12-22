@@ -178,7 +178,18 @@ object TurnScan {
      * under the larynx. Waist at the navel, a little above the hip joints. Hip is searched
      * for: the widest row near the hip joints, which is the seat.
      */
-    data class Rows(val neck: Double, val waist: Double, val hipFrom: Double, val hipTo: Double)
+    data class Rows(
+        val neck: Double,
+        val waist: Double,
+        val hipFrom: Double,
+        val hipTo: Double,
+        /**
+         * Top of the band a woman's waist is searched for in, down to [waist]. Her tape equation
+         * was fitted on the narrowest point, about 14 cm smaller than the navel on average; read
+         * at the navel it came out about 7 points high.
+         */
+        val narrowFrom: Double = waist,
+    )
 
     fun rows(mouthY: Double, shoulderY: Double, hipY: Double): Rows? {
         val trunk = hipY - shoulderY
@@ -188,12 +199,16 @@ object TurnScan {
             waist = hipY - WAIST_ABOVE_HIP * trunk,
             hipFrom = hipY - HIP_BAND * trunk,
             hipTo = hipY + HIP_BAND * 1.5 * trunk,
+            narrowFrom = hipY - NARROW_ABOVE_HIP * trunk,
         )
     }
 
     private const val NECK_FROM_MOUTH = 0.55
     private const val WAIST_ABOVE_HIP = 0.22
     private const val HIP_BAND = 0.10
+
+    /** Just under the ribs: above here the chest and the raised arms begin. */
+    private const val NARROW_ABOVE_HIP = 0.55
 
     /**
      * Scale from stature: the body's height in the mask is the user's height.

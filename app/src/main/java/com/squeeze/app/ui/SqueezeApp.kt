@@ -437,6 +437,15 @@ fun SqueezeApp(
                 }
             }
         }
+        // The short way back after days away. Without Pro the log is a lock, as from anywhere.
+        val comeback: () -> Unit = {
+            val from = navController.currentBackStackEntry
+            viewModel.startComeback { ready ->
+                if (navController.currentBackStackEntry == from) {
+                    if (ready) go(ROUTE_LOG) else goToTab(Destination.TRAINING)
+                }
+            }
+        }
         val nextStep = state.summary?.journey?.next
 
         // Anything that changes the plan re-reads the journey, so the next step is always
@@ -551,6 +560,7 @@ fun SqueezeApp(
                             onProgress = { go(ROUTE_PROGRESS) },
                             onAskCoach = { go(ROUTE_ASK) },
                             onRoad = { go(ROUTE_ROAD) },
+                            onComeback = comeback,
                             onShortcut = { s ->
                                 when (s) {
                                     com.squeeze.core.brain.Shortcut.WATER -> {
@@ -685,6 +695,7 @@ fun SqueezeApp(
                                 com.squeeze.core.brain.BrainAction.FUEL -> goToTab(Destination.NUTRITION)
                                 com.squeeze.core.brain.BrainAction.MORNING -> go(ROUTE_MORNING)
                                 com.squeeze.core.brain.BrainAction.INSIGHTS -> goToTab(Destination.INSIGHTS)
+                                com.squeeze.core.brain.BrainAction.COMEBACK -> comeback()
                             }
                         },
                     )
@@ -693,6 +704,7 @@ fun SqueezeApp(
                 composable(ROUTE_ROAD) {
                     com.squeeze.app.ui.road.RoadScreen(
                         road = state.summary?.road,
+                        whatIf = state.summary?.whatIf,
                         progress = state.goalProgress,
                         onEditGoal = { goToTab(Destination.SETTINGS) },
                         onReroute = { r ->

@@ -194,6 +194,23 @@ object AnatomicalLevelFinder {
     private const val CALF_BAND_END = 0.78
 
     /**
+     * The row that stands for the navel band's width: its middle value, from rows no arm was cut
+     * out of. Null when the band is not clear, or so much wider than the narrowest row that an
+     * arm or clothing is in it: over 247 men the navel is 4% larger, and 25% is out of reach.
+     */
+    fun navelRow(profile: WidthProfile, anchors: PoseAnchors, narrowestRow: Int): Int? {
+        val band = TrunkBands.from(anchors).waist
+        val rows = (maxOf(band.fromRow, profile.topRow)..minOf(band.toRowInclusive, profile.bottomRow))
+            .filter { !profile.wasClippedAt(it) && profile.torsoWidthAt(it) > 0.0 }
+            .sortedBy { profile.torsoWidthAt(it) }
+        val row = rows.getOrNull(rows.size / 2) ?: return null
+        val narrowest = profile.torsoWidthAt(narrowestRow)
+        return row.takeIf { narrowest > 0.0 && profile.torsoWidthAt(it) <= narrowest * MAX_NAVEL_TO_NARROWEST }
+    }
+
+    private const val MAX_NAVEL_TO_NARROWEST = 1.25
+
+    /**
      * Finds every site the silhouette supports.
      *
      * @return rows keyed by site. A site is absent when its search band is degenerate or

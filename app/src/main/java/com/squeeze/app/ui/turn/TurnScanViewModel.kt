@@ -199,7 +199,7 @@ class TurnScanViewModel @Inject constructor(
                 f?.let { TurnScan.cmPerPxFromDepth(d, it) }
             }
         }
-        val read = r.read(frame, timestampMs, heightCm, depthScale)
+        val read = r.read(frame, timestampMs, heightCm, depthScale, female = profile?.sex == Sex.FEMALE)
         read.frame?.let { frames += it }
 
         // The frame that faced the camera most squarely, kept for the appearance read.

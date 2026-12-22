@@ -392,6 +392,9 @@ class ScanViewModel @Inject constructor(
     private var sideBody: DetectedBody? = null
     private var backBody: DetectedBody? = null
     private var frontAspectRatio: Double = 1.0
+    /** The side and back photos' own shapes, the way up they were read. */
+    private var sideAspectRatio: Double = 1.0
+    private var backAspectRatio: Double = 1.0
 
     /**
      * Which view is being captured right now.
@@ -546,9 +549,16 @@ class ScanViewModel @Inject constructor(
             is DetectionResult.Failure -> fail(detection.reason)
 
             is DetectionResult.Success -> {
+                val uprightAspect = if (detection.body.quarterTurnsApplied % 2 == 0) aspectRatio else 1.0 / aspectRatio
                 when (capturing) {
-                    ScanStep.SIDE -> sideBody = detection.body
-                    ScanStep.BACK -> backBody = detection.body
+                    ScanStep.SIDE -> {
+                        sideBody = detection.body
+                        sideAspectRatio = uprightAspect
+                    }
+                    ScanStep.BACK -> {
+                        backBody = detection.body
+                        backAspectRatio = uprightAspect
+                    }
                     else -> {
                         frontBody = detection.body
 
@@ -634,6 +644,14 @@ class ScanViewModel @Inject constructor(
         }
         scanner?.let(::showScanner)
 
+        // Each photo was taken from its own distance: its widths are put on the front's scale.
+        fun sideScale(of: DetectedBody) = AutomaticScanBuilder.viewScale(
+            frontAspectRatio, of.scale?.bodyHeightFraction, sideAspectRatio, side?.scale?.bodyHeightFraction,
+        )
+        fun backScale(of: DetectedBody) = AutomaticScanBuilder.viewScale(
+            frontAspectRatio, of.scale?.bodyHeightFraction, backAspectRatio, back?.scale?.bodyHeightFraction,
+        )
+
         val markers = AutomaticScanBuilder.build(
             frontProfile = front.profile,
             frontAnchors = front.anchors,
@@ -657,6 +675,9 @@ class ScanViewModel @Inject constructor(
             // silhouette's neck is dropped rather than substituted — see the parameter's
             // documentation for the 54.3 cm reading that fallback produced.
             partMaskRead = front.partMaskRead,
+            sideScale = sideScale(front),
+            backScale = backScale(front),
+            waistAtNavel = isMale,
         )
 
         // Centimetres only where the photograph can support them. A trunk-framed shot has
@@ -735,6 +756,9 @@ class ScanViewModel @Inject constructor(
                         hipsInFrame = extra.framing.hipsInShot,
                         neck = extra.neck,
                         partMaskRead = extra.partMaskRead,
+                        sideScale = sideScale(extra),
+                        backScale = backScale(extra),
+                        waistAtNavel = isMale,
                     ),
                 ).circumferences
             }.getOrNull()
@@ -1170,6 +1194,8 @@ class ScanViewModel @Inject constructor(
         sideBody = null
         backBody = null
         frontAspectRatio = 1.0
+        sideAspectRatio = 1.0
+        backAspectRatio = 1.0
         capturing = ScanStep.FRONT
         // The weight survives a retake. Nothing about it was wrong with the photograph, and
         // asking again for a figure the user typed a minute ago is the kind of friction that

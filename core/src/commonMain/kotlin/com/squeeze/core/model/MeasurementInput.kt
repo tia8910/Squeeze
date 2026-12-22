@@ -28,6 +28,20 @@ enum class MeasurementInput(val min: Double, val max: Double, val unit: String) 
     fun error(raw: String): String? =
         if (raw.isBlank() || valueOf(raw) != null) null else "Enter ${min.toInt()} to ${max.toInt()} $unit"
 
+    /**
+     * A gentle question when [raw] is far from the last time: most often two digits swapped or
+     * the tape in another place. It asks and does not refuse, because bodies do change.
+     *
+     * @param last the last value saved, and [days] ago
+     */
+    fun unlikeLast(raw: String, last: Double?, days: Long): String? {
+        val value = valueOf(raw) ?: return null
+        if (last == null || last <= 0.0) return null
+        val weeks = (days / 7.0).coerceIn(0.0, 26.0)
+        val allowed = if (this == BODY_FAT) 3.0 + weeks else last * (0.05 + 0.012 * weeks)
+        return if (kotlin.math.abs(value - last) > allowed) "Last time: ${show(last)} $unit. Is this right?" else null
+    }
+
     companion object {
         /** Keeps what a decimal field may hold, with a comma or Arabic separator as a point. */
         fun clean(raw: String): String {

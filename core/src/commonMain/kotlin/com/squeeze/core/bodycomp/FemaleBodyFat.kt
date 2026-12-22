@@ -28,6 +28,9 @@ object FemaleBodyFat {
     /** RFM against DXA in women, in percentage points. */
     const val RFM_ERROR_PERCENT = 4.0
 
+    /** The men's form on 249 men weighed underwater: 7.8 points off, nearly all of it high. */
+    const val RFM_ERROR_PERCENT_MALE = 7.5
+
     /** What an assumed waist depth adds to RFM when there is no side photo. */
     const val FRONT_ONLY_DEPTH_ERROR_PERCENT = 3.0
 
@@ -68,7 +71,7 @@ object FemaleBodyFat {
         return BodyFatEstimate(
             percent = percent,
             method = if (measuredDepth) EstimationMethod.PHOTO_SILHOUETTE else EstimationMethod.PHOTO_FRONT_ONLY,
-            standardErrorPercent = sqrt(RFM_ERROR_PERCENT * RFM_ERROR_PERCENT + depth * depth),
+            standardErrorPercent = (if (sex == Sex.FEMALE) RFM_ERROR_PERCENT else RFM_ERROR_PERCENT_MALE).let { sqrt(it * it + depth * depth) },
         )
     }
 

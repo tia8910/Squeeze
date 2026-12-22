@@ -564,4 +564,27 @@ class AutomaticScanBuilderTest {
         assertEquals(0, profile.rowAt(-1.0), "a fraction off the top clamps into the profile")
         assertEquals(199, profile.rowAt(2.0), "and off the bottom")
     }
+
+    @Test
+    fun `a side photo taken closer is put back on the front photo's scale`() {
+        // Same shape of picture; the body fills 80% of the front photo and 88% of the side one.
+        val scale = AutomaticScanBuilder.viewScale(0.75, 0.80, 0.75, 0.88)
+        assertEquals(0.80 / 0.88, scale, 1e-9)
+        // A narrower crop of the same photo holds the same body in fewer widths of frame.
+        assertEquals(0.5, AutomaticScanBuilder.viewScale(0.75, 0.8, 0.375, 0.8), 1e-9)
+        assertEquals(1.0, AutomaticScanBuilder.viewScale(0.75, 0.8, 0.75, null))
+        val same = AutomaticScanBuilder.build(figure(80), anchors(), figure(60), anchors())
+        val scaled = AutomaticScanBuilder.build(figure(80), anchors(), figure(60), anchors(), sideScale = 0.9)
+        val waist = { m: List<ScanMarker> -> m.first { it.site == ScanSite.WAIST }.slice.sideWidthFraction }
+        assertEquals(waist(same) * 0.9, waist(scaled), 1e-9)
+    }
+
+    @Test
+    fun `a man's waist is read at the navel and is never narrower than his narrowest`() {
+        val waist = { m: List<ScanMarker> -> m.first { it.site == ScanSite.WAIST }.slice.frontWidthFraction }
+        val narrowest = waist(AutomaticScanBuilder.build(figure(80), anchors()))
+        val navel = waist(AutomaticScanBuilder.build(figure(80), anchors(), waistAtNavel = true))
+        assertTrue(navel >= narrowest)
+        assertTrue(navel <= narrowest * 1.25)
+    }
 }

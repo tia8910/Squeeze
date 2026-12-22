@@ -114,6 +114,31 @@ object BodyFatCalculator {
     }
 
     /**
+     * Body fat from a waist alone, for when there is no neck to go with it.
+     *
+     * Men: the YMCA equation on the waist at the navel and the weight. Women: Relative Fat Mass
+     * on the waist and height; the YMCA form is not used for them, because their navel and
+     * narrowest waist differ by about 14 cm and it swings 17 points between the two.
+     *
+     * @return null without a waist, or for a man without a weight
+     */
+    fun waistOnly(profile: Profile, waistCm: Double?, weightKg: Double?): BodyFatEstimate? {
+        val waist = waistCm?.takeIf { it > 0.0 } ?: return null
+        val percent = when (profile.sex) {
+            Sex.MALE -> {
+                val pounds = (weightKg?.takeIf { it > 0.0 } ?: return null) / KG_PER_LB
+                (4.15 * waist / CM_PER_INCH - 0.082 * pounds - 98.42) / pounds * 100.0
+            }
+            Sex.FEMALE -> FemaleBodyFat.relativeFatMass(profile.heightCm, waist) ?: return null
+        }
+        return percent.takeIf { it in PLAUSIBLE }
+            ?.let { BodyFatEstimate(it, EstimationMethod.WAIST_ONLY, EstimationMethod.WAIST_ONLY.standardErrorPercent) }
+    }
+
+    private const val KG_PER_LB = 0.45359237
+    private const val CM_PER_INCH = 2.54
+
+    /**
      * Jackson-Pollock 3-site skinfolds, converted to body fat with the Siri equation.
      *
      * Men use chest, abdomen and thigh; women use triceps, suprailiac and thigh. This is

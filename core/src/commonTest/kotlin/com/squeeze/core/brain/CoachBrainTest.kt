@@ -144,4 +144,15 @@ class CoachBrainTest {
         listOf("train", "eat", "water", "goal", "stuck", "weak", "scan", "sleep", "progress", "weight").forEach { assertTrue(CoachBrain.answer(it, f).title.isNotBlank()) }
         assertEquals(BrainAction.SCAN, CoachBrain.call(f).action)
     }
+
+    @Test
+    fun daysAwayTurnIntoAShortWayBack() {
+        val away = facts().copy(trainedDays = setOf(wed - 6, wed - 8))
+        assertEquals(CallKind.COMEBACK, CoachBrain.call(away).kind)
+        // On a rest day too, and not for someone who trains once a week or feels worn out.
+        assertEquals(CallKind.COMEBACK, CoachBrain.call(away.copy(session = null)).kind)
+        assertEquals(CallKind.TRAIN, CoachBrain.call(away.copy(plannedPerWeek = 1)).kind)
+        assertEquals(CallKind.EASY, CoachBrain.call(away.copy(feel = Feel.TIRED)).kind)
+        assertEquals("Yes, a short one", CoachBrain.answer("should i train today", away).title)
+    }
 }

@@ -233,6 +233,14 @@ object AutomaticScanBuilder {
      *   averaged: it is not a weaker reading of the same thing. On the photograph that
      *   prompted this, falling back produced a 54.3 cm neck, which is a trapezius with a pair
      *   of raised arms attached to it.
+     * @param sideScale how a width in the side photo compares with the same width in the front
+     *   one: the two are separate photos, taken from their own distance and maybe cropped to
+     *   their own shape. Every width is turned into centimetres with the front photo's scale, so
+     *   without this a side photo taken one step closer reads the body deeper than it is.
+     * @param backScale the same for the back photo
+     * @param waistAtNavel read the waist at the navel rather than at its narrowest. The men's
+     *   tape equation was fitted on the navel, which is 3 cm larger on average; the women's was
+     *   fitted on the narrowest point.
      * @return markers for every site the available views support. A site needing a width
      *   that was not found is dropped rather than guessed.
      */
@@ -246,6 +254,9 @@ object AutomaticScanBuilder {
         hipsInFrame: Boolean = true,
         neck: NeckReading? = null,
         partMaskRead: Boolean = false,
+        sideScale: Double = 1.0,
+        backScale: Double = 1.0,
+        waistAtNavel: Boolean = false,
     ): List<ScanMarker> {
         val detected = AnatomicalLevelFinder.detectSites(
             frontProfile, frontAnchors, hipsInFrame = hipsInFrame,
@@ -261,25 +272,34 @@ object AutomaticScanBuilder {
         // running still reported a 54.3 cm neck — the outline of a trapezius between two
         // raised arms — which the plausibility ranges then discarded, leaving the scan exactly
         // where it was before any of this was built.
-        val frontSites = when {
-            neck != null ->
-                detected + (ScanSite.NECK to frontProfile.rowAt(neck.heightFraction))
-
-            partMaskRead -> detected - ScanSite.NECK
-
-            else -> detected
+        fun levelled(sites: Map<ScanSite, Int>, profile: WidthProfile, anchors: PoseAnchors): Map<ScanSite, Int> {
+            val narrowest = sites[ScanSite.WAIST]
+            if (!waistAtNavel || narrowest == null) return sites
+            return sites + (ScanSite.WAIST to (AnatomicalLevelFinder.navelRow(profile, anchors, narrowest) ?: narrowest))
         }
+
+        val frontSites = levelled(
+            when {
+                neck != null ->
+                    detected + (ScanSite.NECK to frontProfile.rowAt(neck.heightFraction))
+
+                partMaskRead -> detected - ScanSite.NECK
+
+                else -> detected
+            },
+            frontProfile, frontAnchors,
+        )
         val sideSites = if (sideProfile != null && sideAnchors != null) {
             AnatomicalLevelFinder.detectSites(
                 sideProfile, sideAnchors, hipsInFrame = hipsInFrame,
-            )
+            ).let { levelled(it, sideProfile, sideAnchors) }
         } else {
             emptyMap()
         }
         val backSites = if (backProfile != null && backAnchors != null) {
             AnatomicalLevelFinder.detectSites(
                 backProfile, backAnchors, hipsInFrame = hipsInFrame,
-            )
+            ).let { levelled(it, backProfile, backAnchors) }
         } else {
             emptyMap()
         }
@@ -299,7 +319,8 @@ object AutomaticScanBuilder {
         // silhouette's waist is the neck in the silhouette's space, whatever either mask is
         // doing. Falls back to the raw fraction when there is no waist to calibrate against,
         // which is the previous behaviour rather than a failure.
-        val silhouetteWaist = frontSites[ScanSite.WAIST]
+        // The part mask measured its waist at the narrowest row, so it is matched there.
+        val silhouetteWaist = detected[ScanSite.WAIST]
             ?.let { frontProfile.torsoWidthAt(it) }
             ?.takeIf { it > 0.0 }
 
@@ -331,13 +352,14 @@ object AutomaticScanBuilder {
             val coronalWidth = backRow
                 ?.let { backProfile?.widthFor(it, useLeg) }
                 ?.takeIf { it > 0.0 }
-                ?.let { (frontWidth + it) / 2.0 }
+                ?.let { (frontWidth + it * backScale) / 2.0 }
                 ?: frontWidth
 
             val sideRow = sideSites[site]
             val measuredDepth = sideRow
                 ?.let { sideProfile?.widthFor(it, useLeg) }
                 ?.takeIf { it > 0.0 }
+                ?.let { it * sideScale }
 
             val depth = measuredDepth ?: DepthRatios.estimateDepth(site, coronalWidth)
 
@@ -360,6 +382,22 @@ object AutomaticScanBuilder {
                 depthAssumed = measuredDepth == null,
             )
         }
+    }
+
+    /**
+     * [sideScale] or [backScale] for [build], from each photo's shape and how much of its height
+     * the body fills. 1 when either is unknown or the two are too far apart to be believed.
+     */
+    fun viewScale(
+        frontAspect: Double,
+        frontBodyFraction: Double?,
+        viewAspect: Double,
+        viewBodyFraction: Double?,
+    ): Double {
+        if (frontBodyFraction == null || viewBodyFraction == null) return 1.0
+        if (frontBodyFraction <= 0.0 || viewBodyFraction <= 0.0 || frontAspect <= 0.0 || viewAspect <= 0.0) return 1.0
+        val ratio = (viewAspect / viewBodyFraction) / (frontAspect / frontBodyFraction)
+        return if (ratio in 0.4..2.5) ratio else 1.0
     }
 
     private fun WidthProfile.widthFor(row: Int, useLeg: Boolean): Double =

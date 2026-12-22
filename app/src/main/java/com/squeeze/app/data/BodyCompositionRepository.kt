@@ -5,7 +5,6 @@ import com.squeeze.app.data.db.MeasurementEntity
 import com.squeeze.core.bodycomp.BodyFatCalculator
 import com.squeeze.core.scan.LandmarkStature
 import com.squeeze.core.bodycomp.VisualAssessment
-import com.squeeze.core.bodycomp.CalibrationPoint
 import com.squeeze.core.bodycomp.LeanMassPlausibility
 import com.squeeze.core.bodycomp.MethodFusion
 import com.squeeze.core.bodycomp.PersonalCalibration
@@ -20,6 +19,8 @@ import com.squeeze.core.scan.SilhouetteBodyFat
 import com.squeeze.core.trend.Observation
 import com.squeeze.core.trend.Repeatability
 import com.squeeze.core.trend.RepeatabilityScore
+import com.squeeze.core.trend.BodyFatSeries
+import com.squeeze.core.trend.DatedEstimate
 import com.squeeze.core.trend.TrendEngine
 import com.squeeze.core.trend.TrendPoint
 import java.time.LocalDate
@@ -71,11 +72,14 @@ class BodyCompositionRepository @Inject constructor(
         val measurements = measurementDao.since(EPOCH_DAY_ALL)
         val calibration = fitCalibration(profile, measurements)
 
-        val estimates = measurements.mapNotNull { entity ->
+        val readings = measurements.mapNotNull { entity ->
             val estimate = estimate(profile, entity) ?: return@mapNotNull null
             val fitted = calibration[estimate.method] ?: PersonalCalibration.none()
-            entity.epochDay to fitted.apply(estimate)
+            DatedEstimate(entity.epochDay, fitted.apply(estimate))
         }
+        // One comparable series: no weigh-in posing as a body fat reading, and each method on
+        // the level of the one the user relies on.
+        val estimates = BodyFatSeries.aligned(readings).map { it.epochDay to it.estimate }
 
         // Trend uses repeatability, not standard error: a systematic offset shifts the whole
         // series equally and so does not obscure its shape. See EstimationMethod.
@@ -126,7 +130,7 @@ class BodyCompositionRepository @Inject constructor(
             repeatability = Repeatability.score(fatObservations),
             // Surfaced for the UI's "uncalibrated" notice. Any active fit means the user
             // has anchored at least one method, which is what that notice is asking for.
-            calibration = calibration.values.firstOrNull { it.isActive }
+            calibration = BodyFatSeries.mainMethod(readings)?.let { calibration[it] }?.takeIf { it.isActive }
                 ?: PersonalCalibration.none(),
         )
     }
@@ -363,6 +367,10 @@ class BodyCompositionRepository @Inject constructor(
         // A 360° scan is a camera's answer too: no height-and-weight figure stands in for it.
         val fromTurn = entity.source == MeasurementSource.PHOTO_TURN.name
         if (!fromPhoto && !fromTurn) {
+            // A waist with no neck still says far more than height and weight do.
+            if (fromCircumferences == null) {
+                BodyFatCalculator.waistOnly(profile, entity.waistCm, entity.weightKg)?.let { candidates += it }
+            }
             entity.weightKg
                 ?.let { BodyFatCalculator.deurenbergBmi(profile, it, age) }
                 ?.let { candidates += it }
@@ -422,7 +430,10 @@ class BodyCompositionRepository @Inject constructor(
         if ((female && (fromPhoto || fromTurn)) || turnWithoutTape) {
             val measuredDepth = entity.source == MeasurementSource.PHOTO.name ||
                 entity.source == MeasurementSource.PHOTO_TURN.name
-            com.squeeze.core.bodycomp.FemaleBodyFat.rfm(profile.heightCm, entity.toCircumferences(), measuredDepth, profile.sex)
+            // For a man, his waist and weight: on men measured in a lab, waist and height alone
+            // read almost six points high.
+            val byWeight = if (female) null else BodyFatCalculator.waistOnly(profile, entity.waistCm, entity.weightKg)
+            (byWeight ?: com.squeeze.core.bodycomp.FemaleBodyFat.rfm(profile.heightCm, entity.toCircumferences(), measuredDepth, profile.sex))
                 ?.let { candidates += if (fromTurn) it.copy(method = EstimationMethod.PHOTO_TURN_SCAN) else it }
         }
         if (female && (fromPhoto || fromTurn)) {
@@ -530,53 +541,20 @@ class BodyCompositionRepository @Inject constructor(
         profile: Profile,
         measurements: List<MeasurementEntity>,
     ): Map<EstimationMethod, PersonalCalibration> {
-        val scans = measurements.filter { it.referenceBodyFatPercent != null }
-        if (scans.isEmpty()) return emptyMap()
-
-        val points = scans.mapNotNull { scan ->
-            val reference = scan.referenceBodyFatPercent ?: return@mapNotNull null
-
-            // The reference may sit on the scan's own row, which is the case that matters:
-            // a user who looks at a wrong number and types what they actually are gets their
-            // offset fitted from that one action. Failing that, a measurement within a few
-            // days describes the same body and will do.
-            val paired = scan.takeIf { it.hasMeasurableInputs() }
-                ?: measurements.firstOrNull {
-                    it.referenceBodyFatPercent == null &&
-                        kotlin.math.abs(it.epochDay - scan.epochDay) <= SCAN_PAIRING_WINDOW_DAYS
-                }
-                ?: return@mapNotNull null
-
-            val estimated = estimate(profile, paired, includeReference = false)
-                ?: return@mapNotNull null
-
-            // Previously this accepted only NAVY_CIRCUMFERENCE, which meant a photo scan
-            // could never be calibrated at all — the one thing in this app that most needs
-            // it, since its offset is the largest and the most person-specific. Every method
-            // now gets its own fit, because each carries a different systematic error and
-            // correcting a photo scan by a tape-derived offset would be worse than not
-            // correcting it.
-            estimated.method to
-                CalibrationPoint(estimated.percent, referencePercent = reference)
+        val references = measurements.mapNotNull { m -> m.referenceBodyFatPercent?.let { m.epochDay to it } }
+        if (references.isEmpty()) return emptyMap()
+        // What each method said, with the lab result kept out of it: comparing the truth with
+        // itself would fit an offset of zero.
+        val readings = measurements.mapNotNull { m ->
+            estimate(profile, m, includeReference = false)?.let { DatedEstimate(m.epochDay, it) }
         }
-
-        return points
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, group) -> PersonalCalibration.fit(group) }
+        return BodyFatSeries.calibrationPoints(references, readings).mapValues { (_, points) -> PersonalCalibration.fit(points) }
     }
-
-    /** Whether the row carries anything an equation can run on, ignoring the reference. */
-    private fun MeasurementEntity.hasMeasurableInputs(): Boolean =
-        waistCm != null || chestMm != null || weightKg != null || shapeBodyFatPercent != null ||
-            scaleBodyFatPercent != null
 
     suspend fun insert(entity: MeasurementEntity): Long = measurementDao.insert(entity)
 
     private companion object {
         const val EPOCH_DAY_ALL = Long.MIN_VALUE
-
-        /** A scan and a tape reading within three days describe the same body. */
-        const val SCAN_PAIRING_WINDOW_DAYS = 3L
 
         /**
          * How far the outline and the circumferences may differ before the circumferences

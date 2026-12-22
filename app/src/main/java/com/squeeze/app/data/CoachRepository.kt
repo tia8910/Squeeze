@@ -122,6 +122,28 @@ class CoachRepository @Inject constructor(
         )
     }
 
+    /**
+     * Hands the log a way back after days away: the first three moves of today's session, or of
+     * the week's next one, at two sets each. False when the week has no strength session.
+     */
+    suspend fun prepareComeback(): Boolean {
+        val days = week()?.days ?: return false
+        val index = LocalDate.now().dayOfWeek.value - 1
+        val session = (0..6).map { (index + it) % 7 }.firstNotNullOfOrNull { i ->
+            days.getOrNull(i)?.sessions?.firstOrNull { s -> s.items.count { it.prescription != null } >= 2 }
+        } ?: return false
+        pendingLog = PendingLog(
+            sport = session.discipline.sport,
+            title = "Comeback: " + session.title,
+            minutes = COMEBACK_MINUTES,
+            intensity = Intensity.MODERATE,
+            exercises = session.items.filter { it.prescription != null }.take(3).map { item ->
+                item.copy(prescription = item.prescription?.copy(sets = 2, warmupSets = 0))
+            },
+        )
+        return true
+    }
+
     /** One summary of everything, for the dashboard. */
     suspend fun dashboard(): DashboardSummary {
         val week = week()
@@ -151,7 +173,7 @@ class CoachRepository @Inject constructor(
             ),
         )
         val facts = runCatching { brainFacts(week, nutrition, report) }.getOrNull()
-        val road = facts?.let { f -> runCatching { goalRoad(f, sessionsDone) }.getOrNull() }
+        val road = facts?.let { f -> runCatching { goalRoad(f, sessionsDone, week, nutrition) }.getOrNull() }
         return DashboardSummary(
             journey = journey(),
             todaysTraining = if (week == null) {
@@ -179,8 +201,9 @@ class CoachRepository @Inject constructor(
             eatenKcal = runCatching { mealsEatenToday().sumOf { it.calories } }.getOrNull(),
             waterMl = runCatching { waterMlToday() }.getOrDefault(0),
             waterLitres = nutrition?.plan?.waterLitres,
-            facts = facts?.copy(roadNote = road?.note(facts.today), roadChance = road?.chance),
-            road = road,
+            facts = facts?.copy(roadNote = road?.first?.note(facts.today), roadChance = road?.first?.chance),
+            road = road?.first,
+            whatIf = road?.second,
         )
     }
 
@@ -191,7 +214,9 @@ class CoachRepository @Inject constructor(
     private suspend fun goalRoad(
         facts: com.squeeze.core.brain.BrainFacts,
         sessionsDone: Int,
-    ): com.squeeze.core.brain.RoadPlan? {
+        week: HybridWeek?,
+        nutrition: NutritionContext?,
+    ): Pair<com.squeeze.core.brain.RoadPlan, com.squeeze.core.brain.WhatIfBase?>? {
         val profile = profileDao.get()?.toDomain() ?: return null
         val deadline = profile.targetEpochDay ?: return null
         if (facts.teen) return null
@@ -249,7 +274,40 @@ class CoachRepository @Inject constructor(
         )
         // A date only, so the reminder on the day says nothing about the body.
         com.squeeze.app.notify.Reminders.noteCheckpointDay(context, plan.next?.day)
-        return plan
+        return plan to whatIfBase(plan, pace, safe, healthy, weight, fat, week, nutrition, today)
+    }
+
+    /**
+     * What a change in training or food would do to the arrival date: from the measured pace, or
+     * the meal plan's until there is one. Null once arrived, or for a body fat gain.
+     */
+    private fun whatIfBase(
+        plan: com.squeeze.core.brain.RoadPlan,
+        pace: com.squeeze.core.brain.Pace?,
+        safe: Double,
+        target: Double,
+        weightKg: Double?,
+        bodyFat: Double?,
+        week: HybridWeek?,
+        nutrition: NutritionContext?,
+        today: Long,
+    ): com.squeeze.core.brain.WhatIfBase? {
+        if (plan.status == com.squeeze.core.brain.RoadStatus.ARRIVED) return null
+        val byFat = plan.unit == com.squeeze.core.brain.RoadUnit.BODY_FAT
+        if (byFat && target > plan.current) return null
+        val weight = weightKg ?: return null
+        val perKg = if (byFat) (100.0 - (bodyFat ?: plan.current)) / weight else 1.0
+        val measured = pace?.takeIf { it.significant }?.perWeek
+        val planned = nutrition?.plan?.intendedKgPerWeek?.let { it * perKg }?.takeIf { it * (target - plan.current) > 0 }
+        val sessions = week?.days?.flatMap { it.sessions }.orEmpty()
+        return com.squeeze.core.brain.WhatIfBase(
+            unit = plan.unit, today = today, current = plan.current, target = target,
+            perWeek = measured ?: planned ?: return null,
+            fromTrend = measured != null,
+            safePerWeek = safe, unitsPerKg = perKg,
+            kcalPerSession = sessions.takeIf { it.isNotEmpty() }?.map { it.netKcal(weight) }?.average()?.toInt()
+                ?: ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, 45, weight),
+        )
     }
 
     /**
@@ -1133,6 +1191,7 @@ class CoachRepository @Inject constructor(
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
+        const val COMEBACK_MINUTES = 12
 
         /** Days of logged sessions the nutrition plan averages, today included. */
         const val LOGGED_WINDOW_DAYS = 14L
@@ -1202,6 +1261,8 @@ data class DashboardSummary(
     val facts: com.squeeze.core.brain.BrainFacts? = null,
     /** The road to the user's target; null without one, and for teens. */
     val road: com.squeeze.core.brain.RoadPlan? = null,
+    /** For trying a change on the road before making it; null without a pace to change. */
+    val whatIf: com.squeeze.core.brain.WhatIfBase? = null,
 )
 
 /** One muscle in the latest body read, and how far it moved since the first one. */

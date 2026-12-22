@@ -51,15 +51,20 @@ class PersonalCalibration private constructor(
         if (!isActive) return estimate
 
         val corrected = (slope * estimate.percent + intercept).coerceIn(2.0, 70.0)
-        val combinedError = residualStandardError
-            ?.let { sqrt(it * it + REFERENCE_SCAN_ERROR * REFERENCE_SCAN_ERROR) }
-            ?: REFERENCE_SCAN_ERROR
+        // What is left after the correction: the lab's own error and the scatter of the readings
+        // it was compared with, shared over the pairs, plus the scatter of this new reading.
+        val scatter = estimate.method.repeatabilityPercent
+        val reading = maxOf(scatter, residualStandardError ?: 0.0)
+        val combinedError = sqrt(
+            (REFERENCE_SCAN_ERROR * REFERENCE_SCAN_ERROR + scatter * scatter) / pointCount + reading * reading,
+        ).coerceAtLeast(REFERENCE_SCAN_ERROR)
 
         return estimate.copy(
             percent = corrected,
             // A calibrated estimate can never claim to be better than the scan that anchored it.
             standardErrorPercent = minOf(estimate.standardErrorPercent, combinedError),
             calibrated = true,
+            floorPercent = estimate.floorPercent?.let { (slope * it + intercept).coerceIn(2.0, 70.0) },
         )
     }
 
@@ -108,7 +113,10 @@ class PersonalCalibration private constructor(
 
             // Degenerate when every scan happened at the same estimated body fat, which is
             // common for someone whose composition is stable. Offset is all we can learn.
-            if (sxx < VARIANCE_EPSILON) {
+            // The same goes for a narrow spread: a slope through readings two points apart is
+            // the scatter of the readings, and it would bend every figure further out.
+            val spread = points.maxOf { it.estimatedPercent } - points.minOf { it.estimatedPercent }
+            if (sxx < VARIANCE_EPSILON || spread < MIN_SPREAD_FOR_SLOPE) {
                 return PersonalCalibration(1.0, meanY - meanX, points.size, null)
             }
 
@@ -135,6 +143,9 @@ class PersonalCalibration private constructor(
 
         private const val MIN_POINTS_FOR_SLOPE = 3
         private const val VARIANCE_EPSILON = 1e-6
+
+        /** Points of body fat the readings must cover before a slope means anything. */
+        private const val MIN_SPREAD_FOR_SLOPE = 4.0
     }
 
     override fun toString(): String = if (!isActive) {

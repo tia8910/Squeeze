@@ -115,6 +115,7 @@ object AppShortcuts {
         context, ID_CALL,
         short = when (call.kind) {
             CallKind.TRAIN, CallKind.EASY -> "Train now"
+            CallKind.COMEBACK -> "Get back"
             CallKind.PROTEIN -> "Eat protein"
             CallKind.WATER -> "Drink water"
             CallKind.SCAN -> "Scan today"
@@ -123,7 +124,7 @@ object AppShortcuts {
         },
         long = call.title,
         icon = when (call.kind) {
-            CallKind.TRAIN, CallKind.EASY -> R.drawable.sc_train
+            CallKind.TRAIN, CallKind.EASY, CallKind.COMEBACK -> R.drawable.sc_train
             CallKind.PROTEIN -> R.drawable.sc_fuel
             CallKind.WATER -> R.drawable.sc_water
             CallKind.SCAN -> R.drawable.sc_scan
@@ -137,7 +138,8 @@ object AppShortcuts {
                 BrainAction.TRAIN -> "train"
                 BrainAction.FUEL -> "fuel"
                 BrainAction.MORNING -> "morning"
-                BrainAction.INSIGHTS -> null
+                // Home shows the call itself, with the button that builds the short session.
+                BrainAction.INSIGHTS, BrainAction.COMEBACK -> null
             },
         ),
     )
