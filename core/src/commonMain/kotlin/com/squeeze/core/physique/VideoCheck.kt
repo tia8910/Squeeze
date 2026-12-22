@@ -122,6 +122,26 @@ object VideoCheck {
         return times.distinct().sorted()
     }
 
+    /** @param whole a frame stored whole in the video, about one a second, which opens many times faster */
+    data class VideoRead(val ms: Long, val whole: Boolean)
+
+    /** The video keeps a whole frame about this often; the ones between are built from it. */
+    private const val WHOLE_EVERY_MS = 1_000L
+
+    /**
+     * What to read of a pose the live camera did not see well. The way into a quarter turn is read
+     * closely, for the girths. Everything held still is read from whole frames only: they are the
+     * sharpest in the video, and a frame between two of them costs up to a second of decoding.
+     */
+    fun reads(step: Step, fromMs: Long, toMs: Long): List<VideoRead> {
+        if (toMs <= fromMs) return emptyList()
+        val length = toMs - fromMs
+        val sweepEnd = if (isTurn(step)) fromMs + (length * TURN_SHARE).toLong() else fromMs
+        val heldFrom = if (step == Step.FRONT) fromMs + (length * 0.15).toLong() else maxOf(sweepEnd, fromMs + (length * HELD_FROM).toLong())
+        return sampleTimes(fromMs, sweepEnd).map { VideoRead(it, false) } +
+            sampleTimes(heldFrom, toMs, WHOLE_EVERY_MS).map { VideoRead(it, true) }
+    }
+
     /** Every moment [readTimes] reads in a whole recording. */
     fun readCount(windows: List<Triple<Step, Long, Long>>, lockedAt: Map<Step, Long> = emptyMap()): Int =
         windows.sumOf { (step, from, to) -> readTimes(step, from, to, lockedAt[step]).size }
@@ -144,6 +164,9 @@ object VideoCheck {
         val m = v.size / 2
         return if (v.size % 2 == 1) v[m] else (v[m - 1] + v[m]) / 2.0
     }
+
+    /** Three body fat reads this close say the same, and another would not move their median. */
+    fun percentsAgree(percents: List<Double>): Boolean = percents.size >= 3 && percents.max() - percents.min() <= 1.2
 
     /** The step after [step], or null after the last. */
     fun next(step: Step): Step? = steps.getOrNull(steps.indexOf(step) + 1)

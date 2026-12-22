@@ -78,6 +78,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.squeeze.app.scan.TurnFrameReader
 import com.squeeze.app.ui.components.rememberPhotoViewer
 import com.squeeze.app.ui.components.PoseGuideColors
 import com.squeeze.app.ui.components.PoseGuideOverlay
@@ -92,7 +93,9 @@ import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.scan.PhysiqueCard
 import com.squeeze.app.ui.scan.VoiceGuide
 import com.squeeze.core.form.Joint
+import com.squeeze.core.physique.CheckChange
 import com.squeeze.core.physique.PoseFit
+import com.squeeze.core.physique.PoseMark
 import com.squeeze.core.physique.VideoCheck
 import android.util.Size
 import java.util.concurrent.Executors
@@ -258,7 +261,9 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
     var recording by remember { mutableStateOf<Recording?>(null) }
 
     // Live joints while recording, read from the camera frames on this phone and dropped.
-    val pose = remember { LivePose(context) }
+    // One reader both guides and judges; a phone too slow for it gets the light one, for the guide only.
+    val reader = remember { lazy { TurnFrameReader(context) } }
+    val pose = remember { lazy { LivePose(context) } }
     var joints by remember { mutableStateOf<Map<Int, Joint>>(emptyMap()) }
     var frameAspect by remember { mutableFloatStateOf(9f / 16f) }
     // Whether this phone runs the live frames beside the recording; if not, only the photo shows.
@@ -269,7 +274,10 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
             runCatching { recording?.stop() }
             runCatching { analysisBound[0]?.clearAnalyzer() }
             // Released on the frame thread, after any frame still being read.
-            runCatching { executor.execute { pose.close() } }
+            runCatching { executor.execute {
+                if (reader.isInitialized()) reader.value.close()
+                if (pose.isInitialized()) pose.value.close()
+            } }
             executor.shutdown()
         }
     }
@@ -299,12 +307,15 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 .setQualitySelector(QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
                 .build()
             val video = VideoCapture.withOutput(recorder)
-            val analysis = ImageAnalysis.Builder()
+            // First at the video's own size, so a live frame can be a pose's photo and the video
+            // need not be opened again; then smaller, which still guides and measures.
+            val sizes = listOf(Size(1280, 720), Size(640, 360))
+            fun analysis(size: Size) = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
                         .setAspectRatioStrategy(wide)
                         .setResolutionStrategy(
-                            ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+                            ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                         )
                         .build(),
                 )
@@ -313,7 +324,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 .build()
             val main = ContextCompat.getMainExecutor(context)
             val lastFrame = longArrayOf(0L)
-            analysis.setAnalyzer(executor) { proxy ->
+            fun ImageAnalysis.follow() = setAnalyzer(executor) { proxy ->
                 val now = SystemClock.uptimeMillis()
                 var frame: Bitmap? = null
                 var rotation = 0
@@ -330,13 +341,21 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 val raw = frame ?: return@setAnalyzer
                 // The front camera's preview is a mirror: the frame is mirrored the same way.
                 val read = runCatching {
-                    val upright = raw.uprightAndMirrored(rotation, mirror = true)
-                    val found = pose.detect(upright, now)
-                    val shape = upright.width.toFloat() / upright.height.coerceAtLeast(1)
-                    if (upright !== raw) upright.recycle()
-                    found to shape
+                    if (viewModel.harvesting) {
+                        // Judged as the camera saw it, then turned round for the mirror on screen.
+                        val upright = raw.uprightAndMirrored(rotation, mirror = false)
+                        if (upright !== raw) raw.recycle()
+                        val shape = upright.width.toFloat() / upright.height.coerceAtLeast(1)
+                        PoseFit.mirrored(viewModel.onFrame(upright, reader.value)) to shape
+                    } else {
+                        val upright = raw.uprightAndMirrored(rotation, mirror = true)
+                        val found = pose.value.detect(upright, now)
+                        val shape = upright.width.toFloat() / upright.height.coerceAtLeast(1)
+                        if (upright !== raw) upright.recycle()
+                        raw.recycle()
+                        found to shape
+                    }
                 }.getOrNull()
-                raw.recycle()
                 val (found, aspect) = read ?: return@setAnalyzer
                 main.execute {
                     joints = found
@@ -346,14 +365,21 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
             provider.unbindAll()
             // The live outline needs a third stream, which many phones cannot run beside the
             // recording. Then the recording goes on without it: the video always comes first.
-            val withFrames = runCatching {
-                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video, analysis)
-            }.isSuccess
+            val bound = sizes.firstNotNullOfOrNull { size ->
+                val stream = analysis(size)
+                runCatching {
+                    provider.unbindAll()
+                    provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video, stream)
+                    stream
+                }.getOrNull()
+            }
+            bound?.follow()
+            val withFrames = bound != null
             val withVideo = withFrames || runCatching {
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, video)
             }.isSuccess
-            if (withFrames) analysisBound[0] = analysis else analysis.clearAnalyzer()
+            analysisBound[0] = bound
             live = withFrames
             if (!withVideo || file == null) {
                 viewModel.noVideo()
@@ -393,7 +419,8 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                     Box(
                         Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(99.dp)).background(
                             when {
-                                i < at -> Green
+                                VideoCheck.steps[i] in state.readSteps || i < at && !live -> Green
+                                i < at -> Color(0xFFFFD58A)
                                 i == at && guide.locked -> Green
                                 i == at -> Color.White
                                 else -> Color.White.copy(alpha = 0.25f)
@@ -456,7 +483,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
                 onClick = { viewModel.advance() },
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Text("Follow the coach's calls. Your video is read when you finish.", color = Color(0xFF7F8FB2), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+            Text(if (live) "Green means seen. Your report builds while you pose." else "Follow the coach's calls. Your video is read when you finish.", color = Color(0xFF7F8FB2), fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         }
     }
 }
@@ -531,7 +558,9 @@ private fun Report(state: VideoCheckUi, onSave: () -> Unit) {
                 photos = VideoCheck.steps.mapNotNull { s -> state.photos[s]?.let { s to it } },
                 video = null,
             )
+            ChangesCard(state.changes)
             state.judges?.let { JudgesCardView(it) }
+            PoseMarksCard(state.marks)
             state.report?.let { PhysiqueCard(it, posture = state.posture) }
         }
         WhiteButton(
@@ -594,6 +623,55 @@ internal fun ReportBody(
             }
         }
         Text("The clearest frame of each pose, picked from the video.", color = Muted, fontSize = 11.5.sp, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
+    }
+}
+
+/** What moved since the last check, when more than two checks can differ by. */
+@Composable
+internal fun ChangesCard(changes: List<CheckChange>) {
+    if (changes.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("SINCE YOUR LAST CHECK", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        changes.forEach { c ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(if (c.better) Green else Color(0xFFFFD58A)))
+                Text(c.text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+            }
+        }
+        Text("Only changes bigger than the camera's own error are shown.", color = Muted, fontSize = 11.5.sp)
+    }
+}
+
+/** Every pose as it was held, and the one thing to do better in it. */
+@Composable
+internal fun PoseMarksCard(marks: List<PoseMark>) {
+    if (marks.isEmpty()) return
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(22.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("POSE BY POSE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        marks.forEach { m ->
+            val colour = if (m.score >= 85) Green else if (m.score >= 60) Blue else Color(0xFFFFD58A)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                    Text(m.step.label, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(m.note, color = Muted, fontSize = 12.sp)
+                }
+                Box(Modifier.width(64.dp).height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.1f))) {
+                    Box(Modifier.fillMaxWidth((m.score / 100f).coerceIn(0.03f, 1f)).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(colour))
+                }
+                androidx.compose.material3.Text(
+                    "${m.score}", color = colour, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End,
+                    modifier = Modifier.width(38.dp),
+                )
+            }
+        }
     }
 }
 

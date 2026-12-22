@@ -60,6 +60,22 @@ object MuscleFusion {
             settle(reads.mapNotNull { r -> r.scores[group]?.let { it to r.looks } })?.let { group to it }
         }.toMap()
 
+    /** How far two close reads may differ and still say the same. */
+    private const val AGREE = 0.06
+
+    /** Three live looks or one full photo reach this; after it another read moves the score a few points at most. */
+    private const val SETTLED = 0.062
+
+    /** The last two reads say the same about every group, so another would change nothing. */
+    fun agree(reads: List<MuscleRead>): Boolean {
+        if (reads.size < 2) return false
+        val (a, b) = reads.takeLast(2)
+        val shared = a.scores.keys.intersect(b.scores.keys)
+        return shared.isNotEmpty() && shared == a.scores.keys.union(b.scores.keys) && shared.all { abs(a.scores.getValue(it) - b.scores.getValue(it)) <= AGREE }
+    }
+
+    fun settled(s: SettledScore): Boolean = s.error <= SETTLED
+
     /** Left and right of a pair, each settled over [reads]; null unless a read saw both. */
     fun sides(reads: List<Pair<List<Double>, Int>>): Pair<Double, Double>? {
         val both = reads.filter { it.first.size == 2 }

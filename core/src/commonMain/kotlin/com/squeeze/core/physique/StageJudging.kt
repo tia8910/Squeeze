@@ -35,6 +35,8 @@ object StageJudging {
         pairs: List<Pair<Double, Double>>,
         posesHit: Int,
         posesTotal: Int,
+        /** Presentation from how each pose was held, when the live camera saw them; see [PoseHarvest]. */
+        held: Double? = null,
     ): JudgesCard {
         val muscularity = muscleScores.filter { it.isFinite() }.takeIf { it.isNotEmpty() }
             ?.let { (it.average() * 10.0).coerceIn(0.0, 10.0) }
@@ -46,7 +48,7 @@ object StageJudging {
         val symmetry = pairs.takeIf { it.isNotEmpty() }
             ?.let { list -> list.map { (l, r) -> kotlin.math.abs(l - r) }.average() }
             ?.let { gap -> (10.0 - gap * 50.0).coerceIn(0.0, 10.0) }
-        val presentation = if (posesTotal <= 0) 0.0 else (10.0 * posesHit / posesTotal).coerceIn(0.0, 10.0)
+        val presentation = held?.coerceIn(0.0, 10.0) ?: if (posesTotal <= 0) 0.0 else (10.0 * posesHit / posesTotal).coerceIn(0.0, 10.0)
         val overall = listOfNotNull(muscularity, conditioning, symmetry, presentation).average()
         return JudgesCard(muscularity, conditioning, symmetry, presentation, overall)
     }

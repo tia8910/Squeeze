@@ -67,6 +67,11 @@ class PhoneLean(context: Context) : SensorEventListener {
     var tilt: Double? = null
         private set
 
+    /** Gravity along the screen's short side and its long side, smoothed: how the phone slopes. */
+    @Volatile
+    var slope: Pair<Double, Double>? = null
+        private set
+
     fun start() {
         sensor?.let { manager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
@@ -75,9 +80,13 @@ class PhoneLean(context: Context) : SensorEventListener {
         manager?.unregisterListener(this)
         degrees = null
         tilt = null
+        slope = null
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        val x = event.values[0].toDouble()
+        val y = event.values[1].toDouble()
+        slope = slope?.let { it.first + 0.3 * (x - it.first) to it.second + 0.3 * (y - it.second) } ?: (x to y)
         val lean = PhoneLevel.lean(event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble()) ?: return
         degrees = degrees?.let { it + 0.3 * (lean - it) } ?: lean
         PhoneLevel.tilt(event.values[0].toDouble(), event.values[1].toDouble(), event.values[2].toDouble())?.let { t -> tilt = tilt?.let { it + 0.3 * (t - it) } ?: t }

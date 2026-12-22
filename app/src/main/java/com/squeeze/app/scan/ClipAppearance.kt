@@ -48,6 +48,10 @@ class ClipAppearance @Inject constructor(
     private var musclePrompts: Map<MuscleGroup, List<MusclePromptPair>>? = null
     private var unavailable = false
 
+    /** While a camera is following a pose: rests between looks, so the outline on screen keeps up. */
+    @Volatile
+    var gentle = false
+
     /**
      * What the photograph looks like to the model, or null when it cannot say.
      *
@@ -247,13 +251,16 @@ class ClipAppearance @Inject constructor(
     private fun embed(session: OrtSession, photo: Bitmap): DoubleArray? {
         val env = OrtEnvironment.getEnvironment()
         val shape = longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())
-        return OnnxTensor.createTensor(env, FloatBuffer.wrap(preprocess(photo)), shape).use { input ->
+        val started = System.nanoTime()
+        val row = OnnxTensor.createTensor(env, FloatBuffer.wrap(preprocess(photo)), shape).use { input ->
             session.run(mapOf(INPUT_NAME to input)).use { result ->
                 @Suppress("UNCHECKED_CAST")
                 val output = result[0].value as Array<FloatArray>
                 output.firstOrNull()?.let { row -> DoubleArray(row.size) { row[it].toDouble() } }
             }
         }
+        if (gentle) runCatching { Thread.sleep(((System.nanoTime() - started) / 2_000_000).coerceIn(10, 90)) }
+        return row
     }
 
     /**
