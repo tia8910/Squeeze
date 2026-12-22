@@ -1,0 +1,202 @@
+"""Takes every kind of scan on the build that ships, with the coach standing in front of the camera.
+
+The app walk (tour.py) reads the screens of the debug build. This one runs the shrunk release
+build, whose code R8 has renamed and cut, and does what a user does: a photo from the gallery,
+photos from the camera, the auto camera, the 360 turn, the live checks and the meal scan. The
+camera's picture is a video of the coach, so there is a body to find. Any crash fails the run and
+prints the stack, with its real names put back from the mapping.
+
+    TOUR_PKG=fit.squeeze.app python3 tools/tour/scan.py app.apk out/ mapping.txt
+"""
+import os
+import subprocess
+import sys
+import time
+
+import tour
+from tour import PKG, adb, dump, open_link, sh, shot, tap, tap_text
+
+MAPPING = sys.argv[3] if len(sys.argv) > 3 else ""
+found = []
+
+
+def named(stack):
+    tool = os.path.expandvars("$ANDROID_HOME/cmdline-tools/latest/bin/retrace")
+    if not MAPPING or not os.path.exists(tool):
+        return stack
+    r = subprocess.run([tool, MAPPING], input=stack, capture_output=True, text=True)
+    return r.stdout or stack + r.stderr
+
+
+def crash(where):
+    """Whether the app has stopped since the last look, and why."""
+    log = adb("logcat", "-d", "-v", "brief", "-b", "crash", t=30)
+    adb("logcat", "-b", "crash", "-c")
+    lines = [l for l in log.splitlines() if not l.startswith("-----")]
+    if not lines:
+        return False
+    found.append(where)
+    plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
+    print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")
+    return True
+
+
+def look(name):
+    nodes = dump()
+    shot("scan_" + name.replace(" ", "_"))
+    print(f"   [{name}] " + " | ".join(dict.fromkeys(n.text or n.desc for n in nodes if n.pkg == PKG and (n.text or n.desc)))[:700])
+    return nodes
+
+
+def press(*want, tries=6, scroll=False):
+    for i in range(tries):
+        nodes = dump()
+        hit = tap_text(nodes, *want)
+        if hit:
+            print("   pressed:", hit)
+            return hit
+        if scroll:
+            sh("input swipe 540 1700 540 900 300")
+        time.sleep(1.5)
+    print("   not found:", want)
+    look("missing " + want[0])
+    return None
+
+
+def begin(way=None):
+    sh(f"am force-stop {PKG}")
+    open_link("scan", 8)
+    if way:
+        press(way, scroll=True)
+        time.sleep(1)
+    press("Start the scan", scroll=True)
+    time.sleep(6)
+
+
+def finish(what, wait=150):
+    """From a photo taken to a saved record."""
+    end = time.time() + wait
+    while time.time() < end:
+        if crash(what):
+            return False
+        nodes = dump()
+        if tap_text(nodes, "Show my report now"):
+            print("   the photo was read")
+        if any(n.text == "Retake" for n in nodes):
+            look(what + " result")
+            for _ in range(8):
+                if tap_text(dump(), "Save"):
+                    print("   saved")
+                    break
+                sh("input swipe 540 1800 540 500 250")
+            time.sleep(6)
+            look(what + " saved")
+            return not crash(what + ", saving")
+        time.sleep(3)
+    look(what + " still waiting")
+    crash(what)
+    return False
+
+
+def watch(what, seconds):
+    for i in range(int(seconds // 6)):
+        time.sleep(5)
+        if crash(what):
+            return
+        if i % 3 == 0:
+            look(f"{what} {i}")
+
+
+def step(name, run):
+    print(f"\n##### {name}")
+    try:
+        run()
+    except Exception as e:
+        print("   the test itself failed:", repr(e))
+    crash(name)
+    tour.revive(name)
+
+
+def gallery():
+    adb("push", "app/src/main/res/drawable-nodpi/coach2_front.jpg", "/sdcard/Pictures/coach.jpg")
+    sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/coach.jpg")
+    sh("content call --uri content://media --method scan_volume --arg external_primary")
+    begin()
+    press("Upload a photo")
+    time.sleep(6)
+    nodes = dump()
+    print("   picker: " + " | ".join(n.desc or n.text for n in nodes if n.desc or n.text)[:400])
+    photo = next((n for n in nodes if n.desc.startswith("Photo taken") or n.desc.startswith("Photo")), None)
+    if not photo:
+        photo = next((n for n in nodes if n.click and n.box[2] - n.box[0] > 200 and n.box[3] - n.box[1] > 200), None)
+    if not photo:
+        return print("   no photo to pick")
+    tap(photo)
+    time.sleep(2)
+    tap_text(dump(), "Add", "Done", "Select")
+    finish("photo from the gallery")
+
+
+def camera():
+    begin()
+    watch("camera open", 18)
+    nodes = dump()
+    a = next((n for n in nodes if n.desc == "Upload a photo"), None)
+    if not a:
+        return look("no shutter")
+    y = (a.box[1] + a.box[3]) // 2
+    tap_text(nodes, "Off")
+    time.sleep(1)
+    sh(f"input tap 540 {y}")
+    print("   shutter")
+    finish("photo from the camera")
+
+
+def auto():
+    begin()
+    press("Auto", tries=2)
+    watch("auto camera", 45)
+    finish("auto camera", 60)
+
+
+def turn():
+    begin("360 turn")
+    press("Start the turn", scroll=True)
+    watch("360 turn", 80)
+    if press("Save", tries=3, scroll=True):
+        time.sleep(5)
+        look("360 saved")
+
+
+def live(link, *start, seconds=40):
+    def run():
+        sh(f"am force-stop {PKG}")
+        open_link(link, 8)
+        look(link)
+        if start:
+            press(*start, scroll=True)
+        watch(link, seconds)
+    return run
+
+
+def main():
+    os.makedirs(tour.OUT, exist_ok=True)
+    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    adb("logcat", "-b", "crash", "-c")
+    tour.onboard(tour.density_now())
+    crash("start")
+    step("Photo from the gallery", gallery)
+    step("Photo from the camera", camera)
+    step("Auto camera", auto)
+    step("360 turn", turn)
+    step("Live physique check", live("physique", "Start", seconds=50))
+    step("Video check", live("video", "Start recording", seconds=60))
+    step("Meal scan", live("meal", seconds=20))
+    step("Form coach", live("form", seconds=15))
+    print(f"\nDone. Stopped during: {found or 'nothing'}")
+    print(adb("shell", "dumpsys", "meminfo", PKG)[:900])
+    if found:
+        sys.exit(1)
+
+
+main()

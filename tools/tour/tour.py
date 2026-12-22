@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 from PIL import Image
 
-PKG = "fit.squeeze.app.debug"
+PKG = os.environ.get("TOUR_PKG", "fit.squeeze.app.debug")
 ACT = PKG + "/com.squeeze.app.MainActivity"
 LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "physique", "morning", "alarm", "story", "journey",
          "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex", "meal"]
@@ -25,6 +25,8 @@ LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "phy
 CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal"]
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
+# What the phone's cameras see: a test pattern, or a video fed in from this computer.
+CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
 unread = []
 deaths = 0
@@ -59,7 +61,7 @@ def revive(where):
     gpu = GPUS[deaths % len(GPUS)]
     print("    starting it again, drawing with", gpu)
     subprocess.Popen(f"nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu {gpu} "
-                     "-memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1",
+                     f"-memory 4096 -camera-front {CAMERA} -camera-back {CAMERA} > emulator.log 2>&1",
                      shell=True, start_new_session=True)
     for _ in range(80):
         time.sleep(4)
@@ -367,4 +369,5 @@ def main():
         sys.exit(1)
 
 
-main()
+if __name__ == "__main__":
+    main()
