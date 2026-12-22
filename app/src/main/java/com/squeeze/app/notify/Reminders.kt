@@ -689,7 +689,12 @@ object Reminders {
                 nudge(context, ReminderKind.TIPS, TIP_ID, tip.hook, tip.teaser, "tip")
             }
 
-            ACTION_TRIAL_DAY -> trialJourney[prefs(context).getInt(KEY_TRIAL_DAY, 0)]?.let { (title, text, open) ->
+            ACTION_TRIAL_DAY -> prefs(context).getInt(KEY_TRIAL_DAY, 0).let { day ->
+                // The day's own note, unless that part was tried already: then the next untried one.
+                val tried = mapOf("form" to "form_coach", "train" to "training", "alarm" to "coach_alarm", "physique" to "physique_check", "insights" to "insights")
+                val notes = trialJourney.entries.sortedBy { (it.key - day + 7) % 7 }.map { it.value }
+                trialJourney[day]?.let { own -> notes.firstOrNull { n -> tried[n.third]?.let { !com.squeeze.app.data.FeatureStore.opened(context, it) } ?: true } ?: own }
+            }?.let { (title, text, open) ->
                 post(context, ReminderKind.PROGRESS, TRIAL_DAY_ID, title, text, open)
             }
 

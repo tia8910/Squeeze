@@ -80,6 +80,24 @@ class SqueezeViewModel @Inject constructor(
     /** Whether Pro is active; free users keep the body scan, history and trend. */
     val entitlement: StateFlow<com.squeeze.app.billing.EntitlementState> = entitlements.state
 
+    private val _proPreview = MutableStateFlow<com.squeeze.app.data.ProPreview?>(null)
+
+    /** The user's own plan for the locked screens, once asked for. */
+    val proPreview: StateFlow<com.squeeze.app.data.ProPreview?> = _proPreview.asStateFlow()
+
+    fun loadProPreview() {
+        viewModelScope.launch { _proPreview.value = runCatching { coach.proPreview() }.getOrNull() }
+    }
+
+    private val _proValue = MutableStateFlow<com.squeeze.core.pro.ProValue?>(null)
+
+    /** What a member's last 30 days came to. */
+    val proValue: StateFlow<com.squeeze.core.pro.ProValue?> = _proValue.asStateFlow()
+
+    fun loadProValue() {
+        viewModelScope.launch { _proValue.value = runCatching { coach.proValue() }.getOrNull() }
+    }
+
     val paywallSeen: StateFlow<Boolean> = uiSettings.paywallSeen
 
     fun markPaywallSeen() = uiSettings.markPaywallSeen()

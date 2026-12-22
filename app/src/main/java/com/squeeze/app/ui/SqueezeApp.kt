@@ -259,6 +259,7 @@ fun SqueezeApp(
     LaunchedEffect(backStackEntry?.destination?.route) {
         com.squeeze.app.data.settings.UsageStats.screen(statsContext, backStackEntry?.destination?.route)
         com.squeeze.app.shortcuts.ShortcutHabits.noteRoute(statsContext, backStackEntry?.destination?.route)
+        com.squeeze.app.data.FeatureStore.noteRoute(statsContext, backStackEntry?.destination?.route, isPro)
     }
     // Back in front: a glass added from the app icon, or a new day, shows at once.
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
@@ -286,12 +287,98 @@ fun SqueezeApp(
             "train" -> Destination.TRAINING.route
             "fuel" -> Destination.NUTRITION.route
             "insights" -> Destination.INSIGHTS.route
+            "body" -> Destination.COMPOSITION.route
+            "you" -> Destination.SETTINGS.route
+            "journey" -> ROUTE_YOUR_STORY
+            "progress" -> ROUTE_PROGRESS
+            "machine" -> ROUTE_MACHINE
+            "compare" -> ROUTE_COMPARE
+            "awards" -> ROUTE_ACHIEVEMENTS
+            "share" -> ROUTE_SHARE
+            "video" -> ROUTE_VIDEO_CHECK
+            "guide" -> Destination.TRAINING.route
             else -> null
         }
+
+    // The move a link asked to see, shown over Train.
+    var linkedGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+
+    /** Goes to a link and has what it carries ready there. Nothing is saved or started. */
+    fun openLink(text: String?): Boolean {
+        val link = com.squeeze.core.link.AppLinks.parse(text) ?: return false
+        val route = routeFor(link.screen) ?: return false
+        when (link.screen) {
+            "stopwatch" -> {
+                val timer = com.squeeze.app.timer.WorkoutTimer
+                link.countdown()?.let {
+                    timer.setMode(appContext, com.squeeze.app.timer.TimerMode.COUNTDOWN)
+                    timer.setLength(appContext, it)
+                } ?: link.intervals()?.let {
+                    timer.setMode(appContext, com.squeeze.app.timer.TimerMode.INTERVALS)
+                    timer.setPlan(appContext, it)
+                }
+            }
+            "fuel" -> link.food()?.let { com.squeeze.app.data.LinkInbox.food = it }
+            "ask" -> link.question()?.let { com.squeeze.app.data.LinkInbox.question = it }
+            "guide" -> linkedGuide = link.exercise()
+        }
+        val tab = Destination.entries.any { it.route == route }
+        runCatching {
+            navController.navigate(route) {
+                if (tab) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    restoreState = true
+                }
+                launchSingleTop = true
+            }
+        }
+        return true
+    }
+
+    /** Opens one of the app's screens by its route, tabs as tabs. */
+    fun openRoute(route: String) {
+        if (Destination.entries.any { it.route == route }) {
+            runCatching {
+                navController.navigate(route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            }
+        } else {
+            go(route)
+        }
+    }
+
+    // The Pro offer in this user's own terms, from what is on the phone.
+    val teenForOffer = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear)
+    val offerFacts = state.summary?.facts.let { f ->
+        com.squeeze.core.pro.ProFacts(
+            goal = f?.goal ?: state.profile?.goal ?: Goal.HYPERTROPHY,
+            teen = teenForOffer,
+            opened = com.squeeze.app.data.FeatureStore.tried(appContext),
+            last = com.squeeze.app.data.FeatureStore.wanted(appContext),
+            bodyFat = f?.bodyFat,
+            target = f?.targetBodyFat,
+            weeksLeft = state.profile?.targetEpochDay?.let { ((it - LocalDate.now().toEpochDay()) / 7).toInt() }?.takeIf { it > 0 && !teenForOffer },
+            scans = state.measurements.size,
+            // Only a change the trend can tell from noise.
+            bodyFatChange = state.bodyFatTrend.takeIf { it.size >= 3 && it.last().isChangeSignificant && !teenForOffer }?.let { it.last().level - it.first().level },
+            weakPoints = f?.weakPoints.orEmpty(),
+            planned = f?.plannedPerWeek?.takeIf { f.hasWeek },
+            proteinTarget = f?.proteinTarget,
+        )
+    }
+    val proPreview by viewModel.proPreview.collectAsStateWithLifecycle()
+    val proValue by viewModel.proValue.collectAsStateWithLifecycle()
+    val locked: @Composable (com.squeeze.core.pro.ProFeature) -> Unit = { feature ->
+        LaunchedEffect(Unit) { viewModel.loadProPreview() }
+        com.squeeze.app.ui.pro.ProLocked(feature, offerFacts, proPreview, openPro)
+    }
     androidx.compose.runtime.LaunchedEffect(openRequest) {
-        val route = routeFor(openRequest) ?: return@LaunchedEffect
+        if (openRequest == null) return@LaunchedEffect
         androidx.compose.runtime.snapshotFlow { backStackEntry }.first { it != null }
-        runCatching { navController.navigate(route) { launchSingleTop = true } }
+        openLink(openRequest)
         onOpened()
     }
 
@@ -471,10 +558,18 @@ fun SqueezeApp(
         // celebration returns there), or the first time they open a Pro feature.
         val hasScan = state.measurements.isNotEmpty()
         LaunchedEffect(isPro, paywallSeen, currentRoute, hasScan) {
-            if (isPro || paywallSeen) return@LaunchedEffect
-            val afterFirstScan = hasScan && currentRoute == Destination.COMPOSITION.route
-            val atProFeature = currentRoute != null && currentRoute in PRO_ROUTES
-            if (afterFirstScan || atProFeature) {
+            if (isPro) return@LaunchedEffect
+            val home = currentRoute == Destination.COMPOSITION.route
+            val moment = when {
+                currentRoute != null && currentRoute in PRO_ROUTES -> com.squeeze.core.pro.SellMoment.LOCKED_DOOR
+                // Good news from the last two days' scan: the trend is really moving.
+                home && state.measurements.maxOfOrNull { it.epochDay }?.let { LocalDate.now().toEpochDay() - it <= 1 } == true &&
+                    (offerFacts.bodyFatChange ?: 0.0) <= -0.5 && offerFacts.goal != Goal.STRENGTH -> com.squeeze.core.pro.SellMoment.PROGRESS
+                home && hasScan -> com.squeeze.core.pro.SellMoment.FIRST_SCAN
+                else -> return@LaunchedEffect
+            }
+            if (com.squeeze.app.data.FeatureStore.mayOffer(appContext, moment, teenForOffer, paywallSeen)) {
+                com.squeeze.app.data.FeatureStore.noteOffer(appContext)
                 viewModel.markPaywallSeen()
                 runCatching { navController.navigate(ROUTE_PLAN_OFFER) { launchSingleTop = true } }
             }
@@ -604,6 +699,9 @@ fun SqueezeApp(
                                 go(if (ready) "your_story" else ROUTE_STORY)
                             },
                         ),
+                        offerFacts = offerFacts,
+                        onOpenLink = { openLink(it) },
+                        onOpenRoute = { openRoute(it) },
                         lapsedPro = com.squeeze.app.ui.composition.rememberWasPro(
                             androidx.compose.ui.platform.LocalContext.current,
                             entitlement.pro,
@@ -625,16 +723,13 @@ fun SqueezeApp(
                         onSetGoal = { goToTab(Destination.SETTINGS) },
                         onOpenFuel = { goToTab(Destination.NUTRITION) },
                         onOpenStory = { go(ROUTE_YOUR_STORY) },
+                        onOpen = { openLink(it) },
                     )
                 }
 
                 tab(Destination.TRAINING.route) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Your training week",
-                            "A week built around your sports, your goal and your weak points. Every set coached.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.TRAIN)
                         return@tab
                     }
                     TrainingScreen(
@@ -655,7 +750,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_LOG) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Workout logging", "Log every set. Get the next weight, ready.", openPro)
+                        locked(com.squeeze.core.pro.ProFeature.LOG)
                         return@composable
                     }
                     WorkoutLogScreen(
@@ -671,11 +766,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_FORM) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Live form coach",
-                            "Your camera counts every rep. Your coach fixes your form out loud.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.FORM)
                         return@composable
                     }
                     com.squeeze.app.ui.form.FormCoachScreen(onDone = { navController.popBackStack() })
@@ -683,11 +774,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_PHYSIQUE) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Physique check",
-                            "A live read of every muscle as you pose: symmetry, posture and your frame, then four photos that take themselves.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.PHYSIQUE)
                         return@composable
                     }
                     com.squeeze.app.ui.physique.PhysiqueCheckScreen(onDone = { navController.popBackStack() })
@@ -695,11 +782,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_ASK) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Ask your coach",
-                            "Ask about your training, food, lifts or goal. The answer comes from your own log.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.ASK)
                         return@composable
                     }
                     com.squeeze.app.ui.ask.AskCoachScreen(
@@ -760,11 +843,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_MORNING) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Morning activation",
-                            "Five moves in five minutes, fully coached by voice.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.MORNING)
                         return@composable
                     }
                     com.squeeze.app.ui.morning.MorningRoutineScreen(onDone = { navController.popBackStack() })
@@ -793,7 +872,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_PROGRESS) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Your progress", "The next weight for every lift, and a recap of every workout.", openPro)
+                        locked(com.squeeze.core.pro.ProFeature.PROGRESS)
                         return@composable
                     }
                     com.squeeze.app.ui.progress.ProgressScreen(onLog = { go(ROUTE_LOG) })
@@ -801,7 +880,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_MACHINE) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked("Machine scan", "Point at any gym machine. See how to use it and what to do on it.", openPro)
+                        locked(com.squeeze.core.pro.ProFeature.MACHINE)
                         return@composable
                     }
                     MachineScanScreen(
@@ -822,11 +901,7 @@ fun SqueezeApp(
 
                 tab(Destination.NUTRITION.route) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Your nutrition plan",
-                            "Calories, macros and 11 micronutrients from your body and goal, with meals built from foods you like.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.FUEL)
                         return@tab
                     }
                     NutritionScreen(
@@ -843,6 +918,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_PLAN_OFFER) {
                     com.squeeze.app.ui.pro.PlanOfferScreen(
+                        offer = com.squeeze.core.pro.ProPitch.offer(offerFacts),
                         goal = state.profile?.goal ?: Goal.HYPERTROPHY,
                         targetBodyFatPercent = state.profile?.targetBodyFatPercent,
                         targetEpochDay = state.profile?.targetEpochDay,
@@ -864,7 +940,10 @@ fun SqueezeApp(
                 composable(ROUTE_PRO) {
                     val target = state.profile?.targetBodyFatPercent
                     val by = state.profile?.targetEpochDay
+                    LaunchedEffect(isPro) { if (isPro) viewModel.loadProValue() }
                     com.squeeze.app.ui.pro.PaywallScreen(
+                        offer = com.squeeze.core.pro.ProPitch.offer(offerFacts),
+                        value = proValue,
                         onSubscribed = onSubscribed,
                         onOpen = { route -> go(route) },
                         onClose = { navController.popBackStack() },
@@ -998,11 +1077,7 @@ fun SqueezeApp(
 
                 composable(ROUTE_VIDEO_CHECK) {
                     if (!isPro) {
-                        com.squeeze.app.ui.pro.ProLocked(
-                            "Video check",
-                            "The coach leads ten poses while your phone records, then one report with your video and photos.",
-                            openPro,
-                        )
+                        locked(com.squeeze.core.pro.ProFeature.VIDEO)
                         return@composable
                     }
                     com.squeeze.app.ui.videocheck.VideoCheckScreen(
@@ -1115,12 +1190,18 @@ fun SqueezeApp(
             },
         ),
     )
+    linkedGuide?.let { name ->
+        if (isPro) com.squeeze.app.ui.training.ExerciseGuide(name) { linkedGuide = null } else LaunchedEffect(name) { linkedGuide = null }
+    }
     if (proWelcome) {
+        // Straight to what they came for, when a locked screen brought them here.
+        val welcomeTo = remember { com.squeeze.app.data.FeatureStore.wanted(appContext) ?: com.squeeze.core.pro.ProFeature.FORM }
         com.squeeze.app.ui.pro.ProWelcomeScreen(
             onStart = {
                 proWelcome = false
-                go(ROUTE_FORM)
+                openRoute(welcomeTo.route)
             },
+            startLabel = welcomeTo.start,
             onDone = { proWelcome = false },
         )
     }

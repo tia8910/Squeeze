@@ -127,6 +127,15 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
     LaunchedEffect(Unit) { viewModel.refresh() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf("") }
+    // A question that came with a link is asked once the log has been read.
+    LaunchedEffect(state.loading, com.squeeze.app.data.LinkInbox.question) {
+        if (!state.loading) {
+            com.squeeze.app.data.LinkInbox.question?.let {
+                com.squeeze.app.data.LinkInbox.question = null
+                viewModel.ask(it)
+            }
+        }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(state.asked.size) { if (state.asked.isNotEmpty()) list.animateScrollToItem(state.asked.size) }
     val send = {

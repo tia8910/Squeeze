@@ -142,12 +142,15 @@ class MainActivity : FragmentActivity() {
 
     /**
      * "scan" from https://squeeze.fit/open/scan, or null for any other address. Only a name: the
-     * screens it may open are the fixed list in SqueezeApp.routeFor, and anything else is ignored.
+     * screens it may open are the fixed list in AppLinks, and anything else is ignored.
      */
     private fun linkTarget(data: android.net.Uri?): String? {
         if (data == null || data.scheme != "https" || data.host != "squeeze.fit") return null
         val path = data.pathSegments
-        return if (path.size == 2 && path[0] == "open") path[1] else null
+        if (path.size !in 2..3 || path[0] != "open") return null
+        // Read here first, so only a screen the app knows and the details it takes go further.
+        val text = path.drop(1).joinToString("/") + (data.encodedQuery?.let { "?$it" } ?: "")
+        return com.squeeze.core.link.AppLinks.parse(text)?.text()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

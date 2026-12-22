@@ -30,6 +30,8 @@ data class InsightInput(
     val targetBodyFat: Double?,
     val lifts: Map<String, List<Pair<Long, Double>>>,
     val climbs: List<Pair<String, String>> = emptyList(),
+    /** Sets logged on each day. */
+    val setsByDay: Map<Long, Int> = emptyMap(),
 )
 
 /** A span at a glance: a score out of 100, one headline and four numbers. */
@@ -51,7 +53,16 @@ data class Forecast(val current: Double, val target: Double, val perWeek: Double
 enum class FindingKind { PROTEIN, STRENGTH, SKILL, MISSED_DAY, STREAK, STALL }
 
 /** Something the log shows that the user would not see on their own. */
-data class Finding(val kind: FindingKind, val title: String, val detail: String)
+data class Finding(val kind: FindingKind, val title: String, val detail: String) {
+    /** Where acting on it leads; see [com.squeeze.core.link.AppLinks]. */
+    val open: String
+        get() = when (kind) {
+            FindingKind.PROTEIN -> "fuel"
+            FindingKind.STRENGTH, FindingKind.STALL -> "progress"
+            FindingKind.SKILL, FindingKind.MISSED_DAY -> "train"
+            FindingKind.STREAK -> "awards"
+        }
+}
 
 /** One lift's line: its estimated max over time and the change from first to last. */
 data class LiftLine(val name: String, val series: List<Double>, val changeKg: Double)
