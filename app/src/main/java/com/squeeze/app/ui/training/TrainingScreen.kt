@@ -91,6 +91,7 @@ fun TrainingScreen(
     val week = state.week
     val notice = com.squeeze.app.ui.components.LocalNotice.current
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     // Until the stored week is read: a quiet loader, not the setup a returning user already did.
     if (!state.loaded && !state.profileMissing) {
@@ -135,6 +136,12 @@ fun TrainingScreen(
 
                 SectionKey("YOUR SPORTS")
                 SportGrid(state.disciplines, viewModel::toggleDiscipline)
+
+                // A few questions per sport, so its program is the user's own. All of them can wait.
+                state.disciplines.sortedBy { it.ordinal }.filter { com.squeeze.core.workout.SportSetup.questions(it).isNotEmpty() }.forEach { d ->
+                    SectionKey(d.label.uppercase())
+                    SportQuestions(d, state.sports[d] ?: com.squeeze.core.workout.SportProfile(), state.teen) { viewModel.setSport(d, it, now = false) }
+                }
 
                 SectionKey("DAYS PER WEEK")
                 DaysPicker(state.daysPerWeek, viewModel::setDaysPerWeek)
@@ -184,7 +191,7 @@ fun TrainingScreen(
                     )
                 }
                 if (week != null) {
-                    androidx.compose.material3.TextButton(onClick = { editing = false }, modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.TextButton(onClick = { viewModel.dropSportEdits(); editing = false }, modifier = Modifier.fillMaxWidth()) {
                         Text("Cancel")
                     }
                 }
@@ -266,6 +273,8 @@ fun TrainingScreen(
             WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek)
         }
 
+        SportPrograms(state) { d, p -> viewModel.setSport(d, p, now = true) }
+
         Box(Modifier.entrance(0)) {
             DayCards(week, selected, todayIndex, state.doneDays) { selected = it }
         }
@@ -290,6 +299,12 @@ fun TrainingScreen(
                     onLog = onLog,
                     overVideo = true,
                     onOpen = { guide = it },
+                    onTimer = { plan ->
+                        val timer = com.squeeze.app.timer.WorkoutTimer
+                        timer.setMode(context, com.squeeze.app.timer.TimerMode.INTERVALS)
+                        timer.setPlan(context, plan)
+                        onStopwatch()
+                    },
                 )
             }
         }

@@ -420,7 +420,7 @@ internal object SportSessions {
     }
 
     /** The pose that serves the rest of the week best, or null when yoga is the only sport. */
-    private fun focus(chosen: Collection<Discipline>): PlannedItem? {
+    fun focus(chosen: Collection<Discipline>): PlannedItem? {
         val hips = setOf(Discipline.RUNNING, Discipline.CYCLING, Discipline.TEAM_SPORTS, Discipline.RACKET)
         val shoulders = setOf(Discipline.CLIMBING, Discipline.SWIMMING, Discipline.MARTIAL_ARTS, Discipline.CALISTHENICS)
         return when {

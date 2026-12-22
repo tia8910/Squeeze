@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "fit.squeeze.app",
+      "sha256_cert_fingerprints": [
+        "1A:79:7A:38:DD:FE:7B:AD:7F:0E:15:86:D9:20:91:10:A2:2C:01:27:6A:EB:0A:0E:42:59:8A:0C:D4:7F:8F:89"
+      ]
+    }
+  }
+]

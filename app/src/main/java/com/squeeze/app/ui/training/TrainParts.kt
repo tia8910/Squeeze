@@ -383,6 +383,8 @@ internal fun DayHero(
     overVideo: Boolean = false,
     /** Opens the guide for a move: its video, how to do it and the mistakes to avoid. */
     onOpen: ((String) -> Unit)? = null,
+    /** Opens the interval timer with a session's own work and rest. */
+    onTimer: ((com.squeeze.core.timer.IntervalPlan) -> Unit)? = null,
 ) {
     val session = day.sessions.firstOrNull()
     val colors = session?.discipline?.gradient() ?: RestGradient
@@ -436,9 +438,11 @@ internal fun DayHero(
                         .padding(horizontal = 12.dp, vertical = 2.dp),
                 ) {
                     items.forEachIndexed { i, item ->
+                        // An instruction ("Format", "Main set") has no video to open, and is read in full.
+                        val opens = onOpen != null && (item.prescription != null || com.squeeze.app.ui.components.hasDemo(item.name))
                         if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.08f)))
                         Row(
-                            Modifier.then(if (onOpen != null) Modifier.clickable { onOpen(item.name) } else Modifier).padding(vertical = 10.dp),
+                            Modifier.then(if (opens) Modifier.clickable { onOpen?.invoke(item.name) } else Modifier).padding(vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
@@ -468,11 +472,11 @@ internal fun DayHero(
                                         item.prescription?.let { prescriptionLabel(item.name, it) } ?: item.detail,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.7f),
-                                        maxLines = 1,
+                                        maxLines = if (item.prescription != null) 1 else Int.MAX_VALUE,
                                     )
                                 }
                             }
-                            if (onOpen != null) {
+                            if (opens) {
                                 Box(
                                     Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1768FF).copy(alpha = 0.85f))
                                         .semantics { contentDescription = com.squeeze.app.i18n.tr("Play") },
@@ -481,6 +485,27 @@ internal fun DayHero(
                             }
                         }
                     }
+                }
+            }
+            // Why a sport session is in the week. A gym day says it with its muscles.
+            if (ses.discipline.kind != DisciplineKind.STRENGTH && ses.why.isNotBlank()) {
+                Text(ses.why, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 12.dp))
+            }
+            ses.timer?.takeIf { onTimer != null }?.let { plan ->
+                val words = com.squeeze.core.timer.IntervalWords
+                Box(
+                    Modifier
+                        .padding(top = 12.dp)
+                        .fillMaxWidth()
+                        .pressClickable(shape = SqueezeShape.Tile) { onTimer?.invoke(plan) }
+                        .background(Brand.Blue)
+                        .padding(vertical = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Run the timer: ${plan.rounds} × ${words.short(plan.workS)}" + if (plan.breakS > 0) ", ${words.short(plan.breakS)} rest" else "",
+                        color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

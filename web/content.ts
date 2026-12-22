@@ -21,7 +21,7 @@ export const CONTACT_EMAIL = "contact@squeeze.fit";
  * key certificate), as AA:BB:… pairs. Once it is here the site publishes assetlinks.json and
  * squeeze.fit/open/… links open the app straight away. Until then they lead to Google Play.
  */
-export const PLAY_SIGNING_SHA256 = "";
+export const PLAY_SIGNING_SHA256 = "1A:79:7A:38:DD:FE:7B:AD:7F:0E:15:86:D9:20:91:10:A2:2C:01:27:6A:EB:0A:0E:42:59:8A:0C:D4:7F:8F:89";
 
 /** IndexNow key: public by design, it only proves that whoever pings search engines runs this site. */
 export const INDEXNOW_KEY = "cd5a0a34fc775d64004d90f4451f5576";

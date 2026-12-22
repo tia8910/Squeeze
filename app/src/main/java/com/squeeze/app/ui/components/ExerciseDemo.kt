@@ -64,3 +64,6 @@ fun ExerciseDemo(name: String, modifier: Modifier = Modifier): Boolean {
     }
     return true
 }
+
+/** True when there is a demo of [name] to show. */
+fun hasDemo(name: String): Boolean = DemoFrames.forName(name) != null

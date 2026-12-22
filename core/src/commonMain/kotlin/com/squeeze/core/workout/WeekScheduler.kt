@@ -60,6 +60,8 @@ internal object WeekScheduler {
         // High-intensity jumps tire the legs too: keep them off the day before hard runs and legs.
         if (!legDay(a) && PowerTraining.heavy(a)) p += legLoad(b) / 2 + if (legDay(b)) 2 else 0
         if (hard(a) && hard(b)) p += 3
+        // The day before a match or a race stays light: no legs, nothing hard.
+        if (b.day != null) p += (if (legDay(a)) 20 else 0) + (if (hard(a)) 12 else 0) + if (a.intensity == Intensity.MODERATE) 1 else 0
         if (groups(a).intersect(groups(b)).isNotEmpty()) p += 4
         // Fingers, elbows and back need a day between hard climbing and heavy pulling.
         if (climbing(a) && MuscleGroup.BACK in groups(b) || climbing(b) && MuscleGroup.BACK in groups(a)) p += 4
@@ -86,6 +88,8 @@ internal object WeekScheduler {
         require(sessions.size <= slots.size)
         val days = slots.sorted()
         val weekend = days.any { it >= 5 }
+        // Days a match or a race already has.
+        val fixed = sessions.mapNotNull { it.day }.toSet()
         var best: Map<Int, PlannedSession>? = null
         var bestScore = Int.MAX_VALUE
         val current = mutableMapOf<Int, PlannedSession>()
@@ -104,7 +108,8 @@ internal object WeekScheduler {
             // Strength days keep their order (Full body A before B); other sessions move freely.
             val after = if (s.discipline.kind == DisciplineKind.STRENGTH) lastSlot[s.discipline] ?: -1 else -1
             for (d in days) {
-                if (d in current || d <= after) continue
+                if (d in current || d <= after || (s.day != null && s.day != d)) continue
+                if (s.day == null && d in fixed) continue
                 current[d] = s
                 val before = lastSlot[s.discipline]
                 lastSlot[s.discipline] = d
