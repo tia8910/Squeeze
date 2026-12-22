@@ -635,7 +635,7 @@ fun SqueezeApp(
                             "A week built around your sports, your goal and your weak points. Every set coached.",
                             openPro,
                         )
-                        return@composable
+                        return@tab
                     }
                     TrainingScreen(
                         nextStep = nextStep?.takeIf { it.id != StepId.CHOOSE_SPORTS },
@@ -822,7 +822,7 @@ fun SqueezeApp(
                             "Calories, macros and 11 micronutrients from your body and goal, with meals built from foods you like.",
                             openPro,
                         )
-                        return@composable
+                        return@tab
                     }
                     NutritionScreen(
                         nextStep = nextStep?.takeIf { it.id != StepId.PICK_FOODS },
