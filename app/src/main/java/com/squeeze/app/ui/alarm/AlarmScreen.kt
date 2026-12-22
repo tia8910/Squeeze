@@ -369,7 +369,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 }
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
-                        .background(if (playing == v) Accent else MaterialTheme.colorScheme.primary)
+                        .background(if (playing == v) Accent else Brand.Blue)
                         .clickable(role = Role.Button) { preview(v) }
                         .semantics { contentDescription = com.squeeze.app.i18n.tr(if (playing == v) "Stop" else "Listen") },
                     contentAlignment = Alignment.Center,

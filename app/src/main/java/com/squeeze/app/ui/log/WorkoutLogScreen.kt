@@ -52,6 +52,7 @@ import com.squeeze.core.workout.Intensity
 import com.squeeze.core.workout.Sport
 
 /** Log any workout: strength set by set, or any other sport as a session. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutLogScreen(
     onScanMachine: () -> Unit,
@@ -94,7 +95,8 @@ fun WorkoutLogScreen(
             .padding(bottom = if (showFinish) 96.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // With large text the second choice goes to its own line instead of a column of letters.
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets and reps") })
             FilterChip(selected = !state.strength, onClick = { viewModel.setStrength(false) }, label = { Text("Any other sport") })
         }
@@ -254,7 +256,7 @@ private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel)
                 ) {
                     Text(
                         if (pick.today) "Today" else pick.day,
-                        color = ink.copy(alpha = 0.75f),
+                        color = ink.copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     Text(
@@ -266,7 +268,7 @@ private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel)
                     )
                     Text(
                         "${pick.session.items.size} exercises · ${pick.session.minutes} min",
-                        color = ink.copy(alpha = 0.75f),
+                        color = ink.copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                     )

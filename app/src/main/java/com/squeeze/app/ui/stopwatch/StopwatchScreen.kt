@@ -790,7 +790,7 @@ private fun Controls(
             Modifier
                 .size(92.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Brand.Blue, Brand.BlueLight)))
+                .background(Brush.linearGradient(0f to Brand.BlueLight, 0.32f to Brand.Blue, 1f to Brand.BlueDeep))
                 .clickable(onClick = onMain),
             contentAlignment = Alignment.Center,
         ) {

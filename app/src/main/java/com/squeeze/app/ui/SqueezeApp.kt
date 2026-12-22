@@ -316,6 +316,8 @@ fun SqueezeApp(
     fun openLink(text: String?): Boolean {
         val link = com.squeeze.core.link.AppLinks.parse(text) ?: return false
         val route = routeFor(link.screen) ?: return false
+        // A guide still open would cover the screen this link leads to.
+        linkedGuide = null
         when (link.screen) {
             "stopwatch" -> {
                 val timer = com.squeeze.app.timer.WorkoutTimer
