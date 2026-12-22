@@ -44,6 +44,25 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
 
+      # Before the build, so a phone that will not start is known in a minute, not in ten.
+      - name: Start the phone
+        run: |
+          sudo apt-get install -y -qq libpulse0 libxkbfile1 libxcb-cursor0 libnss3 > /dev/null || true
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/avd" PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          mkdir -p "$ANDROID_AVD_HOME"
+          ls -l /dev/kvm || true
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1 &
+          for i in $(seq 90); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then echo "Started after about $((i * 4)) s"; exit 0; fi
+            if [ "$i" -gt 3 ] && ! pgrep -f "qemu|emulator" > /dev/null; then echo "::error::The phone stopped"; break; fi
+            sleep 4
+          done
+          tail -60 emulator.log
+          exit 1
+
       # The emulator is an Intel phone; the app ships for ARM only.
       - name: Build
         run: ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
@@ -55,12 +74,7 @@ jobs:
 
       - name: Walk the app
         run: |
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
-          emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device
-          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           python3 -u tools/tour/tour.py "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" tour
 
       - name: Keep the screenshots
