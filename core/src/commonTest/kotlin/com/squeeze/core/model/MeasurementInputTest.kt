@@ -43,4 +43,12 @@ class MeasurementInputTest {
         assertEquals("12", MeasurementInput.show(12.0))
         assertEquals("175.5", MeasurementInput.show(175.5))
     }
+
+    @Test
+    fun aSwappedDigitIsAskedAboutAndNormalChangeIsNot() {
+        assertEquals("Last time: 84 cm. Is this right?", MeasurementInput.WAIST.unlikeLast("48", 84.0, 7))
+        assertNull(MeasurementInput.WAIST.unlikeLast("82.5", 84.0, 7))
+        assertNull(MeasurementInput.WAIST.unlikeLast("72", 84.0, 180))
+        assertNull(MeasurementInput.WAIST.unlikeLast("84", null, 0))
+    }
 }

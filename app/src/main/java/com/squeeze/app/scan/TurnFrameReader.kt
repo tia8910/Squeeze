@@ -57,9 +57,10 @@ class TurnFrameReader(context: Context) : Closeable {
 
     /**
      * @param heightCm the user's height, the scale's reference
+     * @param female her waist is read at its narrowest, his at the navel, as each tape equation needs
      * @param depthCmPerPx a depth camera's scale for a frame this size, when there is one
      */
-    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?): Read {
+    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?, female: Boolean = false): Read {
         val empty = Read(emptyMap(), null, null, false, null)
         val lm = landmarker ?: return empty
         val ts = maxOf(timestampMs, lastTs + 1).also { lastTs = it }
@@ -131,7 +132,12 @@ class TurnFrameReader(context: Context) : Closeable {
             .maxOrNull()?.toDouble()
         val widths = buildMap {
             widthAt(rows.neck)?.let { put(TurnScan.Level.NECK, it) }
-            widthAt(rows.waist)?.let { put(TurnScan.Level.WAIST, it) }
+            val waist = if (female) {
+                (0..NARROW_STEPS).mapNotNull { widthAt(rows.narrowFrom + (rows.waist - rows.narrowFrom) * it / NARROW_STEPS) }.minOrNull()
+            } else {
+                widthAt(rows.waist)
+            }
+            waist?.let { put(TurnScan.Level.WAIST, it) }
             hip?.let { put(TurnScan.Level.HIP, it) }
         }
         if (TurnScan.Level.WAIST !in widths) return Read(joints, facing, null, fullBody, span)
@@ -144,6 +150,7 @@ class TurnFrameReader(context: Context) : Closeable {
 
     private companion object {
         const val MOUTH_L = 9
+        const val NARROW_STEPS = 16
         const val MOUTH_R = 10
         const val SHOULDER_L = 11
         const val SHOULDER_R = 12

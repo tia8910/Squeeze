@@ -39,6 +39,8 @@ fun AddMeasurementScreen(
 ) {
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val female by viewModel.female.collectAsStateWithLifecycle()
+    val last by viewModel.last.collectAsStateWithLifecycle()
 
     LaunchedEffect(saved) { if (saved) onSaved() }
 
@@ -49,7 +51,7 @@ fun AddMeasurementScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        GuidanceCard()
+        GuidanceCard(female)
 
         Section("Weight") {
             NumberField(
@@ -57,23 +59,28 @@ fun AddMeasurementScreen(
                 onValueChange = { v -> viewModel.update { it.copy(weightKg = v) } },
                 label = "Bodyweight (kg)",
                 input = MeasurementInput.WEIGHT,
+                last = last[MeasurementInput.WEIGHT],
             )
         }
 
         Section("Tape measurements") {
             // Neck and waist come first because they are the two the body-fat equation
             // actually needs; the rest are tracked for their own sake.
-            NumberField(form.neckCm, { v -> viewModel.update { it.copy(neckCm = v) } }, "Neck (cm)", MeasurementInput.NECK)
-            NumberField(form.waistCm, { v -> viewModel.update { it.copy(waistCm = v) } }, "Waist (cm)", MeasurementInput.WAIST)
-            NumberField(form.hipCm, { v -> viewModel.update { it.copy(hipCm = v) } }, "Hip (cm)", MeasurementInput.HIP)
-            NumberField(form.chestCm, { v -> viewModel.update { it.copy(chestCm = v) } }, "Chest (cm)", MeasurementInput.CHEST)
-            NumberField(form.thighCm, { v -> viewModel.update { it.copy(thighCm = v) } }, "Thigh (cm)", MeasurementInput.THIGH)
-            NumberField(form.armCm, { v -> viewModel.update { it.copy(armCm = v) } }, "Arm (cm)", MeasurementInput.ARM)
-            NumberField(form.calfCm, { v -> viewModel.update { it.copy(calfCm = v) } }, "Calf (cm)", MeasurementInput.CALF)
+            NumberField(form.neckCm, { v -> viewModel.update { it.copy(neckCm = v) } }, "Neck (cm)", MeasurementInput.NECK, last = last[MeasurementInput.NECK])
+            NumberField(form.waistCm, { v -> viewModel.update { it.copy(waistCm = v) } }, if (female) "Waist, at the narrowest (cm)" else "Waist, at the navel (cm)", MeasurementInput.WAIST, last = last[MeasurementInput.WAIST])
+            NumberField(form.hipCm, { v -> viewModel.update { it.copy(hipCm = v) } }, "Hip (cm)", MeasurementInput.HIP, last = last[MeasurementInput.HIP])
+            NumberField(form.chestCm, { v -> viewModel.update { it.copy(chestCm = v) } }, "Chest (cm)", MeasurementInput.CHEST, last = last[MeasurementInput.CHEST])
+            NumberField(form.thighCm, { v -> viewModel.update { it.copy(thighCm = v) } }, "Thigh (cm)", MeasurementInput.THIGH, last = last[MeasurementInput.THIGH])
+            NumberField(form.armCm, { v -> viewModel.update { it.copy(armCm = v) } }, "Arm (cm)", MeasurementInput.ARM, last = last[MeasurementInput.ARM])
+            NumberField(form.calfCm, { v -> viewModel.update { it.copy(calfCm = v) } }, "Calf (cm)", MeasurementInput.CALF, last = last[MeasurementInput.CALF])
 
-            if (!form.canEstimateBodyFat) {
+            if (!form.fullTape(female)) {
                 Text(
-                    text = "Add neck and waist for body fat.",
+                    text = when {
+                        !form.canEstimateBodyFat -> "Your waist gives a body fat figure. It is the one that matters most."
+                        female -> "Add neck and hips for a closer body fat figure."
+                        else -> "Add your neck for a closer body fat figure."
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -86,6 +93,7 @@ fun AddMeasurementScreen(
                 onValueChange = { v -> viewModel.update { it.copy(referenceBodyFat = v) } },
                 label = "DEXA / BodPod body fat (%)",
                 input = MeasurementInput.BODY_FAT,
+                last = last[MeasurementInput.BODY_FAT],
             )
             Text(
                 // The single highest-value thing a user can enter, so it gets an explanation
@@ -117,7 +125,7 @@ fun AddMeasurementScreen(
 }
 
 @Composable
-private fun GuidanceCard() {
+private fun GuidanceCard(female: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -129,7 +137,11 @@ private fun GuidanceCard() {
             Text(
                 // Protocol advice beats algorithm advice here: consistency is the single
                 // biggest lever the user controls over whether their trend is readable.
-                text = "Morning, before breakfast. Waist at the navel, neck below the Adam's apple. Snug, not tight.",
+                text = if (female) {
+                    "Morning, before breakfast. Waist at its narrowest, hips at their widest, neck just under the larynx. Snug, not tight."
+                } else {
+                    "Morning, before breakfast. Waist at the navel, neck below the Adam's apple. Snug, not tight."
+                },
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -150,8 +162,11 @@ private fun NumberField(
     onValueChange: (String) -> Unit,
     label: String,
     input: MeasurementInput,
+    last: Pair<Double, Long>? = null,
 ) {
     val error = input.error(value)
+    // A question, not a refusal: the value can still be saved.
+    val ask = if (error == null) input.unlikeLast(value, last?.first, last?.second ?: 0L) else null
     OutlinedTextField(
         value = value,
         // Filtering here rather than validating on submit means the field cannot hold
@@ -160,7 +175,7 @@ private fun NumberField(
         onValueChange = { text -> onValueChange(MeasurementInput.clean(text)) },
         label = { Text(label) },
         isError = error != null,
-        supportingText = error?.let { { Text(it) } },
+        supportingText = (error ?: ask)?.let { { Text(it, color = if (error != null) MaterialTheme.colorScheme.error else com.squeeze.app.ui.theme.Brand.Warning) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,

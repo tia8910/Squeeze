@@ -63,7 +63,11 @@ data class MeasurementForm(
      * will not produce a body-fat number, rather than silently storing one that cannot.
      */
     val canEstimateBodyFat: Boolean
-        get() = MeasurementInput.NECK.valueOf(neckCm) != null && MeasurementInput.WAIST.valueOf(waistCm) != null
+        get() = MeasurementInput.WAIST.valueOf(waistCm) != null
+
+    /** With a neck too (and hips for a woman), the full tape equation runs instead of the waist alone. */
+    fun fullTape(female: Boolean): Boolean = canEstimateBodyFat &&
+        MeasurementInput.NECK.valueOf(neckCm) != null && (!female || MeasurementInput.HIP.valueOf(hipCm) != null)
 
     fun toEntity(epochDay: Long): MeasurementEntity = MeasurementEntity(
         epochDay = epochDay,
@@ -95,6 +99,7 @@ data class MeasurementForm(
 @HiltViewModel
 class AddMeasurementViewModel @Inject constructor(
     private val measurementDao: MeasurementDao,
+    private val profileDao: com.squeeze.app.data.db.ProfileDao,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
@@ -104,7 +109,36 @@ class AddMeasurementViewModel @Inject constructor(
     private val _saved = MutableStateFlow(false)
     val saved: StateFlow<Boolean> = _saved.asStateFlow()
 
+    /** Her waist is measured at the narrowest point and his at the navel: each equation was fitted that way. */
+    private val _female = MutableStateFlow(false)
+    val female: StateFlow<Boolean> = _female.asStateFlow()
+
+    /** The last value saved at each site and its day, to ask about one that is far from it. */
+    private val _last = MutableStateFlow<Map<MeasurementInput, Pair<Double, Long>>>(emptyMap())
+
+    /** Days since each site's last value, with the value. Tape against tape: photo girths are left out. */
+    val last: StateFlow<Map<MeasurementInput, Pair<Double, Long>>> = _last.asStateFlow()
+
     init {
+        viewModelScope.launch {
+            _female.value = profileDao.get()?.sex == com.squeeze.core.model.Sex.FEMALE.name
+            val today = LocalDate.now().toEpochDay()
+            val rows = measurementDao.since(Long.MIN_VALUE).sortedByDescending { it.epochDay }
+            val tape = rows.filter { !it.source.startsWith("PHOTO") }
+            fun newest(from: List<MeasurementEntity>, get: (MeasurementEntity) -> Double?) =
+                from.firstNotNullOfOrNull { m -> get(m)?.let { it to today - m.epochDay } }
+            _last.value = listOfNotNull(
+                newest(rows) { it.weightKg }?.let { MeasurementInput.WEIGHT to it },
+                newest(tape) { it.neckCm }?.let { MeasurementInput.NECK to it },
+                newest(tape) { it.waistCm }?.let { MeasurementInput.WAIST to it },
+                newest(tape) { it.hipCm }?.let { MeasurementInput.HIP to it },
+                newest(tape) { it.chestCm }?.let { MeasurementInput.CHEST to it },
+                newest(tape) { it.thighCm }?.let { MeasurementInput.THIGH to it },
+                newest(tape) { it.armCm }?.let { MeasurementInput.ARM to it },
+                newest(tape) { it.calfCm }?.let { MeasurementInput.CALF to it },
+                newest(rows) { it.referenceBodyFatPercent }?.let { MeasurementInput.BODY_FAT to it },
+            ).toMap()
+        }
         // Today's weight starts as the last one saved, or the one typed on the scan screen.
         viewModelScope.launch {
             val kg = com.squeeze.app.ui.turn.TurnScanHandoff.weightKg ?: measurementDao.latestWeightKg()

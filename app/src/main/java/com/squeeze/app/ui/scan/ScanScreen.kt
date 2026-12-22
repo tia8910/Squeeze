@@ -1414,7 +1414,7 @@ private fun ResultStep(
             state.abdominalBodyFatPercent?.let {
                 "Side photo" to BodyFatEstimate(it, com.squeeze.core.model.EstimationMethod.PHOTO_ABDOMINAL_PROFILE, com.squeeze.core.model.EstimationMethod.PHOTO_ABDOMINAL_PROFILE.standardErrorPercent)
             },
-            (if (tapeWaist != null) com.squeeze.core.bodycomp.BodyFatCalculator.navy(p, cUsed)?.copy(standardErrorPercent = 4.0) else state.tape)
+            (if (tapeWaist != null) com.squeeze.core.bodycomp.BodyFatCalculator.navy(p, cUsed)?.copy(standardErrorPercent = com.squeeze.core.model.EstimationMethod.PHOTO_SILHOUETTE.standardErrorPercent) else state.tape)
                 ?.let { "Neck, waist and hips" to it },
             state.shape?.let { "Waist to hip" to com.squeeze.core.bodycomp.FemaleBodyFat.shape(it) },
         )
@@ -1567,7 +1567,7 @@ private fun ResultStep(
             openAtStart = bounded,
         ) {
             MeasurementField("Weight (kg)", weight, { weight = it }, missing = false)
-            MeasurementField("Waist by tape at the navel (cm)", waistTape, { waistTape = it }, missing = false)
+            MeasurementField(if (female) "Waist by tape at the narrowest (cm)" else "Waist by tape at the navel (cm)", waistTape, { waistTape = it }, missing = false)
             state.profile?.let { profile ->
                 VisualMatchSection(
                     sex = profile.sex,
@@ -2025,7 +2025,7 @@ private fun VisualMatchSection(
             // so is more honest than blending them and reporting the midpoint.
             if (selected != null && measured != null && kotlin.math.abs(selected - measured) > 6.0) {
                 Text(
-                    text = ("Your measurements say %.0f%%. Your pick says about %.0f%%. Both are saved. A tape at the navel settles it.")
+                    text = ("Your measurements say %.0f%%. Your pick says about %.0f%%. Both are saved. A tape measure settles it.")
                         .format(measured, selected),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,

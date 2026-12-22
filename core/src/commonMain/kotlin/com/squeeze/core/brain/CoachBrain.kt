@@ -67,9 +67,12 @@ enum class BrainAction(val label: String) {
     FUEL("See your next meal"),
     MORNING("Start morning activation"),
     INSIGHTS("Open Insights"),
+
+    /** A short session made for coming back: three moves, two sets each. */
+    COMEBACK("Start the short session"),
 }
 
-enum class CallKind { SCAN, TRAIN, EASY, PROTEIN, WATER, MORNING, REST, DONE }
+enum class CallKind { SCAN, TRAIN, COMEBACK, EASY, PROTEIN, WATER, MORNING, REST, DONE }
 
 /** The one thing worth doing now, and the facts from the log that make it so. */
 data class CoachCall(
@@ -192,6 +195,7 @@ object CoachBrain {
         }
 
         if (f.session != null && !f.trainedToday && f.hour in 4..21) options += trainOption(f)
+        rescue(f)?.let { options += 84 to it }
 
         proteinOption(f)?.let { options += it }
 
@@ -210,6 +214,29 @@ object CoachBrain {
         }
 
         return options.maxByOrNull { it.first }?.second ?: quiet(f)
+    }
+
+    /** Days without training after which the way back is made short on purpose. */
+    private const val AWAY_DAYS = 4L
+
+    /**
+     * Missed sessions pile up into a reason to stop. After a few days away the coach stops asking
+     * for the full session and asks for twelve minutes instead, on a rest day too.
+     */
+    private fun rescue(f: BrainFacts): CoachCall? {
+        val away = daysSinceTrained(f) ?: return null
+        if (!f.hasWeek || away < AWAY_DAYS || f.hour !in 5..21 || f.feel == Feel.TIRED) return null
+        // One planned session a week leaves a week between them: that is not being away.
+        if (away < 7.0 / f.plannedPerWeek.coerceAtLeast(1) + 2) return null
+        return CoachCall(
+            CallKind.COMEBACK, "Twelve minutes gets you back",
+            listOfNotNull(
+                "Your last session was $away days ago.",
+                "Three moves, two sets each. The loads are eased in for you.",
+                f.trainedDays.size.takeIf { it >= 10 }?.let { "You have trained on $it days so far. This keeps them counting." },
+            ),
+            BrainAction.COMEBACK,
+        )
     }
 
     private fun trainOption(f: BrainFacts): Pair<Int, CoachCall> {
@@ -352,6 +379,7 @@ object CoachBrain {
         val row = daysInARow(f)
         return when {
             f.trainedToday -> CoachAnswer("You already trained today", "That is today's work done. Eat, sleep and let it build.", listOfNotNull(weekLine(f), nextLine(f)))
+            rescue(f) != null -> rescue(f)!!.let { CoachAnswer("Yes, a short one", it.title + ".", it.reasons, it.action) }
             !f.hasWeek -> CoachAnswer("Build your week first", "Choose your sports in Train and I will plan each day around your goal.", action = BrainAction.TRAIN)
             f.session == null -> CoachAnswer(
                 "Today is a rest day", "Nothing is planned. A walk or some mobility helps you recover.", listOfNotNull(weekLine(f), nextLine(f)),

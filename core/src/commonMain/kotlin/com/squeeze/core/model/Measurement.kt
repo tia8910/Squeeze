@@ -141,8 +141,19 @@ enum class EstimationMethod(
     val repeatabilityPercent: Double,
     val displayName: String,
 ) {
-    /** Hodgdon-Beckett circumference equations, as used by the US Navy. */
-    NAVY_CIRCUMFERENCE(3.5, 0.5, "Tape (Navy)"),
+    /**
+     * Hodgdon-Beckett circumference equations, as used by the US Navy.
+     *
+     * Published at about 3.5 points on the sailors it was fitted to. On 249 other men with an
+     * underwater weighing it was 5.0 off, about 4.2 once the lab's own scatter is taken out.
+     */
+    NAVY_CIRCUMFERENCE(4.2, 0.5, "Tape (Navy)"),
+
+    /**
+     * A waist without a neck: the YMCA waist and weight equation for men, waist and height for
+     * women. On the same 249 men it was 4.9 points off, against 7.9 for BMI.
+     */
+    WAIST_ONLY(5.0, 0.5, "Waist"),
 
     /**
      * Jackson-Pollock 3-site skinfolds, converted through the Siri equation.
@@ -158,7 +169,7 @@ enum class EstimationMethod(
     DEURENBERG_BMI(4.5, 0.2, "BMI estimate"),
 
     /** Circumferences recovered from silhouette extraction, then fed to the Navy equation. */
-    PHOTO_SILHOUETTE(4.0, 0.6, "Photo scan"),
+    PHOTO_SILHOUETTE(4.7, 0.6, "Photo scan"),
 
     /**
      * A front photograph only, with sagittal depth assumed from population ratios.
@@ -255,5 +266,5 @@ enum class EstimationMethod(
      * Not yet measured against lab results on this app's own users: calibration from a
      * reference scan corrects the offset for each person.
      */
-    PHOTO_TURN_SCAN(4.0, 1.2, "360° scan"),
+    PHOTO_TURN_SCAN(4.5, 1.2, "360° scan"),
 }

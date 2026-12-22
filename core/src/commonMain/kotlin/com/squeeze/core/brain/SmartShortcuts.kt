@@ -63,7 +63,7 @@ object SmartShortcuts {
             BrainAction.MORNING -> Shortcut.MORNING
             BrainAction.INSIGHTS -> Shortcut.INSIGHTS
             // The call opens the plan; the log is a different place.
-            BrainAction.TRAIN, null -> null
+            BrainAction.TRAIN, BrainAction.COMEBACK, null -> null
         }
         return Shortcut.entries
             .filter { (pro || !it.pro) && it != taken && fits(it, facts, hasRoad) }
