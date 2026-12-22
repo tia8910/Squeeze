@@ -113,6 +113,13 @@ fun TurnScanScreen(
         if (state.step == TurnStep.HOLD || state.step == TurnStep.TURNING) voice.say(state.cue)
     }
 
+    val leave = com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = (state.step == TurnStep.READING || state.step == TurnStep.RESULT) && !state.saved,
+        title = "Leave this scan?",
+        detail = "It is not saved yet.",
+        onLeave = onClose,
+    )
+
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.step) {
             TurnStep.INTRO -> Intro(
@@ -138,7 +145,7 @@ fun TurnScanScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose)
+                    .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = leave)
                     .padding(top = 10.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
             )
@@ -268,7 +275,8 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
         // The camera is running: the screen stays awake.
         com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        LaunchedEffect(front) {
+        val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
+        LaunchedEffect(front, turned) {
             val provider = awaitProvider(context)
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()

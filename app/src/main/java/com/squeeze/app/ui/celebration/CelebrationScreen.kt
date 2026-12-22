@@ -116,9 +116,9 @@ fun CelebrationScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, onViewProgress)
+            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back", onViewProgress)
             Spacer(Modifier.weight(1f))
-            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, onViewProgress)
+            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, "Close", onViewProgress)
         }
 
         SavedRing(progress = contentAlpha.value, modifier = Modifier.scale(markScale.value))
@@ -230,18 +230,18 @@ fun CelebrationScreen(
 
 /** A round glass button for the top row. */
 @Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val dark = LocalIsDarkTheme.current
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(if (dark) Color(0xFF101A2C) else Color(0xFFEFF3FA))
             .border(1.dp, if (dark) Color(0xFF22304A) else Color(0xFFD9E1EE), androidx.compose.foundation.shape.CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.material3.Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
+        androidx.compose.material3.Icon(icon, contentDescription = com.squeeze.app.i18n.tr(label), tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
     }
 }
 

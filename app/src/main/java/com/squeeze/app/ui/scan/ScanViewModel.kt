@@ -458,6 +458,16 @@ class ScanViewModel @Inject constructor(
         _state.value = _state.value.copy(step = step, failure = null)
     }
 
+    /**
+     * One step back inside the scan: from an extra photo to the choice of extras, from the first
+     * photo to the weight. False when there is no earlier step to go to.
+     */
+    fun back(): Boolean = when (_state.value.step) {
+        ScanStep.SIDE, ScanStep.BACK -> true.also { _state.value = _state.value.copy(step = ScanStep.OPTIONAL_EXTRAS, failure = null) }
+        ScanStep.FRONT -> true.also { _state.value = _state.value.copy(step = ScanStep.WEIGHT, failure = null) }
+        else -> false
+    }
+
     /** Measures from whatever has been captured so far; the front photo alone is enough. */
     fun measureNow() {
         val front = frontBody ?: return

@@ -54,6 +54,10 @@ data class MeasurementForm(
     val hasAnything: Boolean
         get() = numbers.any { (input, text) -> input.valueOf(text) != null }
 
+    /** A number typed that cannot be a body. */
+    val hasMistake: Boolean
+        get() = numbers.any { (input, text) -> input.error(text) != null }
+
     /** Something to store, and nothing typed that cannot be a body. */
     val canSave: Boolean
         get() = hasAnything && numbers.all { (input, text) -> input.error(text) == null }

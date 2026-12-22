@@ -228,7 +228,12 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
             }
         }
         Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            androidx.compose.foundation.layout.Box(Modifier.clickable { if (open != null) viewModel.close() else onClose() }.padding(4.dp)) {
+            // Back inside one check goes to the list, not out of the records.
+            androidx.activity.compose.BackHandler(enabled = open != null) { viewModel.close() }
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(48.dp).clickable(onClickLabel = com.squeeze.app.i18n.tr(if (open != null) "Back" else "Close")) { if (open != null) viewModel.close() else onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
                 if (open != null) com.squeeze.app.ui.components.BackArrow(Color.White) else androidx.compose.material3.Text("✕", color = Color.White, fontSize = 22.sp)
             }
         }

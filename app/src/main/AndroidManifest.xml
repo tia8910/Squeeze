@@ -88,6 +88,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/launcher_name"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Squeeze"
             android:windowSoftInputMode="adjustResize">

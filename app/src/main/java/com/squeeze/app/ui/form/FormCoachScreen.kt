@@ -270,6 +270,17 @@ fun FormCoachScreen(onDone: () -> Unit = {}, viewModel: FormCoachViewModel = hil
         CameraChoice.save(context, useFront)
     }
 
+    // Back during a set ends it: what was counted is still there to save.
+    androidx.activity.compose.BackHandler(enabled = stage == Stage.LIVE) {
+        stage = if (analyzer.history.isNotEmpty() || analyzer.heldSeconds > 0) Stage.DONE else Stage.PICK
+    }
+    com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = stage == Stage.DONE,
+        title = "Leave without saving?",
+        detail = "This set is not in your log yet.",
+        onLeave = onDone,
+    )
+
     when (stage) {
         Stage.PICK -> PickStep(
             pick,

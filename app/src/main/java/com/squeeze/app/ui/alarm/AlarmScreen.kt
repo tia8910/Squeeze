@@ -367,9 +367,10 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     Text("“" + com.squeeze.app.i18n.tr(ALARM_LINES.getValue(v).first()) + "”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape)
+                    Modifier.size(48.dp).clip(CircleShape)
                         .background(if (playing == v) Accent else MaterialTheme.colorScheme.primary)
-                        .clickable { preview(v) },
+                        .clickable(role = Role.Button) { preview(v) }
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr(if (playing == v) "Stop" else "Listen") },
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF081C45) else Color.White, fontWeight = FontWeight.ExtraBold)

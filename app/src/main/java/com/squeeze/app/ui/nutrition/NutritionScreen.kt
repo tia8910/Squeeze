@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import com.squeeze.core.text.latinDigits
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -348,7 +350,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) {
                 androidx.compose.material3.Text(
-                    "%.2f / %.1f L".format(filled * 0.25, litres).replace(".00 ", " ").replace("0 /", " /"),
+                    com.squeeze.core.nutrition.FuelDay.waterLine(filled, litres),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                 )
@@ -371,6 +373,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
                                 if (next >= total && filled < total) haptics.confirm() else haptics.tick()
                                 onSet(next)
                             }
+                            .semantics { contentDescription = com.squeeze.app.i18n.tr(if (full) "Glass {0}, full" else "Glass {0}, empty").replace("{0}", "${i + 1}") }
                             .background(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))
                             // Water rises into a glass as it is ticked, with a moving surface
                             // that settles; it drains back out when a glass is taken away.

@@ -144,6 +144,13 @@ fun VideoCheckScreen(
         }
     }
 
+    val leave = com.squeeze.app.ui.components.rememberLeaveCheck(
+        losing = !state.saved && !state.saving && (state.stage == CheckStage.RECORDING || state.stage == CheckStage.ANALYSING || state.stage == CheckStage.REPORT),
+        title = if (state.stage == CheckStage.RECORDING) "Stop this check?" else "Leave without saving?",
+        detail = if (state.stage == CheckStage.RECORDING) "The recording will be removed." else "The video and its report will be removed.",
+        onLeave = onClose,
+    )
+
     Box(Modifier.fillMaxSize().background(Ink)) {
         when (state.stage) {
             CheckStage.INTRO -> Intro(
@@ -160,7 +167,7 @@ fun VideoCheckScreen(
             }
             CheckStage.FAILED -> Failed(state.failure.orEmpty(), viewModel::again)
         }
-        TopBar(state, onClose)
+        TopBar(state, leave)
     }
 }
 

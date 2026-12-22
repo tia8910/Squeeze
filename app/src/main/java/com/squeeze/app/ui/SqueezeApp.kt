@@ -486,9 +486,11 @@ fun SqueezeApp(
                 activeTab == Destination.NUTRITION -> "Nutrition"
                 else -> "You"
             }
+            // The arrow is the Back button: a screen that asks before losing something asks here too.
+            val back = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             EditorialTopBar(
                 title = title,
-                onBack = if (isFullScreenTask) ({ navController.popBackStack(); Unit }) else null,
+                onBack = if (isFullScreenTask) ({ back?.onBackPressed() ?: run { navController.popBackStack() }; Unit }) else null,
             )
         },
         bottomBar = {

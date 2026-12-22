@@ -139,7 +139,10 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
         // Saved already, with nothing new since: say so plainly rather than a faded button.
         val saved = !ready && state.todaysSets.isNotEmpty()
         Text(
-            if (saved) {
+            if (!ready && !saved) {
+                // Greyed out with no reason reads as broken: say what it waits for.
+                com.squeeze.app.i18n.tr("Log your first set to finish")
+            } else if (saved) {
                 com.squeeze.app.i18n.tr("Workout saved ✓ · log a set to add more")
             } else {
                 com.squeeze.app.i18n.tr("Finish workout · ~{0} kcal").replace("{0}", "⁦$kcal⁩")
@@ -295,7 +298,7 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     } else {
         ExerciseLibrary.ALL.map { it.name to it.primary }
     }
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var muscle by remember { mutableStateOf<String?>(null) }
     val wanted = groups.firstOrNull { it.first == muscle }?.second
     val shown = pool
