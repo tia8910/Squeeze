@@ -150,6 +150,8 @@ class CoachRepository @Inject constructor(
                 epochDay = LocalDate.now().toEpochDay(),
             ),
         )
+        val facts = runCatching { brainFacts(week, nutrition, report) }.getOrNull()
+        val road = facts?.let { f -> runCatching { goalRoad(f, sessionsDone) }.getOrNull() }
         return DashboardSummary(
             journey = journey(),
             todaysTraining = if (week == null) {
@@ -177,8 +179,77 @@ class CoachRepository @Inject constructor(
             eatenKcal = runCatching { mealsEatenToday().sumOf { it.calories } }.getOrNull(),
             waterMl = runCatching { waterMlToday() }.getOrDefault(0),
             waterLitres = nutrition?.plan?.waterLitres,
-            facts = runCatching { brainFacts(week, nutrition, report) }.getOrNull(),
+            facts = facts?.copy(roadNote = road?.note(facts.today), roadChance = road?.chance),
+            road = road,
         )
+    }
+
+    /**
+     * The road to the user's target: from their trend, their date, the healthy limits the plans
+     * keep to, and this week's log. Null without a target and a reading, and for teens.
+     */
+    private suspend fun goalRoad(
+        facts: com.squeeze.core.brain.BrainFacts,
+        sessionsDone: Int,
+    ): com.squeeze.core.brain.RoadPlan? {
+        val profile = profileDao.get()?.toDomain() ?: return null
+        val deadline = profile.targetEpochDay ?: return null
+        if (facts.teen) return null
+        val snapshot = composition.snapshot(profile)
+        val fatTarget = profile.targetBodyFatPercent?.takeIf { snapshot.bodyFatTrend.isNotEmpty() }
+        val byFat = fatTarget != null
+        val target = fatTarget ?: profile.targetWeightKg ?: return null
+        val trend = if (byFat) snapshot.bodyFatTrend else snapshot.weightTrend
+        val latest = trend.lastOrNull() ?: return null
+        val unit = if (byFat) com.squeeze.core.brain.RoadUnit.BODY_FAT else com.squeeze.core.brain.RoadUnit.WEIGHT
+        val today = facts.today
+        val weight = snapshot.weightTrend.lastOrNull()?.level
+        val fat = snapshot.latest?.level
+        val losing = target < latest.level
+        val planner = com.squeeze.core.bodycomp.GoalPlanner
+        val safe = when {
+            byFat -> planner.safeWeeklyRate(latest.level, weight, losing, profile.sex) ?: 0.5
+            losing -> (fat?.let { planner.safeLossFraction(it, profile.sex) } ?: planner.COMFORTABLE_LOSS_FRACTION_PER_WEEK) * latest.level
+            else -> latest.level * when (profile.trainingAge) {
+                TrainingAge.NOVICE -> 0.0025
+                TrainingAge.INTERMEDIATE -> 0.0015
+                TrainingAge.ADVANCED -> 0.0008
+            }
+        }
+        val healthy = if (byFat) {
+            planner.safeTarget(target, profile.sex)
+        } else {
+            maxOf(target, kotlin.math.ceil(NutritionPlanner.minSafeWeightKg(profile.heightCm)))
+        }
+        val anchor = RoadStore.anchor(context, unit.name, target, deadline, latest.level, today)
+        // Pace from readings of the last three months, and only while they are recent.
+        val recent = trend.filter { it.epochDay >= today - 90 }
+        val pace = latest.takeIf { recent.size >= 2 && today - it.epochDay <= 21 }?.let {
+            com.squeeze.core.brain.Pace(it.weeklyChange, it.weeklyChangeStdDev, it.isChangeSignificant, recent.size, it.epochDay - recent.first().epochDay)
+        }
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()
+        val proteinDays = facts.proteinTarget?.let { goal ->
+            mealLogDao.since(monday).groupBy { it.epochDay }.count { (_, meals) -> meals.sumOf { it.proteinG } >= goal * 0.9 }
+        }
+        val plan = com.squeeze.core.brain.GoalRoad.plan(
+            com.squeeze.core.brain.RoadInput(
+                today = today, unit = unit,
+                originValue = anchor.origin, anchorDay = anchor.day, anchorValue = anchor.value,
+                current = latest.level, currentStdDev = latest.levelStdDev,
+                target = target, deadline = deadline,
+                readings = trend.map { it.epochDay to it.level },
+                pace = pace, safePerWeek = safe, healthyTarget = healthy,
+                week = com.squeeze.core.brain.RoadWeek(
+                    sessionsDone = sessionsDone,
+                    sessionsPlanned = facts.plannedPerWeek,
+                    proteinDays = proteinDays,
+                    scannedThisWeek = facts.daysSinceScan?.let { today - it >= monday } ?: false,
+                ),
+            ),
+        )
+        // A date only, so the reminder on the day says nothing about the body.
+        com.squeeze.app.notify.Reminders.noteCheckpointDay(context, plan.next?.day)
+        return plan
     }
 
     /**
@@ -499,18 +570,9 @@ class CoachRepository @Inject constructor(
      * Water drunk today in ml: the one store behind both water controls on Fuel. Older versions
      * kept glasses here and millilitres in a second file; the larger of the two is carried over.
      */
-    fun waterMlToday(): Int {
-        val day = LocalDate.now().toEpochDay()
-        val ml = fuelPrefs.getInt("water_ml_$day", -1)
-        if (ml >= 0) return ml
-        val glasses = fuelPrefs.getInt("water_$day", 0) * GLASS_ML
-        val legacy = context.getSharedPreferences("squeeze_water", android.content.Context.MODE_PRIVATE).getInt("ml_$day", 0)
-        return maxOf(glasses, legacy)
-    }
+    fun waterMlToday(): Int = WaterStore.today(context)
 
-    fun setWaterMlToday(ml: Int) {
-        fuelPrefs.edit().putInt("water_ml_${LocalDate.now().toEpochDay()}", ml.coerceIn(0, 10_000)).apply()
-    }
+    fun setWaterMlToday(ml: Int) = WaterStore.set(context, ml)
 
     /** Glasses of water (250 ml) drunk today. */
     fun waterToday(): Int = waterMlToday() / GLASS_ML
@@ -1138,6 +1200,8 @@ data class DashboardSummary(
     val waterLitres: Double? = null,
     /** What the coach decides today's call from, and answers questions with. */
     val facts: com.squeeze.core.brain.BrainFacts? = null,
+    /** The road to the user's target; null without one, and for teens. */
+    val road: com.squeeze.core.brain.RoadPlan? = null,
 )
 
 /** One muscle in the latest body read, and how far it moved since the first one. */

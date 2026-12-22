@@ -95,6 +95,16 @@
             </intent-filter>
         </activity>
 
+        <!-- The app icon's "Add a glass of water": adds it and closes, nothing shown but a
+             short confirmation. Started by the launcher through the shortcut, as this app. -->
+        <activity
+            android:name=".shortcuts.AddWaterActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
         <!-- Hands the share card image to the app the user picks, and nothing else. -->
         <provider
             android:name="androidx.core.content.FileProvider"

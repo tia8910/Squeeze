@@ -52,6 +52,10 @@ data class BrainFacts(
     val intendedPerWeek: Double? = null,
     val lifts: Map<String, List<Pair<Long, Double>>> = emptyMap(),
     val weakPoints: List<String> = emptyList(),
+    /** The next stop on the road to the goal, in one line. */
+    val roadNote: String? = null,
+    /** Percent chance of reaching the goal by its date at the present pace. */
+    val roadChance: Int? = null,
 ) {
     val trainedToday: Boolean get() = today in trainedDays
 }
@@ -234,6 +238,7 @@ object CoachBrain {
             } else if (left > 1) {
                 add("$done of ${f.plannedPerWeek} sessions done this week.")
             }
+            f.roadNote?.let { add(it) }
             liftForecasts(f).firstOrNull()?.let { add("${it.name} is on pace for ${it.milestone} kg ${inTime(it.inDays)}.") }
             f.weakPoints.firstOrNull()?.let { if (size < 3) add("Your focus from the last scan: ${it.lowercase()}.") }
             if (isEmpty()) f.sessionMinutes?.let { add("About $it minutes, ready to start.") }
@@ -282,7 +287,7 @@ object CoachBrain {
         Topic.TRAIN to words(3, "train", "training", "workout", "session", "gym", "exercise", "rest", "today", "skip", "lift"),
         Topic.FOOD to words(4, "eat", "food", "meal", "protein", "calories", "carbs", "hungry", "dinner", "lunch", "breakfast", "snack", "diet", "macros"),
         Topic.WATER to words(5, "water", "drink", "hydrated", "thirsty"),
-        Topic.GOAL to words(4, "goal", "target", "reach", "when", "date", "deadline"),
+        Topic.GOAL to words(4, "goal", "target", "reach", "when", "date", "deadline", "track", "road", "checkpoint"),
         Topic.STALL to words(6, "stuck", "stall", "stalled", "plateau", "plateaued"),
         Topic.WEAK to words(5, "weak", "weakest", "weakness", "focus", "lagging", "muscle", "muscles"),
         Topic.SCAN to words(5, "scan", "photo", "check", "measure"),
@@ -406,7 +411,7 @@ object CoachBrain {
         return if (days > 730) {
             CoachAnswer("More than two years at this pace", "Your trend is moving the right way but slowly.", listOf(at, "Pace: ${signed(pace)}% a week."), BrainAction.FUEL)
         } else {
-            CoachAnswer("You get there ${inTime(days)}", "If your trend keeps its pace.", listOf(at, "Pace: ${signed(pace)}% a week."), BrainAction.INSIGHTS)
+            CoachAnswer("You get there ${inTime(days)}", "If your trend keeps its pace.", listOfNotNull(at, "Pace: ${signed(pace)}% a week.", f.roadChance?.let { "Chance of making your date: about $it%." }, f.roadNote), BrainAction.INSIGHTS)
         }
     }
 
