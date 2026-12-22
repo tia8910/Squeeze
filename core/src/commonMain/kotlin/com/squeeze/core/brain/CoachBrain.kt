@@ -56,6 +56,12 @@ data class BrainFacts(
     val roadNote: String? = null,
     /** Percent chance of reaching the goal by its date at the present pace. */
     val roadChance: Int? = null,
+    /** The sports the user trains. */
+    val sports: Set<com.squeeze.core.workout.Discipline> = emptySet(),
+    val level: com.squeeze.core.model.TrainingAge = com.squeeze.core.model.TrainingAge.NOVICE,
+    val equipment: Set<com.squeeze.core.program.Equipment> = com.squeeze.core.program.Equipment.entries.toSet(),
+    /** This week's sessions by weekday, 0 for Monday. A day not in it is a rest day. */
+    val week: Map<Int, String> = emptyMap(),
 ) {
     val trainedToday: Boolean get() = today in trainedDays
 }
@@ -89,7 +95,12 @@ data class CoachAnswer(
     val reasons: List<String> = emptyList(),
     val action: BrainAction? = null,
     val understood: Boolean = true,
+    /** A place in the app that goes with the answer, when no [action] does. */
+    val link: CoachLink? = null,
 )
+
+/** A button to a screen: [open] is a link as [com.squeeze.core.link.AppLinks] reads it. */
+data class CoachLink(val label: String, val open: String)
 
 /** Where a lift is heading: the next round number and about when, from its own sessions. */
 data class LiftForecast(val name: String, val now: Double, val milestone: Int, val perWeek: Double, val inDays: Int)
