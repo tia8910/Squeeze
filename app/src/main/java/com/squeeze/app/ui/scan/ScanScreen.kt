@@ -505,7 +505,7 @@ private fun CaptureStep(
      * auto-capture is that the frame it fires on has already passed the same checks the scan
      * will apply afterwards, so a photo it takes cannot be rejected for framing.
      */
-    onCheckFraming: suspend (Bitmap, Double?, Double?) -> String?,
+    onCheckFraming: suspend (Bitmap, Double?) -> String?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
