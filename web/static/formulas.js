@@ -82,7 +82,7 @@ export function macros({ female, age, heightCm, weightKg: w, bodyFat = null, day
   let rate = 0;
   let held = false;
   if (goal === "lose") {
-    if (teen || w / (m * m) < 18.5 || (bf !== null && bf <= (female ? 18 : 10))) held = true;
+    if (teen || w / (m * m) < 18.5 || (bf !== null && bf <= (female ? 18 : 8))) held = true;
     else rate = -w * (bf === null ? 0.007 : bf > 20 + offset ? 0.009 : bf > 12 + offset ? 0.007 : 0.005);
   } else if (goal === "build") {
     rate = 0.0015 * w * (!teen && bf !== null && bf > 20 + offset ? 0.4 : 1);

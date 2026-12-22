@@ -386,7 +386,7 @@ export const GUIDES: Guide[] = [
       },
       { h: "How low is too low" },
       {
-        p: "Essential fat is what the body needs for hormones, nerves and organs. Squeeze Fit does not set a target under 10% for men or 18% for women. Talk to a doctor if you are losing your period, feeling cold or tired all the time, or finding food hard to think about calmly.",
+        p: "Essential fat is what the body needs for hormones, nerves and organs. Squeeze Fit does not set a target under 8% for men or 18% for women, and it says so when a man aims under 10%: that is contest lean, a level to visit and not to live at. Talk to a doctor if you are losing your period, feeling cold or tired all the time, or finding food hard to think about calmly.",
       },
     ],
     faq: [

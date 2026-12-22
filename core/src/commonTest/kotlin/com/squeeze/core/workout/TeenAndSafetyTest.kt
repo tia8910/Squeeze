@@ -94,8 +94,8 @@ class TeenAndSafetyTest {
             ),
         )
         assertTrue(plan.warnings.any { "healthy range" in it })
-        // 68 kg lean at 10% is 75.6 kg, not the 70.8 kg a 4% target implies.
-        assertTrue(plan.reasoning.any { it.startsWith("Your goal is 75.6 kg") }, "${plan.reasoning}")
+        // 68 kg lean at 8% is 73.9 kg, not the 70.8 kg a 4% target implies.
+        assertTrue(plan.reasoning.any { it.startsWith("Your goal is 73.9 kg") }, "${plan.reasoning}")
     }
 
     @Test

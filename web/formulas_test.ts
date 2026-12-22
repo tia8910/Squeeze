@@ -47,7 +47,8 @@ Deno.test("macros protect teens, light and lean people", () => {
   const teen = macros({ ...man, age: 15 })!;
   if (teen.rate !== 0 || teen.calories < teen.burn) throw new Error("a teen was put in a deficit");
   same(macros({ ...man, weightKg: 55, bodyFat: null })!.held, true);
-  same(macros({ ...man, bodyFat: 9 })!.held, true);
+  same(macros({ ...man, bodyFat: 8 })!.held, true);
+  same(macros({ ...man, bodyFat: 10 })!.held, false);
   const small = macros({ ...man, female: true, weightKg: 50, heightCm: 160, bodyFat: 22, days: 0 })!;
   if (small.calories < 1200 || small.calories < small.rest) throw new Error("under the floor");
   same(macros({ ...man, age: 12 }), null);

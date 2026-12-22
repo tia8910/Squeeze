@@ -112,11 +112,12 @@ object GoalPlanner {
     const val MAX_DAILY_SURPLUS_KCAL = 300
 
     /**
-     * The body fat targets the app plans toward, by sex. Under the floor is below a healthy
-     * level to hold; a target there is planned at the floor.
+     * The body fat targets the app plans toward, by sex; a target under the floor is planned at
+     * the floor. For men 8 to 10% is contest lean: allowed because people do aim for it, and
+     * said to be something to visit (see StartingTarget.Pace.CONTEST_LEAN).
      */
     fun safeTargetRange(sex: Sex): ClosedFloatingPointRange<Double> =
-        if (sex == Sex.FEMALE) 18.0..45.0 else 10.0..40.0
+        if (sex == Sex.FEMALE) 18.0..45.0 else 8.0..40.0
 
     /** [target] moved inside [safeTargetRange]. */
     fun safeTarget(target: Double, sex: Sex): Double = target.coerceIn(safeTargetRange(sex))
