@@ -108,8 +108,12 @@ class MealScanViewModel @Inject constructor(
         }
     }
 
+    private fun unread() = com.squeeze.app.data.CrashNote.guard(context, "A meal scan could not finish") {
+        _state.update { it.copy(stage = MealStage.CAMERA, error = "Something went wrong reading that photo. Take it again.") }
+    }
+
     fun onPicked(uri: Uri) {
-        viewModelScope.launch {
+        viewModelScope.launch(unread()) {
             val photo = withContext(Dispatchers.IO) { PhotoLoader.load(context, uri) }
             if (photo == null) _state.update { it.copy(error = "That photo won't open. Try another.") } else onPhoto(photo, null)
         }
@@ -119,7 +123,7 @@ class MealScanViewModel @Inject constructor(
     fun onPhoto(photo: Bitmap, ring: PlateRing?) {
         if (_state.value.stage == MealStage.READING) return
         _state.update { it.copy(stage = MealStage.READING, progress = 0f, error = null, warning = null, saved = false) }
-        viewModelScope.launch {
+        viewModelScope.launch(unread()) {
             val look = withContext(Dispatchers.Default) {
                 runCatching { recognizer.look(photo, ring) { p -> _state.update { it.copy(progress = p) } } }.getOrNull()
             }
@@ -199,7 +203,7 @@ class MealScanViewModel @Inject constructor(
         val s = _state.value
         if (s.saving || s.items.isEmpty()) return
         _state.update { it.copy(saving = true) }
-        viewModelScope.launch {
+        viewModelScope.launch(com.squeeze.app.data.CrashNote.guard(context, "A meal could not be saved") { _state.update { it.copy(saving = false) } }) {
             coach.logFoods(s.items.map { ReadFood(it.food.name, it.food, it.grams, sure = true) })
             learn(s)
             _state.update { it.copy(saving = false, saved = true) }

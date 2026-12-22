@@ -491,6 +491,12 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
             )
         }
 
+        if (state.saveFailed) {
+            Text(
+                "Couldn't save. Check your storage, then try again.",
+                color = Color(0xFFFDBA74), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
+            )
+        }
         Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Save",

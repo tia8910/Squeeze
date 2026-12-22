@@ -97,6 +97,7 @@ import com.squeeze.core.physique.PoseMatcher
 import com.squeeze.core.physique.SteadyJoints
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,6 +129,7 @@ data class PhysiqueState(
 
 @HiltViewModel
 class PhysiqueCheckViewModel @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val checks: PhysiqueCheckDao,
     private val photos: ScanPhotoStore,
     private val clip: com.squeeze.app.scan.ClipAppearance,
@@ -183,7 +185,7 @@ class PhysiqueCheckViewModel @Inject constructor(
         val geometry = com.squeeze.core.physique.LiveRead.geometry(joints) ?: return
         reading = true
         val round = liveRound
-        viewModelScope.launch {
+        viewModelScope.launch(com.squeeze.app.data.CrashNote.guard(context, "A live muscle read failed") {}) {
             try {
                 // A smeared frame reads every muscle low: wait for the next one.
                 if (withContext(Dispatchers.Default) { com.squeeze.app.scan.PhotoQuality.blurred(frame) }) return@launch
@@ -349,7 +351,7 @@ class PhysiqueCheckViewModel @Inject constructor(
         _building.value = true
         // Finishes even if the screen is left meanwhile: reading the photos takes a few seconds,
         // and the check is not lost to a quick tap on Done.
-        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable + com.squeeze.app.data.CrashNote.guard(context, "A physique report could not be made") {}) {
             try {
                 buildReport(shots)
             } finally {
@@ -860,6 +862,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
     // The fuller pose reader: shoulders and hips are measured from it, not only drawn.
     val detector = remember { LivePose(context, accurate = true) }
     val executor = remember { Executors.newSingleThreadExecutor() }
+    val photoThread = remember { Dispatchers.IO.asExecutor() }
     // Capped near 3 MP: the photo is for comparing week to week on a phone screen.
     val capture = remember {
         ImageCapture.Builder()
@@ -917,7 +920,9 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             landed = true
         }
         capture.takePicture(
-            executor,
+            // Not the frames' thread: that one is shut when the screen is left, and a photo landing
+            // after it was handed to a closed thread, which closes the app.
+            photoThread,
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) {
                     val bitmap = runCatching { image.toBitmap() }.getOrNull()

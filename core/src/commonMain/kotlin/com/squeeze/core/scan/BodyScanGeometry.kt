@@ -61,6 +61,12 @@ class ScaleRecovery(
      * bound below and [isFramingTooTight].
      */
     private val statureInferred: Boolean = false,
+    /**
+     * True when the joints were believed over the outline. Nose to ankle is most of a body and not
+     * all of it, so for someone who fills the picture the whole can come out a little taller than
+     * the frame. That is a fair reading, and refusing it closed the app in the middle of a scan.
+     */
+    private val fromJoints: Boolean = false,
 ) {
     init {
         require(heightCm in 100.0..250.0) { "implausible height: $heightCm" }
@@ -81,7 +87,7 @@ class ScaleRecovery(
         // centimetres per unit of frame height and is well behaved for any positive fraction;
         // three is a sanity ceiling, not a modelling assumption — a frame holding under a
         // third of a person has no waist in it and has already been refused upstream.
-        val limit = if (statureInferred) 3.0 else 1.0
+        val limit = if (statureInferred) 3.0 else if (fromJoints) LandmarkStature.TALLEST else 1.0
         require(bodyHeightFraction in 0.05..limit) {
             "body must occupy a positive fraction of the frame, was $bodyHeightFraction"
         }

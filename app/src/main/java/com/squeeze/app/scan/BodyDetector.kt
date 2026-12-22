@@ -137,6 +137,9 @@ sealed interface DetectionFailure {
     /** The picked file could not be decoded into an image at all. */
     data object PhotoUnreadable : DetectionFailure
 
+    /** Something in the app itself went wrong on the way to the result. */
+    data object Unfinished : DetectionFailure
+
     /**
      * The silhouette and the pose landmarks disagree about how tall the subject appears.
      *

@@ -1372,6 +1372,9 @@ private fun FailureCard(failure: DetectionFailure) {
                     DetectionFailure.PhotoUnreadable ->
                         "That photo won't open. Try another."
 
+                    DetectionFailure.Unfinished ->
+                        "Something went wrong on our side. Take the photo again."
+
                     DetectionFailure.ScaleUnreliable ->
                         "Try a plainer background."
 

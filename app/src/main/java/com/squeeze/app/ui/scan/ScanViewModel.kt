@@ -49,7 +49,6 @@ import com.squeeze.core.scan.Proportion
 import com.squeeze.core.scan.LandmarkStature
 import com.squeeze.core.scan.NeckReading
 import com.squeeze.core.scan.NeckRefusal
-import com.squeeze.core.scan.ScaleRecovery
 import com.squeeze.core.scan.ScaleSource
 import com.squeeze.core.scan.ScanFraming
 import com.squeeze.core.scan.ScanResult
@@ -415,7 +414,7 @@ class ScanViewModel @Inject constructor(
 
     /** Reads the light alone, for when the person takes the photo themselves. */
     suspend fun checkLight(frame: Bitmap, ev: Double?) = withContext(Dispatchers.Default) {
-        judgeLight(frame, null, ev)
+        runCatching { judgeLight(frame, null, ev) }
         Unit
     }
 
@@ -496,7 +495,7 @@ class ScanViewModel @Inject constructor(
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
 
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
-        viewModelScope.launch { analyse(front, sideBody, backBody) }
+        attempt { analyse(front, sideBody, backBody) }
     }
 
     /**
@@ -514,7 +513,17 @@ class ScanViewModel @Inject constructor(
      * @param phoneLean degrees the phone leans from upright, or null when it cannot tell
      * @param ev how much light the camera is working with, see [com.squeeze.app.scan.CameraLight]
      */
-    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null, ev: Double? = null): String? = withContext(Dispatchers.Default) {
+    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null, ev: Double? = null): String? = try {
+        advise(frame, phoneLean, ev)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // One frame that could not be judged; the next comes in half a second.
+        com.squeeze.app.data.CrashNote.write(context, "A camera frame could not be judged", e)
+        "Waiting for the camera."
+    }
+
+    private suspend fun advise(frame: Bitmap, phoneLean: Double?, ev: Double?): String? = withContext(Dispatchers.Default) {
         val result = detector.detect(frame)
         val light = judgeLight(frame, (result as? DetectionResult.Success)?.body?.geometry, ev)
         val now = android.os.SystemClock.elapsedRealtime()
@@ -551,7 +560,7 @@ class ScanViewModel @Inject constructor(
                 DetectionFailure.ScaleUnreliable ->
                     "The background is blending into you. Try a plainer wall."
 
-                DetectionFailure.PhotoUnreadable -> "Waiting for the camera."
+                DetectionFailure.PhotoUnreadable, DetectionFailure.Unfinished -> "Waiting for the camera."
                 is DetectionFailure.NotFacingCamera -> reason.advice
             }
         }
@@ -562,13 +571,13 @@ class ScanViewModel @Inject constructor(
         if (!canAcceptPhoto()) return
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
 
-        viewModelScope.launch {
+        attempt {
             val bitmap = withContext(Dispatchers.IO) { PhotoLoader.load(context, uri) }
             if (bitmap == null) {
                 // A revoked URI grant or an unsupported format. Without this branch the
                 // upload button silently does nothing, which reads as "upload is broken".
                 fail(DetectionFailure.PhotoUnreadable)
-                return@launch
+                return@attempt
             }
             process(bitmap)
         }
@@ -583,7 +592,22 @@ class ScanViewModel @Inject constructor(
     fun onPhotoCaptured(bitmap: Bitmap) {
         if (!canAcceptPhoto()) return
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
-        viewModelScope.launch { process(bitmap) }
+        attempt { process(bitmap) }
+    }
+
+    /**
+     * One step of the scan. Whatever goes wrong in it costs this photo and nothing else: the
+     * person is told and can take it again, and what happened is noted for whoever has to fix it.
+     */
+    private fun attempt(step: suspend () -> Unit) {
+        viewModelScope.launch(
+            com.squeeze.app.data.CrashNote.guard(context, "A scan could not finish") {
+                // Out of memory is met holding the most photos; let go of the spare ones.
+                extraShots = emptyList()
+                extraFronts = emptyList()
+                fail(DetectionFailure.Unfinished)
+            },
+        ) { step() }
     }
 
     private fun canAcceptPhoto(): Boolean =
@@ -771,18 +795,12 @@ class ScanViewModel @Inject constructor(
             // bug in code that has always run, and hiding it would cost the evidence.
             val measureInCentimetres: () -> ScanResult = {
                 BodyScanAnalyser(
-                    scale = ScaleRecovery(
-                        heightCm = profile.heightCm,
-                        // The cross-checked figure, not the silhouette's own extent.
-                        // Detection has already compared the outline against the pose
-                        // landmarks and, where they disagreed, dropped back to the reference
-                        // that cannot pick up a mirror frame — see ScaleCrossCheck.
-                        bodyHeightFraction = scale.bodyHeightFraction,
-                        // A trunk-framed scan's stature was worked out from the nose-to-hip
-                        // span rather than measured, so it may exceed the frame — which is a
-                        // legitimate reading and used to be an uncaught exception.
-                        statureInferred = scale.source == ScaleSource.TRUNK_SPAN,
-                    ),
+                    // The cross-checked figure, not the silhouette's own extent. Detection has
+                    // already compared the outline against the pose landmarks and, where they
+                    // disagreed, dropped back to the reference that cannot pick up a mirror
+                    // frame: see ScaleCrossCheck. A stature that was worked out rather than
+                    // seen may exceed the frame, and the ruler knows which kind it is.
+                    scale = scale.recovery(profile.heightCm),
                     imageAspectRatio = frontAspectRatio,
                 ).analyse(markers)
             }
@@ -809,11 +827,7 @@ class ScanViewModel @Inject constructor(
             val scale = extra.scale ?: return@mapNotNull null
             runCatching {
                 BodyScanAnalyser(
-                    scale = ScaleRecovery(
-                        heightCm = profile.heightCm,
-                        bodyHeightFraction = scale.bodyHeightFraction,
-                        statureInferred = scale.source == ScaleSource.TRUNK_SPAN,
-                    ),
+                    scale = scale.recovery(profile.heightCm),
                     imageAspectRatio = frontAspectRatio,
                 ).analyse(
                     AutomaticScanBuilder.build(

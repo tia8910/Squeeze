@@ -132,4 +132,24 @@ class ScaleCrossCheckTest {
         assertNotNull(decision)
         assertEquals(10.0, decision.disagreementPercent!!, 0.001)
     }
+
+    @Test
+    fun `a body that fills the picture is measured, whichever ruler was believed`() {
+        // The nose just inside the top edge and an ankle just inside the bottom one, which the
+        // detector accepts as a whole body. The joints then make it taller than the picture, and
+        // when they are believed over the outline that number reached the measuring step. It was
+        // refused there with an exception nothing caught, and the app closed in the middle of a scan.
+        for (mask in listOf(0.80, 0.88, 0.94, 0.98, 1.0)) {
+            for (nose in listOf(0.021, 0.04, 0.08)) {
+                for (ankle in listOf(0.92, 0.95, 0.979)) {
+                    val joints = LandmarkStature.frameFraction(PosePoint(0.5, nose), PosePoint(0.45, ankle), PosePoint(0.55, ankle))
+                    val scale = ScaleCrossCheck.resolve(mask, joints) ?: continue
+                    assertTrue(scale.recovery(180.0).widthToCm(0.2, 0.75) > 0.0, "$scale")
+                }
+            }
+        }
+        val over = ScaleCrossCheck.resolve(0.94, 1.05)!!
+        assertEquals(ScaleSource.LANDMARK, over.source)
+        assertTrue(over.recovery(180.0).isFramingTooTight(), "and the person is still told to step back")
+    }
 }
