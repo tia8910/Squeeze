@@ -174,7 +174,7 @@ object TurnScan {
     /**
      * Where each level sits in the image, from the pose landmarks' rows (0 at the top).
      *
-     * Neck just over half way from the mouth down to the shoulder line, where a tape goes
+     * Neck a third of the way from the mouth down to the shoulder line, where a tape goes
      * under the larynx. Waist at the navel, a little above the hip joints. Hip is searched
      * for: the widest row near the hip joints, which is the seat.
      */
@@ -203,7 +203,8 @@ object TurnScan {
         )
     }
 
-    private const val NECK_FROM_MOUTH = 0.55
+    /** Lower than this lands on the slope of the shoulders, which reads half as big again. */
+    private const val NECK_FROM_MOUTH = 0.36
     private const val WAIST_ABOVE_HIP = 0.22
     private const val HIP_BAND = 0.10
 

@@ -53,14 +53,23 @@ class TurnFrameReader(context: Context) : Closeable {
         val frame: TurnScan.Frame?,
         val fullBody: Boolean,
         val shoulderSpan: Double?,
+        /** The frame's whole outline, for [com.squeeze.core.scan.TurnSolver]; only when asked for. */
+        val view: com.squeeze.core.scan.TurnView? = null,
+        /** The body's height as a share of the picture's. */
+        val size: Double = 0.0,
+        /** An elbow or a hand hangs in front of the waist. */
+        val armsLow: Boolean = false,
     )
+
+    /** The outline's certainty for the frame being read, used again for the next one. */
+    private var certain = FloatArray(0)
 
     /**
      * @param heightCm the user's height, the scale's reference
      * @param female her waist is read at its narrowest, his at the navel, as each tape equation needs
      * @param depthCmPerPx a depth camera's scale for a frame this size, when there is one
      */
-    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?, female: Boolean = false): Read {
+    fun read(bitmap: Bitmap, timestampMs: Long, heightCm: Double, depthCmPerPx: ((Int) -> Double?)?, female: Boolean = false, outline: Boolean = false): Read {
         val empty = Read(emptyMap(), null, null, false, null)
         val lm = landmarker ?: return empty
         val ts = maxOf(timestampMs, lastTs + 1).also { lastTs = it }
@@ -88,7 +97,9 @@ class TurnFrameReader(context: Context) : Closeable {
         // Copied out at once: the model reuses this memory for the next frame.
         val body = runCatching {
             val floats = ByteBufferExtractor.extract(mpMask).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            BooleanArray(w * h) { floats.get(it) > MASK_THRESHOLD }
+            if (certain.size != w * h) certain = FloatArray(w * h)
+            floats.get(certain)
+            BooleanArray(w * h) { certain[it] > MASK_THRESHOLD }
         }.getOrNull() ?: return Read(joints, facing, null, false, null)
 
         fun rowHasBody(y: Int): Boolean {
@@ -99,6 +110,7 @@ class TurnFrameReader(context: Context) : Closeable {
         val top = (0 until h).firstOrNull(::rowHasBody)
         val bottom = (h - 1 downTo 0).firstOrNull(::rowHasBody)
         val fullBody = top != null && bottom != null && top > 1 && bottom < h - 2
+        val size = if (top != null && bottom != null) (bottom - top).toDouble() / h else 0.0
         val stature = if (top != null && bottom != null) TurnScan.cmPerPxFromStature(heightCm, top, bottom, h) else null
         val scale = TurnScan.chooseScale(stature, depthCmPerPx?.invoke(h))?.first
 
@@ -110,6 +122,17 @@ class TurnFrameReader(context: Context) : Closeable {
         val centreX = listOfNotNull(x(SHOULDER_L), x(SHOULDER_R), x(HIP_L), x(HIP_R)).takeIf { it.size == 4 }?.average()
         val span = if (x(SHOULDER_L) != null && x(SHOULDER_R) != null) kotlin.math.abs(x(SHOULDER_L)!! - x(SHOULDER_R)!!) else null
         val rows = if (mouthY != null && shoulderY != null && hipY != null) TurnScan.rows(mouthY, shoulderY, hipY) else null
+        // Arms crossed on the chest keep the elbows above the waist; a hanging arm joins its outline.
+        val armsLow = shoulderY != null && hipY != null &&
+            listOf(ELBOW_L, ELBOW_R, WRIST_L, WRIST_R).any { i -> joints[i]?.let { it.visibility > 0.5 && it.y > shoulderY + ARM_LINE * (hipY - shoulderY) } == true }
+        if (outline) {
+            val view = if (fullBody && facing != null && centreX != null && mouthY != null && shoulderY != null && hipY != null && hipY > shoulderY) {
+                view(ts, w, h, facing, top!!, bottom!!, mouthY * h, shoulderY * h, hipY * h, (span ?: 0.0) * w, joints)
+            } else {
+                null
+            }
+            return Read(joints, facing, null, fullBody, span, view, size, armsLow)
+        }
         if (rows == null || centreX == null || scale == null || facing == null || !fullBody) {
             return Read(joints, facing, null, fullBody, span)
         }
@@ -144,6 +167,40 @@ class TurnFrameReader(context: Context) : Closeable {
         return Read(joints, facing, TurnScan.Frame(facing, widths, scale), fullBody, span)
     }
 
+    /** The outline from the crown to below the seat, to a fraction of a pixel, every few rows. */
+    private fun view(
+        ts: Long, w: Int, h: Int, facing: Double, top: Int, bottom: Int, mouth: Double, shoulder: Double, hip: Double, span: Double, joints: Map<Int, Joint>,
+    ): com.squeeze.core.scan.TurnView {
+        fun mid(a: Int, b: Int) = ((joints[a]?.x ?: 0.5) + (joints[b]?.x ?: 0.5)) / 2 * w
+        val chest = mid(SHOULDER_L, SHOULDER_R)
+        val seat = mid(HIP_L, HIP_R)
+        val step = (h / 320).coerceAtLeast(2)
+        val reach = (w * 0.02).toInt().coerceAtLeast(3)
+        val at = (top + step..(hip + 0.25 * (hip - shoulder)).toInt().coerceAtMost(h - 1) step step).toList()
+        // The body's own middle at each row, since people lean a little as they turn.
+        val widths = DoubleArray(at.size) { i ->
+            val along = ((at[i] - shoulder) / (hip - shoulder)).coerceIn(0.0, 1.0)
+            com.squeeze.core.scan.TurnSolver.width(certain, w, at[i], (chest + (seat - chest) * along).toInt(), reach)
+        }
+        return com.squeeze.core.scan.TurnView(
+            ts, facing, DoubleArray(at.size) { at[it].toDouble() }, widths, edge(w, top, -1), edge(w, bottom, 1), mouth, shoulder, hip, span,
+        )
+    }
+
+    /** The outline's end at [row], to a fraction of a row, looking [way] for where the body stops. */
+    private fun edge(w: Int, row: Int, way: Int): Double {
+        fun most(r: Int): Float {
+            var m = 0f
+            val o = r * w
+            if (r < 0 || o + w > certain.size) return 0f
+            for (x in 0 until w) if (certain[o + x] > m) m = certain[o + x]
+            return m
+        }
+        val a = most(row)
+        val b = most(row + way)
+        return row + way * if (a - b > 1e-3f) ((a - MASK_THRESHOLD) / (a - b)).toDouble().coerceIn(0.0, 1.0) else 0.0
+    }
+
     override fun close() {
         runCatching { landmarker?.close() }
     }
@@ -154,6 +211,12 @@ class TurnFrameReader(context: Context) : Closeable {
         const val MOUTH_R = 10
         const val SHOULDER_L = 11
         const val SHOULDER_R = 12
+        const val ELBOW_L = 13
+        const val ELBOW_R = 14
+        const val WRIST_L = 15
+        const val WRIST_R = 16
+        /** How far down the trunk an elbow may be before it is in the waist's way. */
+        const val ARM_LINE = 0.5
         const val HIP_L = 23
         const val HIP_R = 24
         const val MASK_THRESHOLD = 0.5f
