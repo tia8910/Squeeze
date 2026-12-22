@@ -95,15 +95,22 @@ def begin(way=None):
     if way:
         press(way, scroll=True)
         time.sleep(1)
-    press("Start the scan", scroll=True)
-    time.sleep(6)
+    # A busy phone can lose a tap: the scan has started once its button is gone.
+    for _ in range(5):
+        if not press("Start the scan", scroll=True):
+            return
+        for _ in range(6):
+            time.sleep(4)
+            nodes = dump()
+            if nodes and not any((n.text or n.desc) == "Start the scan" for n in nodes):
+                return
 
 
 reports = 0
 
 
-def finish(what, wait=420):
-    """From a photo taken to a saved record."""
+def finish(what, wait=1200):
+    """From a photo taken to a saved record. The muscle read alone takes this phone over seven minutes."""
     end = time.time() + wait
     while time.time() < end:
         if crash(what):
