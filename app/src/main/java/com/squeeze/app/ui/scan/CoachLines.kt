@@ -402,6 +402,15 @@ internal object CoachLines {
         "It is too dark for a sharp photo. Turn on more light." to listOf(
             "cam_dark" to "It is too dark for a sharp photo. Turn on more light.",
         ),
+        "The light is behind you. Put it behind the phone." to listOf(
+            "cam_light_behind" to "The light is behind you. Put it behind the phone.",
+        ),
+        "The light on you is too strong. Step out of it." to listOf(
+            "cam_light_strong" to "The light on you is too strong. Step out of it.",
+        ),
+        "The light hits one side of you. Put it behind the phone." to listOf(
+            "cam_light_side" to "The light hits one side of you. Put it behind the phone.",
+        ),
         "Keep holding." to listOf(
             "cam_keep" to "Keep holding.",
         ),

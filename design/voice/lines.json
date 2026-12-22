@@ -3142,6 +3142,18 @@
    "en": "It is too dark for a sharp photo. Turn on more light."
   },
   {
+   "id": "cam_light_behind",
+   "en": "The light is behind you. Put it behind the phone."
+  },
+  {
+   "id": "cam_light_strong",
+   "en": "The light on you is too strong. Step out of it."
+  },
+  {
+   "id": "cam_light_side",
+   "en": "The light hits one side of you. Put it behind the phone."
+  },
+  {
    "id": "cam_keep",
    "en": "Keep holding."
   },
