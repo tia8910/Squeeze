@@ -14,13 +14,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
@@ -35,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +64,8 @@ import com.squeeze.app.ui.theme.Brand
 import com.squeeze.core.brain.BrainAction
 import com.squeeze.core.brain.BrainFacts
 import com.squeeze.core.brain.CoachAnswer
-import com.squeeze.core.brain.CoachBrain
+import com.squeeze.core.brain.CoachMemo
+import com.squeeze.core.brain.CoachTalk
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +99,10 @@ class AskCoachViewModel @Inject constructor(
 
     private var facts: BrainFacts? = null
 
+    /** What the talk is about, so a follow-up such as "why?" is understood. */
+    private var memo: CoachMemo? = null
+    private var next: List<String> = emptyList()
+
     /** Reads the log again, so an answer after a workout or a meal knows about it. */
     fun refresh() {
         viewModelScope.launch {
@@ -103,17 +115,22 @@ class AskCoachViewModel @Inject constructor(
         val q = question.trim().take(MAX_QUESTION)
         val f = facts?.now(context) ?: return false
         if (q.isEmpty()) return false
+        val turn = CoachTalk.reply(q, f, memo)
+        // A question he did not get leaves the talk where it was.
+        if (turn.answer.understood) memo = turn.memo
+        next = turn.next
         _state.update { s ->
-            val asked = (s.asked + Asked(q, CoachBrain.answer(q, f))).takeLast(MAX_KEPT)
+            val asked = (s.asked + Asked(q, turn.answer)).takeLast(MAX_KEPT)
             s.copy(asked = asked, suggestions = notAsked(asked))
         }
         return true
     }
 
-    /** The suggestions not asked yet. */
+    /** What fits the last answer first, then what today asks; nothing asked already, except to go on. */
     private fun notAsked(asked: List<Asked>): List<String> {
         val done = asked.map { it.question }.toSet()
-        return facts?.now(context)?.let { CoachBrain.suggestions(it) }.orEmpty().filter { it !in done }
+        val rest = facts?.now(context)?.let { CoachTalk.starters(it) }.orEmpty().filter { it !in done }
+        return (next + rest).distinct().take(6)
     }
 
     private companion object {
@@ -124,7 +141,7 @@ class AskCoachViewModel @Inject constructor(
 
 /** Ask your coach: questions typed or picked, answered from the log with the numbers behind them. */
 @Composable
-fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel = hiltViewModel()) {
+fun AskCoachScreen(onAction: (BrainAction) -> Unit, onLink: (String) -> Unit = {}, viewModel: AskCoachViewModel = hiltViewModel()) {
     LaunchedEffect(Unit) { viewModel.refresh() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf("") }
@@ -139,6 +156,16 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
     }
     val list = rememberLazyListState()
     LaunchedEffect(state.asked.size) { if (state.asked.isNotEmpty()) list.animateScrollToItem(state.asked.size) }
+    // The coach can read his answers out, for hands that are busy. Off until asked for, and remembered.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = androidx.compose.runtime.remember { context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE) }
+    var aloud by androidx.compose.runtime.remember { mutableStateOf(prefs.getBoolean("ask_aloud", false)) }
+    val voice = androidx.compose.runtime.remember { com.squeeze.app.ui.scan.VoiceGuide(context) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { voice.shutdown() } }
+    LaunchedEffect(state.asked.size) {
+        val last = state.asked.lastOrNull()?.answer
+        if (aloud && last != null) voice.say(last.title + ". " + last.detail, force = true)
+    }
     val send = {
         // The words stay in the box until they are asked: a Send while the log is still read loses nothing.
         if (viewModel.ask(text)) text = ""
@@ -154,11 +181,17 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                item(key = "intro") { Intro() }
+                item(key = "intro") {
+                    Intro(aloud) {
+                        aloud = !aloud
+                        prefs.edit().putBoolean("ask_aloud", aloud).apply()
+                        if (!aloud) voice.stop()
+                    }
+                }
                 itemsIndexed(state.asked) { i, a ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Question(a.question)
-                        Answer(a.answer, newest = i == state.asked.lastIndex, onAction = onAction)
+                        Answer(a.answer, newest = i == state.asked.lastIndex, onAction = onAction, onLink = onLink)
                     }
                 }
             }
@@ -189,7 +222,7 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                placeholder = { Text("Ask about training, food or your goal") },
+                placeholder = { Text("Ask your coach") },
                 singleLine = true,
                 shape = SqueezeShape.Tile,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
@@ -212,12 +245,24 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, viewModel: AskCoachViewModel
 }
 
 @Composable
-private fun Intro() {
+private fun Intro(aloud: Boolean, onAloud: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PremiumIcon(LineIcons.Bulb, size = 42.dp)
-        Column(Modifier.padding(start = 12.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text("Answers from your own log", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Text("Worked out on this phone. Your questions stay here.", color = Ink.sub, style = MaterialTheme.typography.bodySmall)
+            Text("Worked out on this phone. Tap the mic on your keyboard to speak a question.", color = Ink.sub, style = MaterialTheme.typography.bodySmall)
+        }
+        Box(
+            Modifier.clip(SqueezeShape.Pill).background(if (aloud) Brand.Blue else Ink.chip)
+                .toggleable(value = aloud, role = Role.Switch) { onAloud() }
+                .size(48.dp)
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Read answers aloud") },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (aloud) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                contentDescription = null, tint = if (aloud) Color.White else Ink.sub, modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
@@ -237,7 +282,7 @@ private fun Question(text: String) {
 }
 
 @Composable
-private fun Answer(a: CoachAnswer, newest: Boolean, onAction: (BrainAction) -> Unit) {
+private fun Answer(a: CoachAnswer, newest: Boolean, onAction: (BrainAction) -> Unit, onLink: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(MaterialTheme.colorScheme.surface)
@@ -256,14 +301,15 @@ private fun Answer(a: CoachAnswer, newest: Boolean, onAction: (BrainAction) -> U
                 a.reasons.forEach { Text(it, color = Ink.text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
             }
         }
-        a.action?.let { action ->
+        val button = a.action?.let { it.label to { onAction(it) } } ?: a.link?.let { it.label to { onLink(it.open) } }
+        button?.let { (label, open) ->
             Text(
-                action.label,
+                label,
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.padding(top = 12.dp).clip(SqueezeShape.Pill).background(Brand.Blue)
-                    .clickable(role = Role.Button) { onAction(action) }
+                    .clickable(role = Role.Button) { open() }
                     .padding(horizontal = 18.dp, vertical = 13.dp),
             )
         }

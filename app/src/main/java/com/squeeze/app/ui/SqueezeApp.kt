@@ -811,6 +811,7 @@ fun SqueezeApp(
                                 com.squeeze.core.brain.BrainAction.COMEBACK -> comeback()
                             }
                         },
+                        onLink = { openLink(it) },
                     )
                 }
 

@@ -411,6 +411,10 @@ class CoachRepository @Inject constructor(
                     }
                 },
                 weakPoints = report?.weaknesses?.map { it.label }.orEmpty(),
+                sports = disciplines(),
+                level = profile?.let { runCatching { com.squeeze.core.model.TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: com.squeeze.core.model.TrainingAge.NOVICE,
+                equipment = runCatching { savedEquipment() }.getOrNull()?.takeIf { it.isNotEmpty() } ?: com.squeeze.core.program.Equipment.entries.toSet(),
+                week = week?.days.orEmpty().filter { !it.rest }.associate { d -> d.index to d.sessions.joinToString(" + ") { it.title } },
             )
         }
     }

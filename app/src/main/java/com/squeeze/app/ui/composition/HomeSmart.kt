@@ -169,7 +169,7 @@ internal fun callPick(call: com.squeeze.core.brain.CoachCall, actions: HomeActio
 /** The way into Ask your coach, with a question that fits today. */
 @Composable
 internal fun AskCoachBar(facts: com.squeeze.core.brain.BrainFacts, pro: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val question = com.squeeze.core.brain.CoachBrain.suggestions(facts).firstOrNull() ?: return
+    val question = com.squeeze.core.brain.CoachTalk.starters(facts).firstOrNull() ?: return
     val ink = com.squeeze.app.ui.components.Ink
     Row(
         modifier.homeCard().pressClickable(shape = SqueezeShape.Card, onClick = onOpen).padding(14.dp),
