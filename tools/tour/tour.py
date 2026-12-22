@@ -20,9 +20,9 @@ from PIL import Image
 PKG = "fit.squeeze.app.debug"
 ACT = PKG + "/com.squeeze.app.MainActivity"
 LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "physique", "morning", "alarm", "story", "journey",
-         "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex"]
+         "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex", "meal"]
 # Screens that change with the setup enough to be worth seeing in every one.
-CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex"]
+CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal"]
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
 crashes = 0

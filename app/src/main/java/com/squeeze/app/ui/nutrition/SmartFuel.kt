@@ -81,7 +81,7 @@ private val QUICK = listOf("Banana", "Greek yogurt", "Protein shake", "Latte", "
  * amounts to nudge. What was logged stays under it.
  */
 @Composable
-internal fun FoodComposer(state: NutritionUiState, viewModel: NutritionViewModel) {
+internal fun FoodComposer(state: NutritionUiState, viewModel: NutritionViewModel, onScanMeal: () -> Unit) {
     val haptics = rememberHaptics()
     val focus = LocalFocusManager.current
     val fx = LocalScreenFx.current
@@ -98,7 +98,19 @@ internal fun FoodComposer(state: NutritionUiState, viewModel: NutritionViewModel
     }
     Panel {
         Text("What did you eat?", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Off the plan is fine. Type it and the rest of today adjusts.", color = Ink.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
+        Text("Off the plan is fine. Scan it or type it, and the rest of today adjusts.", color = Ink.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
+        Row(
+            Modifier.padding(top = 12.dp).fillMaxWidth().clip(SqueezeShape.Tile)
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(0f to Brand.BlueLight, 0.32f to Brand.Blue, 1f to Brand.BlueDeep))
+                .clickable(role = Role.Button) { haptics.tick(); onScanMeal() }.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Camera, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(24.dp))
+            Column(Modifier.padding(start = 12.dp)) {
+                Text("Scan your plate", color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Names the foods and works out the grams", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp)
+            }
+        }
         OutlinedTextField(
             value = state.typed,
             onValueChange = { viewModel.type(it.take(200)) },

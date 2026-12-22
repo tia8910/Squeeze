@@ -208,6 +208,7 @@ object CoachTalk {
             "Wanting to comes after starting, not before.", TRAIN, next = listOf("I only have 20 minutes", "How am I doing this week?"),
         ),
         // The app itself.
+        Fact("scan photo picture camera + food meal plate dish eating", "Yes, scan your plate", "Put the whole plate in the ring, phone flat above it. I name the foods, weigh them by eye, and learn from what you correct.", "The size of the plate gives the scale, so each food's area gives its weight.", CoachLink("Scan your meal", "meal")),
         Fact(
             "accurate accuracy exact correct wrong trust + scan number result percent body scan fat", "Good for the trend, not to the last decimal", "A photo can be a few points off. The same spot, light and pose each week make the change real.",
             "Light, clothes and posture move a photo reading. A tape around your waist, saved once, tunes your scans to you.", CoachLink("Enter a tape measure", "scan"),
