@@ -57,6 +57,8 @@ def notes():
 
 def look(name):
     nodes = dump()
+    if not nodes:
+        print("   (the screen could not be read:", sh("uiautomator dump /sdcard/w.xml 2>&1").strip()[:160], "|", sh("dumpsys window | grep -m1 mCurrentFocus").strip()[:120] + ")")
     shot("scan_" + name.replace(" ", "_"))
     print(f"   [{name}] " + " | ".join(dict.fromkeys(n.text or n.desc for n in nodes if n.pkg == PKG and (n.text or n.desc)))[:700])
     return nodes
@@ -70,11 +72,21 @@ def press(*want, tries=6, scroll=False):
             print("   pressed:", hit)
             return hit
         if scroll:
-            sh("input swipe 540 1700 540 900 300")
+            sh("input swipe 360 1000 360 500 300")
         time.sleep(1.5)
     print("   not found:", want)
     look("missing " + want[0])
     return None
+
+
+def camera_allowed(yes):
+    """Without the camera the scan offers only uploads, and a slow phone is spared the live picture."""
+    if yes:
+        sh(f"pm clear-permission-flags {PKG} android.permission.CAMERA user-set user-fixed")
+        sh(f"pm grant {PKG} android.permission.CAMERA")
+    else:
+        sh(f"pm revoke {PKG} android.permission.CAMERA")
+        sh(f"pm set-permission-flags {PKG} android.permission.CAMERA user-set user-fixed")
 
 
 def begin(way=None):
@@ -90,7 +102,7 @@ def begin(way=None):
 reports = 0
 
 
-def finish(what, wait=240):
+def finish(what, wait=420):
     """From a photo taken to a saved record."""
     end = time.time() + wait
     while time.time() < end:
@@ -107,7 +119,7 @@ def finish(what, wait=240):
                 if tap_text(dump(), "Save"):
                     print("   saved")
                     break
-                sh("input swipe 540 1800 540 500 250")
+                sh("input swipe 360 1050 360 300 250")
             time.sleep(6)
             look(what + " saved")
             return not crash(what + ", saving")
@@ -150,11 +162,15 @@ def upload(im):
     adb("push", "pick.jpg", name)
     sh("content call --uri content://media --method scan_volume --arg external_primary")
     time.sleep(2)
-    if not press("Upload a photo"):
+    if not press("Upload a photo", "Upload front photo", "Upload side photo", "Upload back photo", tries=10):
         return False
-    time.sleep(6)
-    nodes = dump()
-    photo = next((n for n in nodes if n.desc.startswith("Photo taken") or n.desc.startswith("Photo ")), None)
+    photo = None
+    for _ in range(20):
+        time.sleep(3)
+        nodes = dump()
+        photo = next((n for n in nodes if n.desc.startswith("Photo taken") or n.desc.startswith("Photo ")), None)
+        if photo:
+            break
     if not photo:
         print("   no photo to pick: " + " | ".join(n.desc or n.text for n in nodes if n.desc or n.text)[:300])
         return False
@@ -172,7 +188,7 @@ def photos(front, *more):
         if not upload(front()):
             return
         for name, picture in more:
-            for _ in range(40):
+            for _ in range(90):
                 if crash(what + ", reading the photo before the " + name):
                     return
                 if tap_text(dump(), name):
@@ -207,7 +223,7 @@ def camera():
     y = (a.box[1] + a.box[3]) // 2
     tap_text(nodes, "Off")
     time.sleep(1)
-    sh(f"input tap 540 {y}")
+    sh(f"input tap 360 {y}")
     print("   shutter")
     finish("photo from the camera")
 
@@ -248,13 +264,24 @@ def main():
     print("   processors:", sh("getprop ro.product.cpu.abilist").strip(), "| every library for Intel:", both)
     print(adb("install", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
     adb("logcat", "-b", "crash", "-c")
-    tour.onboard(tour.density_now())
+    # Everything here is drawn by the processor, so there is less of it to draw.
+    sh("wm size 720x1280; wm density 280")
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {k} 0")
+    time.sleep(3)
+    tour.onboard(280)
     crash("start")
+    camera_allowed(False)
     front = picture("coach_front.jpg")
     side, back = ("Side photo", picture("coach2_side.jpg")), ("Back photo", picture("coach_back.jpg"))
     step("3 photos, whole body", photos(front, side, back))
     step("Front only, filling the picture", photos(picture("coach_front.jpg", (0.1, 0.09, 0.9, 0.90))))
     step("3 photos, cut at the knees", photos(picture("coach2_front.jpg"), side, ("Back photo", picture("coach2_back.jpg"))))
+    # Once more as most people have it, with everything moving on screen while the photos are read.
+    sh("settings put global animator_duration_scale 1")
+    step("3 photos, with animations", photos(front, side, back))
+    sh("settings put global animator_duration_scale 0")
+    camera_allowed(True)
     step("Photo from the camera", camera)
     step("Auto camera", auto)
     step("360 turn", turn)
