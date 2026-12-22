@@ -74,6 +74,7 @@ fun TrainingScreen(
     onPhysiqueCheck: () -> Unit = {},
     onMorningRoutine: () -> Unit = {},
     onStopwatch: () -> Unit = {},
+    onFlex: (Discipline, com.squeeze.core.workout.FlexKind) -> Unit = { _, _ -> },
     onProgress: () -> Unit = {},
     nextStep: com.squeeze.core.coach.JourneyStep? = null,
     onNextStep: () -> Unit = {},
@@ -314,6 +315,22 @@ fun TrainingScreen(
                 )
             }
         }
+
+        // The flexibility that goes with the chosen day: moving before its sport, holding after it,
+        // going deep on a rest day.
+        val flexStore = androidx.compose.runtime.remember { com.squeeze.app.data.FlexStore(context) }
+        val flexDay = week.days[selected]
+        val flex = androidx.compose.runtime.remember(selected, state.flex, week, state.doneDays) {
+            val mine = week.disciplines.ifEmpty { listOf(Discipline.GYM) }
+            val sport = flexDay.sessions.firstOrNull()?.discipline ?: mine[(selected + flexStore.turn).mod(mine.size)]
+            val kind = when {
+                flexDay.rest -> com.squeeze.core.workout.FlexKind.DEEP
+                selected == todayIndex -> com.squeeze.core.workout.Flexibility.suggest(trainsToday = true, trained = selected in state.doneDays)
+                else -> com.squeeze.core.workout.FlexKind.AFTER
+            }
+            com.squeeze.core.workout.Flexibility.session(sport, kind, state.flex.trainingAge, state.flex.teen, state.flex.ageYears, flexStore.tight, flexStore.turn)
+        }
+        com.squeeze.app.ui.flex.FlexCard(flex, flexStore.thisWeek()) { onFlex(flex.discipline, flex.kind) }
 
         state.cali?.takeIf { Discipline.CALISTHENICS in state.disciplines }?.let { cali ->
             SkillPathCard(cali, onPickSkill = viewModel::chooseSkill, onOpen = { guide = it })

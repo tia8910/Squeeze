@@ -112,6 +112,7 @@ private const val ROUTE_TURN_SCAN = "turn_scan"
 private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
+private const val ROUTE_FLEX = "flexibility"
 private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
@@ -146,7 +147,7 @@ private const val LABEL_ROUTE = "label"
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
-    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING,
+    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX,
     ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
@@ -280,6 +281,7 @@ fun SqueezeApp(
             "form" -> ROUTE_FORM
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
+            "flex" -> ROUTE_FLEX
             "alarm" -> ROUTE_ALARM
             "story" -> ROUTE_STORY
             "pro" -> ROUTE_PRO
@@ -303,6 +305,9 @@ fun SqueezeApp(
             "guide" -> Destination.TRAINING.route
             else -> null
         }
+
+    // The sport and the moment Train opened flexibility for; null opens it on today.
+    var flexFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
     // The move a link asked to see, shown over Train.
     var linkedGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -473,6 +478,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_PROGRESS -> "Your progress"
                 currentRoute == ROUTE_FORM -> "Form coach"
                 currentRoute == ROUTE_MORNING -> "Morning activation"
+                currentRoute == ROUTE_FLEX -> "Flexibility"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
                 currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_ROAD -> "Your road"
@@ -750,6 +756,7 @@ fun SqueezeApp(
                         onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
                         onMorningRoutine = { go(ROUTE_MORNING) },
                         onStopwatch = { go(ROUTE_STOPWATCH) },
+                        onFlex = { sport, kind -> flexFor = "${sport.name},${kind.name}"; go(ROUTE_FLEX) },
                         onOpenYou = { goToTab(Destination.SETTINGS) },
                     )
                 }
@@ -853,6 +860,19 @@ fun SqueezeApp(
                         return@composable
                     }
                     com.squeeze.app.ui.morning.MorningRoutineScreen(onDone = { navController.popBackStack() })
+                }
+
+                composable(ROUTE_FLEX) {
+                    if (!isPro) {
+                        locked(com.squeeze.core.pro.ProFeature.TRAIN)
+                        return@composable
+                    }
+                    val asked = remember { flexFor?.split(',').also { flexFor = null } }
+                    com.squeeze.app.ui.flex.FlexScreen(
+                        sport = asked?.getOrNull(0)?.let { s -> com.squeeze.core.workout.Discipline.entries.firstOrNull { it.name == s } },
+                        kind = asked?.getOrNull(1)?.let { s -> com.squeeze.core.workout.FlexKind.entries.firstOrNull { it.name == s } },
+                        onDone = { navController.popBackStack() },
+                    )
                 }
 
                 composable(ROUTE_SHARE) {

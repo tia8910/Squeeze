@@ -3154,6 +3154,150 @@
    "en": "The light hits one side of you. Put it behind the phone."
   },
   {
+   "id": "flex_hip_flexor",
+   "en": "Kneel on one knee, the other foot in front. Squeeze your glutes and push your hips forward."
+  },
+  {
+   "id": "flex_ham_lying",
+   "en": "Lie on your back. Lift one leg and pull it gently toward you."
+  },
+  {
+   "id": "flex_figure_four",
+   "en": "On your back, cross one ankle over the other knee and pull that thigh toward you."
+  },
+  {
+   "id": "flex_pigeon",
+   "en": "Bring one shin in front, the other leg long behind you. Lean forward slowly."
+  },
+  {
+   "id": "flex_calf_wall",
+   "en": "Hands on the wall, one leg back and straight. Press that heel into the floor."
+  },
+  {
+   "id": "flex_calf_bent",
+   "en": "Stay at the wall, bend both knees and keep the back heel down."
+  },
+  {
+   "id": "flex_quad_stand",
+   "en": "Stand tall, pull one heel toward your glutes and keep your knees together."
+  },
+  {
+   "id": "flex_butterfly",
+   "en": "Sit tall, soles of your feet together. Let your knees drop toward the floor."
+  },
+  {
+   "id": "flex_wide_fold",
+   "en": "Sit with your legs wide. Walk your hands forward with a long back."
+  },
+  {
+   "id": "flex_childs",
+   "en": "Sit back on your heels, reach your arms long and let your chest sink."
+  },
+  {
+   "id": "flex_chest_door",
+   "en": "Put one forearm on a door frame and turn your chest away from it."
+  },
+  {
+   "id": "flex_cross_body",
+   "en": "Bring one arm across your chest and hold it there with the other."
+  },
+  {
+   "id": "flex_triceps",
+   "en": "Drop one hand behind your head and pull that elbow gently with the other hand."
+  },
+  {
+   "id": "flex_open_book",
+   "en": "Lie on your side, knees bent. Open your top arm to the other side and follow it with your eyes."
+  },
+  {
+   "id": "flex_cobra",
+   "en": "Lie on your front, press up a little and keep your hips on the floor."
+  },
+  {
+   "id": "flex_wrist",
+   "en": "On hands and knees, lean slowly forward over your flat hands."
+  },
+  {
+   "id": "flex_squat_hold",
+   "en": "Sit down into a deep squat, heels on the floor and chest up."
+  },
+  {
+   "id": "flex_side_bend",
+   "en": "Reach one arm up and over, and feel your whole side get long."
+  },
+  {
+   "id": "flex_twist",
+   "en": "On your back, let both knees fall to one side and keep your shoulders down."
+  },
+  {
+   "id": "flex_fold",
+   "en": "Sit with your legs long. Reach toward your feet and breathe out."
+  },
+  {
+   "id": "flex_neck",
+   "en": "Let one ear drop toward your shoulder. Rest your hand there, do not pull."
+  },
+  {
+   "id": "flex_puppy",
+   "en": "From your knees, walk your hands forward and let your chest sink to the floor."
+  },
+  {
+   "id": "flex_knee_wall",
+   "en": "Put your front foot near a wall and push that knee toward it. Keep the heel down."
+  },
+  {
+   "id": "flex_leg_swing",
+   "en": "Hold a wall and swing one leg forward and back, loose and easy."
+  },
+  {
+   "id": "flex_arm_circle",
+   "en": "Big slow circles with both arms. Change direction halfway."
+  },
+  {
+   "id": "flex_lunge_twist",
+   "en": "Step into a long lunge, hands down. Reach one arm to the ceiling and back, again and again."
+  },
+  {
+   "id": "flex_cat_cow",
+   "en": "On hands and knees. Round your back, then let it sink, with your breath."
+  },
+  {
+   "id": "flex_hip_circle",
+   "en": "Stand on one leg, lift the other knee and draw big circles with it."
+  },
+  {
+   "id": "flex_ankle_bounce",
+   "en": "Small quick bounces on your toes, knees almost straight."
+  },
+  {
+   "id": "flex_walk_out",
+   "en": "Fold forward, walk your hands out to a plank and walk them back."
+  },
+  {
+   "id": "flex_trunk_turn",
+   "en": "Feet still, turn your chest side to side. Let your arms follow."
+  },
+  {
+   "id": "flex_squat_reach",
+   "en": "Sit into a squat, stand up and reach for the ceiling."
+  },
+  {
+   "id": "flex_march",
+   "en": "March on the spot and bring your knees up high."
+  },
+  {
+   "id": "flex_switch",
+   "en": "Switch sides."
+  },
+  {
+   "id": "flex_half",
+   "en": "Halfway. Keep breathing."
+  },
+  {
+   "id": "flex_done",
+   "en": "Done. Nice and loose."
+  },
+  {
    "id": "cam_keep",
    "en": "Keep holding."
   },

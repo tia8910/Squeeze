@@ -61,7 +61,7 @@ object AppLinks {
     /** Every screen a link may open. */
     val SCREENS = setOf(
         "scan", "train", "fuel", "insights", "you", "body", "log", "form", "physique", "morning", "alarm", "story", "journey",
-        "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide",
+        "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide", "flex",
     )
 
     /** Other words people and pages use for the same places. */
@@ -69,7 +69,7 @@ object AppLinks {
         "home" to "body", "food" to "fuel", "meals" to "fuel", "nutrition" to "fuel", "water" to "fuel", "training" to "train", "workout" to "train",
         "week" to "train", "timer" to "stopwatch", "intervals" to "stopwatch", "countdown" to "stopwatch", "coach" to "ask", "goal" to "road",
         "settings" to "you", "profile" to "you", "records" to "progress", "lifts" to "progress", "photos" to "compare", "achievements" to "awards",
-        "exercise" to "guide", "premium" to "pro", "upgrade" to "pro",
+        "exercise" to "guide", "stretch" to "flex", "stretching" to "flex", "flexibility" to "flex", "mobility" to "flex", "premium" to "pro", "upgrade" to "pro",
     )
     private val KEYS = setOf("work", "rest", "rounds", "count", "eat", "q")
 

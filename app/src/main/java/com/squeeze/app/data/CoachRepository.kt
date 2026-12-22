@@ -762,6 +762,21 @@ class CoachRepository @Inject constructor(
         return week.copy(days = (0 until 7).map { i -> PlannedDay(i, names[i], byDay[i]?.sessions.orEmpty()) })
     }
 
+    /** Who a flexibility session is for: their sports, their level, and what today holds. */
+    suspend fun flexPerson(): FlexPerson {
+        val profile = profileDao.get()
+        val index = LocalDate.now().dayOfWeek.value - 1
+        val today = LocalDate.now().toEpochDay()
+        return FlexPerson(
+            sports = disciplines(),
+            trainingAge = profile?.let { runCatching { com.squeeze.core.model.TrainingAge.valueOf(it.trainingAge) }.getOrNull() } ?: com.squeeze.core.model.TrainingAge.NOVICE,
+            teen = isTeen(),
+            ageYears = profile?.let { LocalDate.now().year - it.birthYear },
+            today = runCatching { week()?.days?.getOrNull(index)?.sessions?.firstOrNull()?.discipline }.getOrNull(),
+            trained = activityDao.since(today).isNotEmpty() || workoutDao.since(today).isNotEmpty(),
+        )
+    }
+
     // ── Teen program and equipment ───────────────────────────────────────────────────────
 
     /**
@@ -1641,6 +1656,16 @@ data class ProPreview(val sessions: List<Row> = emptyList(), val calories: Int? 
 
 /** One muscle in the latest body read, and how far it moved since the first one. */
 data class BalanceRow(val group: MuscleGroup, val score: Double, val change: Double?)
+
+/** What a flexibility session is built from. [today] is the sport planned today, null on a rest day. */
+data class FlexPerson(
+    val sports: Set<Discipline> = emptySet(),
+    val trainingAge: com.squeeze.core.model.TrainingAge = com.squeeze.core.model.TrainingAge.NOVICE,
+    val teen: Boolean = false,
+    val ageYears: Int? = null,
+    val today: Discipline? = null,
+    val trained: Boolean = false,
+)
 
 /** The log, as Insights reads it. */
 data class InsightLog(

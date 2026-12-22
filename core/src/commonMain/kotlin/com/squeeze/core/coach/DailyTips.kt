@@ -120,8 +120,8 @@ object DailyTips {
             title = "Move before, stretch after",
             points = listOf("Moving warm up gets your joints ready", "Long holds before lifting can sap strength", "Stretching after helps you relax"),
             how = "Five minutes of leg swings, arm circles and light sets first. Hold stretches after.",
-            open = null,
-            button = null,
+            open = "flex",
+            button = "Open flexibility",
         ),
         DailyTip(
             hook = "Eating enough on rest days?",
