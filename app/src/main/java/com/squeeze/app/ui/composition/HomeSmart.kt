@@ -64,6 +64,7 @@ data class HomeActions(
     val onInsights: () -> Unit = {},
     val onProgress: () -> Unit = {},
     val onYourStory: () -> Unit = {},
+    val onAskCoach: () -> Unit = {},
     /** The signed in account icon on the home: opens the You tab. */
     val onAccount: () -> Unit = {},
 )
@@ -74,8 +75,12 @@ enum class Readiness(val label: String) { GREAT("Great"), OKAY("Okay"), TIRED("T
 object ReadinessStore {
     private fun prefs(context: Context) = context.getSharedPreferences("squeeze_ui", Context.MODE_PRIVATE)
 
+    /** Counts answers, so the home's call follows a tap on the morning question at once. */
+    private val answers = androidx.compose.runtime.mutableIntStateOf(0)
+
     /** Today's answer, or null when not asked yet today. */
     fun today(context: Context): Readiness? {
+        answers.intValue
         val p = prefs(context)
         if (p.getLong("readiness_day", -1) != LocalDate.now().toEpochDay()) return null
         return runCatching { Readiness.valueOf(p.getString("readiness", null)!!) }.getOrNull()
@@ -83,6 +88,7 @@ object ReadinessStore {
 
     fun save(context: Context, r: Readiness) {
         prefs(context).edit().putLong("readiness_day", LocalDate.now().toEpochDay()).putString("readiness", r.name).apply()
+        answers.intValue++
     }
 
     /** True when today's session should be lighter. */
@@ -116,6 +122,60 @@ internal fun nextPick(daysSinceScan: Long?, actions: HomeActions, hour: Int = Lo
         hour in 5..9 -> NextPick(LineIcons.Sun, "THIS MORNING", "Morning activation", "Five coached minutes to wake your body up", "Start morning activation", actions.onMorning)
         hour in 10..19 -> NextPick(LineIcons.Train, "TODAY", "Today's session", "Your coach has it ready", "Open today's training", actions.onTrain)
         else -> NextPick(LineIcons.Fuel, "TONIGHT", "Your next meal", "Planned for your goal", "See your next meal", actions.onFuel)
+    }
+}
+
+/** [facts] as they stand now: the hour, and how the user said they feel today. */
+internal fun com.squeeze.core.brain.BrainFacts.now(context: Context): com.squeeze.core.brain.BrainFacts = copy(
+    hour = LocalTime.now().hour,
+    feel = when (ReadinessStore.today(context)) {
+        Readiness.GREAT -> com.squeeze.core.brain.Feel.GREAT
+        Readiness.OKAY -> com.squeeze.core.brain.Feel.OKAY
+        Readiness.TIRED -> com.squeeze.core.brain.Feel.TIRED
+        null -> null
+    },
+)
+
+/** The coach's call as the home hero's next action. */
+internal fun callPick(call: com.squeeze.core.brain.CoachCall, actions: HomeActions): NextPick = NextPick(
+    icon = when (call.kind) {
+        com.squeeze.core.brain.CallKind.SCAN -> LineIcons.Scan
+        com.squeeze.core.brain.CallKind.TRAIN, com.squeeze.core.brain.CallKind.EASY -> LineIcons.Train
+        com.squeeze.core.brain.CallKind.PROTEIN -> LineIcons.Fuel
+        com.squeeze.core.brain.CallKind.WATER -> LineIcons.Drop
+        com.squeeze.core.brain.CallKind.MORNING -> LineIcons.Sun
+        com.squeeze.core.brain.CallKind.REST -> LineIcons.Moon
+        com.squeeze.core.brain.CallKind.DONE -> LineIcons.Check
+    },
+    kicker = "TODAY'S CALL",
+    title = call.title,
+    line = call.reasons.take(2).joinToString(" "),
+    cta = if (call.kind == com.squeeze.core.brain.CallKind.WATER) "Log your water" else call.action.label,
+    action = when (call.action) {
+        com.squeeze.core.brain.BrainAction.SCAN -> actions.onScan
+        com.squeeze.core.brain.BrainAction.TRAIN -> actions.onTrain
+        com.squeeze.core.brain.BrainAction.FUEL -> actions.onFuel
+        com.squeeze.core.brain.BrainAction.MORNING -> actions.onMorning
+        com.squeeze.core.brain.BrainAction.INSIGHTS -> actions.onInsights
+    },
+)
+
+/** The way into Ask your coach, with a question that fits today. */
+@Composable
+internal fun AskCoachBar(facts: com.squeeze.core.brain.BrainFacts, pro: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val question = com.squeeze.core.brain.CoachBrain.suggestions(facts).firstOrNull() ?: return
+    val ink = com.squeeze.app.ui.components.Ink
+    Row(
+        modifier.homeCard().pressClickable(shape = SqueezeShape.Card, onClick = onOpen).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PremiumIcon(LineIcons.Bulb, size = 40.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Ask your coach", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = ink.text)
+            Text(question, style = MaterialTheme.typography.bodySmall, color = ink.sub)
+        }
+        if (!pro) Text("PRO", color = ink.gold, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 6.dp))
+        com.squeeze.app.ui.components.Chevron(ink.mute)
     }
 }
 

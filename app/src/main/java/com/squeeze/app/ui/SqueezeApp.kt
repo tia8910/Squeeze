@@ -115,6 +115,7 @@ private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
+private const val ROUTE_ASK = "ask_coach"
 private const val ROUTE_YOUR_STORY = "your_story"
 
 private enum class Destination(
@@ -144,7 +145,7 @@ private const val LABEL_ROUTE = "label"
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
     "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING,
-    ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK,
+    ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
 /** Taps closer together than this open one screen, not two. */
@@ -367,6 +368,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_FORM -> "Form coach"
                 currentRoute == ROUTE_MORNING -> "Morning activation"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
+                currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_STOPWATCH -> "Stopwatch"
                 currentRoute == ROUTE_SHARE -> "Share progress"
                 currentRoute == ROUTE_COMPARE -> "Compare photos"
@@ -535,6 +537,7 @@ fun SqueezeApp(
                             onStopwatch = { go(ROUTE_STOPWATCH) },
                             onInsights = { goToTab(Destination.INSIGHTS) },
                             onProgress = { go(ROUTE_PROGRESS) },
+                            onAskCoach = { go(ROUTE_ASK) },
                             // Your story opens its own screen once it is in the app; until
                             // then, the weekly story.
                             onYourStory = {
@@ -629,6 +632,28 @@ fun SqueezeApp(
                         return@composable
                     }
                     com.squeeze.app.ui.physique.PhysiqueCheckScreen(onDone = { navController.popBackStack() })
+                }
+
+                composable(ROUTE_ASK) {
+                    if (!isPro) {
+                        com.squeeze.app.ui.pro.ProLocked(
+                            "Ask your coach",
+                            "Ask about your training, food, lifts or goal. The answer comes from your own log.",
+                            openPro,
+                        )
+                        return@composable
+                    }
+                    com.squeeze.app.ui.ask.AskCoachScreen(
+                        onAction = { action ->
+                            when (action) {
+                                com.squeeze.core.brain.BrainAction.SCAN -> go(ROUTE_SCAN)
+                                com.squeeze.core.brain.BrainAction.TRAIN -> goToTab(Destination.TRAINING)
+                                com.squeeze.core.brain.BrainAction.FUEL -> goToTab(Destination.NUTRITION)
+                                com.squeeze.core.brain.BrainAction.MORNING -> go(ROUTE_MORNING)
+                                com.squeeze.core.brain.BrainAction.INSIGHTS -> goToTab(Destination.INSIGHTS)
+                            }
+                        },
+                    )
                 }
 
                 composable(ROUTE_STOPWATCH) {

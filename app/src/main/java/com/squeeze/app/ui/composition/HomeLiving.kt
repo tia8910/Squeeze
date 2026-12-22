@@ -102,6 +102,8 @@ internal fun LivingHero(
     modifier: Modifier = Modifier,
     /** With no estimate yet: what is missing, when entries exist but none gives body fat. */
     emptyLine: String? = null,
+    /** What today's call is decided from; without it the action follows the time of day. */
+    facts: com.squeeze.core.brain.BrainFacts? = null,
 ) {
     val reduce = rememberReducedMotion()
     val female = LocalFemaleCoach.current
@@ -116,7 +118,12 @@ internal fun LivingHero(
             onStartScan,
         )
     } else {
-        nextPick(daysSinceScan, actions)
+        val now = facts?.now(androidx.compose.ui.platform.LocalContext.current)
+        if (now == null) {
+            nextPick(daysSinceScan, actions)
+        } else {
+            callPick(remember(now) { com.squeeze.core.brain.CoachBrain.call(now) }, actions)
+        }
     }
     val (tapped, markTapped) = rememberNextActionTapped()
     val shape = SqueezeShape.Card
@@ -213,6 +220,19 @@ internal fun LivingHero(
                     lineHeight = 19.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+            }
+            // The coach's call and why, in the user's own numbers.
+            if (latest != null && facts != null) {
+                Column(
+                    Modifier.fillMaxWidth().padding(top = 14.dp).clip(SqueezeShape.Tile)
+                        .background(Color.White.copy(alpha = 0.07f)).padding(12.dp),
+                ) {
+                    Text(pick.kicker, color = HeroBlueLight, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                    Text(pick.title, color = HeroWhite, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 3.dp))
+                    if (pick.line.isNotEmpty()) {
+                        Text(pick.line, color = HeroSub, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
             // The one next action, a white pill with a nudge now and then until tapped today.

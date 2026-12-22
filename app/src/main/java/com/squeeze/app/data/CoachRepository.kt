@@ -44,6 +44,8 @@ import com.squeeze.core.scan.MuscleGroup
 import com.squeeze.core.scan.PhysiqueAnalysis
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import javax.inject.Singleton
 import com.squeeze.core.program.MuscleGroup as TrainingGroup
 
@@ -175,7 +177,81 @@ class CoachRepository @Inject constructor(
             eatenKcal = runCatching { mealsEatenToday().sumOf { it.calories } }.getOrNull(),
             waterMl = runCatching { waterMlToday() }.getOrDefault(0),
             waterLitres = nutrition?.plan?.waterLitres,
+            facts = runCatching { brainFacts(week, nutrition, report) }.getOrNull(),
         )
+    }
+
+    /**
+     * What the coach weighs for today's call and for questions: every feature's facts in one
+     * place. How the user feels and the hour are added where they are read, as both change
+     * without the log changing.
+     */
+    private suspend fun brainFacts(
+        week: HybridWeek?,
+        nutrition: NutritionContext?,
+        report: com.squeeze.core.scan.PhysiqueReport?,
+    ): com.squeeze.core.brain.BrainFacts {
+        val date = LocalDate.now()
+        val today = date.toEpochDay()
+        val index = date.dayOfWeek.value - 1
+        val profile = profileDao.get()
+        val teen = profile?.let { isTeen(it) } ?: false
+        val snapshot = profile?.let { p -> runCatching { composition.snapshot(p.toDomain()) }.getOrNull() }
+        val sets = workoutDao.since(today - 400)
+        val sessions = activityDao.since(today - 400)
+        val eaten = mealsEatenToday()
+        val eatenNames = eaten.map { it.mealName }.toSet()
+        val planned = todaysSessions(week)
+        val plan = nutrition?.plan
+        val target = plan?.let { p ->
+            val training = nutrition?.trainingDays?.getOrNull(index) ?: planned.isNotEmpty()
+            if (training) p.trainingDay else p.restDay
+        }
+        val lastScan = listOfNotNull(
+            physiqueDao.latest()?.epochDay,
+            measurementDao.since(Long.MIN_VALUE).filter { it.photoId != null }.maxOfOrNull { it.epochDay },
+        ).maxOrNull()
+        return withContext(Dispatchers.Default) {
+            com.squeeze.core.brain.BrainFacts(
+                today = today,
+                hour = java.time.LocalTime.now().hour,
+                goal = nutrition?.goal ?: planGoal(),
+                teen = teen,
+                hasWeek = week != null,
+                session = planned.takeIf { it.isNotEmpty() }?.joinToString(" + ") { it.title },
+                sessionMinutes = planned.sumOf { it.minutes }.takeIf { it > 0 },
+                nextSession = week?.let { w ->
+                    (1..6).map { (index + it) % 7 }.firstNotNullOfOrNull { i ->
+                        w.days.getOrNull(i)?.sessions?.firstOrNull()?.let { s ->
+                            java.time.DayOfWeek.of(i + 1).getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) to s.title
+                        }
+                    }
+                },
+                trainedDays = (sets.map { it.epochDay } + sessions.map { it.epochDay }).toSet(),
+                plannedPerWeek = week?.trainingDays ?: profile?.trainingDaysPerWeek ?: 3,
+                proteinEaten = eaten.sumOf { it.proteinG },
+                proteinTarget = target?.proteinG,
+                caloriesEaten = eaten.sumOf { it.calories },
+                caloriesTarget = target?.calories,
+                mealsLeft = plan?.week?.getOrNull(index)?.meals.orEmpty().filter { it.name !in eatenNames }.map { m ->
+                    com.squeeze.core.brain.MealLeft(m.name, m.items.map { it.food }, m.macros.proteinG, m.macros.calories)
+                },
+                waterMl = waterMlToday(),
+                waterTargetMl = plan?.waterLitres?.let { (it * 1000).toInt() },
+                daysSinceScan = lastScan?.let { today - it },
+                bodyFat = snapshot?.latest?.level?.takeIf { !teen },
+                targetBodyFat = profile?.targetBodyFatPercent?.takeIf { !teen },
+                bodyFatPerWeek = snapshot?.latest?.takeIf { it.isChangeSignificant && !teen }?.weeklyChange,
+                weightPerWeek = snapshot?.weightTrend?.lastOrNull()?.takeIf { it.isChangeSignificant && !teen }?.weeklyChange,
+                intendedPerWeek = plan?.intendedKgPerWeek?.takeIf { !teen },
+                lifts = sets.filter { it.weightKg > 0 && it.reps > 0 }.groupBy { it.exerciseName }.mapValues { (name, rows) ->
+                    rows.groupBy { it.epochDay }.toSortedMap().map { (day, daySets) ->
+                        day to daySets.maxOf { com.squeeze.core.workout.Coaching.strengthOf(name, LoggedSet(it.weightKg, it.reps, it.rir)) }
+                    }
+                },
+                weakPoints = report?.weaknesses?.map { it.label }.orEmpty(),
+            )
+        }
     }
 
     // ── Sports and foods the user chose ──────────────────────────────────────────────────
@@ -1060,6 +1136,8 @@ data class DashboardSummary(
     val waterMl: Int = 0,
     /** Today's water target in litres; null without a meal plan. */
     val waterLitres: Double? = null,
+    /** What the coach decides today's call from, and answers questions with. */
+    val facts: com.squeeze.core.brain.BrainFacts? = null,
 )
 
 /** One muscle in the latest body read, and how far it moved since the first one. */
