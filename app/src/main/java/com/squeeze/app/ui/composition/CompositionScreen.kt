@@ -158,12 +158,15 @@ fun CompositionScreen(
             actions = actions,
             onStartScan = onStartScan,
             emptyLine = if (latest == null) emptyHeroLine(measurements) else null,
+            facts = summary?.facts,
             // Parallax: the hero drifts a little slower than the list as it scrolls away.
             // Read in the layer only, so scrolling never recomposes it.
             modifier = Modifier.graphicsLayer {
                 translationY = (scroll.value * 0.14f).coerceAtMost(72.dp.toPx())
             },
         )
+
+        summary?.facts?.takeIf { latest != null }?.let { AskCoachBar(it, pro, actions.onAskCoach, Modifier.entrance(1)) }
 
         // The setup, while it is open: three connected steps in place of the old step card.
         summary?.let {

@@ -76,6 +76,7 @@ class Entitlements @Inject constructor(
         // A lapsed subscription takes its trial with it, so a later one starts clean.
         if (!pro) {
             edit.remove(KEY_TRIAL_ENDS).remove(KEY_TRIAL_DAYS).remove(KEY_TRIAL_PRICE).remove(KEY_TRIAL_PERIOD)
+                .remove(KEY_TRIAL_INTRO_PRICE).remove(KEY_TRIAL_INTRO_MONTHS)
                 .remove(KEY_BASE_PLAN)
         }
         edit.apply()
@@ -96,16 +97,27 @@ class Entitlements @Inject constructor(
      * reports. Play does not say which offer a purchase used, so this is only ever set by the
      * purchase flow that started the trial; a restore on a new phone shows plain Pro.
      *
-     * @param price the price charged when the trial ends, as Play formatted it, for the reminder
+     * @param price the recurring price, as Play formatted it, for the reminder
      * @param periodMonths how often [price] is charged: 12 for a year, 1 for a month
+     * @param introPrice the lower price charged first when the trial ends; null when none
+     * @param introMonths how many months [introPrice] lasts
      */
-    fun trialStarted(purchaseTimeMs: Long, days: Int, price: String? = null, periodMonths: Int = 0) {
+    fun trialStarted(
+        purchaseTimeMs: Long,
+        days: Int,
+        price: String? = null,
+        periodMonths: Int = 0,
+        introPrice: String? = null,
+        introMonths: Int = 0,
+    ) {
         if (days <= 0) return
         prefs.edit()
             .putLong(KEY_TRIAL_ENDS, purchaseTimeMs + days * DAY_MS)
             .putInt(KEY_TRIAL_DAYS, days)
             .putString(KEY_TRIAL_PRICE, price)
             .putInt(KEY_TRIAL_PERIOD, periodMonths)
+            .putString(KEY_TRIAL_INTRO_PRICE, introPrice)
+            .putInt(KEY_TRIAL_INTRO_MONTHS, introMonths)
             .commit()
         _state.value = load()
         // Books the reminder two days before the trial ends.
@@ -151,6 +163,8 @@ class Entitlements @Inject constructor(
         const val KEY_TRIAL_DAYS = "trial_days"
         const val KEY_TRIAL_PRICE = "trial_price"
         const val KEY_TRIAL_PERIOD = "trial_period_months"
+        const val KEY_TRIAL_INTRO_PRICE = "trial_intro_price"
+        const val KEY_TRIAL_INTRO_MONTHS = "trial_intro_months"
         const val KEY_BASE_PLAN = "base_plan"
         // Also read by notify.Reminders: false once a subscription was cancelled and is running out.
         const val KEY_AUTO_RENEWING = "auto_renewing"

@@ -14,6 +14,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import com.squeeze.app.ui.i18n.Text
+import com.squeeze.core.model.MeasurementInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,19 +56,20 @@ fun AddMeasurementScreen(
                 value = form.weightKg,
                 onValueChange = { v -> viewModel.update { it.copy(weightKg = v) } },
                 label = "Bodyweight (kg)",
+                input = MeasurementInput.WEIGHT,
             )
         }
 
         Section("Tape measurements") {
             // Neck and waist come first because they are the two the body-fat equation
             // actually needs; the rest are tracked for their own sake.
-            NumberField(form.neckCm, { v -> viewModel.update { it.copy(neckCm = v) } }, "Neck (cm)")
-            NumberField(form.waistCm, { v -> viewModel.update { it.copy(waistCm = v) } }, "Waist (cm)")
-            NumberField(form.hipCm, { v -> viewModel.update { it.copy(hipCm = v) } }, "Hip (cm)")
-            NumberField(form.chestCm, { v -> viewModel.update { it.copy(chestCm = v) } }, "Chest (cm)")
-            NumberField(form.thighCm, { v -> viewModel.update { it.copy(thighCm = v) } }, "Thigh (cm)")
-            NumberField(form.armCm, { v -> viewModel.update { it.copy(armCm = v) } }, "Arm (cm)")
-            NumberField(form.calfCm, { v -> viewModel.update { it.copy(calfCm = v) } }, "Calf (cm)")
+            NumberField(form.neckCm, { v -> viewModel.update { it.copy(neckCm = v) } }, "Neck (cm)", MeasurementInput.NECK)
+            NumberField(form.waistCm, { v -> viewModel.update { it.copy(waistCm = v) } }, "Waist (cm)", MeasurementInput.WAIST)
+            NumberField(form.hipCm, { v -> viewModel.update { it.copy(hipCm = v) } }, "Hip (cm)", MeasurementInput.HIP)
+            NumberField(form.chestCm, { v -> viewModel.update { it.copy(chestCm = v) } }, "Chest (cm)", MeasurementInput.CHEST)
+            NumberField(form.thighCm, { v -> viewModel.update { it.copy(thighCm = v) } }, "Thigh (cm)", MeasurementInput.THIGH)
+            NumberField(form.armCm, { v -> viewModel.update { it.copy(armCm = v) } }, "Arm (cm)", MeasurementInput.ARM)
+            NumberField(form.calfCm, { v -> viewModel.update { it.copy(calfCm = v) } }, "Calf (cm)", MeasurementInput.CALF)
 
             if (!form.canEstimateBodyFat) {
                 Text(
@@ -83,6 +85,7 @@ fun AddMeasurementScreen(
                 value = form.referenceBodyFat,
                 onValueChange = { v -> viewModel.update { it.copy(referenceBodyFat = v) } },
                 label = "DEXA / BodPod body fat (%)",
+                input = MeasurementInput.BODY_FAT,
             )
             Text(
                 // The single highest-value thing a user can enter, so it gets an explanation
@@ -105,7 +108,7 @@ fun AddMeasurementScreen(
 
         Button(
             onClick = viewModel::save,
-            enabled = form.hasAnything,
+            enabled = form.canSave,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Save measurement")
@@ -146,13 +149,18 @@ private fun NumberField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    input: MeasurementInput,
 ) {
+    val error = input.error(value)
     OutlinedTextField(
         value = value,
         // Filtering here rather than validating on submit means the field cannot hold
-        // something unparseable in the first place.
-        onValueChange = { text -> onValueChange(text.filter { it.isDigit() || it == '.' }) },
+        // something unparseable in the first place. A comma becomes a point: dropping it
+        // turned 80,5 into 805.
+        onValueChange = { text -> onValueChange(MeasurementInput.clean(text)) },
         label = { Text(label) },
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         singleLine = true,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,

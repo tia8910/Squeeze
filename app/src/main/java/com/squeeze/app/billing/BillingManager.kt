@@ -350,7 +350,14 @@ class BillingManager @Inject constructor(
                 val bought = purchases
                     ?.firstOrNull { Products.PRO_SUBSCRIPTION in it.products && it.purchaseState == Purchase.PurchaseState.PURCHASED }
                 if (bought != null) {
-                    entitlements.trialStarted(bought.purchaseTime, pendingTrialDays, plan?.price, plan?.periodMonths ?: 0)
+                    entitlements.trialStarted(
+                        purchaseTimeMs = bought.purchaseTime,
+                        days = pendingTrialDays,
+                        price = plan?.price,
+                        periodMonths = plan?.periodMonths ?: 0,
+                        introPrice = plan?.introPrice,
+                        introMonths = plan?.introMonths ?: 0,
+                    )
                     plan?.let { entitlements.basePlanBought(it.basePlanId) }
                     // Kept while the payment is pending, so a trial that settles later still
                     // gets its reminder; cleared once the purchase has gone through.

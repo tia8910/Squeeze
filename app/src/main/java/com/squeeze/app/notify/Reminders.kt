@@ -186,10 +186,10 @@ object Reminders {
 
     // ── What the app notes as it happens: dates and counts only ───────────────────────────
 
-    /** A training or sport session was saved today. */
-    fun noteSession(context: Context) {
+    /** A training or sport session was saved for [day], today unless it ran past midnight. */
+    fun noteSession(context: Context, day: Long = LocalDate.now().toEpochDay()) {
         val today = LocalDate.now().toEpochDay()
-        val kept = sessionDays(context).filter { it > today - 21 }.toMutableSet().apply { add(today) }
+        val kept = sessionDays(context).filter { it > today - 21 }.toMutableSet().apply { add(day) }
         prefs(context).edit().putStringSet(KEY_SESSIONS, kept.map { it.toString() }.toSet()).apply()
     }
 
@@ -342,7 +342,8 @@ object Reminders {
             unbook(context, ACTION_TIP, TIP_ID)
         }
 
-        if (enabled(context, ReminderKind.MEALS) && prefs(context).getBoolean(KEY_FUEL, false)) {
+        // Fuel is a Pro screen too.
+        if (enabled(context, ReminderKind.MEALS) && isPro(context) && prefs(context).getBoolean(KEY_FUEL, false)) {
             book(context, ACTION_LUNCH, LUNCH_ID, next(LUNCH))
             book(context, ACTION_DINNER, DINNER_ID, next(DINNER))
         } else {
@@ -403,7 +404,11 @@ object Reminders {
         }
     }
 
-    /** "Your free trial ends Fri 12 Dec." and "Then EGP 499.99 a year.", in the app's language. */
+    /**
+     * "Your free trial ends on Fri 12 Dec" with what is charged next: the intro price first when
+     * the offer has one, then the recurring price. Someone who already cancelled is told they
+     * will not be charged instead.
+     */
     private fun trialReminderText(context: Context): Pair<String, String>? {
         val ends = trialEndsAt(context) ?: return null
         val tr = com.squeeze.app.i18n.Translator::tr
@@ -411,10 +416,24 @@ object Reminders {
             java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", com.squeeze.app.i18n.Translator.formatLocale()),
         )
         val title = tr("Your free trial ends on {0}").replace("{0}", "⁦$date⁩")
+        if (!entitlementPrefs(context).getBoolean("auto_renewing", true)) {
+            return title to tr("You cancelled, so you won't be charged. Pro stays on until then.")
+        }
         val price = entitlementPrefs(context).getString("trial_price", null)
+        val intro = entitlementPrefs(context).getString("trial_intro_price", null)
+        val introMonths = entitlementPrefs(context).getInt("trial_intro_months", 0)
         val period = entitlementPrefs(context).getInt("trial_period_months", 0)
         val then = when {
             price == null -> null
+            intro != null && introMonths > 0 -> {
+                val span = when (introMonths) {
+                    12 -> tr("for the first year")
+                    1 -> tr("for the first month")
+                    else -> tr("for the first {0} months").replace("{0}", "$introMonths")
+                }
+                val per = if (period >= 12) tr("a year") else tr("a month")
+                "$intro $span, " + tr("then") + " $price $per."
+            }
             period >= 12 -> tr("Then {0} a year.").replace("{0}", "⁦$price⁩")
             period == 1 -> tr("Then {0} a month.").replace("{0}", "⁦$price⁩")
             else -> null
@@ -534,11 +553,11 @@ object Reminders {
                 }
             }
 
-            ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Lunch")) {
+            ACTION_LUNCH -> if (enabled(context, ReminderKind.MEALS) && isPro(context) && !eatenToday(context, "Lunch")) {
                 post(context, ReminderKind.MEALS, LUNCH_ID, "Lunch is planned", "Your lunch is in Fuel, built for your goal.", "fuel")
             }
 
-            ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && !eatenToday(context, "Dinner")) {
+            ACTION_DINNER -> if (enabled(context, ReminderKind.MEALS) && isPro(context) && !eatenToday(context, "Dinner")) {
                 post(context, ReminderKind.MEALS, DINNER_ID, "Dinner time", "Tonight's dinner is planned in Fuel.", "fuel")
             }
 

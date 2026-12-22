@@ -1585,7 +1585,7 @@ private fun TrialTimeline(trialDays: Int, modifier: Modifier = Modifier) {
         val remindOn = if (trialDays >= 2) day((trialDays - 2).coerceAtLeast(1)) else com.squeeze.app.i18n.tr("Before it ends")
         val steps = listOf(
             Triple(com.squeeze.app.ui.components.LineIcons.Check, "Today", "Everything unlocked"),
-            Triple(com.squeeze.app.ui.components.LineIcons.Bell, remindOn, "We'll remind you. Cancel in Google Play before then and pay nothing."),
+            Triple(com.squeeze.app.ui.components.LineIcons.Bell, remindOn, "We'll remind you. Cancel in Google Play before the trial ends and pay nothing."),
             Triple(com.squeeze.app.ui.components.LineIcons.Crown, day(trialDays), "Billing starts"),
         )
         steps.forEachIndexed { i, (icon, title, detail) ->

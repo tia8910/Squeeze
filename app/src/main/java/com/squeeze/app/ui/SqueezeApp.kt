@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.semantics.contentDescription
@@ -113,6 +115,7 @@ private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
+private const val ROUTE_ASK = "ask_coach"
 private const val ROUTE_YOUR_STORY = "your_story"
 
 private enum class Destination(
@@ -142,7 +145,7 @@ private const val LABEL_ROUTE = "label"
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
     "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING,
-    ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK,
+    ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
 /** Taps closer together than this open one screen, not two. */
@@ -344,6 +347,12 @@ fun SqueezeApp(
         com.squeeze.app.ui.components.AuroraBackground(Modifier.fillMaxSize(), living = true)
     }
     val reducedMotion = com.squeeze.app.ui.motion.rememberReducedMotion()
+    // While the keyboard is up the Orbit steps aside, so it does not ride up over the field.
+    val imeInsets = WindowInsets.ime
+    val imeDensity = androidx.compose.ui.platform.LocalDensity.current
+    val typing by remember(imeInsets, imeDensity) {
+        androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
+    }
     Scaffold(
         containerColor = if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -359,6 +368,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_FORM -> "Form coach"
                 currentRoute == ROUTE_MORNING -> "Morning activation"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
+                currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_STOPWATCH -> "Stopwatch"
                 currentRoute == ROUTE_SHARE -> "Share progress"
                 currentRoute == ROUTE_COMPARE -> "Compare photos"
@@ -375,7 +385,7 @@ fun SqueezeApp(
             )
         },
         bottomBar = {
-            if (isFullScreenTask) return@Scaffold
+            if (isFullScreenTask || typing) return@Scaffold
 
             com.squeeze.app.ui.components.OrbitDock(
                 currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
@@ -527,6 +537,7 @@ fun SqueezeApp(
                             onStopwatch = { go(ROUTE_STOPWATCH) },
                             onInsights = { goToTab(Destination.INSIGHTS) },
                             onProgress = { go(ROUTE_PROGRESS) },
+                            onAskCoach = { go(ROUTE_ASK) },
                             // Your story opens its own screen once it is in the app; until
                             // then, the weekly story.
                             onYourStory = {
@@ -546,7 +557,7 @@ fun SqueezeApp(
                     com.squeeze.app.ui.insights.InsightsScreen(
                         bodyFat = state.bodyFatTrend,
                         lean = state.leanMassTrend,
-                        targetBodyFat = state.profile?.targetBodyFatPercent,
+                        targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
                         pro = isPro,
                         onOpenPro = openPro,
                         onOpenBody = { goToTab(Destination.COMPOSITION) },
@@ -621,6 +632,28 @@ fun SqueezeApp(
                         return@composable
                     }
                     com.squeeze.app.ui.physique.PhysiqueCheckScreen(onDone = { navController.popBackStack() })
+                }
+
+                composable(ROUTE_ASK) {
+                    if (!isPro) {
+                        com.squeeze.app.ui.pro.ProLocked(
+                            "Ask your coach",
+                            "Ask about your training, food, lifts or goal. The answer comes from your own log.",
+                            openPro,
+                        )
+                        return@composable
+                    }
+                    com.squeeze.app.ui.ask.AskCoachScreen(
+                        onAction = { action ->
+                            when (action) {
+                                com.squeeze.core.brain.BrainAction.SCAN -> go(ROUTE_SCAN)
+                                com.squeeze.core.brain.BrainAction.TRAIN -> goToTab(Destination.TRAINING)
+                                com.squeeze.core.brain.BrainAction.FUEL -> goToTab(Destination.NUTRITION)
+                                com.squeeze.core.brain.BrainAction.MORNING -> go(ROUTE_MORNING)
+                                com.squeeze.core.brain.BrainAction.INSIGHTS -> goToTab(Destination.INSIGHTS)
+                            }
+                        },
+                    )
                 }
 
                 composable(ROUTE_STOPWATCH) {
@@ -818,7 +851,7 @@ fun SqueezeApp(
                             sessionsPlanned = state.summary?.sessionsPlanned,
                             checkIns = state.measurements.size,
                             week = storyWeek,
-                            targetBodyFat = state.profile?.targetBodyFatPercent,
+                            targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
                             currentBodyFat = fat.lastOrNull()?.level,
                         ),
                         onClose = { navController.popBackStack() },
@@ -944,7 +977,7 @@ fun SqueezeApp(
         }
     }
 
-    if (!isFullScreenTask) {
+    if (!isFullScreenTask && !typing) {
         // Tap the orb: the tabs fan out. Tap it again: the scan.
         val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
         run {
@@ -977,6 +1010,7 @@ fun SqueezeApp(
         notice,
         Modifier.align(Alignment.BottomCenter).padding(
             bottom = when {
+                typing -> 0.dp
                 !isFullScreenTask -> 88.dp
                 currentRoute == ROUTE_LOG -> 84.dp
                 else -> 0.dp
