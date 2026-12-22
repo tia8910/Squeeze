@@ -215,6 +215,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
                 viewModel.deleteSet(set)
                 notice.show("Set removed", "Undo", onAction = { viewModel.restoreSet(set) })
             },
+            onSwap = { to -> viewModel.swapExercise(exercise, to) },
         )
     }
 

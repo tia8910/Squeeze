@@ -31,6 +31,8 @@ import com.squeeze.app.audio.SoundPrefs
 import com.squeeze.app.i18n.tr
 import com.squeeze.app.ui.scan.CoachLines
 import com.squeeze.app.ui.scan.VoiceGuide
+import com.squeeze.core.timer.CountdownCue
+import com.squeeze.core.timer.CountdownCueKind
 import com.squeeze.core.timer.CueKind
 import com.squeeze.core.timer.IntervalWords
 import com.squeeze.core.timer.PhaseKind
@@ -113,8 +115,9 @@ class WorkoutTimerService : Service() {
             ACTION_PAUSE -> pause()
             ACTION_TOGGLE -> if (state.running) pause() else start()
             ACTION_LAP -> lap()
+            ACTION_SKIP -> skip()
             ACTION_STOP -> {
-                WorkoutTimer.update(this) { it.copy(running = false, banked = 0L, since = 0L, laps = emptyList(), line = "") }
+                WorkoutTimer.clear(this)
                 voice.stop()
                 end()
             }
@@ -205,13 +208,30 @@ class WorkoutTimerService : Service() {
 
     private fun lap() {
         val s = state
-        if (!s.running || s.mode != TimerMode.STOPWATCH) return
-        val t = s.elapsed()
+        if (!s.running || s.mode == TimerMode.INTERVALS) return
+        // On a countdown a lap is a round done, timed from the go.
+        val t = s.worked(s.elapsed())
         val lapMs = t - s.laps.sum()
+        if (lapMs <= 0L) return
         WorkoutTimer.update(this) { it.copy(laps = it.laps + lapMs) }
         val best = s.laps.isNotEmpty() && lapMs < s.laps.min()
         coach(lines.pick(if (best) CoachLines.Moment.BEST else CoachLines.Moment.LAP), quietToo = best)
     }
+
+    /** Jumps to the end of this phase, so the next round or break starts with its own bell. */
+    private fun skip() {
+        val s = state
+        if (!s.running || s.mode != TimerMode.INTERVALS) return
+        val phase = s.phase() ?: return
+        if (phase.kind == PhaseKind.DONE) return
+        voice.stop()
+        WorkoutTimer.update(this) { it.copy(banked = it.banked + (phase.leftMs - 1).coerceAtLeast(0L)) }
+        jumped = true
+        refresh()
+    }
+
+    /** Set by [skip]: the cues jumped over are not played. */
+    @Volatile private var jumped = false
 
     /** Stops the service and takes the notification away; the session's state stays saved. */
     private fun end() {
@@ -232,9 +252,9 @@ class WorkoutTimerService : Service() {
         if (loop?.isActive == true) return
         loop = scope.launch {
             val first = state
-            if (first.finished || (first.mode == TimerMode.INTERVALS && first.phase()?.kind == PhaseKind.DONE)) {
+            if (first.finished || first.phase()?.kind == PhaseKind.DONE) {
                 // Finished while nothing was keeping time: close it quietly.
-                WorkoutTimer.update(this@WorkoutTimerService) { it.copy(banked = it.plan.totalMs ?: it.elapsed(), running = false) }
+                WorkoutTimer.complete(this@WorkoutTimerService)
                 end()
                 return@launch
             }
@@ -252,6 +272,12 @@ class WorkoutTimerService : Service() {
                 if (whole != lastTick) {
                     lastTick = whole
                     if (s.soundOn) beep.tick(whole)
+                    // The live update's bar moves by hand; its clock counts by itself.
+                    if (Build.VERSION.SDK_INT >= 36 && whole % 5 == 0L && s.totalMs != null) refresh()
+                }
+                if (jumped) {
+                    jumped = false
+                    lastT = t
                 }
                 val ten = t / 10_000
                 val tenDue = ten != lastTen
@@ -266,6 +292,13 @@ class WorkoutTimerService : Service() {
                     } else if (tenDue) {
                         cheer(t)
                     }
+                } else if (s.mode == TimerMode.COUNTDOWN) {
+                    val count = s.countdown
+                    val cues = count.cuesBetween(lastT, t).let { c -> if (t - lastT > CATCH_UP_MS) c.filter { it.kind == CountdownCueKind.DONE } else c }
+                    lastT = t
+                    if (cues.any { playCountdown(it, s) }) break
+                    val left = count.leftMs(t)
+                    if (tenDue && count.workedMs(t) > 4_000 && left > 14_000) cheer(count.workedMs(t))
                 } else {
                     val plan = s.plan
                     // After a long stall (the phone held the process back), old cues are not
@@ -291,6 +324,46 @@ class WorkoutTimerService : Service() {
                 delay((100L - t % 100L).coerceIn(20L, 100L))
             }
         }
+    }
+
+    /** Plays one countdown cue. True when the time is up. */
+    private fun playCountdown(cue: CountdownCue, s: TimerState): Boolean {
+        when (cue.kind) {
+            CountdownCueKind.COUNT, CountdownCueKind.PIP -> {
+                if (s.soundOn) beep.pip()
+                buzz()
+                if (s.voiceOn && SoundPrefs.mayPlay(this)) {
+                    spokeAt = SystemClock.elapsedRealtime()
+                    voice.say(cue.count.toString(), force = true)
+                }
+            }
+            CountdownCueKind.GO -> {
+                if (s.soundOn) GymSounds.play(this, GymSound.BELL)
+                buzz(strong = true)
+                coach(lines.pick(CoachLines.Moment.WORK), quietToo = true)
+            }
+            CountdownCueKind.HALF -> coach(lines.pick(CoachLines.Moment.HALF), quietToo = true)
+            CountdownCueKind.MINUTE -> coach(lines.pick(CoachLines.Moment.MINUTE_LEFT), quietToo = true)
+            CountdownCueKind.TEN -> coach(lines.pick(CoachLines.Moment.TEN_LEFT), quietToo = true)
+            CountdownCueKind.DONE -> {
+                finishSession(s)
+                return true
+            }
+        }
+        return false
+    }
+
+    /** The end of a session with an end: the bell, the last line, and a moment to hear it. */
+    private fun finishSession(s: TimerState) {
+        WorkoutTimer.complete(this)
+        if (s.soundOn) GymSounds.play(this, GymSound.BELL_THREE)
+        buzz(strong = true)
+        coach(lines.pick(CoachLines.Moment.DONE))
+        letGo()
+        // The notification goes; the service waits for the last line to be said.
+        runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
+        foreground = false
+        handler.postDelayed(finish, DONE_LINGER_MS)
     }
 
     /**
@@ -337,15 +410,7 @@ class WorkoutTimerService : Service() {
                 buzz()
             }
             CueKind.DONE -> {
-                WorkoutTimer.update(this) { it.copy(banked = plan.totalMs ?: it.elapsed(), running = false) }
-                if (s.soundOn) GymSounds.play(this, GymSound.BELL_THREE)
-                buzz(strong = true)
-                coach(lines.pick(CoachLines.Moment.DONE))
-                letGo()
-                // The notification goes; the service waits for the last line to be said.
-                runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
-                foreground = false
-                handler.postDelayed(finish, DONE_LINGER_MS)
+                finishSession(s)
                 return true
             }
         }
@@ -406,8 +471,8 @@ class WorkoutTimerService : Service() {
      */
     private fun hold() {
         val s = state
-        val total = s.plan.totalMs
-        val ms = if (s.mode == TimerMode.INTERVALS && total != null) (total - s.elapsed()).coerceAtLeast(0L) + 60_000L else STOPWATCH_WAKE_MS
+        val total = s.totalMs
+        val ms = if (total != null) (total - s.elapsed()).coerceAtLeast(0L) + 60_000L else STOPWATCH_WAKE_MS
         val lock = wake ?: getSystemService(PowerManager::class.java)
             ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "squeeze:workout-timer")
             ?.apply { setReferenceCounted(false) }
@@ -455,7 +520,12 @@ class WorkoutTimerService : Service() {
         val now = SystemClock.elapsedRealtime()
         val t = s.elapsed(now)
         val phase = s.phase(now)
-        val phaseName = phase?.let { phaseTitle(it, s.plan) }
+        val phaseName = when {
+            phase == null -> null
+            s.mode == TimerMode.COUNTDOWN && phase.kind == PhaseKind.WORK ->
+                if (s.laps.isEmpty()) tr("Countdown") else tr("Countdown") + " · " + tr("{0} rounds").replace("{0}", "${s.laps.size}")
+            else -> phaseTitle(phase, s.plan)
+        }
         val title = when {
             !s.running && s.started ->
                 if (phase != null && phaseName != null && phase.kind != PhaseKind.DONE) tr("Paused") + " · " + phaseName else tr("Paused")
@@ -488,9 +558,37 @@ class WorkoutTimerService : Service() {
         if (s.running && s.mode == TimerMode.STOPWATCH) {
             builder.addAction(lockAction(icon, tr("Lap"), action(ACTION_LAP, REQUEST_LAP)))
         }
+        if (s.running && s.mode == TimerMode.COUNTDOWN) {
+            builder.addAction(lockAction(icon, tr("Round done"), action(ACTION_LAP, REQUEST_LAP)))
+        }
+        if (s.running && s.mode == TimerMode.INTERVALS) {
+            builder.addAction(lockAction(icon, tr("Skip"), action(ACTION_SKIP, REQUEST_SKIP)))
+        }
         builder.addAction(lockAction(icon, tr("Stop"), action(ACTION_STOP, REQUEST_STOP)))
+        // From Android 16 a running session may show as a live update: its clock in the status
+        // bar and at the top of the lock screen, with the rounds as one bar.
+        if (Build.VERSION.SDK_INT >= 36) {
+            builder.addExtras(android.os.Bundle().apply { putBoolean(EXTRA_LIVE, true) })
+            liveBar(s, t)?.let { builder.setStyle(it) }
+        }
         if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         return builder.build()
+    }
+
+    /** The session as one bar: a piece for each round and break, filled as far as it has come. */
+    @androidx.annotation.RequiresApi(36)
+    private fun liveBar(s: TimerState, t: Long): Notification.ProgressStyle? {
+        val total = s.totalMs ?: return null
+        val plan = s.plan
+        fun piece(ms: Long, colour: Long) = Notification.ProgressStyle.Segment((ms / 1000).toInt().coerceAtLeast(1)).setColor(colour.toInt())
+        val pieces = if (s.mode == TimerMode.COUNTDOWN) {
+            listOf(piece(total, WORK_COLOUR))
+        } else if (plan.rounds > MOST_PIECES) {
+            listOf(piece(total, WORK_COLOUR))
+        } else {
+            (1..plan.rounds).flatMap { r -> listOfNotNull(piece(plan.workMs, WORK_COLOUR), if (r < plan.rounds && plan.breakS > 0) piece(plan.breakMs, BREAK_COLOUR) else null) }
+        }
+        return Notification.ProgressStyle().setProgressSegments(pieces).setProgress((s.worked(t) / 1000).toInt())
     }
 
     /** "Work · Round 3 of 8", "Break · Round 3", "Get ready", "Done". */
@@ -528,6 +626,7 @@ class WorkoutTimerService : Service() {
         const val ACTION_PAUSE = "com.squeeze.app.timer.PAUSE"
         const val ACTION_TOGGLE = "com.squeeze.app.timer.TOGGLE"
         const val ACTION_LAP = "com.squeeze.app.timer.LAP"
+        const val ACTION_SKIP = "com.squeeze.app.timer.SKIP"
         const val ACTION_STOP = "com.squeeze.app.timer.STOP"
         const val ACTION_SYNC = "com.squeeze.app.timer.SYNC"
 
@@ -537,6 +636,15 @@ class WorkoutTimerService : Service() {
         private const val REQUEST_TOGGLE = 7722
         private const val REQUEST_LAP = 7723
         private const val REQUEST_STOP = 7724
+        private const val REQUEST_SKIP = 7725
+
+        /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING, public from the Android 16 update on. */
+        private const val EXTRA_LIVE = "android.requestPromotedOngoing"
+        private const val WORK_COLOUR = 0xFF36A0FF
+        private const val BREAK_COLOUR = 0xFF2DD4BF
+
+        /** More rounds than this read better as one plain bar. */
+        private const val MOST_PIECES = 12
 
         private const val LINE_PAUSE = "Quick break. Come back stronger."
         private const val LINE_READY = "Get ready."

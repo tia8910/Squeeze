@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.squeeze.core.timer.CountdownPlan
 import com.squeeze.core.timer.IntervalPhase
 import com.squeeze.core.timer.IntervalPlan
 import com.squeeze.core.timer.UNLIMITED_ROUNDS
@@ -23,10 +24,18 @@ import com.squeeze.core.timer.UNLIMITED_ROUNDS
  * time and laps. A reboot pauses the session where it was last saved.
  */
 
-enum class TimerMode { STOPWATCH, INTERVALS }
+enum class TimerMode { STOPWATCH, INTERVALS, COUNTDOWN }
 
 /** The first plan a new user sees: a minute of work, a minute of break, until stopped. */
 val DEFAULT_PLAN = IntervalPlan(60, 60, UNLIMITED_ROUNDS)
+
+/**
+ * A session that ended, for "last time" and the one to beat.
+ *
+ * @param key what it was set to, so like is compared with like; empty on the stopwatch
+ * @param laps laps on the stopwatch, rounds counted on a countdown
+ */
+data class TimerRecord(val day: Long, val mode: TimerMode, val key: String, val ms: Long, val laps: Int)
 
 /** One stopwatch or interval session, and the switches that shape it. */
 data class TimerState(
@@ -42,21 +51,62 @@ data class TimerState(
     val line: String = "",
     val voiceOn: Boolean = true,
     val soundOn: Boolean = true,
+    /** The countdown's length, in seconds. */
+    val lengthS: Int = 600,
+    /** Interval timers the user kept, newest first. */
+    val saved: List<IntervalPlan> = emptyList(),
+    /** Sessions that ended, newest first. */
+    val history: List<TimerRecord> = emptyList(),
 ) {
+    val countdown: CountdownPlan get() = CountdownPlan(lengthS)
+
+    /** The whole session, or null when it has no end. */
+    val totalMs: Long?
+        get() = when (mode) {
+            TimerMode.STOPWATCH -> null
+            TimerMode.INTERVALS -> plan.totalMs
+            TimerMode.COUNTDOWN -> countdown.totalMs
+        }
+
+    /** Time worked at [elapsed], with the get ready before the first round left out. */
+    fun worked(elapsed: Long): Long = when (mode) {
+        TimerMode.STOPWATCH -> elapsed
+        TimerMode.INTERVALS -> (minOf(elapsed, plan.totalMs ?: elapsed) - plan.leadInMs).coerceAtLeast(0L)
+        TimerMode.COUNTDOWN -> countdown.workedMs(elapsed)
+    }
+
+    /** What this session is set to; see [TimerRecord.key]. */
+    val key: String
+        get() = when (mode) {
+            TimerMode.STOPWATCH -> ""
+            TimerMode.INTERVALS -> "${plan.workS}:${plan.breakS}:${plan.rounds}"
+            TimerMode.COUNTDOWN -> "$lengthS"
+        }
+
+    /** The last session set the same way. */
+    val lastTime: TimerRecord? get() = history.firstOrNull { it.mode == mode && it.key == key }
+
+    /** The most rounds done on this countdown, for the one to beat. */
+    val mostRounds: Int? get() = history.filter { it.mode == mode && it.key == key && it.laps > 0 }.maxOfOrNull { it.laps }
+
     fun elapsed(now: Long = SystemClock.elapsedRealtime()): Long =
         banked + if (running) (now - since).coerceAtLeast(0L) else 0L
 
     val started: Boolean get() = running || banked > 0L
 
-    /** The interval phase, or null on the stopwatch or before a session starts. */
-    fun phase(now: Long = SystemClock.elapsedRealtime()): IntervalPhase? =
-        if (mode == TimerMode.INTERVALS && started) plan.phaseAt(elapsed(now)) else null
+    /** The phase of an interval or countdown session, or null on the stopwatch or before a start. */
+    fun phase(now: Long = SystemClock.elapsedRealtime()): IntervalPhase? = when {
+        !started -> null
+        mode == TimerMode.INTERVALS -> plan.phaseAt(elapsed(now))
+        mode == TimerMode.COUNTDOWN -> countdown.phaseAt(elapsed(now))
+        else -> null
+    }
 
     /** An interval session that has run all its rounds. One without a set number never finishes. */
     val finished: Boolean
         get() {
-            val total = plan.totalMs ?: return false
-            return mode == TimerMode.INTERVALS && !running && banked >= total
+            val total = totalMs ?: return false
+            return !running && banked >= total
         }
 }
 
@@ -110,6 +160,15 @@ object WorkoutTimer {
             line = p.getString("line", "").orEmpty(),
             voiceOn = p.getBoolean("voice", true),
             soundOn = p.getBoolean("sound", true),
+            lengthS = p.getInt("length", 600).coerceIn(CountdownPlan.MIN_S, CountdownPlan.MAX_S),
+            saved = p.getString("saved", "").orEmpty().split(',').mapNotNull { row ->
+                row.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 && it[0] > 0 }?.let { IntervalPlan(it[0], it[1], it[2]) }
+            },
+            history = p.getString("history", "").orEmpty().split('\n').mapNotNull { row ->
+                val f = row.split('|').takeIf { it.size == 5 } ?: return@mapNotNull null
+                val m = runCatching { TimerMode.valueOf(f[1]) }.getOrNull() ?: return@mapNotNull null
+                TimerRecord(f[0].toLongOrNull() ?: return@mapNotNull null, m, f[2], f[3].toLongOrNull() ?: return@mapNotNull null, f[4].toIntOrNull() ?: 0)
+            },
         )
         loaded = true
         return _state.value
@@ -137,8 +196,35 @@ object WorkoutTimer {
             .putString("line", s.line)
             .putBoolean("voice", s.voiceOn)
             .putBoolean("sound", s.soundOn)
+            .putInt("length", s.lengthS)
+            .putString("saved", s.saved.joinToString(",") { "${it.workS}:${it.breakS}:${it.rounds}" })
+            .putString("history", s.history.joinToString("\n") { "${it.day}|${it.mode.name}|${it.key}|${it.ms}|${it.laps}" })
             .apply()
     }
+
+    /** Ends the session on the clock: the time goes back to zero, and a real one is remembered. */
+    internal fun clear(context: Context) = update(context) { s ->
+        // One that ran to its end was remembered when it finished.
+        val kept = if (s.finished) s.history else remember(s)
+        s.copy(running = false, banked = 0L, since = 0L, laps = emptyList(), line = "", history = kept)
+    }
+
+    /** Stops the clock at the session's end and remembers it. */
+    internal fun complete(context: Context) = update(context) { s ->
+        val done = s.copy(banked = s.totalMs ?: s.elapsed(), running = false)
+        done.copy(history = remember(done))
+    }
+
+    private fun remember(s: TimerState): List<TimerRecord> {
+        val worked = s.worked(s.elapsed())
+        if (worked < SHORTEST_KEPT_MS) return s.history
+        val record = TimerRecord(java.time.LocalDate.now().toEpochDay(), s.mode, s.key, worked, s.laps.size)
+        return (listOf(record) + s.history).take(HISTORY)
+    }
+
+    private const val SHORTEST_KEPT_MS = 20_000L
+    private const val HISTORY = 40
+    private const val MOST_SAVED = 8
 
     // Commands from the screen. Start and resume bring the service to the foreground; the rest
     // reach it as plain commands, sent while the app is open.
@@ -149,9 +235,12 @@ object WorkoutTimer {
 
     fun lap(context: Context) = send(context, WorkoutTimerService.ACTION_LAP)
 
+    /** On to the next round or break. */
+    fun skip(context: Context) = send(context, WorkoutTimerService.ACTION_SKIP)
+
     fun reset(context: Context) {
         // Cleared here too, so the screen shows it at once even before the service answers.
-        update(context) { it.copy(running = false, banked = 0L, since = 0L, laps = emptyList(), line = "") }
+        clear(context)
         onVoiceOff?.invoke()
         if (WorkoutTimerService.alive) send(context, WorkoutTimerService.ACTION_STOP)
     }
@@ -171,6 +260,15 @@ object WorkoutTimer {
             )
         }
     }
+
+    fun setLength(context: Context, seconds: Int) = update(context) {
+        if (it.started) it else it.copy(lengthS = seconds.coerceIn(CountdownPlan.MIN_S, CountdownPlan.MAX_S))
+    }
+
+    /** Keeps the interval timer as it is set now. */
+    fun savePlan(context: Context) = update(context) { it.copy(saved = (listOf(it.plan) + (it.saved - it.plan)).take(MOST_SAVED)) }
+
+    fun forgetPlan(context: Context, plan: IntervalPlan) = update(context) { it.copy(saved = it.saved - plan) }
 
     fun setVoice(context: Context, on: Boolean) {
         update(context) { it.copy(voiceOn = on) }

@@ -243,6 +243,8 @@ internal fun ExerciseAccordion(
     onToggle: () -> Unit,
     onLog: (Double, Int, Int?) -> Unit,
     onDelete: (LoggedSetEntity) -> Unit,
+    /** Does another exercise instead, when the machine is taken. */
+    onSwap: (String) -> Unit = {},
 ) {
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
@@ -386,6 +388,10 @@ internal fun ExerciseAccordion(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(start = 8.dp),
                 )
+            }
+            // Before the first set only: a card with sets on it keeps its exercise.
+            if (todays.isEmpty() && exercise.swaps.isNotEmpty()) {
+                com.squeeze.app.ui.components.SwapRow(exercise.swaps, onSwap)
             }
             val startKg = advice.weightKg ?: exercise.suggestion.weightKg ?: exercise.lastSets.maxOfOrNull { it.weightKg } ?: 0.0
             var kg by remember(exercise.name, todays.size) { mutableDoubleStateOf(startKg) }

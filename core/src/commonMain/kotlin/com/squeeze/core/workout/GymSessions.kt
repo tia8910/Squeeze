@@ -108,6 +108,7 @@ internal object GymSessions {
         teen: Boolean = false,
         ageYears: Int? = null,
         growth: Double = 1.0,
+        answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
     ): Map<MuscleGroup, Int> {
         val band = OlderAdult.band(ageYears)
         return VolumeLandmarks.forTrainingAge(age).mapValues { (group, l) ->
@@ -124,7 +125,11 @@ internal object GymSessions {
                 else -> planned
             }.let { (it * growth).roundToInt() }
             val boosted = if (group in weak) (base * 1.25).roundToInt() else base
-            boosted.coerceAtMost(l.maximumRecoverable)
+            com.squeeze.core.program.VolumeResponse.shift(
+                boosted.coerceAtMost(l.maximumRecoverable), answers[group],
+                // From 65 the ceiling is the dose itself: sets come off, and none go on.
+                least = l.minimumEffective, most = if (band >= 2) l.minimumEffective else l.maximumAdaptive,
+            )
         }
     }
 

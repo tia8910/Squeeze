@@ -750,7 +750,12 @@ fun SqueezeApp(
                 }
 
                 composable(ROUTE_STOPWATCH) {
-                    com.squeeze.app.ui.stopwatch.StopwatchScreen()
+                    com.squeeze.app.ui.stopwatch.StopwatchScreen(
+                        onLogWorkout = { minutes, title ->
+                            viewModel.logTimed(minutes, title)
+                            go(ROUTE_LOG)
+                        },
+                    )
                 }
 
                 composable(ROUTE_MORNING) {

@@ -127,6 +127,11 @@ class MainActivity : FragmentActivity() {
             null
         }
         try {
+            // Which reminder brought the user here, so that kind keeps coming.
+            intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_KIND)?.let { name ->
+                com.squeeze.app.notify.ReminderKind.entries.firstOrNull { it.name == name }?.let { com.squeeze.app.notify.Reminders.noteOpened(this, it) }
+            }
+            intent.removeExtra(com.squeeze.app.notify.Reminders.EXTRA_KIND)
             intent.removeExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
         } catch (e: Exception) {
             // An extras bundle that cannot be read has nothing to remove.
@@ -319,6 +324,7 @@ class MainActivity : FragmentActivity() {
      */
     override fun onStart() {
         super.onStart()
+        com.squeeze.app.notify.Reminders.inFront = true
         // Health Connect sync was removed: clear any background job an older version left.
         runCatching {
             androidx.work.WorkManager.getInstance(this).apply {
@@ -464,6 +470,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
+        com.squeeze.app.notify.Reminders.inFront = false
         // Leaving the app is when the home screen is about to be seen: bring the widgets up to
         // date. Only after the user has unlocked once, so the gate is never bypassed.
         if (everUnlocked) lifecycleScope.launch { coachRepository.refreshWidgets() }

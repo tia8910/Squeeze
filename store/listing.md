@@ -47,8 +47,8 @@ MACRO CALCULATOR AND MEAL PLAN
 A COACH IN YOUR EAR
 • A coach voice that calls your next exercise and your rest
 • Choose Quiet, Normal or Hype
-• Stopwatch with laps and a cheer every ten seconds, plus interval timer
-• Coach alarm that wakes you with your coach's voice, and a daily tip
+• Stopwatch, interval timer and countdown, with your coach calling every round
+• Coach alarm you switch off with ten squats, bedtime reminder, and a daily tip
 
 MORNING ACTIVATION
 • Five coached minutes to wake your body up: cat cow, core draw-in, hip opener, deep squat and plank

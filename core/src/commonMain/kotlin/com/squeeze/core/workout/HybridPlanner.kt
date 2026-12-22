@@ -163,6 +163,8 @@ object HybridPlanner {
         trainingWeekdays: Collection<Int>? = null,
         /** The split the user likes for gym days; the coach chooses by default. */
         split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
+        /** How each muscle has answered its training, to move its weekly sets; see [com.squeeze.core.program.VolumeResponse]. */
+        answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
@@ -172,7 +174,7 @@ object HybridPlanner {
         val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
         // The second half of a block's building weeks: one rep closer to failure, a round more.
         val late = !deload && weekInBlock != null && pos > 1 && pos - 1 >= (interval - 1) / 2
-        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split)
+        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split, if (teen) emptyMap() else answers)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         // At most six days: one day a week stays free to recover.
         val days = daysPerWeek.coerceIn(1, 6)
@@ -488,7 +490,7 @@ object HybridPlanner {
             SplitPlanner.plan(n.coerceIn(2, 6), cali.split)
         }
         val week = split.take(n)
-        val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears, growth = volumeGrowth(goal, cali))
+        val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears, growth = volumeGrowth(goal, cali), answers = cali.answers)
         return week.indices.map { i ->
             val day = week[i]
             val planned = GymSessions.session(week, i, weekly, goal, age, weak, equipment, teen, cali.ageYears)
@@ -548,6 +550,8 @@ object HybridPlanner {
         val late: Boolean = false,
         /** The user's chosen gym split. */
         val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
+        /** How each muscle has answered its training; empty until the log can say. */
+        val answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
     ) {
         val band: Int get() = OlderAdult.band(ageYears)
     }

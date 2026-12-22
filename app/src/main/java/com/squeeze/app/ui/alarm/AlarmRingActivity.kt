@@ -48,6 +48,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -144,7 +145,8 @@ class AlarmRingActivity : ComponentActivity() {
               androidx.compose.runtime.CompositionLocalProvider(com.squeeze.app.ui.components.LocalFemaleCoach provides female) {
                 RingScreen(
                     voice = settings.voice,
-                    canSnooze = settings.snooze && !snoozed,
+                    settings = settings,
+                    canSnooze = settings.snooze && CoachAlarm.snoozesUsed(this@AlarmRingActivity) < settings.snoozes,
                     onWake = { wake(settings) },
                     onSnooze = { snooze() },
                     onTimeout = { stopAndClose() },
@@ -168,6 +170,10 @@ class AlarmRingActivity : ComponentActivity() {
 
     private fun wake(s: com.squeeze.app.notify.AlarmSettings) {
         CoachAlarm.stop(this)
+        if (intent.getBooleanExtra(CoachAlarm.EXTRA_TRY, false)) {
+            finish()
+            return
+        }
         if (s.morningRoutine) {
             // Morning activation is Pro: a free user lands on the home screen, not a locked one.
             val open = Intent(this, com.squeeze.app.MainActivity::class.java)
@@ -193,9 +199,29 @@ class AlarmRingActivity : ComponentActivity() {
     // plays in CoachAlarmService, and its notification brings this screen back.
 
     @Composable
-    private fun RingScreen(voice: AlarmVoice, canSnooze: Boolean, onWake: () -> Unit, onSnooze: () -> Unit, onTimeout: () -> Unit) {
+    private fun RingScreen(voice: AlarmVoice, settings: com.squeeze.app.notify.AlarmSettings, canSnooze: Boolean, onWake: () -> Unit, onSnooze: () -> Unit, onTimeout: () -> Unit) {
         val gold = Color(0xFFF5C55E)
         var now by remember { mutableIntStateOf(0) }
+        // The slide, or the button: straight out, or first the thing to do.
+        var task by remember { mutableStateOf<com.squeeze.app.notify.WakeTask?>(null) }
+        val up: () -> Unit = {
+            if (settings.task == com.squeeze.app.notify.WakeTask.NONE) {
+                onWake()
+            } else {
+                task = settings.task
+            }
+        }
+        // Sunrise: the light comes up over half a minute, on the screen and in the picture.
+        val dawn = remember { androidx.compose.animation.core.Animatable(if (settings.sunrise) 0f else 1f) }
+        LaunchedEffect(Unit) { dawn.animateTo(1f, androidx.compose.animation.core.tween(30_000, easing = androidx.compose.animation.core.LinearEasing)) }
+        if (settings.sunrise) {
+            LaunchedEffect(Unit) {
+                androidx.compose.runtime.snapshotFlow { (dawn.value * 20).toInt() }.collect { step ->
+                    window.attributes = window.attributes.apply { screenBrightness = (0.08f + 0.92f * step / 20f).coerceIn(0.05f, 1f) }
+                }
+            }
+        }
+        val today = remember { runCatching { com.squeeze.app.notify.WidgetData.today(this@AlarmRingActivity) }.getOrNull() }
         var line by remember { mutableIntStateOf(0) }
         val lines = ALARM_LINES.getValue(voice)
         LaunchedEffect(Unit) {
@@ -207,6 +233,7 @@ class AlarmRingActivity : ComponentActivity() {
                 if (t % 6 == 0) line = (line + 1) % lines.size
                 if (t >= 600) {
                     onTimeout()
+                    Reminders.postMissedAlarm(this@AlarmRingActivity)
                     break
                 }
             }
@@ -220,6 +247,24 @@ class AlarmRingActivity : ComponentActivity() {
                 poster = com.squeeze.app.R.drawable.coach2_front,
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xCC07101F), 0.35f to Color(0x3307101F), 0.6f to Color(0x9907101F), 1f to Color(0xF207101F))))
+            if (settings.sunrise) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val d = dawn.value
+                    // The sun climbs from under the edge, wider and paler as it rises.
+                    val at = androidx.compose.ui.geometry.Offset(size.width / 2, size.height * (1.12f - 0.34f * d))
+                    drawRect(
+                        Brush.radialGradient(
+                            0f to Color(0xFFFFE9A8).copy(alpha = 0.75f * d),
+                            0.18f to Color(0xFFFFC23C).copy(alpha = 0.5f * d),
+                            0.5f to Color(0xFFFF8A2A).copy(alpha = 0.22f * d),
+                            1f to Color.Transparent,
+                            center = at, radius = size.width * (0.7f + 0.75f * d),
+                        ),
+                    )
+                    // Night until the light is there.
+                    drawRect(Color(0xFF050B18).copy(alpha = 0.6f * (1f - d)))
+                }
+            }
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -236,7 +281,14 @@ class AlarmRingActivity : ComponentActivity() {
                     color = Color(0xFFC9D6F0),
                     style = MaterialTheme.typography.titleMedium,
                 )
+                today?.let {
+                    Text("Today: $it", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                }
                 Spacer(Modifier.weight(1f))
+                task?.let {
+                    WakeTaskPanel(it, onDone = onWake)
+                    return@Column
+                }
                 Column(
                     Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(Color(0x9907101F))
                         .border(1.dp, gold.copy(alpha = 0.5f), SqueezeShape.Card).padding(16.dp),
@@ -253,14 +305,14 @@ class AlarmRingActivity : ComponentActivity() {
                     )
                 }
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                    SlideToWake(onWake, Modifier.padding(top = 16.dp))
+                    SlideToWake(up, Modifier.padding(top = 16.dp))
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    RingButton("Wake up", onWake, Modifier.weight(1f))
-                    if (canSnooze) RingButton("Snooze 5 min", onSnooze, Modifier.weight(1f))
+                    RingButton("Wake up", up, Modifier.weight(1f))
+                    if (canSnooze) RingButton("Snooze ${settings.snoozeMinutes} min", onSnooze, Modifier.weight(1f))
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.squeeze.app.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -193,4 +196,31 @@ fun InkChip(text: String, color: Color = Ink.accent, fill: Color = Ink.chip, mod
             .background(fill, com.squeeze.app.ui.components.SqueezeShape.Pill)
             .padding(horizontal = 10.dp, vertical = 5.dp),
     )
+}
+
+/** The machine is taken: what trains the same muscle instead, one tap each. */
+@Composable
+fun SwapRow(options: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Text("Machine taken? Do this instead:", color = Ink.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { name ->
+                Text(
+                    name,
+                    color = Ink.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(SqueezeShape.Pill)
+                        .background(Ink.chip)
+                        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onPick(name) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
 }

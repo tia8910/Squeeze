@@ -37,6 +37,13 @@ enum class AlarmVoice(val label: String, val detail: String, val track: Int) {
     TOUGH("Tough love", "No excuses", R.raw.alarm_tough),
 }
 
+/** What it takes to switch the alarm off. */
+enum class WakeTask(val label: String, val detail: String) {
+    NONE("Just slide", "Slide to wake up"),
+    SQUATS("Ten squats", "Phone in your hand, it counts them"),
+    SUMS("Two quick sums", "For a clear head"),
+}
+
 /** The alarm's settings, kept on the phone. */
 data class AlarmSettings(
     val enabled: Boolean = false,
@@ -48,7 +55,22 @@ data class AlarmSettings(
     val gentleRise: Boolean = true,
     val snooze: Boolean = true,
     val morningRoutine: Boolean = true,
-)
+    /** Days with a time of their own, Monday 1, in minutes after midnight. */
+    val own: Map<Int, Int> = emptyMap(),
+    /** The one day let off, as an epoch day. */
+    val skipDay: Long? = null,
+    val task: WakeTask = WakeTask.NONE,
+    val snoozeMinutes: Int = 5,
+    /** How many times one morning may be snoozed. */
+    val snoozes: Int = 1,
+    val vibrate: Boolean = true,
+    /** The screen comes up slowly, like a sunrise. */
+    val sunrise: Boolean = true,
+    /** Sleep wanted, for the bedtime reminder; 0 when it is off. */
+    val sleepMinutes: Int = 0,
+) {
+    val plan: com.squeeze.core.alarm.WakePlan get() = com.squeeze.core.alarm.WakePlan(minutes, days, own, skipDay)
+}
 
 /**
  * The coach alarm: a real alarm clock. It is booked with AlarmManager.setAlarmClock, so it rings
@@ -65,6 +87,14 @@ data class AlarmSettings(
 object CoachAlarm {
     const val ACTION_RING = "com.squeeze.app.alarm.RING"
     const val ACTION_STOP = "com.squeeze.app.alarm.STOP"
+    const val ACTION_BED = "com.squeeze.app.alarm.BED"
+
+    /** The user is only trying the alarm out: waking leads nowhere. */
+    const val EXTRA_TRY = "try"
+    private const val KEY_SNOOZED = "snoozed_times"
+
+    /** How long before bedtime the reminder comes. */
+    private const val WIND_DOWN_MIN = 30L
     const val EXTRA_SNOOZED = "snoozed"
     private const val CHANNEL = "coach_alarm_v1"
     const val NOTIFICATION_ID = 7701
@@ -116,6 +146,16 @@ object CoachAlarm {
             gentleRise = p.getBoolean("gentle", true),
             snooze = p.getBoolean("snooze", true),
             morningRoutine = p.getBoolean("routine", true),
+            own = p.getString("own", "").orEmpty().split(',').mapNotNull { row ->
+                row.split(':').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 && it[0] in 1..7 && it[1] in 0 until 1440 }?.let { it[0] to it[1] }
+            }.toMap(),
+            skipDay = p.getLong("skip", Long.MIN_VALUE).takeIf { it >= LocalDate.now().toEpochDay() },
+            task = runCatching { WakeTask.valueOf(p.getString("task", null) ?: "NONE") }.getOrDefault(WakeTask.NONE),
+            snoozeMinutes = p.getInt("snooze_minutes", 5).coerceIn(1, 30),
+            snoozes = p.getInt("snoozes", 1).coerceIn(1, 5),
+            vibrate = p.getBoolean("vibrate", true),
+            sunrise = p.getBoolean("sunrise", true),
+            sleepMinutes = p.getInt("sleep", 0).coerceIn(0, 12 * 60),
         )
     }
 
@@ -128,6 +168,14 @@ object CoachAlarm {
             .putBoolean("gentle", s.gentleRise)
             .putBoolean("snooze", s.snooze)
             .putBoolean("routine", s.morningRoutine)
+            .putString("own", s.own.map { (d, m) -> "$d:$m" }.joinToString(","))
+            .putLong("skip", s.skipDay ?: Long.MIN_VALUE)
+            .putString("task", s.task.name)
+            .putInt("snooze_minutes", s.snoozeMinutes)
+            .putInt("snoozes", s.snoozes)
+            .putBoolean("vibrate", s.vibrate)
+            .putBoolean("sunrise", s.sunrise)
+            .putInt("sleep", s.sleepMinutes)
             .apply()
         schedule(context)
     }
@@ -135,13 +183,8 @@ object CoachAlarm {
     /** The next time the alarm rings, or null when it is off. */
     fun next(s: AlarmSettings, now: LocalDateTime = LocalDateTime.now()): LocalDateTime? {
         if (!s.enabled || s.days.isEmpty()) return null
-        for (d in 0..7) {
-            val day = now.toLocalDate().plusDays(d.toLong())
-            if (day.dayOfWeek.value !in s.days) continue
-            val at = day.atStartOfDay().plusMinutes(s.minutes.toLong())
-            if (at.isAfter(now)) return at
-        }
-        return null
+        val (day, minute) = s.plan.next(now.toLocalDate().toEpochDay(), now.hour * 60 + now.minute) ?: return null
+        return LocalDate.ofEpochDay(day).atTime(minute / 60, minute % 60)
     }
 
     /** Whether Android lets the app book an exact alarm (Android 12 and later ask the user). */
@@ -165,16 +208,77 @@ object CoachAlarm {
         val manager = context.getSystemService(AlarmManager::class.java) ?: return
         val ring = ringIntent(context, false)
         manager.cancel(ring)
+        val bed = PendingIntent.getBroadcast(
+            context, 7707, Intent(context, CoachAlarmReceiver::class.java).setAction(ACTION_BED),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        manager.cancel(bed)
         val settings = load(context)
         if (!settings.enabled) manager.cancel(ringIntent(context, true))
         val at = next(settings) ?: return
+        windDownAt(settings)?.let {
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), bed)
+        }
         if (!canBook(context)) return
         book(context, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), ring)
     }
 
-    /** Rings again five minutes from now. */
+    /** When to be in bed for the next ring, or null when the reminder is off. */
+    fun bedtime(s: AlarmSettings): LocalDateTime? {
+        if (s.sleepMinutes <= 0) return null
+        val ring = next(s) ?: return null
+        val wake = ring.hour * 60 + ring.minute
+        val bed = com.squeeze.core.alarm.WakePlan.bedtime(wake, s.sleepMinutes)
+        return ring.toLocalDate().let { if (bed >= wake) it.minusDays(1) else it }.atTime(bed / 60, bed % 60)
+    }
+
+    private fun windDownAt(s: AlarmSettings): LocalDateTime? =
+        bedtime(s)?.minusMinutes(WIND_DOWN_MIN)?.takeIf { it.isAfter(LocalDateTime.now()) }
+
+    /** "Bed by 22:15 gives you 8 hours", half an hour ahead. */
+    internal fun remindBed(context: Context) {
+        val s = load(context)
+        val bed = bedtime(s) ?: return
+        val ring = next(s) ?: return
+        fun clock(t: LocalDateTime) = t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm", com.squeeze.app.i18n.Translator.formatLocale()))
+        val hours = s.sleepMinutes / 60
+        val span = if (s.sleepMinutes % 60 == 0) "$hours hours" else "$hours and a half hours"
+        Reminders.postBedtime(context, "Bed by ${clock(bed)}", "That gives you $span before ${clock(ring)}. Muscle is built in your sleep.")
+    }
+
+    /** Snoozes used since the alarm last rang by itself. */
+    fun snoozesUsed(context: Context): Int = prefs(context).getInt(KEY_SNOOZED, 0)
+
+    /** The alarm's volume on this phone, 0 to 1. */
+    fun volume(context: Context): Float = runCatching {
+        val audio = context.getSystemService(android.media.AudioManager::class.java)
+        audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM).toFloat() / audio.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)
+    }.getOrDefault(1f)
+
+    fun turnUp(context: Context) {
+        runCatching {
+            val audio = context.getSystemService(android.media.AudioManager::class.java)
+            val most = audio.getStreamMaxVolume(android.media.AudioManager.STREAM_ALARM)
+            audio.setStreamVolume(android.media.AudioManager.STREAM_ALARM, (most * 0.8f).toInt().coerceAtLeast(1), 0)
+        }
+    }
+
+    /** Rings now, to hear and see it. */
+    fun tryNow(context: Context) {
+        prefs(context).edit().putLong(KEY_RANG_AT, System.currentTimeMillis()).putInt(KEY_SNOOZED, 0).apply()
+        startSound(context, false)
+        runCatching {
+            context.startActivity(
+                Intent(context, com.squeeze.app.ui.alarm.AlarmRingActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(EXTRA_TRY, true),
+            )
+        }
+    }
+
+    /** Rings again after the snooze the user chose. */
     fun snooze(context: Context) {
-        val at = System.currentTimeMillis() + 5 * 60_000L
+        val at = System.currentTimeMillis() + load(context).snoozeMinutes * 60_000L
+        prefs(context).edit().putInt(KEY_SNOOZED, snoozesUsed(context) + 1).apply()
         if (canBook(context)) book(context, at, ringIntent(context, true))
     }
 
@@ -205,7 +309,7 @@ object CoachAlarm {
             schedule(context)
             return
         }
-        prefs(context).edit().putLong(KEY_RANG_AT, System.currentTimeMillis()).apply()
+        prefs(context).edit().putLong(KEY_RANG_AT, System.currentTimeMillis()).apply { if (!snoozed) putInt(KEY_SNOOZED, 0) }.apply()
         if (!startSound(context, snoozed)) {
             // The sound could not start here; the wake screen starts it when it opens.
             post(context, notification(context, snoozed))
@@ -264,7 +368,8 @@ object CoachAlarm {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-            .addAction(0, com.squeeze.app.i18n.tr("Stop"), stop)
+            // With something to do first, the way out is through the wake screen.
+            .apply { if (load(context).task == WakeTask.NONE) addAction(0, com.squeeze.app.i18n.tr("Stop"), stop) else addAction(0, com.squeeze.app.i18n.tr("Wake up"), full) }
             .setOngoing(true)
             .setAutoCancel(false)
             .setTimeoutAfter(RING_MS)
@@ -294,13 +399,42 @@ class CoachAlarmService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var riseStep = 0
 
-    private val timeout = Runnable { CoachAlarm.stop(this) }
+    private val timeout = Runnable {
+        CoachAlarm.stop(this)
+        Reminders.postMissedAlarm(this)
+    }
+
+    /** Volume under the wake task: the coach has your attention, so he lowers his voice. */
+    private var hush = 1f
+    private var level = 1f
+
+    private fun setLevel(v: Float) {
+        level = v
+        runCatching { player?.setVolume(v * hush, v * hush) }
+    }
+
+    private val shake = Runnable {
+        val vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(VIBRATOR_SERVICE) as? android.os.Vibrator
+        }
+        runCatching {
+            vibrator?.vibrate(
+                android.os.VibrationEffect.createWaveform(longArrayOf(0, 500, 300, 500, 1200), 0),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build(),
+            )
+        }
+        buzzing = vibrator
+    }
+    private var buzzing: android.os.Vibrator? = null
 
     private val rise = object : Runnable {
         override fun run() {
             riseStep++
             val v = (0.15f + 0.85f * riseStep / RISE_SECONDS).coerceAtMost(1f)
-            runCatching { player?.setVolume(v, v) }
+            setLevel(v)
             if (riseStep < RISE_SECONDS) handler.postDelayed(this, 1_000L)
         }
     }
@@ -325,14 +459,21 @@ class CoachAlarmService : Service() {
             )
         }.isSuccess
         if (!foreground) CoachAlarm.post(this, notification)
-        if (player == null) play(CoachAlarm.load(this))
+        current = this
+        if (player == null) {
+            val s = CoachAlarm.load(this)
+            play(s)
+            // With Gentle rise the voice comes first and the buzz only if it was not enough.
+            if (s.vibrate) handler.postDelayed(shake, if (s.gentleRise) 15_000L else 0L)
+        }
         handler.removeCallbacks(timeout)
         handler.postDelayed(timeout, CoachAlarm.RING_MS)
         _ringing.value = true
         return START_NOT_STICKY
     }
 
-    private fun play(s: AlarmSettings) {
+    /** @param plain the phone's own alarm sound, when the coach's track would not play */
+    private fun play(s: AlarmSettings, plain: Boolean = false) {
         val mp = MediaPlayer()
         player = mp
         val ok = runCatching {
@@ -342,10 +483,14 @@ class CoachAlarmService : Service() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build(),
             )
-            resources.openRawResourceFd(s.voice.track).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            if (plain) {
+                mp.setDataSource(this, android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM))
+            } else {
+                resources.openRawResourceFd(s.voice.track).use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            }
             mp.isLooping = true
             val start = if (s.gentleRise) 0.15f else 1f
-            mp.setVolume(start, start)
+            setLevel(start)
             mp.setOnPreparedListener { prepared ->
                 if (player === prepared) {
                     runCatching { prepared.start() }
@@ -355,13 +500,20 @@ class CoachAlarmService : Service() {
                     }
                 }
             }
-            mp.setOnErrorListener { _, _, _ -> true }
+            mp.setOnErrorListener { failed, _, _ ->
+                if (player === failed && !plain) {
+                    runCatching { failed.release() }
+                    play(s, plain = true)
+                }
+                true
+            }
             // Prepared off the main thread.
             mp.prepareAsync()
         }.isSuccess
         if (!ok) {
             runCatching { mp.release() }
             player = null
+            if (!plain) play(s, plain = true)
         }
     }
 
@@ -370,6 +522,8 @@ class CoachAlarmService : Service() {
         runCatching { player?.stop() }
         runCatching { player?.release() }
         player = null
+        runCatching { buzzing?.cancel() }
+        if (current === this) current = null
         _ringing.value = false
         runCatching { ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE) }
         CoachAlarm.dismissNotification(this)
@@ -381,6 +535,22 @@ class CoachAlarmService : Service() {
 
         private val _ringing = MutableStateFlow(false)
 
+        @Volatile
+        private var current: CoachAlarmService? = null
+
+        /** Low while the user is busy waking up, back to full when they stop. */
+        fun hush(on: Boolean) {
+            val s = current ?: return
+            s.handler.post {
+                s.hush = if (on) 0.12f else 1f
+                s.setLevel(s.level)
+                if (on) {
+                    s.handler.removeCallbacks(s.shake)
+                    runCatching { s.buzzing?.cancel() }
+                }
+            }
+        }
+
         /** True while the alarm's sound is playing. The wake screen closes when it ends. */
         val ringing: StateFlow<Boolean> = _ringing.asStateFlow()
     }
@@ -390,6 +560,7 @@ class CoachAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             CoachAlarm.ACTION_RING -> CoachAlarm.ring(context, intent.getBooleanExtra(CoachAlarm.EXTRA_SNOOZED, false))
+            CoachAlarm.ACTION_BED -> CoachAlarm.remindBed(context)
             // Boot (locked or unlocked), an update, a clock change: book the next ring again.
             else -> CoachAlarm.schedule(context)
         }
