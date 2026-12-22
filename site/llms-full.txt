@@ -10,7 +10,7 @@ Key facts:
 - Category: Health and Fitness
 - Price: body fat scan, trend and history are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
 - Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no account; anonymous usage stats (Firebase Analytics) only if the user turns them on; optional backup of numbers only to a hidden folder in the user's own Google Drive
-- Accuracy: a front and side photo scan is usually within about 4 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
+- Accuracy: a front and side photo scan is usually within about 5 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device
 
@@ -39,10 +39,10 @@ Key facts:
 
 | Method | Distance from DEXA, one reading | Repeat readings agree within | What it uses |
 |---|---|---|---|
-| Photo scan, front and side | ±4.0 | ±0.6 | Girths measured from two photos |
+| Photo scan, front and side | ±4.7 | ±0.6 | Girths measured from two photos |
 | Photo scan, front only | ±5.5 | ±0.7 | Depth taken from typical body ratios |
-| 360 turn scan | ±4.0 | ±1.2 | Girths measured all the way round |
-| Tape measure (Navy equation) | ±3.5 | ±0.5 | Neck, waist and hips with a tape |
+| 360 turn scan | ±4.5 | ±1.2 | Girths measured all the way round |
+| Tape measure (Navy equation) | ±4.2 | ±0.5 | Neck, waist and hips with a tape |
 | Skinfolds (Jackson Pollock 3 site) | ±3.5 | ±0.8 | Calipers at three sites |
 | BMI estimate | ±4.5 | ±0.2 | Height and weight only |
 | Visual match | ±5.0 | ±1.8 | You pick the closest appearance band |
@@ -54,7 +54,7 @@ Tape, skinfold and BMI figures come from published validation of those equations
 
 ### Can an app measure body fat from a photo?
 
-Yes, as an estimate. Squeeze Fit reads your silhouette from a front photo, uses your height to turn pixels into centimetres and estimates your body fat percentage. A single reading is usually within about 4 points of a DEXA scan, and repeat readings agree within about 0.6 points, so it tracks change well.
+Yes, as an estimate. Squeeze Fit reads your silhouette from a front photo, uses your height to turn pixels into centimetres and estimates your body fat percentage. A single reading is usually within about 5 points of a DEXA scan, and repeat readings agree within about 0.6 points, so it tracks change well.
 
 ### Are my photos uploaded?
 

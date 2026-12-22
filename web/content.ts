@@ -17,18 +17,18 @@ export const REPO = "https://github.com/tia8910/Squeeze";
 export const CONTACT_EMAIL = "contact@squeeze.fit";
 
 /** Date of the last content change, for the sitemap and the policy pages. */
-export const UPDATED_ISO = "2026-12-21";
-export const UPDATED_TEXT = "21 December 2026";
+export const UPDATED_ISO = "2026-12-22";
+export const UPDATED_TEXT = "22 December 2026";
 
 export const ONE_LINE =
   "Measure body fat from a photo, check your physique, get a workout plan, a form coach that counts your reps, and macros with a meal plan. Photos stay on your phone.";
 
 /** Accuracy (standard error against DEXA) and repeatability, in body fat points. */
 export const ACCURACY: { method: string; accuracy: number; repeat: number; note: string }[] = [
-  { method: "Photo scan, front and side", accuracy: 4.0, repeat: 0.6, note: "Girths measured from two photos" },
+  { method: "Photo scan, front and side", accuracy: 4.7, repeat: 0.6, note: "Girths measured from two photos" },
   { method: "Photo scan, front only", accuracy: 5.5, repeat: 0.7, note: "Depth taken from typical body ratios" },
-  { method: "360 turn scan", accuracy: 4.0, repeat: 1.2, note: "Girths measured all the way round" },
-  { method: "Tape measure (Navy equation)", accuracy: 3.5, repeat: 0.5, note: "Neck, waist and hips with a tape" },
+  { method: "360 turn scan", accuracy: 4.5, repeat: 1.2, note: "Girths measured all the way round" },
+  { method: "Tape measure (Navy equation)", accuracy: 4.2, repeat: 0.5, note: "Neck, waist and hips with a tape" },
   { method: "Skinfolds (Jackson Pollock 3 site)", accuracy: 3.5, repeat: 0.8, note: "Calipers at three sites" },
   { method: "BMI estimate", accuracy: 4.5, repeat: 0.2, note: "Height and weight only" },
   { method: "Visual match", accuracy: 5.0, repeat: 1.8, note: "You pick the closest appearance band" },
@@ -38,7 +38,7 @@ export const ACCURACY: { method: string; accuracy: number; repeat: number; note:
 export const FAQ: { q: string; a: string }[] = [
   {
     q: "Can an app measure body fat from a photo?",
-    a: "Yes, as an estimate. Squeeze Fit reads your silhouette from a front photo, uses your height to turn pixels into centimetres and estimates your body fat percentage. A single reading is usually within about 4 points of a DEXA scan, and repeat readings agree within about 0.6 points, so it tracks change well.",
+    a: "Yes, as an estimate. Squeeze Fit reads your silhouette from a front photo, uses your height to turn pixels into centimetres and estimates your body fat percentage. A single reading is usually within about 5 points of a DEXA scan, and repeat readings agree within about 0.6 points, so it tracks change well.",
   },
   {
     q: "Are my photos uploaded?",
