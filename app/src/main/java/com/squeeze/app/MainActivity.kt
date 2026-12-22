@@ -115,14 +115,14 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * The screen a notification asked for, removed from [intent] so a recreated activity does
+     * The screen a notification or a squeeze.fit/open link asked for, removed from [intent] so a recreated activity does
      * not open it again. Null for anything unreadable: this activity is exported, so the extras
      * can come from anywhere.
      */
     private fun takeOpenRequest(intent: android.content.Intent?): String? {
         if (intent == null) return null
         val open = try {
-            intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)
+            intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN) ?: linkTarget(intent.data)
         } catch (e: Exception) {
             null
         }
@@ -131,7 +131,18 @@ class MainActivity : FragmentActivity() {
         } catch (e: Exception) {
             // An extras bundle that cannot be read has nothing to remove.
         }
+        if (intent.data != null) intent.data = null
         return open
+    }
+
+    /**
+     * "scan" from https://squeeze.fit/open/scan, or null for any other address. Only a name: the
+     * screens it may open are the fixed list in SqueezeApp.routeFor, and anything else is ignored.
+     */
+    private fun linkTarget(data: android.net.Uri?): String? {
+        if (data == null || data.scheme != "https" || data.host != "squeeze.fit") return null
+        val path = data.pathSegments
+        return if (path.size == 2 && path[0] == "open") path[1] else null
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

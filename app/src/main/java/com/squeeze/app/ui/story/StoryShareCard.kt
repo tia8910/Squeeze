@@ -364,7 +364,7 @@ internal fun shareStoryCard(context: Context, bmp: Bitmap) {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, com.squeeze.app.i18n.tr("My story with Squeeze Fit"))
+            putExtra(Intent.EXTRA_TEXT, com.squeeze.app.i18n.tr("My story with Squeeze Fit") + "\nhttps://squeeze.fit")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send, com.squeeze.app.i18n.tr("Share your story")))

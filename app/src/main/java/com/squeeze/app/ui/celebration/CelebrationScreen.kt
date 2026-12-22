@@ -341,7 +341,7 @@ private fun shareProgress(
         append("My Squeeze.fit progress\n\n")
         bodyFatPercent?.let { append("Body fat: %.1f%%\n".format(it)) }
         append("Entries: $entries\n")
-        append("Days tracked: $daysTracked")
+        append("Days tracked: $daysTracked\n\nhttps://squeeze.fit")
     }
 
     val intent = Intent(Intent.ACTION_SEND).apply {

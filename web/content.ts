@@ -16,6 +16,16 @@ export const REPO = "https://github.com/tia8910/Squeeze";
  */
 export const CONTACT_EMAIL = "contact@squeeze.fit";
 
+/**
+ * SHA-256 of the key Google Play signs the app with (Play Console, App integrity, App signing
+ * key certificate), as AA:BB:… pairs. Once it is here the site publishes assetlinks.json and
+ * squeeze.fit/open/… links open the app straight away. Until then they lead to Google Play.
+ */
+export const PLAY_SIGNING_SHA256 = "";
+
+/** IndexNow key: public by design, it only proves that whoever pings search engines runs this site. */
+export const INDEXNOW_KEY = "cd5a0a34fc775d64004d90f4451f5576";
+
 /** Date of the last content change, for the sitemap and the policy pages. */
 export const UPDATED_ISO = "2026-12-22";
 export const UPDATED_TEXT = "22 December 2026";

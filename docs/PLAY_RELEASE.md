@@ -211,3 +211,27 @@ purchases add your account under Setup › License testing (test cards are never
 New personal developer accounts must run a **closed test with at least 12 testers for 14
 days** before production access. Create the closed testing track, upload the AAB, add testers
 by email, and share the opt in link.
+
+## Links from the website into the app
+
+`https://squeeze.fit/open/scan` (also log, fuel, train, form, physique, insights, road, ask,
+stopwatch) opens that screen in the app. Android trusts these links once the site names the key
+Google Play signs the app with:
+
+1. Play Console › Test and release › App integrity › App signing key certificate › copy the
+   **SHA-256** fingerprint. It is public, not a secret.
+2. Put it in `PLAY_SIGNING_SHA256` in `web/content.ts`, run `deno run --allow-read --allow-write
+   web/build.ts` and merge. The site then publishes `/.well-known/assetlinks.json`.
+3. Play Console › Grow users › Deep links shows whether the links are verified.
+
+Until then the links lead to the Google Play listing, which is also what people without the app get.
+
+## Search and assistants
+
+- Cloudflare › squeeze.fit › Security › Bots: leave "Block AI bots" off and do not let Cloudflare
+  manage robots.txt, or ChatGPT, Claude and Perplexity cannot read the site whatever our own
+  robots.txt says.
+- Bing Webmaster Tools: import squeeze.fit from Search Console. `.github/workflows/indexnow.yml`
+  tells Bing about each change.
+- Google Search Console: submit `https://squeeze.fit/sitemap.xml`, then request indexing for
+  `/tools` and `/body-fat-calculator`.
