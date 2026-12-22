@@ -74,6 +74,7 @@ class SqueezeViewModel @Inject constructor(
     private val backup: com.squeeze.app.data.backup.BackupManager,
     entitlements: com.squeeze.app.billing.Entitlements,
     private val deferred: com.squeeze.app.data.DeferredDeletes,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
 ) : ViewModel() {
 
     /** Whether Pro is active; free users keep the body scan, history and trend. */
@@ -237,13 +238,18 @@ class SqueezeViewModel @Inject constructor(
             // should be visible and deletable even while the profile is incomplete.
             val measurements = measurementDao.since(Long.MIN_VALUE).sortedByDescending { it.epochDay }
 
-            val profile = profileDao.get()?.toDomain()
+            var profile = profileDao.get()?.toDomain()
             if (profile == null) {
                 _state.value = SqueezeUiState(measurements = measurements, loading = false)
                 return@launch
             }
 
             val snapshot = repository.snapshot(profile)
+            // The first real reading corrects a target onboarding set from a guess.
+            val weight = snapshot.weightTrend.lastOrNull()?.level ?: measurements.firstNotNullOfOrNull { it.weightKg }
+            if (com.squeeze.app.data.StartGuess.settle(context, profileDao, snapshot.latest?.level, weight)) {
+                profile = profileDao.get()?.toDomain() ?: profile
+            }
 
             _state.value = SqueezeUiState(
                 profile = profile,
