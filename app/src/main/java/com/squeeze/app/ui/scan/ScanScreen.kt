@@ -140,7 +140,6 @@ fun ScanScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val light by viewModel.light.collectAsStateWithLifecycle()
     // Kept for permission checks only; photo decoding lives in the ViewModel now so the
     // upload path has visible states end to end.
 
@@ -238,8 +237,6 @@ fun ScanScreen(
             onExtraShots = viewModel::onExtraFrontShots,
             onPhotoPicked = viewModel::onPhotoPicked,
             onCheckFraming = viewModel::checkFraming,
-            onCheckLight = viewModel::checkLight,
-            light = light,
         )
 
         ScanStep.ANALYSING -> state.scanner?.let { AiScannerView(it) } ?: AnalysingStep()
@@ -509,9 +506,6 @@ private fun CaptureStep(
      * will apply afterwards, so a photo it takes cannot be rejected for framing.
      */
     onCheckFraming: suspend (Bitmap, Double?, Double?) -> String?,
-    /** Reads only the light, while the user takes the photo themselves. */
-    onCheckLight: suspend (Bitmap, Double?) -> Unit,
-    light: com.squeeze.core.scan.LightReading?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -565,8 +559,6 @@ private fun CaptureStep(
             voice.stop()
         }
     }
-
-    val cameraLight = remember { com.squeeze.app.scan.CameraLight() }
 
     // The screen turns without restarting: photos and frames keep the right way up.
     val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
@@ -685,7 +677,11 @@ private fun CaptureStep(
     // body turned away from the lens — because both are decided before the shutter and no
     // amount of later arithmetic can undo either.
     LaunchedEffect(autoDetect, step) {
-        if (!autoDetect) framingHint = null
+        if (!autoDetect) {
+            imageAnalysis.clearAnalyzer()
+            framingHint = null
+            return@LaunchedEffect
+        }
 
         // Read on the analyser's own thread; only the hint goes back to the main thread.
         val busy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -714,13 +710,7 @@ private fun CaptureStep(
             val upright = com.squeeze.app.scan.PhotoLoader.upright(frame, degrees)
 
             scope.launch {
-                if (!autoDetect) {
-                    // The person is taking the photo: only the light is watched.
-                    onCheckLight(upright, cameraLight.ev)
-                    busy.set(false)
-                    return@launch
-                }
-                val hint = onCheckFraming(upright, phoneLean.degrees, cameraLight.ev)
+                val hint = onCheckFraming(upright, phoneLean.degrees)
                 framingHint = hint
                 if (voiceOn && hint != null && countdown == 0 && !shooting) voice.say(hint)
 
@@ -785,19 +775,20 @@ private fun CaptureStep(
             // update lambda. That lambda runs on every recomposition — every countdown tick,
             // every zoom nudge — and each run called unbindAll() and rebound the camera,
             // which is why the preview stuttered and the lens sometimes came back detached.
-            LaunchedEffect(useFrontCamera) {
+            LaunchedEffect(useFrontCamera, autoDetect) {
                 val provider = ProcessCameraProvider.getInstance(context).awaitProvider()
-                val preview = cameraLight.listenTo(CameraPreview.Builder()).build().also {
+                val preview = CameraPreview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
                 provider.unbindAll()
                 val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
                 else CameraSelector.DEFAULT_BACK_CAMERA
-                // Frames are always watched, for the light; the heavy models run on them only
-                // while the auto camera is on. A camera that cannot do all three at once still
-                // takes photos.
+                // Frames are read only while the auto camera is on: it runs the same heavy
+                // reading as the scan. A camera that cannot do all three at once still takes
+                // photos.
                 camera = runCatching {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis)
+                    if (autoDetect) provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis)
+                    else provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                 }.recoverCatching {
                     provider.unbindAll()
                     provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
@@ -872,9 +863,6 @@ private fun CaptureStep(
                 step = step,
                 onClose = onClose,
                 holding = countdown > 0,
-                light = light.takeIf { hasCameraPermission },
-                watching = hasCameraPermission,
-                advise = !autoDetect,
             )
             // Nothing but the viewfinder while the camera is live and the guide is closed.
             //
@@ -1199,11 +1187,6 @@ private fun PoseHeader(
     step: ScanStep,
     onClose: () -> Unit,
     holding: Boolean,
-    light: com.squeeze.core.scan.LightReading?,
-    /** The camera is on, so there is light to judge. */
-    watching: Boolean,
-    /** Say here what to do about the light; the auto camera says it in its own words. */
-    advise: Boolean,
 ) {
     val gold = Color(0xFF36A0FF) // the blue accent: progress, not a record
     val index = when (step) {
@@ -1237,16 +1220,6 @@ private fun PoseHeader(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
-                if (watching) com.squeeze.app.ui.components.LightChip(light)
-                light?.kind?.advice?.takeIf { advise }?.let {
-                    Text(
-                        it,
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(SqueezeShape.Tile).background(Color(0xB307101F)).padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
             }
             // The coach doing this pose, small, so the user copies it from across the room.
             Box(

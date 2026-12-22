@@ -73,8 +73,6 @@ data class TurnUiState(
     val frames: Int = 0,
     val cue: String = "Face the camera, then turn slowly to your right",
     val done: Boolean = false,
-    /** How much light the camera has to work with; null until read. */
-    val light: com.squeeze.core.scan.LightReading? = null,
     val joints: Map<Int, Joint> = emptyMap(),
     val frameAspect: Float = 0.75f,
     val estimate: BodyFatEstimate? = null,
@@ -132,8 +130,6 @@ class TurnScanViewModel @Inject constructor(
     private var profile: Profile? = null
     private var distanceCm: Double? = null
     private var startedAt = 0L
-    private val steadyLight = com.squeeze.core.scan.SteadyLight()
-    private var lightAt = 0L
 
     private var bestFront: Bitmap? = null
     private var bestFrontJoints: Map<Int, Joint> = emptyMap()
@@ -222,13 +218,7 @@ class TurnScanViewModel @Inject constructor(
     }
 
     /** One upright camera frame. Called on the camera's thread, one at a time. */
-    fun onFrame(frame: Bitmap, timestampMs: Long, ev: Double? = null) {
-        // The body turns, so where the light falls keeps changing: only how much there is matters.
-        if (timestampMs - lightAt > LIGHT_EVERY_MS && _state.value.step == TurnStep.TURNING) {
-            lightAt = timestampMs
-            val light = steadyLight.next(com.squeeze.app.scan.CameraLight.read(frame, null, ev))
-            _state.update { it.copy(light = light) }
-        }
+    fun onFrame(frame: Bitmap, timestampMs: Long) {
         synchronized(frameLock) {
             // One bad frame of hundreds is dropped; it must not take the app with it.
             if (!closed) runCatching { readFrame(frame, timestampMs) }.onFailure { note(it) }
@@ -463,8 +453,6 @@ class TurnScanViewModel @Inject constructor(
     private companion object {
         const val GIVE_UP_MS = 75_000L
 
-        /** How often the light is read. */
-        const val LIGHT_EVERY_MS = 1_200L
         const val PREFS = "squeeze_turn"
         const val KEY_READINGS = "readings"
         const val KEPT = 24

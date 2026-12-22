@@ -93,6 +93,11 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
      *   when one is missing the phone's voice reads [text] instead
      */
     fun say(text: String, force: Boolean = false, ids: List<String>? = null) {
+        // The words are on the screen too: a coach who loses his voice must not take the app with him.
+        runCatching { speak(text, force, ids) }.onFailure { com.squeeze.app.data.CrashNote.write(app, "The coach could not speak", it) }
+    }
+
+    private fun speak(text: String, force: Boolean, ids: List<String>?) {
         val now = SystemClock.elapsedRealtime()
         if (!force && text == last && now - lastAt < REPEAT_MS) return
         // A different instruction may cut in, but not mid-word every frame.

@@ -39,9 +39,40 @@ object CrashNote {
 
     fun read(context: Context): String? = runCatching { file(context).takeIf { it.exists() }?.readText() }.getOrNull()
 
+    /**
+     * A stop below the app's own code (a camera or model library) leaves nothing to catch. The
+     * phone remembers it, so it is asked at the next start.
+     */
+    private fun askThePhone(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        runCatching {
+            val last = context.getSystemService(android.app.ActivityManager::class.java)
+                .getHistoricalProcessExitReasons(null, 0, 1).firstOrNull() ?: return
+            val why = when (last.reason) {
+                android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "stopped in a library"
+                android.app.ApplicationExitInfo.REASON_ANR -> "stopped answering"
+                android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "was closed for memory"
+                else -> return
+            }
+            val note = file(context)
+            if (note.exists() && note.lastModified() >= last.timestamp) return
+            val trace = if (last.reason == android.app.ApplicationExitInfo.REASON_ANR) {
+                runCatching { last.traceInputStream?.bufferedReader()?.use { it.readText() } }.getOrNull().orEmpty()
+            } else {
+                ""
+            }
+            note.writeText(
+                ("Squeeze ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), Android ${Build.VERSION.SDK_INT}, " +
+                    "${Build.MANUFACTURER} ${Build.MODEL}\nThe app $why: ${last.description.orEmpty()}, " +
+                    "signal ${last.status}, memory ${last.pss / 1024} MB\n$trace").take(MAX),
+            )
+        }
+    }
+
     /** Notes whatever closes the app, then lets the phone handle it as it always does. */
     fun watch(context: Context) {
         val app = context.applicationContext
+        Thread({ askThePhone(app) }, "squeeze-last-exit").start()
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             write(app, "The app closed (${thread.name})", error)
