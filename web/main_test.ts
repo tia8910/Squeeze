@@ -1,4 +1,6 @@
-import { handler } from "./main.ts";
+import { INDEXNOW_KEY } from "./content.ts";
+import { GUIDES } from "./guides.ts";
+import { handler, PAGE_PATHS } from "./main.ts";
 
 /**
  * Route behaviour, including the cases that are easy to get wrong and invisible in review:
@@ -76,7 +78,7 @@ Deno.test("llms.txt files are served", async () => {
 });
 
 Deno.test("public copy keeps the house rules", async () => {
-  for (const path of ["/", "/privacy", "/terms", "/accuracy", "/llms-full.txt"]) {
+  for (const path of [...PAGE_PATHS, "/llms.txt", "/llms-full.txt"]) {
     const body = (await (await get(path)).text()).replace(/<style>.*?<\/style>/s, "");
     const visible = body.replace(/<[^>]+>/g, " ");
     assert(!/\bnever\b/i.test(visible), `${path} says "never"`);
@@ -194,4 +196,55 @@ Deno.test("the consent script runs before Google Tag Manager with storage denied
   const gtm = home.indexOf('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TDNZRWN7"></script>');
   assert(consent > 0, "consent script not on the page");
   assert(gtm > consent, "Tag Manager must load after the consent defaults");
+});
+
+Deno.test("every page has its own title, description, canonical, one H1 and valid structured data", async () => {
+  const titles = new Set<string>();
+  const descriptions = new Set<string>();
+  for (const path of PAGE_PATHS) {
+    const response = await get(path);
+    const body = await response.text();
+    assert(response.status === 200, `${path} returned ${response.status}`);
+    const title = body.match(/<title>(.*?)<\/title>/)![1];
+    const description = body.match(/<meta name="description" content="(.*?)">/)![1];
+    titles.add(title);
+    descriptions.add(description);
+    assert(title.length <= 75, `${path} title is ${title.length} long`);
+    assert(description.length <= 215, `${path} description is ${description.length} long`);
+    assert(body.includes(`<link rel="canonical" href="https://squeeze.fit${path}">`), `${path} canonical missing`);
+    assert(body.match(/<h1/g)!.length === 1, `${path} needs exactly one H1`);
+    for (const m of body.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]);
+  }
+  assert(titles.size === PAGE_PATHS.length, "two pages share a title");
+  assert(descriptions.size === PAGE_PATHS.length, "two pages share a description");
+});
+
+Deno.test("every link inside the site leads to a page", async () => {
+  for (const path of PAGE_PATHS) {
+    const body = await (await get(path)).text();
+    for (const m of body.matchAll(/(?:href|src|poster)="(\/[^"#]*)/g)) {
+      const response = await get(m[1]);
+      await response.body?.cancel();
+      assert(response.status < 400, `${path} links to ${m[1]}, which returned ${response.status}`);
+    }
+  }
+});
+
+Deno.test("guides are in the sitemap, the hub and the text for assistants", async () => {
+  const read = async (path: string) => await (await get(path)).text();
+  const [sitemap, hub, short, full] = [await read("/sitemap.xml"), await read("/tools"), await read("/llms.txt"), await read("/llms-full.txt")];
+  for (const g of GUIDES) {
+    assert(sitemap.includes(`<loc>https://squeeze.fit${g.path}</loc>`), `${g.path} not in the sitemap`);
+    assert(hub.includes(`href="${g.path}"`), `${g.path} not on the hub`);
+    assert(short.includes(g.path) && full.includes(`# ${g.h1}`), `${g.path} not in the assistant files`);
+  }
+  assert(!/\]\(\//.test(full), "a relative link in llms-full.txt");
+});
+
+Deno.test("app links lead to Google Play when the app is not there", async () => {
+  const response = await get("/open/scan");
+  assert(response.status === 302, `expected 302, got ${response.status}`);
+  assert(response.headers.get("location")!.includes("id=fit.squeeze.app"), "wrong target");
+  const key = await (await get(`/${INDEXNOW_KEY}.txt`)).text();
+  assert(key === INDEXNOW_KEY, "IndexNow key file wrong");
 });

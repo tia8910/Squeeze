@@ -10,7 +10,8 @@
  */
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { handler, SECURITY_HEADERS } from "./main.ts";
+import { INDEXNOW_KEY, PLAY_URL } from "./content.ts";
+import { assetLinks, handler, PAGE_PATHS, SECURITY_HEADERS } from "./main.ts";
 
 const ORIGIN = "https://squeeze.fit";
 const OUT = fileURLToPath(new URL("../site/", import.meta.url));
@@ -31,19 +32,19 @@ rmSync(OUT, { recursive: true, force: true });
 
 // Pages are files, not folders, so Cloudflare serves /privacy itself (no redirect to
 // /privacy/) and the canonical URL, the sitemap and every link agree.
-write("index.html", await render("/"));
-write("privacy.html", await render("/privacy"));
-write("terms.html", await render("/terms"));
-write("accuracy.html", await render("/accuracy"));
+for (const path of PAGE_PATHS) write(path === "/" ? "index.html" : `${path.slice(1)}.html`, await render(path));
 write("404.html", await render("/this-page-does-not-exist"));
 write("robots.txt", await render("/robots.txt"));
 write("sitemap.xml", await render("/sitemap.xml"));
 write("llms.txt", await render("/llms.txt"));
 write("llms-full.txt", await render("/llms-full.txt"));
 write("health", "ok");
+write(`${INDEXNOW_KEY}.txt`, INDEXNOW_KEY);
+const links = assetLinks();
+if (links) write(".well-known/assetlinks.json", links);
 
 // The old policy address, as a permanent redirect (the Deno server does the same).
-write("_redirects", "/privacy-policy /privacy 301\n/privacy-policy/ /privacy 301\n");
+write("_redirects", "/privacy-policy /privacy 301\n/privacy-policy/ /privacy 301\n" + `/open/* ${PLAY_URL} 302\n`);
 
 mkdirSync(OUT + "static", { recursive: true });
 for (const name of readdirSync(STATIC)) copyFileSync(STATIC + name, OUT + "static/" + name);

@@ -1,7 +1,10 @@
-import { ORIGIN, UPDATED_ISO } from "./content.ts";
+import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, UPDATED_ISO } from "./content.ts";
+import { GUIDES, HUB } from "./guides.ts";
 import {
   accuracyPage,
+  guidePage,
   homePage,
+  hubPage,
   llmsFullTxt,
   llmsTxt,
   notFoundPage,
@@ -121,7 +124,17 @@ function text(body: string): Response {
   });
 }
 
-const SITEMAP_PATHS = ["/", "/accuracy", "/privacy", "/terms"];
+/** Every page that may be indexed. build.ts writes one file for each. */
+export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/accuracy", "/privacy", "/terms"];
+
+/** Lets Android open squeeze.fit/open/… in the app. Null until the signing key is known. */
+export function assetLinks(): string | null {
+  if (!PLAY_SIGNING_SHA256) return null;
+  return JSON.stringify([{
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: { namespace: "android_app", package_name: PACKAGE, sha256_cert_fingerprints: [PLAY_SIGNING_SHA256] },
+  }], null, 2) + "\n";
+}
 
 /** Search engines and assistants are all welcome; named so the intent is explicit. */
 const ROBOTS = `User-agent: *
@@ -162,7 +175,27 @@ export function handler(request: Request): Response | Promise<Response> {
 
   if (path.startsWith("/static/")) return serveStatic(path);
 
+  // Opens the app when it is installed and the link is verified; this answers everyone else.
+  if (path.startsWith("/open/")) {
+    return new Response(null, { status: 302, headers: { location: PLAY_URL, ...SECURITY_HEADERS } });
+  }
+
+  const guide = GUIDES.find((g) => g.path === path);
+  if (guide) return html(guidePage(guide));
+
   switch (path) {
+    case HUB.path:
+      return html(hubPage());
+
+    case `/${INDEXNOW_KEY}.txt`:
+      return text(INDEXNOW_KEY);
+
+    case "/.well-known/assetlinks.json": {
+      const links = assetLinks();
+      if (!links) return html(notFoundPage(), 404);
+      return new Response(links, { headers: { "content-type": "application/json", ...SECURITY_HEADERS } });
+    }
+
     case "":
     case "/":
       return html(homePage());
@@ -202,7 +235,7 @@ export function handler(request: Request): Response | Promise<Response> {
         `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${
-          SITEMAP_PATHS.map((p) => `  <url><loc>${ORIGIN}${p}</loc><lastmod>${UPDATED_ISO}</lastmod></url>`)
+          PAGE_PATHS.map((p) => `  <url><loc>${ORIGIN}${p}</loc><lastmod>${UPDATED_ISO}</lastmod></url>`)
             .join("\n")
         }
 </urlset>

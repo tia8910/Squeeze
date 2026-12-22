@@ -10,7 +10,9 @@ import {
   PLAY_URL,
   REPO,
   UPDATED_TEXT,
+  UPDATED_ISO,
 } from "./content.ts";
+import { type Block, CHANGE_METHODS, type Guide, guideMarkdown, GUIDES, HUB } from "./guides.ts";
 
 /**
  * Escapes text destined for HTML.
@@ -43,11 +45,14 @@ function layout(opts: {
   body: string;
   ogTitle?: string;
   head?: string;
+  /** "article" for guides; pages of the site itself stay "website". */
+  type?: string;
 }): string {
   const canonical = opts.path ? ORIGIN + opts.path : "";
   const ogTitle = opts.ogTitle ?? opts.title;
   const indexing = canonical
     ? `<link rel="canonical" href="${canonical}">
+<meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta property="og:url" content="${canonical}">`
     : `<meta name="robots" content="noindex">`;
   return `<!DOCTYPE html>
@@ -61,7 +66,7 @@ function layout(opts: {
 <meta name="color-scheme" content="dark">
 ${indexing}
 <meta property="og:site_name" content="${NAME}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${opts.type ?? "website"}">
 <meta property="og:title" content="${esc(ogTitle)}">
 <meta property="og:description" content="${esc(opts.description)}">
 <meta property="og:image" content="${ORIGIN}/static/og.png">
@@ -93,7 +98,7 @@ ${opts.head ?? ""}
       <a class="hide" href="/#train">Train</a>
       <a class="hide" href="/#fuel">Fuel</a>
       <a class="hide" href="/accuracy">Accuracy</a>
-      <a class="hide" href="/privacy">Privacy</a>
+      <a class="hide" href="/tools">Free tools</a>
       <a class="pill" href="${PLAY_URL}" rel="noopener">Get the app</a>
     </nav>
   </div>
@@ -103,6 +108,7 @@ ${opts.body}
   <div class="wrap">
     <div>
       <a href="/">Home</a>
+      <a href="/tools">Free tools and guides</a>
       <a href="/accuracy">Accuracy</a>
       <a href="/privacy">Privacy policy</a>
       <a href="/terms">Terms of use</a>
@@ -124,7 +130,8 @@ ${opts.body}
  * The Google Play badge: black, a light border, and Google's own Play logo and wordmark
  * (vector artwork, the wordmark set white as on the official dark badge).
  */
-const BADGE = `<a class="gp" href="${PLAY_URL}" rel="noopener" aria-label="Get it on Google Play"><svg viewBox="0 0 512 101" aria-hidden="true"><path fill="#ffffff" d="m502.725 42.462l-9.464 24.101h-.284l-9.874-24.101h-8.927l14.795 33.691l-8.454 18.739h8.675L512 42.462zm-66.878-20h-8.265v55.584h8.265zm-31.105 0h-19.874v55.584h8.328V57.005h11.577a17.635 17.635 0 0 0 18.234-17.256a17.666 17.666 0 0 0-18.265-17.288m.22 26.782h-11.766V30.316h11.798a9.464 9.464 0 0 1 0 18.928zm51.264-7.981a15.58 15.58 0 0 0-14.796 8.517l7.382 3.155a7.82 7.82 0 0 1 7.572-4.038a7.95 7.95 0 0 1 8.706 7.161v.568a18.1 18.1 0 0 0-8.612-2.177c-7.918 0-15.994 4.354-15.994 12.619c0 7.445 6.467 12.24 13.786 12.24a11.55 11.55 0 0 0 10.536-5.426h.316v4.29h8.076V56.784c0-9.874-7.382-15.363-16.91-15.363zm-.978 30.474c-2.713 0-6.499-1.388-6.499-4.732c0-4.29 4.7-5.93 8.802-5.93c2.645-.072 5.26.571 7.57 1.86a10.06 10.06 0 0 1-9.873 8.802m-299.124 7.508c-16.336.054-29.679-13.036-29.938-29.37c.26-16.334 13.602-29.424 29.938-29.37a28.1 28.1 0 0 1 20.221 8.108l-5.71 5.647a20.54 20.54 0 0 0-14.511-5.868c-11.795 0-21.357 9.562-21.357 21.357s9.562 21.357 21.357 21.357a19.72 19.72 0 0 0 14.89-5.9a16.6 16.6 0 0 0 4.385-10.094h-19.275V47.32h27.13c.296 1.655.433 3.334.41 5.016a26.4 26.4 0 0 1-6.972 18.928a27.04 27.04 0 0 1-20.568 7.98m69.497-18.928a18.739 18.739 0 1 1-37.446 0a18.739 18.739 0 1 1 37.446 0m-8.202 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.042 0m50.159 0c0 10.332-8.376 18.707-18.707 18.707s-18.708-8.375-18.708-18.707s8.376-18.707 18.708-18.707s18.707 8.375 18.707 18.707m-8.17 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.041 0m49.117-17.76v33.975c0 13.943-8.297 19.685-18.076 19.685a18.14 18.14 0 0 1-16.846-11.041l7.161-3.155a10.5 10.5 0 0 0 9.464 6.72c6.31 0 10.158-3.88 10.158-11.105v-2.713h-.315a13 13 0 0 1-9.843 4.322c-10.454 0-18.928-8.474-18.928-18.928s8.474-18.928 18.928-18.928a13.2 13.2 0 0 1 9.969 4.227h.315v-3.154h8.013zm-7.35 17.855a10.694 10.694 0 0 0-10.127-11.546a10.98 10.98 0 0 0-10.6 11.546a10.884 10.884 0 0 0 10.6 11.388a10.57 10.57 0 0 0 10.127-11.388m21.956-37.888v55.554h-8.328V22.524zm32.808 44.04l6.499 4.29a18.93 18.93 0 0 1-15.773 8.39a18.33 18.33 0 0 1-18.581-18.927c-.765-8.82 5.21-16.81 13.888-18.57c8.676-1.76 17.292 3.271 20.024 11.693l.852 2.177l-25.237 10.441a9.685 9.685 0 0 0 9.211 5.742a10.85 10.85 0 0 0 9.117-5.237m-19.905-6.815l16.972-7.003a7.38 7.38 0 0 0-7.067-4.007a10.38 10.38 0 0 0-9.905 11.01"/><path fill="#ea4335" d="M42.714 48.203L.38 92.557a11.483 11.483 0 0 0 16.814 6.815l47.635-27.13z"/><path fill="#fbbc04" d="m85.523 40.663l-20.6-11.798l-23.187 20.348l23.281 22.965L85.46 60.506a11.199 11.199 0 0 0 0-19.843z"/><path fill="#4285f4" d="M.379 8.391A11 11 0 0 0 0 11.294v78.361c.003.98.13 1.955.379 2.902L44.165 49.34z"/><path fill="#34a853" d="m43.03 50.474l21.893-21.609L17.35 1.61A11.74 11.74 0 0 0 11.45 0A11.48 11.48 0 0 0 .38 8.36z"/></svg><span>GET IT ON</span></a>`;
+const BADGE_ART = `<svg viewBox="0 0 512 101" aria-hidden="true"><path fill="#ffffff" d="m502.725 42.462l-9.464 24.101h-.284l-9.874-24.101h-8.927l14.795 33.691l-8.454 18.739h8.675L512 42.462zm-66.878-20h-8.265v55.584h8.265zm-31.105 0h-19.874v55.584h8.328V57.005h11.577a17.635 17.635 0 0 0 18.234-17.256a17.666 17.666 0 0 0-18.265-17.288m.22 26.782h-11.766V30.316h11.798a9.464 9.464 0 0 1 0 18.928zm51.264-7.981a15.58 15.58 0 0 0-14.796 8.517l7.382 3.155a7.82 7.82 0 0 1 7.572-4.038a7.95 7.95 0 0 1 8.706 7.161v.568a18.1 18.1 0 0 0-8.612-2.177c-7.918 0-15.994 4.354-15.994 12.619c0 7.445 6.467 12.24 13.786 12.24a11.55 11.55 0 0 0 10.536-5.426h.316v4.29h8.076V56.784c0-9.874-7.382-15.363-16.91-15.363zm-.978 30.474c-2.713 0-6.499-1.388-6.499-4.732c0-4.29 4.7-5.93 8.802-5.93c2.645-.072 5.26.571 7.57 1.86a10.06 10.06 0 0 1-9.873 8.802m-299.124 7.508c-16.336.054-29.679-13.036-29.938-29.37c.26-16.334 13.602-29.424 29.938-29.37a28.1 28.1 0 0 1 20.221 8.108l-5.71 5.647a20.54 20.54 0 0 0-14.511-5.868c-11.795 0-21.357 9.562-21.357 21.357s9.562 21.357 21.357 21.357a19.72 19.72 0 0 0 14.89-5.9a16.6 16.6 0 0 0 4.385-10.094h-19.275V47.32h27.13c.296 1.655.433 3.334.41 5.016a26.4 26.4 0 0 1-6.972 18.928a27.04 27.04 0 0 1-20.568 7.98m69.497-18.928a18.739 18.739 0 1 1-37.446 0a18.739 18.739 0 1 1 37.446 0m-8.202 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.042 0m50.159 0c0 10.332-8.376 18.707-18.707 18.707s-18.708-8.375-18.708-18.707s8.376-18.707 18.708-18.707s18.707 8.375 18.707 18.707m-8.17 0a10.568 10.568 0 1 0-21.042 0a10.568 10.568 0 1 0 21.041 0m49.117-17.76v33.975c0 13.943-8.297 19.685-18.076 19.685a18.14 18.14 0 0 1-16.846-11.041l7.161-3.155a10.5 10.5 0 0 0 9.464 6.72c6.31 0 10.158-3.88 10.158-11.105v-2.713h-.315a13 13 0 0 1-9.843 4.322c-10.454 0-18.928-8.474-18.928-18.928s8.474-18.928 18.928-18.928a13.2 13.2 0 0 1 9.969 4.227h.315v-3.154h8.013zm-7.35 17.855a10.694 10.694 0 0 0-10.127-11.546a10.98 10.98 0 0 0-10.6 11.546a10.884 10.884 0 0 0 10.6 11.388a10.57 10.57 0 0 0 10.127-11.388m21.956-37.888v55.554h-8.328V22.524zm32.808 44.04l6.499 4.29a18.93 18.93 0 0 1-15.773 8.39a18.33 18.33 0 0 1-18.581-18.927c-.765-8.82 5.21-16.81 13.888-18.57c8.676-1.76 17.292 3.271 20.024 11.693l.852 2.177l-25.237 10.441a9.685 9.685 0 0 0 9.211 5.742a10.85 10.85 0 0 0 9.117-5.237m-19.905-6.815l16.972-7.003a7.38 7.38 0 0 0-7.067-4.007a10.38 10.38 0 0 0-9.905 11.01"/><path fill="#ea4335" d="M42.714 48.203L.38 92.557a11.483 11.483 0 0 0 16.814 6.815l47.635-27.13z"/><path fill="#fbbc04" d="m85.523 40.663l-20.6-11.798l-23.187 20.348l23.281 22.965L85.46 60.506a11.199 11.199 0 0 0 0-19.843z"/><path fill="#4285f4" d="M.379 8.391A11 11 0 0 0 0 11.294v78.361c.003.98.13 1.955.379 2.902L44.165 49.34z"/><path fill="#34a853" d="m43.03 50.474l21.893-21.609L17.35 1.61A11.74 11.74 0 0 0 11.45 0A11.48 11.48 0 0 0 .38 8.36z"/></svg><span>GET IT ON</span>`;
+const BADGE = `<a class="gp" href="${PLAY_URL}" rel="noopener" aria-label="Get it on Google Play">${BADGE_ART}</a>`;
 
 function homeJsonLd(): string {
   return jsonLd({
@@ -341,6 +348,12 @@ export function homePage(): string {
     <ul><li>Physique check, muscle by muscle</li><li>Weekly plan in your favourite split</li><li>Form coach and video check</li><li>Meal plan and nutrient gaps</li><li>Records and next targets</li></ul>
   </div>
 </section>
+<section class="wrap free">
+  <h2>Free tools, no app needed</h2>
+  <p class="say">The same formulas the app uses. They run in your browser, and what you type stays there.</p>
+  ${linkList(GUIDES.filter((g) => g.kind === "tool"))}
+  <p class="note"><a href="/tools">All tools, guides and exercises</a></p>
+</section>
 ${faqSection()}
 <section class="final">
   <img src="/static/logo.webp" alt="" width="120" height="120" loading="lazy">
@@ -359,6 +372,181 @@ ${faqSection()}
     path: "/",
     head: homeJsonLd(),
     body,
+  });
+}
+
+/** Links in a guide's text, written [words](/path). Everything else is escaped. */
+function rich(text: string): string {
+  return esc(text).replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, '<a href="$2">$1</a>');
+}
+
+function linkList(guides: Guide[]): string {
+  return `<ul class="links">${
+    guides.map((g) => `<li><a href="${g.path}"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></a></li>`)
+      .join("")
+  }</ul>`;
+}
+
+/** The Play listing with the page it came from, so Play Console can show which pages bring installs. */
+function playFrom(path: string): string {
+  const campaign = path.slice(1).replace(/\//g, "_") || "home";
+  return `${PLAY_URL}&amp;referrer=${encodeURIComponent(`utm_source=squeeze.fit&utm_medium=web&utm_campaign=${campaign}`)}`;
+}
+
+function block(b: Block): string {
+  if ("h" in b) return `<h2>${esc(b.h)}</h2>`;
+  if ("p" in b) return `<p>${rich(b.p)}</p>`;
+  if ("list" in b) return `<ul>${b.list.map((x) => `<li>${rich(x)}</li>`).join("")}</ul>`;
+  if ("steps" in b) return `<ol>${b.steps.map((x) => `<li>${rich(x)}</li>`).join("")}</ol>`;
+  const head = b.table.head.map((x) => x ? `<th scope="col">${esc(x)}</th>` : "<td></td>").join("");
+  const rows = b.table.rows.map(([first, ...rest]) =>
+    `<tr><th scope="row">${esc(first)}</th>${rest.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`
+  ).join("");
+  return `<div class="table" tabindex="0" role="group" aria-label="Table"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---- calculator forms: hidden until static/tools.js runs, since they do nothing without it ---- */
+
+function input(name: string, label: string, value: string, unit = "", extra = ""): string {
+  const u = unit ? ` <small${unit.includes("|") ? ` data-unit="${unit}"` : ""}>${unit.split("|")[0]}</small>` : "";
+  return `<label${extra}><span>${label}${u}</span><input name="${name}" type="number" inputmode="decimal" min="0" step="any" value="${value}"></label>`;
+}
+function choice(name: string, legend: string, options: [string, string][]): string {
+  return `<fieldset><legend>${legend}</legend>${
+    options.map(([v, text], i) => `<label><input type="radio" name="${name}" value="${v}"${i ? "" : " checked"}><span>${text}</span></label>`).join("")
+  }</fieldset>`;
+}
+const UNITS = choice("units", "Units", [["metric", "Metric"], ["us", "US"]]);
+const SEX = choice("sex", "Sex", [["male", "Man"], ["female", "Woman"]]);
+const HEIGHT = input("height", "Height", "180", "cm", " data-metric") + input("feet", "Height", "", "ft", " data-us hidden") +
+  input("inches", "and", "", "in", " data-us hidden");
+
+function toolForm(tool: NonNullable<Guide["tool"]>): string {
+  const select = (name: string, label: string, options: [string, string][], start = "") =>
+    `<label class="long"><span>${label}</span><select name="${name}">${
+      options.map(([v, text]) => `<option value="${v}"${v === start ? " selected" : ""}>${esc(text)}</option>`).join("")
+    }</select></label>`;
+  const fields = {
+    fat: `<div class="picks">${SEX}${UNITS}</div>${input("age", "Age", "30")}${HEIGHT}${input("neck", "Neck", "38", "cm|in")}${
+      input("waist", "Waist", "85", "cm|in")
+    }${input("hip", "Hips", "", "cm|in", " data-female hidden")}`,
+    ffmi: `<div class="picks">${SEX}${UNITS}</div>${HEIGHT}${input("weight", "Weight", "80", "kg|lb")}${input("bodyfat", "Body fat", "15", "%")}`,
+    orm: `<div class="picks">${UNITS}</div>${input("weight", "Weight lifted", "80", "kg|lb")}${input("reps", "Reps", "8")}`,
+    change: `${select("method", "Method", CHANGE_METHODS.map((m) => [String(m.repeat), m.name]))}${input("before", "First reading", "18.4", "%")}${
+      input("after", "Latest reading", "17.1", "%")
+    }`,
+    macros: `<div class="picks">${SEX}${UNITS}</div>${input("age", "Age", "30")}${HEIGHT}${input("weight", "Weight", "80", "kg|lb")}${
+      input("bodyfat", "Body fat, if you know it", "", "%")
+    }${select("days", "Training days a week", ["0", "1", "2", "3", "4", "5", "6", "7"].map((d) => [d, d]), "3")}${
+      select("goal", "Goal", [["lose", "Lose fat"], ["hold", "Hold weight, gain shape"], ["build", "Build muscle"]])
+    }`,
+  }[tool];
+  return `<div class="calc"><form data-tool="${tool}" hidden>${fields}</form><div id="result" aria-live="polite"><p>This calculator needs JavaScript. The formula and an example are below.</p></div></div>
+    <p class="note">Worked out in your browser. What you type is not sent or saved.</p>`;
+}
+
+function guideJsonLd(g: Guide): string {
+  const url = ORIGIN + g.path;
+  const org = { "@type": "Organization", "@id": `${ORIGIN}/#org`, name: NAME, url: `${ORIGIN}/`, logo: `${ORIGIN}/static/icon-512.png` };
+  const image = g.move ? `${ORIGIN}/static/move-${g.move.file}-a.webp` : `${ORIGIN}/static/og.png`;
+  const graph: unknown[] = [
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [["Home", `${ORIGIN}/`], ["Free tools and guides", ORIGIN + HUB.path], [g.name, url]].map(([name, item], i) => ({
+        "@type": "ListItem", position: i + 1, name, item,
+      })),
+    },
+    g.tool
+      ? {
+        "@type": "WebApplication", name: g.name, url, description: g.description, applicationCategory: "HealthApplication",
+        operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: org, dateModified: UPDATED_ISO,
+      }
+      : {
+        "@type": "Article", headline: g.h1, description: g.description, mainEntityOfPage: url, image, inLanguage: "en",
+        author: org, publisher: org, datePublished: GUIDES_PUBLISHED, dateModified: UPDATED_ISO,
+        ...(g.sources ? { citation: g.sources.map((s) => s.text) } : {}),
+      },
+    {
+      "@type": "FAQPage",
+      mainEntity: g.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+    },
+  ];
+  if (g.move?.clip) {
+    graph.push({
+      "@type": "VideoObject", name: `${g.name} demo`, description: g.answer, thumbnailUrl: image,
+      contentUrl: `${ORIGIN}/static/train-${g.move.file}.mp4`, uploadDate: `${GUIDES_PUBLISHED}T00:00:00Z`,
+    });
+  }
+  return jsonLd({ "@context": "https://schema.org", "@graph": graph });
+}
+
+const GUIDES_PUBLISHED = "2026-12-22";
+
+export function guidePage(g: Guide): string {
+  const start = g.move && `/static/move-${g.move.file}-a.webp`;
+  const demo = !g.move ? "" : g.move.clip
+    ? `<figure class="demo"><video controls muted loop playsinline preload="none" poster="${start}" src="/static/train-${g.move.file}.mp4" width="240" height="340" aria-label="${esc(g.name)} demo"></video></figure>`
+    : `<figure class="demo two"><img src="${start}" alt="${esc(g.name)}, start position" width="240" height="340"><img src="/static/move-${g.move.file}-b.webp" alt="${esc(g.name)}, bottom position" width="240" height="340"></figure>`;
+  const related = g.related.map((path) => {
+    const found = GUIDES.find((x) => x.path === path);
+    return found ? { path, name: found.name } : { path, name: "How accurate is each method" };
+  });
+  const body = `
+<main class="wrap">
+  <article class="prose wide">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="${HUB.path}">Free tools and guides</a></nav>
+    <h1 class="page">${esc(g.h1)}</h1>
+    <p class="lead">${rich(g.answer)}</p>
+    ${g.tool ? toolForm(g.tool) : ""}
+    ${demo}
+    ${g.body.map(block).join("\n    ")}
+    <aside class="next">
+      <h2>${esc(g.open.text)}</h2>
+      <p>${NAME} for Android. The body fat scan is free, and your photos stay on your phone.</p>
+      <div class="cta"><a class="gp" href="${playFrom(g.path)}" rel="noopener" aria-label="Get it on Google Play">${BADGE_ART}</a><a class="more" href="/open/${g.open.target}" rel="nofollow">Open the app</a></div>
+    </aside>
+    <h2>Questions</h2>
+    <div class="faq">${g.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
+    ${
+    g.sources
+      ? `<h2>Sources</h2><ul class="src">${
+        g.sources.map((s) => `<li>${s.url ? `<a href="${s.url}" rel="noopener">${esc(s.text)}</a>` : esc(s.text)}</li>`).join("")
+      }</ul>`
+      : ""
+  }
+    <h2>Read next</h2>
+    <ul>${related.map((r) => `<li><a href="${r.path}">${esc(r.name)}</a></li>`).join("")}</ul>
+    <p class="updated">Written by the ${NAME} team. Last updated ${UPDATED_TEXT}. General fitness information for adults, not medical advice.</p>
+  </article>
+</main>${g.tool ? '\n<script type="module" src="/static/tools.js"></script>' : ""}`;
+  return layout({ title: g.title, description: g.description, path: g.path, body, head: guideJsonLd(g), type: "article" });
+}
+
+export function hubPage(): string {
+  const part = (title: string, kind: Guide["kind"]) => `<h2>${title}</h2>${linkList(GUIDES.filter((g) => g.kind === kind))}`;
+  const body = `
+<main class="wrap">
+  <section class="prose wide">
+    <h1 class="page">${HUB.title}</h1>
+    <p class="lead">Quick answers with the working shown. The calculators use the same formulas as the ${NAME} app and run in your browser.</p>
+    ${part("Calculators", "tool")}
+    ${part("Guides", "guide")}
+    ${part("Exercises", "exercise")}
+    <p><a href="/accuracy">How accurate is body fat from a photo?</a></p>
+  </section>
+</main>`;
+  return layout({
+    title: `${HUB.title} · ${NAME}`,
+    description: HUB.description,
+    path: HUB.path,
+    body,
+    head: jsonLd({
+      "@context": "https://schema.org",
+      "@type": "ItemList",
+      name: HUB.title,
+      itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, name: g.name, url: ORIGIN + g.path })),
+    }),
   });
 }
 
@@ -756,6 +944,10 @@ Key facts:
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device
 
+## Calculators and guides
+- [All free tools and guides](${ORIGIN}${HUB.path})
+${GUIDES.map((g) => `- [${g.name}](${ORIGIN}${g.path}): ${g.description}`).join("\n")}
+
 ## Pages
 - [Home](${ORIGIN}/): features and how a scan works
 - [Accuracy](${ORIGIN}/accuracy): how accurate body fat from a photo is, compared with DEXA, tape and skinfolds
@@ -800,6 +992,8 @@ ${faq}
 
 ## Privacy summary
 
-Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads, analytics or trackers. Contact: ${CONTACT_EMAIL}.
+Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads and no trackers; anonymous usage stats only if the user turns them on. Contact: ${CONTACT_EMAIL}.
+
+${GUIDES.map((g) => guideMarkdown(g, ORIGIN)).join("\n\n---\n\n")}
 `;
 }

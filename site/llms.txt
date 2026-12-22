@@ -14,6 +14,22 @@ Key facts:
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device
 
+## Calculators and guides
+- [All free tools and guides](https://squeeze.fit/tools)
+- [Body fat calculator](https://squeeze.fit/body-fat-calculator): Free body fat calculator for men and women using the Navy tape method. Enter height, neck, waist and hips to get your body fat percentage, its range and your category.
+- [Body fat change checker](https://squeeze.fit/body-fat-change-calculator): Enter two body fat readings and the method you used. See whether the change is real or just the scatter of the method, and how long to wait before you measure again.
+- [Calorie and macro calculator](https://squeeze.fit/macro-calculator): Free calorie and macro calculator. Uses your lean mass when you know your body fat, your training days and your goal, and shows protein, carbs and fat in grams.
+- [FFMI calculator](https://squeeze.fit/ffmi-calculator): Free fat free mass index (FFMI) calculator for men and women. See your lean mass, your FFMI, the height adjusted figure and what the number means.
+- [One rep max calculator](https://squeeze.fit/one-rep-max-calculator): Free one rep max calculator. Enter the weight and reps of one hard set to estimate your 1RM and the weights to use for sets of 5, 8 and 12.
+- [Body fat percentage chart](https://squeeze.fit/body-fat-percentage-chart): Body fat percentage chart by category for men and women, how it shifts with age, what each range looks like, and how to find your own number.
+- [How to measure body fat](https://squeeze.fit/how-to-measure-body-fat): Photo scan, tape, calipers, smart scale, BMI and DEXA compared by accuracy and by how well repeat readings agree, with a simple way to choose.
+- [Progress and scan photos](https://squeeze.fit/body-fat-photos): How to take body fat scan and progress photos that compare fairly: phone height, distance, light, clothes and pose, and the mistakes that change how you look.
+- [Bodyweight squat](https://squeeze.fit/exercises/squat): Bodyweight squat form step by step, how deep to go, the common mistakes, and what a form coach checks through your phone camera.
+- [Push-up](https://squeeze.fit/exercises/push-up): Push-up form step by step, how low to go, the common mistakes, easier and harder versions, and what a form coach checks through your phone camera.
+- [Pull-up](https://squeeze.fit/exercises/pull-up): Pull-up form step by step, how to get your first pull-up, the common mistakes, and what a form coach checks through your phone camera.
+- [Deadlift](https://squeeze.fit/exercises/deadlift): Barbell deadlift form step by step, how to set up, the common mistakes, how to add weight, and what a form coach checks through your phone camera.
+- [Plank](https://squeeze.fit/exercises/plank): Plank form step by step, how long to hold, the common mistakes, harder versions, and what a form coach checks through your phone camera.
+
 ## Pages
 - [Home](https://squeeze.fit/): features and how a scan works
 - [Accuracy](https://squeeze.fit/accuracy): how accurate body fat from a photo is, compared with DEXA, tape and skinfolds

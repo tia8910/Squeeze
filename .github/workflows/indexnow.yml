@@ -1,0 +1,51 @@
+name: Tell search engines
+
+# After a website change reaches main, tells Bing and the other IndexNow engines which pages to
+# read again. Google does not take part; it reads the sitemap. Sends public page addresses only,
+# and the key is public by design (it is also a file on the site).
+on:
+  push:
+    branches: [main]
+    paths: ["site/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: IndexNow
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Cloudflare deploys from the same push, so wait until the live site is this version.
+      - name: Wait for the site to be live
+        run: |
+          for _ in $(seq 1 40); do
+            if curl -fsS --max-time 15 https://squeeze.fit/llms-full.txt | cmp -s - site/llms-full.txt &&
+               curl -fsS --max-time 15 https://squeeze.fit/sitemap.xml | cmp -s - site/sitemap.xml; then
+              echo "live=yes" >> "$GITHUB_ENV"; exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::squeeze.fit did not show this version in 10 minutes; search engines were not told."
+
+      - name: Send the page addresses
+        if: env.live == 'yes'
+        run: |
+          key=$(grep -oP 'INDEXNOW_KEY = "\K[^"]+' web/content.ts)
+          grep -oP '<loc>\K[^<]+' site/sitemap.xml |
+            jq -R . | jq -s --arg key "$key" \
+              '{host: "squeeze.fit", key: $key, keyLocation: "https://squeeze.fit/\($key).txt", urlList: .}' > body.json
+          code=$(curl -sS -o reply.txt -w '%{http_code}' --max-time 30 -X POST https://api.indexnow.org/indexnow \
+            -H 'content-type: application/json; charset=utf-8' --data @body.json)
+          echo "IndexNow answered $code"; cat reply.txt
+          case "$code" in 200|202) ;; *) echo "::warning::IndexNow answered $code" ;; esac

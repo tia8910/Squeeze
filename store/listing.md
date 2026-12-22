@@ -2,24 +2,24 @@
 
 ## App name (30 max)
 
-Squeeze Fit Body Fat Coach
+Squeeze Fit: Body Fat Scanner
 
 ## Short description (80 max)
 
-Body fat from one photo, coached training and meals. Photos stay on your phone.
+Body fat from a photo, workout planner, form coach, macro and meal plan.
 
 ## Full description
 
-Know your body fat in a minute. Squeeze Fit reads it from one photo, checks your physique muscle by muscle, then shapes your training and your meals around the result. Everything is read on your phone, so your photos and videos stay on your phone.
+Squeeze Fit is a body fat scanner, workout planner and meal planner in one. Take a photo to estimate your body fat percentage, see your physique muscle by muscle, then follow a training and macro plan shaped around the result. Everything is read on your phone, so your photos and videos stay on your phone.
 
-BODY FAT SCAN
-• Body fat and lean mass from one front photo, your height and your weight
+BODY FAT SCANNER
+• Body fat percentage and lean mass from one front photo, your height and your weight
 • Add a side photo, or turn on the spot for a 360 scan, for a deeper read
 • Every result shows its range, so you see how sure the reading is
 • A trend that shows real change and smooths out daily noise
-• Tape measure and skinfold methods too, with a personal correction from a DEXA result if you have one
+• A body fat calculator for tape measure and skinfold calipers too, with a personal correction from a DEXA result if you have one
 
-PHYSIQUE CHECK
+PHYSIQUE AND MUSCLE CHECK
 • Shoulders, arms, chest, back, abs and legs read from your scan
 • See what is strong and what to bring up next, matched to your goal
 • Weak points go straight into your plan
@@ -32,15 +32,15 @@ WORKOUT PLANNER
 • Gym, calisthenics, running, Pilates, yoga and more, alone or combined
 • A weekly plan built for your goal, your experience and your training days
 • Exercise demos, sets and reps planned by weekly volume
-• Log every set, follow the rest timer and see the next weight to lift
+• Workout log: record every set, follow the rest timer and see the next weight to lift
 • Photograph a gym machine to see how to use it
 
-FORM COACH
-• Point your camera and the coach counts your reps out loud
+FORM COACH AND REP COUNTER
+• Point your camera and the coach counts your reps out loud: squats, push ups, pull ups, deadlifts, planks and more
 • Pace cues, a rep countdown and a summary after every set
 
-MEALS AND MACROS
-• Calories and macros worked out from your body and your goal
+MACRO CALCULATOR AND MEAL PLAN
+• Calories, protein, carbs and fat worked out from your body and your goal
 • Meals built from the foods you like, timed around your training
 • 11 micronutrients tracked
 
@@ -77,6 +77,23 @@ Terms of use: https://squeeze.fit/terms
 
 Copy rules: no dashes as punctuation, no "never", no "AI" or "model". Before publishing, check
 that the free trial is set on the Play offer and the Pro list matches the build.
+
+## Search in Google Play
+
+The words people type sit in the name, the short description and the section headings, once or
+twice each and in plain sentences. Google's metadata policy bans keyword lists, rankings ("best",
+"#1") and prices in the name or icon, and a listing that repeats words can be rejected.
+
+| People search for | Where it is |
+|---|---|
+| body fat scanner, body fat percentage, body fat calculator | name, first lines, first section |
+| workout planner, workout log | short description, planner section |
+| macro calculator, meal planner | short description, meals section |
+| form coach, rep counter | short description, form section |
+
+After publishing, look at Play Console › Grow users › Store performance › Store analysis, by search
+term. Installs from the website show there as UTM source "squeeze.fit", with the page as the
+campaign. Change one thing at a time with a store listing experiment.
 
 ## Graphics (in this folder)
 

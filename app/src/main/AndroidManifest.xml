@@ -93,6 +93,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- https://squeeze.fit/open/<screen> from the website, a search result or an
+                 assistant. Android opens these here without asking once the site publishes
+                 assetlinks.json with the Play signing key (PLAY_SIGNING_SHA256 in
+                 web/content.ts); until then they go to Google Play. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="squeeze.fit" />
+                <data android:pathPrefix="/open/" />
+            </intent-filter>
         </activity>
 
         <!-- The app icon's "Add a glass of water": adds it and closes, nothing shown but a
