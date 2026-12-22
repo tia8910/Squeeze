@@ -31,7 +31,7 @@ crashes = 0
 unread = []
 deaths = 0
 # How the phone draws. Software drawing can take the whole phone down, so each restart tries the next way.
-GPUS = ["swiftshader_indirect", "swangle_indirect", "guest"]
+GPUS = [os.environ["TOUR_GPU"]] if os.environ.get("TOUR_GPU") else ["swiftshader_indirect", "swangle_indirect", "guest"]
 
 
 def adb(*a, raw=False, t=60):

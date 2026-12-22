@@ -84,13 +84,28 @@ jobs:
           free -m; nproc
           ls -l /dev/kvm || true
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6
-          nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect -memory 4096 -camera-front $TOUR_CAMERA -camera-back $TOUR_CAMERA > emulator.log 2>&1 &
-          for i in $(seq 90); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then echo "Started after about $((i * 4)) s"; exit 0; fi
-            if [ "$i" -gt 3 ] && ! pgrep -f "qemu|emulator" > /dev/null; then echo "::error::The phone stopped"; break; fi
+          # The body finder draws with OpenGL ES 3.1. A software drawn phone offers 3.0 unless asked,
+          # and then no photo can be read: ways of drawing are tried until one has it.
+          for gpu in swangle_indirect swiftshader_indirect swiftshader swangle host; do
+            nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu $gpu -feature GLESDynamicVersion -memory 4096 -camera-front $TOUR_CAMERA -camera-back $TOUR_CAMERA > emulator.log 2>&1 &
+            for i in $(seq 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
+              if [ "$i" -gt 3 ] && ! pgrep -f "qemu|emulator" > /dev/null; then break; fi
+              sleep 4
+            done
+            sleep 5
+            GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 'GLES:' | tr -d '\r')"
+            echo "$gpu: ${GL:-did not start}"
+            if echo "$GL" | grep -qE "OpenGL ES 3\.[1-9]"; then
+              echo "TOUR_GPU=$gpu -feature GLESDynamicVersion" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            pkill -9 -f qemu-system || true
             sleep 4
+            rm -f "$ANDROID_AVD_HOME"/tour.avd/*.lock
           done
-          tail -60 emulator.log
+          tail -40 emulator.log
+          echo "::error::No way of drawing on this machine has OpenGL ES 3.1, so photos cannot be read here"
           exit 1
 
       - name: Set up Python
