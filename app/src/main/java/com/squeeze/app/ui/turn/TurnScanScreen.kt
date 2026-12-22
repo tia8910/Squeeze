@@ -195,7 +195,7 @@ private fun Intro(state: TurnUiState, onStart: () -> Unit, onToggleDepth: () -> 
             color = Muted, fontSize = 13.5.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
         )
         Spacer(Modifier.height(14.dp))
-        IntroRow(com.squeeze.app.ui.components.LineIcons.Compare, "Turn slowly in place", "About 10 seconds, one full turn")
+        IntroRow(com.squeeze.app.ui.components.LineIcons.Compare, "One full turn, in place", "About 15 seconds. It starts when you stand still")
         IntroRow(com.squeeze.app.ui.components.LineIcons.Camera, "Phone at waist height", "Propped up, 2 to 3 m away")
         IntroRow(com.squeeze.app.ui.components.LineIcons.Person, "Fitted shorts, midsection bare", "Arms crossed high on your chest")
         if (state.depthCamera != null) {
@@ -329,11 +329,15 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                     val stroke = 18f
                     drawCircle(Ink.copy(alpha = 0.6f))
                     drawArc(Color.White.copy(alpha = 0.12f), -90f, 360f, false, style = Stroke(stroke))
-                    drawArc(Green, -90f, state.degrees.toFloat(), false, style = Stroke(stroke, cap = StrokeCap.Round))
+                    // One slice for each part of the turn, lit once the body has been read from there.
+                    val part = 360f / state.seen.size
+                    state.seen.forEachIndexed { i, on ->
+                        if (on) drawArc(Green, -90f + i * part + 1.2f, part - 2.4f, false, style = Stroke(stroke))
+                    }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Text("${state.degrees}°", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("degrees", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(if (state.degrees == 0) "stand still" else "degrees", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -368,6 +372,7 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
         Text(
             when {
                 e.calibrated -> "Tuned to your lab result"
+                state.tapeTuned -> "Tuned to your tape"
                 state.depthUsed -> "360° scan with depth camera"
                 else -> "360° scan"
             },
@@ -390,44 +395,85 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
             )
         }
 
+        if (state.torso.size >= 4) {
+            TorsoOfLight(state.torso, Modifier.padding(top = 14.dp).fillMaxWidth().height(230.dp))
+            Text("Your own shape, from every side you showed", color = Muted, fontSize = 12.sp)
+        }
+
         if (state.shapes.isNotEmpty()) {
             Column(
                 Modifier.padding(top = 18.dp).fillMaxWidth().clip(SqueezeShape.Card).background(Panel)
                     .border(1.dp, Color.White.copy(alpha = 0.1f), SqueezeShape.Card).padding(14.dp),
             ) {
-                Text("YOUR SHAPE, ALL THE WAY ROUND", color = Color(0xFF7F8FB2), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                Text("ALL THE WAY ROUND", color = Color(0xFF7F8FB2), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Drawn to one scale, so neck, waist and hips compare as they are.
+                    val widest = state.shapes.maxOf { shape -> shape.outline.maxOf { kotlin.math.abs(it.first) } * 2 }
                     listOf(TurnScan.Level.NECK to "Neck", TurnScan.Level.WAIST to "Waist", TurnScan.Level.HIP to "Hips").forEach { (level, name) ->
                         val shape = state.shapes.firstOrNull { it.level == level }
                         Column(
                             Modifier.weight(1f).clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.06f)).padding(vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Canvas(Modifier.width(70.dp).height(46.dp)) {
-                                if (shape != null && shape.front > 0) {
-                                    // Drawn to the same scale across the three, so the waist and
-                                    // hips compare as they are.
-                                    val widest = state.shapes.maxOf { maxOf(it.front, it.side) }
-                                    val k = size.width * 0.9f / widest.toFloat()
-                                    val w = shape.front.toFloat() * k
-                                    val h = (shape.side.toFloat() * k).coerceAtMost(size.height * 0.95f)
+                            Canvas(Modifier.width(76.dp).height(56.dp)) {
+                                if (shape != null && widest > 0) {
+                                    val k = size.width * 0.94f / widest.toFloat()
+                                    val path = androidx.compose.ui.graphics.Path()
+                                    shape.outline.forEachIndexed { i, (x, y) ->
+                                        val px = size.width / 2 + x.toFloat() * k
+                                        val py = size.height / 2 + y.toFloat() * k
+                                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                                    }
+                                    path.close()
                                     val c = if (level == TurnScan.Level.WAIST) Green else Blue
-                                    val tl = Offset((size.width - w) / 2, (size.height - h) / 2)
-                                    drawOval(c.copy(alpha = 0.18f), tl, Size(w, h))
-                                    drawOval(c, tl, Size(w, h), style = Stroke(4f))
+                                    drawPath(path, c.copy(alpha = 0.18f))
+                                    drawPath(path, c, style = Stroke(4f))
                                 }
                             }
                             Text(name, color = Color(0xFFC9D6F0), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 4.dp))
+                            Text(shape?.let { "%.1f cm".format(it.cm) } ?: "Not clear", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
-                Text("Read all the way round, not from one photo.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 11.dp))
+                Text(
+                    if (state.together > 1) {
+                        "Waist within about %.1f cm for this turn, over %d scans today.".format(state.marginCm, state.together)
+                    } else {
+                        "Waist within about %.1f cm for this turn.".format(state.marginCm)
+                    },
+                    color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 11.dp),
+                )
             }
         }
 
+        state.change?.let { c ->
+            val less = c.centimetres < 0
+            Text(
+                when {
+                    !c.real -> "Waist about the same as %d days ago. The difference is smaller than a scan can tell.".format(c.days)
+                    less -> "Waist down %.1f cm in %d days. That is more than the scans could be off by.".format(-c.centimetres, c.days)
+                    else -> "Waist up %.1f cm in %d days. That is more than the scans could be off by.".format(c.centimetres, c.days)
+                },
+                color = if (c.real && less) Green else Color(0xFFC9D6F0),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 14.dp, vertical = 11.dp),
+            )
+        }
+
         Row(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile("${state.quality}", "turn quality", Modifier.weight(1f))
             Tile("${state.frames}", "angles read", Modifier.weight(1f))
             Tile("±%.1f".format(e.standardErrorPercent), "read margin", Modifier.weight(1f))
+        }
+        state.tip?.let {
+            Text("Next time: $it", color = Muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+        }
+        if (!state.tapeTuned) {
+            Text(
+                "Measure your waist with a tape once and save it. Your scans then learn from it.",
+                color = Muted, fontSize = 12.5.sp, modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+            )
         }
 
         Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -449,6 +495,40 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Scan again"), onClick = onAgain).padding(vertical = 14.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Scan again") },
             )
+        }
+    }
+}
+
+/** The trunk as it was measured, slice by slice, turning slowly. It stands still with reduced motion. */
+@Composable
+private fun TorsoOfLight(rings: List<TurnRing>, modifier: Modifier) {
+    val still = com.squeeze.app.ui.motion.rememberReducedMotion()
+    val spin = rememberInfiniteTransition(label = "torso")
+    val turning by spin.animateFloat(0f, 360f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "turn")
+    val low = rings.minOf { it.height }
+    val high = rings.maxOf { it.height }
+    val wide = rings.maxOf { r -> r.outline.maxOf { kotlin.math.hypot(it.first, it.second) } }
+    val words = com.squeeze.app.i18n.tr("Your trunk as the scan measured it, turning")
+    Canvas(modifier.semantics { contentDescription = words }) {
+        val a = Math.toRadians((if (still) 25f else turning).toDouble())
+        val c = kotlin.math.cos(a)
+        val s = kotlin.math.sin(a)
+        // Seen from a little above, so each slice opens into a ring.
+        val tip = 0.26
+        val k = minOf(size.width * 0.46 / wide, size.height * 0.80 / ((high - low).coerceAtLeast(1.0) + 2 * wide * tip))
+        rings.sortedBy { it.height }.forEach { r ->
+            val y = size.height / 2 - (r.height - (low + high) / 2) * k
+            val up = ((r.height - low) / (high - low).coerceAtLeast(1.0)).toFloat()
+            var last: Offset? = null
+            (r.outline + r.outline.first()).forEach { (px, py) ->
+                val x = px * c - py * s
+                val z = px * s + py * c
+                val at = Offset((size.width / 2 + x * k).toFloat(), (y + z * tip * k).toFloat())
+                // The near side is bright and the far side fades, which is what makes it round.
+                val near = ((z / wide + 1) / 2).toFloat().coerceIn(0f, 1f)
+                last?.let { drawLine(androidx.compose.ui.graphics.lerp(Blue, Color(0xFFBFE2FF), up).copy(alpha = 0.10f + 0.85f * near * near), it, at, 3.2f, StrokeCap.Round) }
+                last = at
+            }
         }
     }
 }

@@ -26,7 +26,14 @@ import com.squeeze.core.physique.LiveRead
 import com.squeeze.core.scan.AppearanceEstimator
 import com.squeeze.core.scan.PlausibleRanges
 import com.squeeze.core.scan.ScanSite
+import com.squeeze.core.scan.TurnCamera
+import com.squeeze.core.scan.TurnChange
+import com.squeeze.core.scan.TurnMemory
+import com.squeeze.core.scan.TurnReading
 import com.squeeze.core.scan.TurnScan
+import com.squeeze.core.scan.TurnSolver
+import com.squeeze.core.scan.TurnTracker
+import com.squeeze.core.scan.TurnView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +53,15 @@ object TurnScanHandoff {
 
 enum class TurnStep { INTRO, HOLD, TURNING, READING, RESULT, FAILED }
 
-/** One level's outline from above: how wide facing the camera, how deep side-on. */
-data class TurnShape(val level: TurnScan.Level, val front: Double, val side: Double)
+/**
+ * One level seen from above: its real outline, in centimetres round the middle.
+ *
+ * @param cm its girth, as the body fat equation gets it
+ */
+data class TurnShape(val level: TurnScan.Level, val cm: Double, val outline: List<Pair<Double, Double>>)
+
+/** One slice of the trunk, for the turning picture of it. */
+data class TurnRing(val height: Double, val outline: List<Pair<Double, Double>>)
 
 data class TurnUiState(
     val step: TurnStep = TurnStep.INTRO,
@@ -68,6 +82,18 @@ data class TurnUiState(
     val saved: Boolean = false,
     val sex: Sex? = null,
     val age: Int = 30,
+    /** The dial's slices, true where the body has been read. */
+    val seen: List<Boolean> = List(TurnTracker.PARTS) { false },
+    val torso: List<TurnRing> = emptyList(),
+    /** How far the waist could be off for this turn, in centimetres. */
+    val marginCm: Double = 0.0,
+    val quality: Int = 0,
+    val tip: String? = null,
+    val change: TurnChange? = null,
+    /** The user's own tape has corrected these girths. */
+    val tapeTuned: Boolean = false,
+    /** Scans of today averaged into this one, itself included. */
+    val together: Int = 1,
 )
 
 /**
@@ -92,11 +118,14 @@ class TurnScanViewModel @Inject constructor(
     val state: StateFlow<TurnUiState> = _state.asStateFlow()
 
     private var reader: TurnFrameReader? = null
-    private val frames = mutableListOf<TurnScan.Frame>()
+    private val views = mutableListOf<TurnView>()
+    private var tracker = TurnTracker()
+    private val lean = com.squeeze.app.scan.PhoneLean(context)
+    private val tilts = mutableListOf<Double>()
+    private var frameHeight = 0
     private var heightCm = 175.0
     private var profile: Profile? = null
     private var distanceCm: Double? = null
-    private var focalPx: Double? = null
     private var startedAt = 0L
 
     private var bestFront: Bitmap? = null
@@ -114,7 +143,7 @@ class TurnScanViewModel @Inject constructor(
     private val frameLock = Any()
     private var closed = false
 
-    private class Pending(val entity: MeasurementEntity, val photo: Bitmap?)
+    private class Pending(val entity: MeasurementEntity, val photo: Bitmap?, val reading: TurnReading)
 
     init {
         viewModelScope.launch {
@@ -148,13 +177,14 @@ class TurnScanViewModel @Inject constructor(
 
     fun start() {
         synchronized(frameLock) {
-            frames.clear()
+            views.clear()
+            tilts.clear()
+            tracker = TurnTracker()
             bestFront?.recycle()
             bestFront = null
             bestSpan = 0.0
         }
         distanceCm = null
-        focalPx = null
         val depth = _state.value.depthCamera?.takeIf { _state.value.useDepth }
         if (depth == null) {
             begin()
@@ -170,12 +200,14 @@ class TurnScanViewModel @Inject constructor(
     private fun begin() {
         if (reader == null) reader = TurnFrameReader(context)
         startedAt = System.currentTimeMillis()
+        lean.start()
         _state.update {
             it.copy(
                 step = TurnStep.TURNING,
-                cue = "Face the camera, then turn slowly to your right",
+                cue = "Face the camera and hold",
                 degrees = 0,
                 frames = 0,
+                seen = List(TurnTracker.PARTS) { false },
                 done = false,
                 failure = null,
             )
@@ -193,20 +225,21 @@ class TurnScanViewModel @Inject constructor(
         val s = _state.value
         if (s.step != TurnStep.TURNING || s.done) return
         val r = reader ?: return
-        val depthScale: ((Int) -> Double?)? = distanceCm?.let { d ->
-            { h ->
-                val f = focalPx ?: DepthProbe.focalPx(context, lensFacing, h).also { focalPx = it }
-                f?.let { TurnScan.cmPerPxFromDepth(d, it) }
-            }
+        val read = r.read(frame, timestampMs, heightCm, null, outline = true)
+        val live = tracker.add(timestampMs, read.joints.isNotEmpty(), read.fullBody, read.facing, read.size, read.armsLow)
+        frameHeight = frame.height
+        if (live.record) {
+            read.view?.let { views += it }
+            lean.tilt?.let { tilts += it }
         }
-        val read = r.read(frame, timestampMs, heightCm, depthScale, female = profile?.sex == Sex.FEMALE)
-        read.frame?.let { frames += it }
 
         // The frame that faced the camera most squarely, kept for the appearance read.
         // Turning smears a frame, and a smeared one reads softer than the body is, so sharpness
         // counts against width. Only frames wide enough to win are looked at.
         val wide = read.shoulderSpan ?: 0.0
-        val span = if (read.frame != null && read.fullBody && wide > bestSpan) {
+        // The back is as wide as the front: only a frame that faces the phone will do.
+        val front = read.facing?.let { kotlin.math.cos(it * Math.PI / 180) > 0.85 } == true
+        val span = if (read.view != null && live.record && front && wide > bestSpan) {
             wide * (1.0 - com.squeeze.core.scan.FrameQuality.penalty(com.squeeze.app.scan.PhotoQuality.blur(frame)) / 2).coerceAtLeast(0.0)
         } else {
             0.0
@@ -218,19 +251,8 @@ class TurnScanViewModel @Inject constructor(
             bestFrontJoints = read.joints
         }
 
-        val seen = frames.map { TurnScan.binOf(it.angleDegrees) }.toSet().size
-        val degrees = TurnScan.progressDegrees(seen)
         val elapsed = System.currentTimeMillis() - startedAt
-        val complete = seen >= TurnScan.BINS || (seen >= TurnScan.MIN_BINS && elapsed > SLOW_MS)
-        val cue = when {
-            read.joints.isEmpty() -> "Step into view, head to feet"
-            !read.fullBody -> "Step back until your head and feet are in view"
-            complete -> "Done, hold still"
-            seen < 3 -> "Turn slowly to your right"
-            seen < 6 -> "Keep going, nice and slow"
-            seen < 9 -> "Halfway, keep turning"
-            else -> "Almost there"
-        }
+        val complete = live.done
         // Written onto the state as it is now: a main-thread change made while this frame was
         // read (a restart, a failure) must not be overwritten with the copy taken before it.
         var applied = false
@@ -241,9 +263,10 @@ class TurnScanViewModel @Inject constructor(
             } else {
                 applied = true
                 cur.copy(
-                    degrees = degrees,
-                    frames = frames.size,
-                    cue = cue,
+                    degrees = live.degrees,
+                    seen = live.seen,
+                    frames = views.size,
+                    cue = live.cue,
                     joints = read.joints,
                     frameAspect = frame.width.toFloat() / frame.height,
                     done = complete,
@@ -256,25 +279,44 @@ class TurnScanViewModel @Inject constructor(
     }
 
     private fun fail(why: String) {
+        lean.stop()
         _state.update { it.copy(step = TurnStep.FAILED, failure = why, done = true) }
     }
 
     private fun finish() {
-        val taken = synchronized(frameLock) { frames.toList() }
+        lean.stop()
+        val taken = synchronized(frameLock) { views.toList() }
+        val tilt = synchronized(frameLock) { tilts.sorted().getOrNull(tilts.size / 2) }
         _state.update { it.copy(step = TurnStep.READING) }
         viewModelScope.launch {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
-            val result = TurnScan.read(taken)
+            val result = p?.let { who -> withContext(Dispatchers.Default) { TurnSolver.solve(taken, camera(tilt), who.heightCm, who.sex == Sex.FEMALE, distanceCm) } }
             if (p == null || result == null) {
                 fail("Missed part of the turn. Go slower, all the way round.")
                 return@launch
             }
-            fun cm(level: TurnScan.Level, site: ScanSite) = result.girths[level]?.centimetres
+            fun cm(level: TurnScan.Level, site: ScanSite) = result.sections[level]?.girthCm
                 ?.takeIf { PlausibleRanges.isPlausibleForHeight(site, it, p.heightCm) }
+            val waist = cm(TurnScan.Level.WAIST, ScanSite.WAIST)
+            if (waist == null) {
+                fail("Waist and neck weren't clear all the way round. Arms high on your chest, and turn slower.")
+                return@launch
+            }
+            // Earlier scans as the camera gave them, and what the user's tape says about them.
+            val today = LocalDate.now().toEpochDay()
+            val earlier = readings()
+            val own = TurnReading(today, waist, cm(TurnScan.Level.NECK, ScanSite.NECK), cm(TurnScan.Level.HIP, ScanSite.HIP), result.marginCm)
+            val steady = TurnMemory.together(own, earlier)
+            val tape = runCatching { measurementDao.since(today - TAPE_DAYS) }.getOrDefault(emptyList()).filter { it.source == MeasurementSource.TAPE.name }
+            fun tune(scan: (TurnReading) -> Double?, by: (MeasurementEntity) -> Double?) = TurnMemory.tune(
+                (earlier + own).mapNotNull { r -> scan(r)?.let { TurnReading(r.day, it, null, null, r.margin) } },
+                tape.mapNotNull { t -> by(t)?.let { t.epochDay to it } },
+            )
+            val waistTune = tune({ it.waist }, { it.waistCm })
             val c = Circumferences(
-                neckCm = cm(TurnScan.Level.NECK, ScanSite.NECK),
-                waistCm = cm(TurnScan.Level.WAIST, ScanSite.WAIST),
-                hipCm = cm(TurnScan.Level.HIP, ScanSite.HIP),
+                neckCm = steady.neck?.times(tune({ it.neck }, { it.neckCm })),
+                waistCm = steady.waist * waistTune,
+                hipCm = steady.hip?.times(tune({ it.hip }, { it.hipCm })),
             )
 
             // How the body looks, read on the frame that faced the camera, for men only: the
@@ -313,26 +355,50 @@ class TurnScanViewModel @Inject constructor(
                 history?.readings.orEmpty(),
                 EstimationMethod.PHOTO_TURN_SCAN.repeatabilityPercent,
             )
-            pending = Pending(entity, photo)
+            pending = Pending(entity, photo, own)
             _state.update {
                 it.copy(
                     step = TurnStep.RESULT,
                     estimate = estimate,
-                    depthUsed = depthAgreed(taken),
-                    shapes = result.girths.map { (level, g) -> TurnShape(level, g.frontCm, g.sideCm) },
+                    depthUsed = result.depthUsed,
+                    shapes = result.sections.mapNotNull { (level, section) ->
+                        val girth = when (level) {
+                            TurnScan.Level.NECK -> c.neckCm
+                            TurnScan.Level.WAIST -> c.waistCm
+                            TurnScan.Level.HIP -> c.hipCm
+                        }
+                        girth?.let { TurnShape(level, it, section.outline()) }
+                    },
+                    torso = result.torso.map { TurnRing(it.heightCm, it.outline()) },
+                    marginCm = steady.margin,
+                    quality = result.quality,
+                    tip = result.tips.firstOrNull()?.text,
+                    change = TurnMemory.change(steady, earlier),
+                    tapeTuned = waistTune != 1.0,
+                    together = earlier.count { it.day == today } + 1,
                     jump = jump,
-                    frames = taken.size,
+                    frames = result.views,
                 )
             }
         }
     }
 
-    /** Whether the frames were scaled by depth: the depth scale for their size matched theirs. */
-    private fun depthAgreed(taken: List<TurnScan.Frame>): Boolean {
-        val d = distanceCm ?: return false
-        val f = focalPx ?: return false
-        val depth = TurnScan.cmPerPxFromDepth(d, f) ?: return false
-        return taken.count { kotlin.math.abs(it.cmPerPx - depth) < 1e-9 } > taken.size / 2
+    /** The lens and lean the turn was filmed with. A lens the phone reports wrongly is not believed. */
+    private fun camera(tilt: Double?): TurnCamera {
+        val h = frameHeight.coerceAtLeast(1)
+        val focal = DepthProbe.focalPx(context, lensFacing, h)?.takeIf { it / h in 0.5..1.4 }
+        // The back camera looks down when the screen looks up.
+        val up = (tilt ?: 0.0) * if (lensFacing == CameraCharacteristics.LENS_FACING_FRONT) 1 else -1
+        return TurnCamera(focal ?: TurnCamera.typical(h).focalPx, h, up.coerceIn(-25.0, 25.0))
+    }
+
+    private val memory get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun readings(): List<TurnReading> =
+        memory.getString(KEY_READINGS, null).orEmpty().split('|').mapNotNull(TurnReading::decode)
+
+    private fun remember(r: TurnReading) {
+        memory.edit().putString(KEY_READINGS, (readings() + r).takeLast(KEPT).joinToString("|") { it.encode() }).apply()
     }
 
     fun save() {
@@ -340,6 +406,7 @@ class TurnScanViewModel @Inject constructor(
         viewModelScope.launch {
             val photoId = p.photo?.let { withContext(Dispatchers.IO) { photoStore.save(it) } }
             measurementDao.insert(p.entity.copy(photoId = photoId))
+            remember(p.reading)
             pending = null
             _state.update { it.copy(saved = true) }
         }
@@ -351,6 +418,7 @@ class TurnScanViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        lean.stop()
         // Waits for a frame in flight on the camera thread, then closes; later frames see
         // `closed` and are dropped.
         synchronized(frameLock) {
@@ -363,8 +431,11 @@ class TurnScanViewModel @Inject constructor(
     }
 
     private companion object {
-        /** After this long, nine sectors of twelve are enough. */
-        const val SLOW_MS = 20_000L
-        const val GIVE_UP_MS = 45_000L
+        const val GIVE_UP_MS = 75_000L
+        const val PREFS = "squeeze_turn"
+        const val KEY_READINGS = "readings"
+        const val KEPT = 24
+        /** Tapes older than this no longer say anything about the camera. */
+        const val TAPE_DAYS = 400L
     }
 }

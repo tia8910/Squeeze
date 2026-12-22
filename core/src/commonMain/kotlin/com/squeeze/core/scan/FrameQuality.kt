@@ -122,6 +122,16 @@ object PhoneLevel {
     }
 
     /**
+     * Degrees the screen looks up from level, for a phone standing on its edge: positive when it
+     * leans back, as phones on shelves do. The camera on the back looks down by the same amount.
+     */
+    fun tilt(x: Double, y: Double, z: Double): Double? {
+        val size = kotlin.math.sqrt(x * x + y * y + z * z)
+        if (!size.isFinite() || size < 1.0) return null
+        return kotlin.math.asin((z / size).coerceIn(-1.0, 1.0)) * 180.0 / kotlin.math.PI
+    }
+
+    /**
      * How much too small a girth at mid body comes out, as a share, for a phone at mid body
      * height leaning [degrees] while the person stands [distances] body heights away.
      */
