@@ -133,7 +133,8 @@ is the fallback the code uses when the phone refuses Health). Paste:
 
 Attach a short video: start intervals, lock the phone, show the notification and a round bell.
 The service adds the `FOREGROUND_SERVICE_HEALTH`, `HIGH_SAMPLING_RATE_SENSORS` (granted at install,
-no prompt), `WAKE_LOCK` and `VIBRATE` permissions.
+no prompt), `WAKE_LOCK`, `VIBRATE` and `POST_PROMOTED_NOTIFICATIONS` (the timer as a live update on Android 16,
+granted at install) permissions.
 
 ### Data safety
 
