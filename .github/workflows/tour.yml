@@ -48,10 +48,15 @@ jobs:
       - name: Build
         run: ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
 
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
       - name: Walk the app
         run: |
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          pip install --quiet pillow==11.0.0
+          python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6 > /dev/null
           emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-front emulated -camera-back emulated > emulator.log 2>&1 &
           timeout 400 adb wait-for-device
