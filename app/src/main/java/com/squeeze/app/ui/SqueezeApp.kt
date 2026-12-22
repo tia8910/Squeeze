@@ -113,6 +113,7 @@ private const val ROUTE_VIDEO_CHECK = "video_check"
 private const val ROUTE_VIDEO_RECORDS = "video_records"
 private const val ROUTE_MORNING = "morning_routine"
 private const val ROUTE_FLEX = "flexibility"
+private const val ROUTE_MEAL = "meal_scan"
 private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
 private const val ROUTE_STORY = "weekly_story"
@@ -147,7 +148,7 @@ private const val LABEL_ROUTE = "label"
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
-    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX,
+    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX, ROUTE_MEAL,
     ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
@@ -282,6 +283,7 @@ fun SqueezeApp(
             "physique" -> ROUTE_PHYSIQUE
             "morning" -> ROUTE_MORNING
             "flex" -> ROUTE_FLEX
+            "meal" -> ROUTE_MEAL
             "alarm" -> ROUTE_ALARM
             "story" -> ROUTE_STORY
             "pro" -> ROUTE_PRO
@@ -481,6 +483,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_FORM -> "Form coach"
                 currentRoute == ROUTE_MORNING -> "Morning activation"
                 currentRoute == ROUTE_FLEX -> "Flexibility"
+                currentRoute == ROUTE_MEAL -> "Scan your meal"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
                 currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_ROAD -> "Your road"
@@ -865,6 +868,14 @@ fun SqueezeApp(
                     com.squeeze.app.ui.morning.MorningRoutineScreen(onDone = { navController.popBackStack() })
                 }
 
+                composable(ROUTE_MEAL) {
+                    if (!isPro) {
+                        locked(com.squeeze.core.pro.ProFeature.FUEL)
+                        return@composable
+                    }
+                    com.squeeze.app.ui.meal.MealScanScreen(onDone = { navController.popBackStack() })
+                }
+
                 composable(ROUTE_FLEX) {
                     if (!isPro) {
                         locked(com.squeeze.core.pro.ProFeature.TRAIN)
@@ -940,6 +951,7 @@ fun SqueezeApp(
                         onScan = { go(ROUTE_SCAN) },
                         onOpenTraining = { goToTab(Destination.TRAINING) },
                         onEditGoal = { goToTab(Destination.SETTINGS) },
+                        onScanMeal = { go(ROUTE_MEAL) },
                     )
                 }
 

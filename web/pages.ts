@@ -669,9 +669,11 @@ export function privacyPage(): string {
     <h2>Camera</h2>
     <p>
       The camera is used while you take a body scan, a 360 turn scan or a physique check, record
-      a video check, use the live form coach, or photograph a gym machine. The live form coach
-      reads camera frames as they arrive and keeps none of them. A gym machine photo is kept only
-      while the app identifies the machine. Video checks are recorded without sound. You can pick
+      a video check, use the live form coach, or photograph a gym machine or a meal. The live form
+      coach reads camera frames as they arrive and keeps none of them. A photo of a gym machine or a
+      meal is read on your phone and kept only while that screen is open. When you correct a food
+      the meal scan got wrong, the app remembers how that food looked as a list of numbers, not as a
+      picture. Video checks are recorded without sound. You can pick
       an existing photo for a scan instead of taking one.
     </p>
 
@@ -975,7 +977,7 @@ export function llmsFullTxt(): string {
 - Physique check: shoulders, arms, chest, back, abs and legs, and what to bring up next, matched to the goal. Weak points feed the training plan.
 - Workout planner: a weekly plan for gym, calisthenics, running, Pilates and yoga, alone or combined, built for the goal, experience and training days. Gym exercises with demos, a training log, rest timer and next weight to lift. Photograph a gym machine to see how to use it.
 - Form coach: point the camera and the coach counts reps out loud, calls the pace and sums up each set. Video check records a set and keeps it on the phone.
-- Macros and meal plan: calories and macros from the body and goal, meals from foods the user likes, timed around training, 11 micronutrients tracked.
+- Macros and meal plan: calories and macros from the body and goal, meals from foods the user likes, timed around training, 11 micronutrients tracked. Scan a plate and the app names the foods and estimates the grams, on the phone; the user can correct both.
 - Coach: coach voice with Quiet, Normal or Hype levels, coach alarm, stopwatch with laps and intervals, daily tip.
 
 ## Accuracy, one standard error in body fat points

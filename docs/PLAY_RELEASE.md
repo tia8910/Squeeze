@@ -175,7 +175,8 @@ advertising ID collection is switched off.
 - Do not link Google Ads or AdMob.
 
 **Camera permission:** used for the body scan, 360 turn scan, physique check, video check
-recording (no sound), the live form coach and gym machine photos. Live frames are not kept.
+recording (no sound), the live form coach, gym machine photos and meal photos. Live frames are
+not kept, and machine and meal photos only while their screen is open.
 
 ## 4. Monetisation: Squeeze Pro subscription
 

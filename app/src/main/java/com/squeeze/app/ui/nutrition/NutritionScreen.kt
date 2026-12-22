@@ -83,6 +83,7 @@ fun NutritionScreen(
     nextStep: com.squeeze.core.coach.JourneyStep? = null,
     onNextStep: () -> Unit = {},
     onPlanChanged: () -> Unit = {},
+    onScanMeal: () -> Unit = {},
     viewModel: NutritionViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -133,7 +134,7 @@ fun NutritionScreen(
                 )
 
                 when (tab) {
-                    0 -> TodayTab(context, state, viewModel)
+                    0 -> TodayTab(context, state, viewModel, onScanMeal)
                     1 -> FavouritesSection(state, viewModel)
                     else -> DetailsTab(context, onScan, onOpenTraining, onEditGoal, state.bought, viewModel::toggleBought)
                 }
@@ -171,7 +172,7 @@ private fun goalLabel(goal: Goal) = when (goal) {
  * to tick off. Other days show their targets and meals, with nothing to tick.
  */
 @Composable
-private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewModel: NutritionViewModel) {
+private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewModel: NutritionViewModel, onScanMeal: () -> Unit) {
     val plan = context.plan
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     val selected = state.selectedDay ?: todayIndex
@@ -231,7 +232,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         )
     }
     if (isToday) {
-        FoodComposer(state, viewModel)
+        FoodComposer(state, viewModel, onScanMeal)
         val next = day.meals.firstOrNull { it.state == com.squeeze.core.nutrition.MealState.OPEN }?.meal
         val proteinLeft = (target.proteinG - eaten.sumOf { it.proteinG }).toInt()
         com.squeeze.app.ui.training.CoachLine(
