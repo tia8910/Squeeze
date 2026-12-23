@@ -535,8 +535,10 @@ private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> U
                 Text(
                     name,
                     color = if (on) Ink.text else Ink.mute,
-                    fontSize = 17.sp,
+                    fontSize = com.squeeze.app.ui.components.tabSize(17f),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Box(
                     Modifier.padding(top = 6.dp).width(28.dp).height(2.dp)
@@ -1127,8 +1129,8 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
     Row(
         Modifier
             .weight(1f)
-            .clip(CircleShape)
-            .border(1.dp, if (on) Ink.accent else Ink.line, CircleShape)
+            .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
+            .border(1.dp, if (on) Ink.accent else Ink.line, com.squeeze.app.ui.components.SqueezeShape.Panel)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1139,8 +1141,7 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
             color = Ink.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
             modifier = Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
         )
         Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

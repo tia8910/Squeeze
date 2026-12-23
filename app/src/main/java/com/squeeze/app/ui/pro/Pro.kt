@@ -1258,7 +1258,9 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
  */
 @Composable
 private fun ProHero(goalLine: String?, headline: String?, status: String?, onClose: () -> Unit, onTitleLongPress: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(440.dp)) {
+    // Shorter on a small phone, so the title stands clear of the button bar.
+    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    Box(Modifier.fillMaxWidth().height((tall * 0.56f).dp.coerceIn(300.dp, 440.dp))) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_welcome,
             Modifier.fillMaxSize(),

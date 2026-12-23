@@ -654,6 +654,9 @@ fun SegmentedControl(
                 Text(
                     label,
                     style = MaterialTheme.typography.labelLarge,
+                    fontSize = tabSize(MaterialTheme.typography.labelLarge.fontSize.value),
+                    maxLines = 1,
+                    softWrap = false,
                     fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
                     color = when {
                         on -> if (dark) Brand.DarkGround else Color.White

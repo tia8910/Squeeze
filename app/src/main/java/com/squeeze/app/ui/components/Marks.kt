@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * The small signs on buttons and lists: close, tick, play. Drawn, not typed. A typed symbol comes
@@ -55,4 +56,14 @@ fun Mark(icon: ImageVector, tint: Color = LocalContentColor.current, size: Dp = 
 fun FoldArrow(open: Boolean, tint: Color = LocalContentColor.current, size: Dp = 24.dp, modifier: Modifier = Modifier) {
     val turn by animateFloatAsState(if (open) 180f else 0f, if (rememberReduceMotion()) snap() else tween(260), label = "fold")
     Icon(Icons.Rounded.ExpandMore, contentDescription = null, tint = tint, modifier = modifier.size(size).graphicsLayer { rotationZ = turn })
+}
+
+/**
+ * Text that must stay on one line in a fixed space, such as a tab: it grows with the phone's text
+ * size up to [most] times, then stops, so its last letters are not cut off.
+ */
+@Composable
+fun tabSize(sp: Float, most: Float = 1.1f): androidx.compose.ui.unit.TextUnit {
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    return (sp * minOf(1f, most / scale)).sp
 }

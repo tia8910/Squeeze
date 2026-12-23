@@ -146,7 +146,7 @@ private fun TodayRow(
                 modifier = Modifier.padding(top = 2.dp),
             )
             if (detail != null) {
-                Text(detail, color = Ink.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, color = Ink.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (fraction != null) {

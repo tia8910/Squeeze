@@ -285,10 +285,12 @@ fun BoxScope.OrbitOverlay(
                 currentLabel.uppercase(),
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = labelSize,
+                lineHeight = labelSize * 1.1f,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp,
                 maxLines = 1,
-                modifier = Modifier.padding(bottom = 3.dp).graphicsLayer { alpha = 1f - progress.coerceIn(0f, 1f) },
+                // Clear of the plate, whose edge and shadow reach a little past the button.
+                modifier = Modifier.padding(top = 5.dp, bottom = 3.dp).graphicsLayer { alpha = 1f - progress.coerceIn(0f, 1f) },
             )
         }
     }

@@ -381,7 +381,7 @@ internal fun TrainTabs(tab: TrainTab, onPick: (TrainTab) -> Unit) {
                     .background(if (on) (if (dark) Brand.Blue else Brand.Card) else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab) { onPick(t) },
                 contentAlignment = Alignment.Center,
-            ) { Text(t.label, color = if (on) (if (dark) Color.White else Ink.text) else Ink.sub, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+            ) { Text(t.label, color = if (on) (if (dark) Color.White else Ink.text) else Ink.sub, fontSize = com.squeeze.app.ui.components.tabSize(14f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, softWrap = false) }
         }
     }
 }
