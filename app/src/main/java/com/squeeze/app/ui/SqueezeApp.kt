@@ -469,7 +469,7 @@ fun SqueezeApp(
         androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
     }
     Scaffold(
-        containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER) {
+        containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_CELEBRATION) {
             // Always dark pages: their ground runs under the status bar too, in either look.
             Color(0xFF07101F)
         } else if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
@@ -1157,10 +1157,27 @@ fun SqueezeApp(
 
                 composable(ROUTE_CELEBRATION) {
                     val measurements = state.measurements
+                    // The week as it is after this entry.
+                    LaunchedEffect(measurements.size) { viewModel.loadProPreview() }
 
                     CelebrationScreen(
-                        targetBodyFat = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
-                        bodyFatPercent = state.bodyFatTrend.lastOrNull()?.level,
+                        words = com.squeeze.core.brain.SavedFacts(
+                            now = state.bodyFatTrend.lastOrNull()?.level,
+                            first = state.bodyFatTrend.firstOrNull()?.level,
+                            entries = measurements.size,
+                            today = LocalDate.now().toEpochDay(),
+                            firstDay = measurements.minOfOrNull { it.epochDay } ?: LocalDate.now().toEpochDay(),
+                            target = state.profile?.targetBodyFatPercent?.takeIf { !teenProfile },
+                            deadline = state.profile?.targetEpochDay?.takeIf { !teenProfile },
+                            teen = teenProfile,
+                            pro = isPro,
+                        ),
+                        preview = proPreview,
+                        onTrain = {
+                            navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
+                            goToTab(Destination.TRAINING)
+                        },
+                        bodyFatPercent = state.bodyFatTrend.lastOrNull()?.level?.takeIf { !teenProfile },
                         entries = measurements.size,
                         daysTracked = if (measurements.isEmpty()) {
                             0L
@@ -1170,7 +1187,6 @@ fun SqueezeApp(
                                 LocalDate.now().toEpochDay())
                             last - first + 1
                         },
-                        trend = state.bodyFatTrend.map { it.level },
                         nextStep = nextStep,
                         onOpenPro = if (isPro) null else {
                             {
