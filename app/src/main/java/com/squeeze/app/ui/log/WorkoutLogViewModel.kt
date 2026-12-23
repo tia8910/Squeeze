@@ -230,56 +230,6 @@ class WorkoutLogViewModel @Inject constructor(
     fun sessionSeconds(): Int =
         ((SystemClock.elapsedRealtime() - sessionStartedAt) / 1000).toInt().coerceAtLeast(0)
 
-    init {
-        // Taken at once, so a resume that comes before the reads below cannot take it twice.
-        val pending = coach.pendingLog.also { coach.pendingLog = null }
-        viewModelScope.launch {
-            profileDao.get()?.let { p ->
-                goal = runCatching { Goal.valueOf(p.goal) }.getOrDefault(Goal.HYPERTROPHY)
-            }
-            weak = coach.aiWeakTrainingGroups(goal).toSet()
-            lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
-            teen = runCatching { coach.isTeen() }.getOrDefault(false)
-            val today = java.time.LocalDate.now().toEpochDay()
-            val lastTrained = runCatching {
-                coach.recentSessions(60).filter { it.sport == Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
-            }.getOrNull()
-            easeIn = lastTrained != null && today - lastTrained >= com.squeeze.app.data.LiftBook.EASE_IN_DAYS
-            runCatching { coach.progress() }.getOrNull()?.let { all ->
-                val e1rm = mutableMapOf<String, Double>()
-                val reps = mutableMapOf<String, Int>()
-                all.forEach { p ->
-                    val before = p.sessions.filter { it.epochDay < today }.flatMap { it.sets }.filter { it.reps > 0 }
-                    before.filter { it.weightKg > 0.0 }.maxOfOrNull { Coaching.strengthOf(p.exercise, it) }?.let { e1rm[p.exercise] = it }
-                    before.filter { it.weightKg <= 0.0 }.maxOfOrNull { it.reps }?.let { reps[p.exercise] = it }
-                }
-                bestE1rm = e1rm
-                bestReps = reps
-            }
-            // The weight logSession saves calories with (the smoothed trend), so the calories on
-            // Finish and on the sport tab are the calories that get saved.
-            val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
-            loaded.complete(Unit)
-            // Read first, then update the state as it is now.
-            _state.update {
-                it.copy(
-                    weightKg = weight,
-                    lighter = lighter,
-                    strength = pending?.sport?.let { sport -> sport == Sport.STRENGTH } ?: true,
-                    title = pending?.title ?: "Workout",
-                    sport = pending?.sport?.takeIf { sport -> sport != Sport.STRENGTH } ?: Sport.RUNNING,
-                    minutes = pending?.minutes ?: 45,
-                    intensity = pending?.intensity ?: Intensity.MODERATE,
-                    teen = teen,
-                )
-            }
-            rememberPlan(pending?.exercises.orEmpty())
-            addAll(pending?.exercises.orEmpty().map { it.name to it.group })
-            loadPlan(autoStart = pending == null)
-            refresh()
-        }
-    }
-
     /**
      * Called each time the log is shown again. An exercise handed over meanwhile (the machine
      * scan) joins the open session instead of replacing it.
@@ -800,6 +750,57 @@ class WorkoutLogViewModel @Inject constructor(
                 set.exerciseName to runCatching { MuscleGroup.valueOf(set.muscleGroup) }.getOrNull()
             },
         )
+    }
+
+    // Last on purpose: the reads can finish at once, and everything above must exist by then.
+    init {
+        // Taken at once, so a resume that comes before the reads below cannot take it twice.
+        val pending = coach.pendingLog.also { coach.pendingLog = null }
+        viewModelScope.launch {
+            profileDao.get()?.let { p ->
+                goal = runCatching { Goal.valueOf(p.goal) }.getOrDefault(Goal.HYPERTROPHY)
+            }
+            weak = coach.aiWeakTrainingGroups(goal).toSet()
+            lighter = com.squeeze.app.ui.composition.ReadinessStore.lighter(context)
+            teen = runCatching { coach.isTeen() }.getOrDefault(false)
+            val today = java.time.LocalDate.now().toEpochDay()
+            val lastTrained = runCatching {
+                coach.recentSessions(60).filter { it.sport == Sport.STRENGTH.name && it.epochDay < today }.maxOfOrNull { it.epochDay }
+            }.getOrNull()
+            easeIn = lastTrained != null && today - lastTrained >= com.squeeze.app.data.LiftBook.EASE_IN_DAYS
+            runCatching { coach.progress() }.getOrNull()?.let { all ->
+                val e1rm = mutableMapOf<String, Double>()
+                val reps = mutableMapOf<String, Int>()
+                all.forEach { p ->
+                    val before = p.sessions.filter { it.epochDay < today }.flatMap { it.sets }.filter { it.reps > 0 }
+                    before.filter { it.weightKg > 0.0 }.maxOfOrNull { Coaching.strengthOf(p.exercise, it) }?.let { e1rm[p.exercise] = it }
+                    before.filter { it.weightKg <= 0.0 }.maxOfOrNull { it.reps }?.let { reps[p.exercise] = it }
+                }
+                bestE1rm = e1rm
+                bestReps = reps
+            }
+            // The weight logSession saves calories with (the smoothed trend), so the calories on
+            // Finish and on the sport tab are the calories that get saved.
+            val weight = runCatching { coach.trendWeightKg() }.getOrNull() ?: measurementDao.latestWeightKg() ?: 75.0
+            loaded.complete(Unit)
+            // Read first, then update the state as it is now.
+            _state.update {
+                it.copy(
+                    weightKg = weight,
+                    lighter = lighter,
+                    strength = pending?.sport?.let { sport -> sport == Sport.STRENGTH } ?: true,
+                    title = pending?.title ?: "Workout",
+                    sport = pending?.sport?.takeIf { sport -> sport != Sport.STRENGTH } ?: Sport.RUNNING,
+                    minutes = pending?.minutes ?: 45,
+                    intensity = pending?.intensity ?: Intensity.MODERATE,
+                    teen = teen,
+                )
+            }
+            rememberPlan(pending?.exercises.orEmpty())
+            addAll(pending?.exercises.orEmpty().map { it.name to it.group })
+            loadPlan(autoStart = pending == null)
+            refresh()
+        }
     }
 
     private companion object {
