@@ -1,327 +1,353 @@
 package com.squeeze.app.ui.celebration
 
-import com.squeeze.app.ui.components.switchRow
-import com.squeeze.app.ui.components.SqueezeShape
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Switch
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.MaterialTheme
-import com.squeeze.app.ui.i18n.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.squeeze.app.audio.LocalSoundEngine
-import com.squeeze.core.audio.Cue
-import com.squeeze.app.ui.components.BrandCard
+import androidx.compose.ui.unit.sp
+import com.squeeze.app.R
+import com.squeeze.app.audio.GymSound
+import com.squeeze.app.audio.GymSounds
+import com.squeeze.app.data.ProPreview
+import com.squeeze.app.i18n.tr
+import com.squeeze.app.ui.components.BackArrow
+import com.squeeze.app.ui.components.Chevron
+import com.squeeze.app.ui.components.Hairline
+import com.squeeze.app.ui.components.LineIcons
+import com.squeeze.app.ui.components.Mark
+import com.squeeze.app.ui.components.Marks
+import com.squeeze.app.ui.components.PremiumIcon
 import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.components.SecondaryButton
-import com.squeeze.app.ui.components.Sparkline
-import com.squeeze.app.ui.components.StatRow
-import com.squeeze.app.ui.components.StatTile
+import com.squeeze.app.ui.components.SqueezeShape
+import com.squeeze.app.ui.components.rememberHaptics
+import com.squeeze.app.ui.components.rememberReduceMotion
+import com.squeeze.app.ui.components.switchRow
+import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
-import com.squeeze.app.ui.theme.LocalIsDarkTheme
+import com.squeeze.app.ui.theme.Outfit
+import com.squeeze.core.brain.SavedFacts
+import com.squeeze.core.brain.SavedMoment
+import kotlinx.coroutines.launch
 
 /**
- * Shown once a measurement lands.
+ * Shown once a measurement lands: the number, the road it is on, and the week it has built, behind
+ * steel doors that a plate slides open.
  *
- * The thing being celebrated is consistency, not a number going down. That is deliberate:
- * body fat can rise during a deliberate gaining phase, and an app that only cheers when the
- * number falls teaches the user that one direction is failure. What is always worth
- * reinforcing is that they measured at all, because measurement frequency is the input the
- * trend engine actually needs.
+ * What is cheered is movement towards the user's own goal, or having measured at all (see
+ * [SavedMoment]). The offer comes after something real: the nearest training day is shown whole
+ * before Pro is named, and the price is only ever Google Play's. A Pro member finds the doors open
+ * and is sold nothing.
+ *
+ * Always the dark look, whatever the app theme, like the Pro page.
  */
 @Composable
 fun CelebrationScreen(
+    words: SavedFacts,
+    /** The user's own week and food; null while it is being worked out. */
+    preview: ProPreview?,
     bodyFatPercent: Double?,
     entries: Int,
     daysTracked: Long,
-    trend: List<Double>,
     onViewProgress: () -> Unit,
-    /** The journey's next step; when there is one, it is the main button. */
+    onTrain: () -> Unit,
+    /** The journey's next step. */
     nextStep: com.squeeze.core.coach.JourneyStep? = null,
     onNextStep: () -> Unit = {},
-    /** Set for free users: Pro becomes the main next step after a saved scan. */
+    /** Set for free users. */
     onOpenPro: (() -> Unit)? = null,
-    /** The user's target body fat, for the plan line on the Pro card. */
-    targetBodyFat: Double? = null,
+) {
+    // Back, the arrow and the close all land on the body screen, where the new entry shows.
+    androidx.activity.compose.BackHandler(onBack = onViewProgress)
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
+    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
+        Saved(words, preview, bodyFatPercent, entries, daysTracked, onViewProgress, onTrain, nextStep, onNextStep, onOpenPro)
+    }
+}
+
+@Composable
+private fun Saved(
+    facts: SavedFacts,
+    preview: ProPreview?,
+    bodyFat: Double?,
+    entries: Int,
+    daysTracked: Long,
+    onHome: () -> Unit,
+    onTrain: () -> Unit,
+    nextStep: com.squeeze.core.coach.JourneyStep?,
+    onNextStep: () -> Unit,
+    onOpenPro: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    val sound = LocalSoundEngine.current
-    val contentAlpha = remember { Animatable(0f) }
-    val markScale = remember { Animatable(0.7f) }
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val haptics = rememberHaptics()
+    val still = rememberReduceMotion()
+    val pro = onOpenPro == null
+    val words = remember(facts) { SavedMoment.words(facts) }
+    val road = remember(facts) { SavedMoment.road(facts) }
+    val dates = java.time.format.DateTimeFormatter.ofPattern("d MMMM", com.squeeze.app.i18n.Translator.formatLocale())
+    val goalDay = facts.deadline?.let { java.time.LocalDate.ofEpochDay(it).format(dates) }
 
-    LaunchedEffect(Unit) {
-        // Fired alongside the mark's entrance rather than on a delay, so the arpeggio and
-        // the squeeze land together and read as one event.
-        // Quiet on purpose: the saved screen speaks with its mark, not a chime.
+    val scroll = rememberScrollState()
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val open = pro || opened
+    val doors = remember { Doors(open) }
+    var opening by remember { mutableStateOf(false) }
+    var vaultAt by remember { mutableIntStateOf(0) }
+    var barHeight by remember { mutableStateOf(140.dp) }
+    val day = preview?.dayOne
+
+    fun openDoors(fromButton: Boolean) {
+        if (open || opening) return
+        opening = true
+        scope.launch {
+            // From the button the doors may be off screen: bring them into view first.
+            if (fromButton) scroll.animateScrollTo((vaultAt - with(density) { 70.dp.toPx() }).toInt().coerceAtLeast(0), tween(if (still) 0 else 420))
+            GymSounds.play(context, GymSound.PLATE_ON)
+            haptics.confirm()
+            if (still) doors.part.snapTo(1f) else doors.part.animateTo(1f, tween(if (fromButton) 1_300 else 650, easing = FastOutSlowInEasing))
+            GymSounds.play(context, GymSound.SCAN_REVEAL)
+            opened = true
+            opening = false
+        }
     }
 
-    LaunchedEffect(Unit) {
-        // The mark lands first, then the copy arrives behind it — the same order as the
-        // landing screen, so the entrance reads as the app's signature rather than as an
-        // effect that happens to be on two screens.
-        markScale.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-        contentAlpha.animateTo(1f, tween(420))
-    }
-
-    // Back, the arrow and the close all land on the body screen, where the new scan shows.
-    androidx.activity.compose.BackHandler(onBack = onViewProgress)
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(horizontal = 22.dp)
-            .padding(top = 8.dp, bottom = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RoundIcon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back", onViewProgress)
-            Spacer(Modifier.weight(1f))
-            RoundIcon(androidx.compose.material.icons.Icons.Rounded.Close, "Close", onViewProgress)
+    Box(Modifier.fillMaxSize().background(SavedNight)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = barHeight + 8.dp)) {
+            Hero(facts, words, bodyFat, goalDay, onHome)
+            Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (road != null && goalDay != null) SavedRoadCard(road, goalDay)
+                if (day != null) {
+                    Box(Modifier.onGloballyPositioned { vaultAt = (it.positionInParent().y + (it.parentLayoutCoordinates?.positionInParent()?.y ?: 0f)).toInt() }) {
+                        WeekVault(words, preview, day, facts.teen, pro, open, doors) { openDoors(fromButton = false) }
+                    }
+                }
+                Column {
+                    Hairline()
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                        Fact(daysTracked.toString(), if (daysTracked == 1L) "Day tracked" else "Days tracked", Modifier.weight(1f))
+                        Fact(entries.toString(), if (entries == 1) "Entry" else "Entries", Modifier.weight(1f), line = true)
+                        Fact(
+                            java.time.LocalDate.now().plusDays(7).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.squeeze.app.i18n.Translator.formatLocale())),
+                            if (facts.teen) "Next check in" else "Next photo", Modifier.weight(1f), line = true,
+                        )
+                    }
+                    Hairline()
+                }
+                Remind()
+                nextStep?.let { step ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(SqueezeShape.Tile).clickable(role = Role.Button, onClick = onNextStep).heightIn(min = 60.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PremiumIcon(if (step.id == com.squeeze.core.coach.StepId.AI_SCAN || step.id == com.squeeze.core.coach.StepId.WEEKLY_CHECK_IN) LineIcons.Scan else if (step.id == com.squeeze.core.coach.StepId.PICK_FOODS) LineIcons.Fuel else LineIcons.Train, size = 44.dp)
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text("Next step", color = SavedSoft, fontSize = 13.sp)
+                            Text(step.title, color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Chevron(SavedSoft)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton(text = "See progress", onClick = onHome, modifier = Modifier.weight(1f))
+                    SecondaryButton(text = "Share", onClick = { shareProgress(context, bodyFat, entries, daysTracked) }, modifier = Modifier.weight(1f))
+                }
+                TextButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("Back home", fontWeight = FontWeight.Bold) }
+            }
         }
 
-        SavedRing(progress = contentAlpha.value, modifier = Modifier.scale(markScale.value))
-
+        // The one thing to do, always in reach.
         Column(
-            modifier = Modifier.alpha(contentAlpha.value),
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.24f to SavedNight, 1f to SavedNight))
+                .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Logged",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            val next = java.time.LocalDate.now().plusDays(7)
-            Text(
-                text = (if (entries <= 1) "Your starting point is set. " else "Another check in on the record. ") +
-                    "Next photo " +
-                    next.format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale())) + ".",
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (LocalIsDarkTheme.current) Brand.DarkSub else Brand.Sub,
-                textAlign = TextAlign.Center,
-            )
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        StatRow(Modifier.alpha(contentAlpha.value)) {
-            StatTile(
-                value = daysTracked.toString(),
-                label = if (daysTracked == 1L) "Day tracked" else "Days tracked",
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                value = entries.toString(),
-                label = if (entries == 1) "Entry" else "Entries",
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                value = bodyFatPercent?.let { "%.1f%%".format(it) } ?: "·",
-                label = "Body fat",
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // The weekly check-in reminder, switched here where it makes the most sense.
-        var remind by remember {
-            mutableStateOf(
-                com.squeeze.app.notify.Reminders.enabled(context) &&
-                    com.squeeze.app.notify.Reminders.enabled(context, com.squeeze.app.notify.ReminderKind.SCAN),
-            )
-        }
-        BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
-            Row(
-                Modifier.fillMaxWidth().switchRow(remind) { on ->
-                    remind = on
-                    if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
-                    com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
-                },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bell, Modifier.padding(end = 12.dp), size = 36.dp)
-                Text("Remind me next week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Switch(checked = remind, onCheckedChange = null)
-            }
-        }
-
-        if (trend.size >= 2) {
-            BrandCard(Modifier.fillMaxWidth().alpha(contentAlpha.value)) {
-                Sparkline(values = trend)
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        Column(
-            modifier = Modifier.fillMaxWidth().alpha(contentAlpha.value),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (onOpenPro != null) {
-                // Free users: the scan is saved, and Pro is what turns it into a plan.
-                // The moment of value: their own number, and the plan that moves it.
-                ValueOffer(bodyFatPercent, targetBodyFat, onOpenPro)
-            } else if (nextStep != null) {
-                // The domino: finishing one step hands straight to the next.
-                NextStepCard(nextStep.title, onNextStep)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrimaryButton(text = "See progress", onClick = onViewProgress, modifier = Modifier.weight(1f))
-                SecondaryButton(
-                    text = "Share",
-                    onClick = { shareProgress(context, bodyFatPercent, entries, daysTracked) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            androidx.compose.material3.TextButton(onClick = onViewProgress, modifier = Modifier.fillMaxWidth()) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text("Back home", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
+            val trialDays = if (pro) null else com.squeeze.app.ui.pro.rememberOfferTrialDays()?.takeIf { it > 0 }
+            when {
+                pro -> {
+                    PrimaryButton(text = if (day?.today == true) tr("Start {0}").replace("{0}", tr(day.title.substringAfter(", "))) else tr("See my week"), onClick = onTrain)
+                    if (day?.today == true) Under("Today, ${day.minutes} minutes")
+                }
+                day != null && !open -> {
+                    PrimaryButton(text = "Open my week", onClick = { openDoors(fromButton = true) })
+                    Under("Free to look")
+                }
+                else -> {
+                    GoldButton(if (trialDays != null) com.squeeze.app.ui.pro.trialCta(trialDays) else if (day != null) tr("Unlock my full week") else tr("See Squeeze Pro")) { onOpenPro?.invoke() }
+                    Under(if (facts.teen) "Ask a parent before you subscribe" else if (trialDays != null) "Nothing to pay today" else "The price is shown by Google Play")
+                }
             }
         }
     }
 }
 
-/** A round glass button for the top row. */
+/** The coach, the light that reads the body, and the number. */
 @Composable
-private fun RoundIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    val dark = LocalIsDarkTheme.current
-    Box(
-        Modifier
-            .size(48.dp)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(if (dark) Color(0xFF101A2C) else Color(0xFFEFF3FA))
-            .border(1.dp, if (dark) Color(0xFF22304A) else Color(0xFFD9E1EE), androidx.compose.foundation.shape.CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        androidx.compose.material3.Icon(icon, contentDescription = com.squeeze.app.i18n.tr(label), tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** Pro offered with the user's own result on it, right after the analysis saves. */
-@Composable
-private fun ValueOffer(now: Double?, target: Double?, onOpenPro: () -> Unit) {
-    val gold = Color(0xFFF5C55E)
-    val shape = com.squeeze.app.ui.components.SqueezeShape.Card
-    Column(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B2A6B), Color(0xFF081C45))))
-            .border(1.5.dp, gold.copy(alpha = 0.75f), shape)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 32.dp, gold = true)
-            // A paler gold: the brand gold is under 4:1 on the bright blue corner it sits on.
-            Text("SQUEEZE PRO", color = Color(0xFFFFE3A3), style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, modifier = Modifier.padding(start = 8.dp))
-        }
-        Text(
-            if (now != null && target != null && now > target) {
-                com.squeeze.app.i18n.tr("Your plan from {0}% to {1}%").replace("{0}", "⁦%.1f⁩".format(now)).replace("{1}", "⁦%.0f⁩".format(target))
-            } else {
-                com.squeeze.app.i18n.tr("Turn this result into your plan")
-            },
-            color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bodyFat: Double?, goalDay: String?, onClose: () -> Unit) {
+    // Shorter on a small phone, so what comes next is seen to be there.
+    val tall = (LocalConfiguration.current.screenHeightDp * 0.47f).dp.coerceIn(300.dp, 420.dp)
+    Box(Modifier.fillMaxWidth().heightIn(min = tall)) {
+        Image(
+            painterResource(R.drawable.pro_hero), contentDescription = null, contentScale = ContentScale.Crop,
+            alignment = androidx.compose.ui.BiasAlignment(0f, -0.76f), modifier = Modifier.matchParentSize(),
         )
-        Text("Your training week and meals, built on this result, with your coach every rep.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.bodyMedium)
-        // The trial Play really offers this user; none for someone who has had one.
-        val trialDays = com.squeeze.app.ui.pro.rememberOfferTrialDays()
-        com.squeeze.app.ui.components.PrimaryButton(text = com.squeeze.app.ui.pro.trialCta(trialDays), onClick = onOpenPro, modifier = Modifier.padding(top = 4.dp))
-        if (trialDays != null && trialDays > 0) {
-            Text("Nothing to pay today.", color = Color(0xFFC9D6F0), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to Color(0x8C050B18), 0.26f to Color.Transparent, 0.48f to Color(0x59081C45), 0.82f to Color(0xF0050B18), 1f to SavedNight,
+                ),
+            ),
+        )
+        ScanLight()
+        Row(Modifier.fillMaxWidth().padding(12.dp)) {
+            Glass("Back", onClose) { BackArrow(Color.White) }
+            Spacer(Modifier.weight(1f))
+            Glass("Close", onClose) { Mark(Marks.Close, Color.White, 22.dp) }
+        }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, top = 76.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Brand.Blue), contentAlignment = Alignment.Center) { Mark(Marks.Tick, Color.White, 15.dp) }
+                Text(words.saved, color = Color(0xFFD9ECFF), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+            }
+            if (bodyFat != null) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    CountedNumber(bodyFat)
+                    Text("% body fat", color = Color(0xFF8DC6FF), fontSize = 25.sp, fontFamily = Outfit, modifier = Modifier.padding(start = 8.dp, bottom = 13.dp))
+                }
+            } else {
+                Text("Logged", color = Color.White, fontSize = 44.sp, lineHeight = 50.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 6.dp))
+            }
+            val target = facts.target
+            val goal = if (target != null && goalDay != null) "Goal ${if (target % 1.0 == 0.0) "${target.toInt()}" else "%.1f".format(java.util.Locale.ENGLISH, target)}% by $goalDay" else null
+            Text(
+                words.change ?: goal ?: if (facts.teen) "Skill, strength and enough food to grow." else "Measured, not guessed. That is what works.",
+                color = SavedSoft, fontSize = 15.sp, lineHeight = 21.sp,
+            )
+            words.average?.let { Text(it, color = SavedSoft, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }
 
-/** The journey's next step as a card, so the main buttons stay progress and share. */
 @Composable
-private fun NextStepCard(title: String, onClick: () -> Unit) {
-    val shape = com.squeeze.app.ui.components.SqueezeShape.Card
+private fun Glass(label: String, onClick: () -> Unit, mark: @Composable () -> Unit) {
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(Color(0x99050B18)).clickable(role = Role.Button, onClickLabel = tr(label), onClick = onClick)
+            .semantics { contentDescription = tr(label) },
+        contentAlignment = Alignment.Center,
+    ) { mark() }
+}
+
+@Composable
+private fun Fact(value: String, label: String, modifier: Modifier, line: Boolean = false) {
+    Row(modifier) {
+        if (line) Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.13f)))
+        Column(Modifier.padding(start = if (line) 12.dp else 2.dp, top = 12.dp, bottom = 12.dp)) {
+            Text(value, color = Color.White, fontSize = 21.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium)
+            Text(label, color = SavedSoft, fontSize = 13.sp)
+        }
+    }
+}
+
+/** The weekly check-in reminder, switched here where it makes the most sense. */
+@Composable
+private fun Remind() {
+    val context = LocalContext.current
+    var remind by remember {
+        mutableStateOf(
+            com.squeeze.app.notify.Reminders.enabled(context) &&
+                com.squeeze.app.notify.Reminders.enabled(context, com.squeeze.app.notify.ReminderKind.SCAN),
+        )
+    }
     Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x401F5BFF), Color(0x0D1F5BFF))))
-            .border(1.dp, Color(0x408DB3FF), shape)
-            .clickable(onClick = onClick)
-            .padding(14.dp),
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).switchRow(remind) { on ->
+            remind = on
+            if (on) com.squeeze.app.notify.Reminders.setEnabled(context, true)
+            com.squeeze.app.notify.Reminders.setEnabled(context, com.squeeze.app.notify.ReminderKind.SCAN, on)
+        },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text("NEXT STEP", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        PremiumIcon(LineIcons.Bell, size = 44.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Remind me next week", color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+            Text(
+                java.time.LocalDate.now().plusDays(7).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale())),
+                color = SavedSoft, fontSize = 13.sp,
+            )
         }
-        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(22.dp))
+        Switch(checked = remind, onCheckedChange = null)
     }
 }
 
-/** A filled blue circle with a soft glow and a check, landing as the screen arrives. */
 @Composable
-private fun SavedRing(progress: Float, modifier: Modifier = Modifier) {
-    val blue = Color(0xFF1768FF)
-    Box(modifier.size(170.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(170.dp)) {
-            drawCircle(
-                androidx.compose.ui.graphics.Brush.radialGradient(listOf(blue.copy(alpha = 0.35f * progress), Color.Transparent)),
-            )
-            drawCircle(
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF36A0FF), Color(0xFF0757EA))),
-                radius = 54.dp.toPx(),
-            )
-        }
-        com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color.White, 64.dp)
-    }
+private fun Under(text: String) {
+    Text(text, color = SavedSoft, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** Gold is Pro's own colour, so the button that opens Pro wears it. */
+@Composable
+private fun GoldButton(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(SqueezeShape.Tile)
+            .background(Brush.linearGradient(listOf(Color(0xFFFFF0B8), Brand.Gold, Color(0xFFD99A2C))))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Color(0xFF241803), fontSize = 16.5.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center) }
 }
 
 /**

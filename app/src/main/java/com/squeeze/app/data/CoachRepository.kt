@@ -118,14 +118,36 @@ class CoachRepository @Inject constructor(
         val week = runCatching { week() }.getOrNull()
         val food = runCatching { nutritionPlan() }.getOrNull()
         val today = LocalDate.now().dayOfWeek.value - 1
+        // The nearest day that trains, today first: the one day shown whole.
+        val days = week?.days.orEmpty()
+        val dayOne = (0..6).map { (today + it) % 7 }.firstOrNull { days.getOrNull(it)?.rest == false }.takeIf { days.size == 7 }
+        // The day's own target, the number Home and Fuel show.
+        val aim = food?.let { f -> f.dayPlan(today, today = true)?.let { d -> if ("training" in d.name) f.plan.trainingDay else f.plan.restDay } }
         return ProPreview(
             sessions = week?.days?.filter { !it.rest }?.map { d ->
                 val s = d.sessions.first()
                 ProPreview.Row(d.name, s.title, "${s.minutes} min", s.items.count { it.prescription != null })
             }.orEmpty(),
-            calories = food?.dayPlan(today, today = true)?.macros?.calories,
-            protein = food?.dayPlan(today, today = true)?.macros?.proteinG,
+            calories = aim?.calories,
+            protein = aim?.proteinG,
             meals = food?.dayPlan(today, today = true)?.meals?.map { ProPreview.Row(it.name, "${it.macros.calories} kcal", "${it.macros.proteinG} g protein", it.items.size) }.orEmpty(),
+            dayOne = dayOne?.let { i ->
+                val s = days[i].sessions.first()
+                val moves = s.items.filter { it.prescription != null }
+                ProPreview.DayOne(
+                    today = i == today,
+                    day = i,
+                    title = s.title,
+                    minutes = s.minutes,
+                    moves = moves.map { m ->
+                        val p = m.prescription!!
+                        val unit = if (p.hold) " seconds" else ""
+                        val reps = if (p.reps.first == p.reps.last) "${p.reps.first}" else "${p.reps.first} to ${p.reps.last}"
+                        m.name to "${p.sets} sets of $reps$unit"
+                    },
+                    rest = (1..6).map { (i + it) % 7 }.map { d -> d to days[d].rest },
+                )
+            },
         )
     }
 
@@ -1669,9 +1691,17 @@ data class DashboardSummary(
 )
 
 /** A free user's own plan, as much of it as the locked screens show. */
-data class ProPreview(val sessions: List<Row> = emptyList(), val calories: Int? = null, val protein: Int? = null, val meals: List<Row> = emptyList()) {
+data class ProPreview(val sessions: List<Row> = emptyList(), val calories: Int? = null, val protein: Int? = null, val meals: List<Row> = emptyList(), val dayOne: DayOne? = null) {
     /** @param parts exercises or foods inside, which open with Pro */
     data class Row(val name: String, val title: String, val detail: String, val parts: Int)
+
+    /**
+     * The nearest training day, whole: a real look at the week before anyone is asked to pay.
+     *
+     * @param day 0 for Monday; [rest] the six days after it, each with whether it is a rest day
+     * @param moves each exercise with its sets and reps
+     */
+    data class DayOne(val today: Boolean, val day: Int, val title: String, val minutes: Int, val moves: List<Pair<String, String>>, val rest: List<Pair<Int, Boolean>>)
 }
 
 /** One muscle in the latest body read, and how far it moved since the first one. */
