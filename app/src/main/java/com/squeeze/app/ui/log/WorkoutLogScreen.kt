@@ -177,7 +177,19 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     fun planned(e: ExerciseEntry) = e.prescription.sets
     val setsPlanned = state.exercises.sumOf { planned(it) }
     SessionHero(state.title, viewModel.sessionStartedAt, state.weightKg, state.todaysSets.size, setsPlanned)
-    if (state.plan.isNotEmpty()) PlanPicker(state, viewModel)
+    // Each move as a step: filled when its sets are in.
+    if (state.exercises.size > 1) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            state.exercises.forEach { e ->
+                val part = state.todaysSets.count { it.exerciseName == e.name }.toFloat() / planned(e).coerceAtLeast(1)
+                Box(Modifier.weight(1f).height(5.dp).clip(com.squeeze.app.ui.components.SqueezeShape.Pill).background(com.squeeze.app.ui.components.Ink.line)) {
+                    if (part > 0f) Box(Modifier.fillMaxWidth(part.coerceAtMost(1f)).height(5.dp).background(com.squeeze.app.ui.theme.Brand.Blue))
+                }
+            }
+        }
+    }
+    // Nothing to do yet: the plan's sessions come first. With moves in, they wait under them.
+    if (state.plan.isNotEmpty() && state.exercises.isEmpty()) PlanPicker(state, viewModel)
     if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
     // The rest ring after a set logged in this session, timed by its exercise.
@@ -232,6 +244,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         Text(if (showAdd && state.exercises.isNotEmpty()) "Hide exercise list" else "+ Add an exercise")
     }
     if (showAdd) AddExercise(state, viewModel, onScanMachine)
+    if (state.plan.isNotEmpty() && state.exercises.isNotEmpty()) PlanPicker(state, viewModel)
 
 }
 

@@ -34,7 +34,7 @@ import com.squeeze.app.data.VolumeRow
 import com.squeeze.core.workout.Discipline
 import com.squeeze.core.workout.HybridWeek
 import com.squeeze.core.workout.PlannedSession
-import com.squeeze.core.workout.PlannedDay
+import com.squeeze.core.workout.focus
 import com.squeeze.app.ui.components.BrandCard
 import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.components.SecondaryButton
@@ -245,9 +245,10 @@ fun TrainingScreen(
         return
     }
 
-    // ── The week: ring, day cards, the chosen day in full, then the tools. ───────────────
+    // ── The week in four parts: today's session, the plan, progress and the tools. ───────
     val todayIndex = java.time.LocalDate.now().dayOfWeek.value - 1
     var selected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(todayIndex) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(TrainTab.TODAY) }
     val startSession: (PlannedSession) -> Unit = { session ->
         // A tap: no sound. The log's own moments carry the sounds.
         viewModel.startLog(session)
@@ -255,158 +256,276 @@ fun TrainingScreen(
     }
     var guide by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     guide?.let { ExerciseGuide(it) { guide = null } }
-    // Today's session, still to do: its Start stays in reach at the foot of the screen.
-    val todaySession = week.days.getOrNull(todayIndex)?.sessions?.firstOrNull()?.takeIf { todayIndex !in state.doneDays }
+    // Back from another part of the page goes to today's session first.
+    androidx.activity.compose.BackHandler(enabled = tab != TrainTab.TODAY) { tab = TrainTab.TODAY }
+
+    // The flexibility that goes with the chosen day: moving before its sport, holding after it,
+    // going deep on a rest day.
+    val flexStore = androidx.compose.runtime.remember { com.squeeze.app.data.FlexStore(context) }
+    val flex = androidx.compose.runtime.remember(selected, state.flex, week, state.doneDays) {
+        val flexDay = week.days[selected]
+        val mine = week.disciplines.ifEmpty { listOf(Discipline.GYM) }
+        val sport = flexDay.sessions.firstOrNull()?.discipline ?: mine[(selected + flexStore.turn).mod(mine.size)]
+        val kind = when {
+            flexDay.rest -> com.squeeze.core.workout.FlexKind.DEEP
+            selected == todayIndex -> com.squeeze.core.workout.Flexibility.suggest(trainsToday = true, trained = selected in state.doneDays)
+            else -> com.squeeze.core.workout.FlexKind.AFTER
+        }
+        com.squeeze.core.workout.Flexibility.session(sport, kind, state.flex.trainingAge, state.flex.teen, state.flex.ageYears, flexStore.tight, flexStore.turn)
+    }
+
+    // The one button at the foot of the page is about the day on screen, and says which.
+    val shown = week.days[selected].sessions.firstOrNull()?.takeIf { selected !in state.doneDays }
+    val action: Pair<String, () -> Unit>? = when {
+        tab != TrainTab.TODAY -> null
+        shown != null && selected == todayIndex -> "Start ${shown.focus}" to { startSession(shown) }
+        shown != null -> "Do ${FULL_DAYS[selected]}'s session today" to { startSession(shown) }
+        selected != todayIndex -> "Back to today" to { selected = todayIndex }
+        else -> null
+    }
 
     Box(Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-            .padding(bottom = if (todaySession != null) 88.dp else 0.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        nextStep?.let { com.squeeze.app.ui.components.NextStepBanner(it, onNextStep) }
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) { TrainTabs(tab) { haptics.tick(); tab = it } }
+            // Each part keeps its own place on the page.
+            androidx.compose.runtime.key(tab) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = if (action != null) 104.dp else 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    when (tab) {
+                        TrainTab.TODAY -> {
+                            nextStep?.let { Box(Modifier.padding(horizontal = 20.dp)) { com.squeeze.app.ui.components.NextStepBanner(it, onNextStep) } }
+                            WeekBar(week, selected, todayIndex, state.doneDays) { selected = it }
+                            // A missed session is offered back here; every other change is under Plan.
+                            state.weekView?.takeIf { it.missed.isNotEmpty() && !it.edits.move }?.let { view ->
+                                Box(Modifier.padding(horizontal = 20.dp)) { WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek) }
+                            }
+                            androidx.compose.animation.AnimatedContent(targetState = selected, label = "day") { index ->
+                                DaySessions(
+                                    week = week,
+                                    index = index,
+                                    todayIndex = todayIndex,
+                                    state = state,
+                                    viewModel = viewModel,
+                                    onStart = startSession,
+                                    onOpen = { guide = it },
+                                    onTimer = { plan ->
+                                        val timer = com.squeeze.app.timer.WorkoutTimer
+                                        timer.setMode(context, com.squeeze.app.timer.TimerMode.INTERVALS)
+                                        timer.setPlan(context, plan)
+                                        onStopwatch()
+                                    },
+                                )
+                            }
+                            Box(Modifier.padding(horizontal = 20.dp)) { com.squeeze.app.ui.flex.FlexCard(flex, flexStore.thisWeek()) { onFlex(flex.discipline, flex.kind) } }
+                        }
 
-        WeekHeader(
-            done = state.sessionsDone,
-            planned = week.trainingDays,
-            caption = week.disciplines.joinToString(" · ") { it.label } + " · ${week.trainingDays} days",
-            onEdit = { editing = true },
-        )
+                        TrainTab.PLAN -> {
+                            WeekBar(week, selected, todayIndex, state.doneDays) { selected = it; tab = TrainTab.TODAY }
+                            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                PlanPart(week, todayIndex, state, viewModel, onOpenNutrition, onEdit = { editing = true }, onOpenDay = { selected = it; tab = TrainTab.TODAY })
+                            }
+                        }
 
-        if (Discipline.CALISTHENICS in state.disciplines) CoachLine(coachLineFor(state.cali))
+                        TrainTab.PROGRESS -> Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (state.volume.isNotEmpty()) VolumeBars(state.volume) else {
+                                Text("Your weekly sets show here once a strength session is in your week.", style = MaterialTheme.typography.bodyMedium, color = com.squeeze.app.ui.components.Ink.sub)
+                            }
+                            SetsThatSuit(state.answers, state.volume)
+                            state.cali?.takeIf { Discipline.CALISTHENICS in state.disciplines }?.let { cali ->
+                                CoachLine(coachLineFor(cali))
+                                SkillPathCard(cali, onPickSkill = viewModel::chooseSkill, onOpen = { guide = it })
+                            }
+                            PageRow("Every lift, session by session", "Records and strength lines", onProgress)
+                        }
 
-        // Today decided: the muscles it lights, the time and energy there is, and every load.
-        state.today?.takeIf { todayIndex !in state.doneDays }?.let { today ->
-            SmartTodayCard(today, onFeel = viewModel::setFeel, onMinutes = viewModel::setMinutes)
-            TodaysLifts(today.lifts, onSwap = viewModel::swap)
+                        TrainTab.TOOLS -> Column(Modifier.padding(horizontal = 20.dp)) {
+                            val icons = com.squeeze.app.ui.components.LineIcons
+                            com.squeeze.app.ui.components.ToolRow(icons.Notebook, "Log a workout", "Any sport", onLog)
+                            com.squeeze.app.ui.components.ToolRow(icons.Mic, "Form coach", "Counts every rep", onFormCoach)
+                            com.squeeze.app.ui.components.ToolRow(icons.Person, "Physique check", "Live read, four poses", onPhysiqueCheck)
+                            com.squeeze.app.ui.components.ToolRow(icons.Camera, "Scan a machine", "Learn any machine", onScanMachine)
+                            com.squeeze.app.ui.components.ToolRow(icons.Clock, "Stopwatch", "Laps, intervals, a coach", onStopwatch)
+                            com.squeeze.app.ui.components.ToolRow(icons.Moon, "Flexibility", "Before, after, rest days") { onFlex(flex.discipline, flex.kind) }
+                            com.squeeze.app.ui.components.ToolRow(icons.Sun, "Morning activation", "Five minutes", onMorningRoutine)
+                            com.squeeze.app.ui.components.ToolRow(icons.Steps, "Your progress", "Every lift", onProgress)
+                            com.squeeze.app.ui.components.Hairline()
+                        }
+                    }
+                }
+            }
         }
-        state.weekView?.let { view ->
-            WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek)
+        action?.let { (label, run) ->
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background),
+                        ),
+                    )
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
+            ) {
+                PrimaryButton(text = label, onClick = { haptics.confirm(); run() })
+            }
         }
+    }
+}
 
-        SportPrograms(state) { d, p -> viewModel.setSport(d, p, now = true) }
-
-        Box(Modifier.entrance(0)) {
-            DayCards(week, selected, todayIndex, state.doneDays) { selected = it }
+/** The chosen day: its title, today's choices, and the moves of each session in their parts. */
+@Composable
+private fun DaySessions(
+    week: HybridWeek,
+    index: Int,
+    todayIndex: Int,
+    state: TrainingUiState,
+    viewModel: TrainingViewModel,
+    onStart: (PlannedSession) -> Unit,
+    onOpen: (String) -> Unit,
+    onTimer: (com.squeeze.core.timer.IntervalPlan) -> Unit,
+) {
+    val sessions = week.days[index].sessions
+    val done = index in state.doneDays
+    val isToday = index == todayIndex
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (sessions.isEmpty()) {
+            DayTitle(null, index, isToday, done, null, 0, state.sessionsDone to week.trainingDays)
+            return@Column
         }
-
-        // The coach flexing behind the chosen day, in the golden hour look. One player for the
-        // screen: only the card over it changes with the day, so a tap does not restart the video.
-        Box(Modifier.entrance(1).fillMaxWidth().clip(SqueezeShape.Sheet)) {
-            com.squeeze.app.ui.theme.VideoBackdrop(
-                com.squeeze.app.R.raw.coach_pose_front_flexed,
-                Modifier.matchParentSize(),
-                poster = com.squeeze.app.R.drawable.coach2_front,
-            )
-            androidx.compose.animation.AnimatedContent(
-                targetState = selected,
-                label = "day",
-            ) { index ->
-                DayHero(
-                    day = week.days[index],
-                    isToday = index == todayIndex,
-                    done = index in state.doneDays,
-                    onStart = startSession,
-                    onLog = onLog,
-                    overVideo = true,
-                    onOpen = { guide = it },
-                    onTimer = { plan ->
-                        val timer = com.squeeze.app.timer.WorkoutTimer
-                        timer.setMode(context, com.squeeze.app.timer.TimerMode.INTERVALS)
-                        timer.setPlan(context, plan)
-                        onStopwatch()
-                    },
+        sessions.forEachIndexed { k, session ->
+            // Today's session as the time, the day and the machines make it.
+            val smart = state.today?.takeIf { isToday && !done && it.session == session }
+            val lifts = smart?.lifts.orEmpty().associateBy { it.lift.name }
+            val items = smart?.fitted?.items ?: session.items
+            val sets = items.sumOf { i -> (lifts[i.name]?.lift?.prescription ?: i.prescription)?.sets ?: 0 }
+            val minutes = smart?.takeIf { it.minutes != null }?.fitted?.minutes
+            if (k == 0) {
+                DayTitle(session, index, isToday, done, minutes, sets, state.sessionsDone to week.trainingDays)
+            } else {
+                com.squeeze.app.ui.components.Hairline()
+                Text(session.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("${session.sportName}, ${session.minutes} min", style = MaterialTheme.typography.bodyMedium, color = com.squeeze.app.ui.components.Ink.sub)
+            }
+            smart?.let { AdjustToday(it, onFeel = viewModel::setFeel, onMinutes = viewModel::setMinutes) }
+            SessionMoves(items, session.discipline, lifts, onOpen, viewModel::swap)
+            // Why a sport session is in the week. A strength day says it with its moves.
+            if (session.discipline.kind != com.squeeze.core.workout.DisciplineKind.STRENGTH && session.why.isNotBlank()) {
+                Text(session.why, style = MaterialTheme.typography.bodyMedium, color = com.squeeze.app.ui.components.Ink.sub)
+            }
+            session.timer?.let { plan ->
+                val words = com.squeeze.core.timer.IntervalWords
+                SecondaryButton(
+                    "Run the timer: ${plan.rounds} × ${words.short(plan.workS)}" + if (plan.breakS > 0) ", ${words.short(plan.breakS)} rest" else "",
+                    { onTimer(plan) }, Modifier.fillMaxWidth(),
                 )
             }
+            val muscles = items.mapNotNull { it.group }
+            if (muscles.isNotEmpty()) Expandable("Muscles this trains") { MusclesLit(muscles) }
+            if (k > 0) SecondaryButton("Start ${session.focus}", { onStart(session) }, Modifier.fillMaxWidth())
         }
+    }
+}
 
-        // The flexibility that goes with the chosen day: moving before its sport, holding after it,
-        // going deep on a rest day.
-        val flexStore = androidx.compose.runtime.remember { com.squeeze.app.data.FlexStore(context) }
-        val flexDay = week.days[selected]
-        val flex = androidx.compose.runtime.remember(selected, state.flex, week, state.doneDays) {
-            val mine = week.disciplines.ifEmpty { listOf(Discipline.GYM) }
-            val sport = flexDay.sessions.firstOrNull()?.discipline ?: mine[(selected + flexStore.turn).mod(mine.size)]
-            val kind = when {
-                flexDay.rest -> com.squeeze.core.workout.FlexKind.DEEP
-                selected == todayIndex -> com.squeeze.core.workout.Flexibility.suggest(trainsToday = true, trained = selected in state.doneDays)
-                else -> com.squeeze.core.workout.FlexKind.AFTER
-            }
-            com.squeeze.core.workout.Flexibility.session(sport, kind, state.flex.trainingAge, state.flex.teen, state.flex.ageYears, flexStore.tight, flexStore.turn)
-        }
-        com.squeeze.app.ui.flex.FlexCard(flex, flexStore.thisWeek()) { onFlex(flex.discipline, flex.kind) }
-
-        state.cali?.takeIf { Discipline.CALISTHENICS in state.disciplines }?.let { cali ->
-            SkillPathCard(cali, onPickSkill = viewModel::chooseSkill, onOpen = { guide = it })
-        }
-
-        if (state.volume.isNotEmpty()) VolumeBars(state.volume)
-        SetsThatSuit(state.answers, state.volume)
-
-        // Every tool as one quiet list: the icon, the name, what it does.
-        Column {
-            val icons = com.squeeze.app.ui.components.LineIcons
-            com.squeeze.app.ui.components.Eyebrow("Your tools", Modifier.padding(bottom = 6.dp))
-            com.squeeze.app.ui.components.ToolRow(icons.Notebook, "Log a workout", "Any sport", onLog)
-            com.squeeze.app.ui.components.ToolRow(icons.Mic, "Form coach", "Counts every rep", onFormCoach)
-            com.squeeze.app.ui.components.ToolRow(icons.Person, "Physique check", "Live read, four poses", onPhysiqueCheck)
-            com.squeeze.app.ui.components.ToolRow(icons.Camera, "Scan a machine", "Learn any machine", onScanMachine)
-            com.squeeze.app.ui.components.ToolRow(icons.Clock, "Stopwatch", "Laps, intervals, a coach", onStopwatch)
-            com.squeeze.app.ui.components.ToolRow(icons.Sun, "Morning activation", "Five minutes", onMorningRoutine)
-            com.squeeze.app.ui.components.ToolRow(icons.Steps, "Your progress", "Every lift", onProgress)
-            com.squeeze.app.ui.components.Hairline()
-        }
-
-        Expandable("Your week, explained") {
-            WeekExplained(week.notes, state.plannedKcalPerDay, onOpenNutrition)
-        }
-
-        // The optional multi-week gym block, folded away: most people never need it, and
-        // the week above already covers the gym days.
-        if (Discipline.GYM in state.disciplines) {
-            Expandable("Advanced: 6-week progression block") {
-                if (state.mesocycle == null) {
-                    Text(
-                        "Volume builds week by week, then a lighter week to recover.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+/** How the week is built, and every way to change it. */
+@Composable
+private fun PlanPart(
+    week: HybridWeek,
+    todayIndex: Int,
+    state: TrainingUiState,
+    viewModel: TrainingViewModel,
+    onOpenNutrition: () -> Unit,
+    onEdit: () -> Unit,
+    onOpenDay: (Int) -> Unit,
+) {
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    Column {
+        Text("Your week", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        WeekList(week, todayIndex, state.doneDays, onOpenDay)
+    }
+    if (Discipline.CALISTHENICS in state.disciplines) {
+        val withGym = Discipline.GYM in state.disciplines
+        val options = com.squeeze.core.workout.CaliSplit.options(withGym)
+        val chosen = state.caliSplit.takeIf { it in options } ?: com.squeeze.core.workout.CaliSplit.AUTO
+        // Each choice drawn as the week it makes, worked out off the main thread.
+        val previews by androidx.compose.runtime.produceState(emptyMap<com.squeeze.core.workout.CaliSplit, HybridWeek>(), state.disciplines, state.daysPerWeek, state.goal, state.trainingAge, state.split) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                options.associateWith { style ->
+                    com.squeeze.core.workout.HybridPlanner.plan(
+                        state.disciplines, state.daysPerWeek, state.goal, state.trainingAge,
+                        equipment = state.equipment, teen = state.teen, split = state.split, caliSplit = style,
+                        trainingWeekdays = week.days.filter { !it.rest }.map { it.index },
                     )
-                    SecondaryButton("Build my block", viewModel::generate, Modifier.fillMaxWidth())
-                } else {
-                    MesocycleView(state, viewModel)
-                    state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
-                    if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
-                    state.mesocycle?.notes?.takeIf { it.isNotEmpty() }?.let { HowToRun(it) }
-                    androidx.compose.material3.TextButton(onClick = viewModel::generate, modifier = Modifier.fillMaxWidth()) {
-                        Text("Rebuild my block")
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(if (withGym) "How gym and calisthenics combine" else "How calisthenics is split", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            options.forEach { style ->
+                val on = style == chosen
+                val ink = com.squeeze.app.ui.components.Ink
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(SqueezeShape.Card)
+                        .background(if (LocalIsDarkTheme.current) Brand.DarkCard else Brand.Card)
+                        .border(if (on) 2.dp else 1.dp, if (on) Brand.Blue else ink.line, SqueezeShape.Card)
+                        .clickable(role = androidx.compose.ui.semantics.Role.RadioButton) { if (!on) { haptics.confirm(); viewModel.applyCaliSplit(style) } }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MiniBar(previews[style])
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(style.label, color = ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(style.blurb, color = ink.sub, style = MaterialTheme.typography.bodySmall)
+                        if (on) Text("Your choice", color = ink.accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
             }
         }
     }
-    // The button is about the day on screen: on another day it says so, and leads back to today.
-    todaySession?.let { session ->
-        // Sticky on every phone size: today's session is one tap away wherever the page is.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(Color.Transparent, MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background),
-                    ),
+    state.weekView?.let { view -> WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek) }
+    PageRow("Edit sports, days and split", week.disciplines.joinToString(", ") { it.label } + ". ${week.trainingDays} days", onEdit)
+    SportPrograms(state) { d, p -> viewModel.setSport(d, p, now = true) }
+    Expandable("Your week, explained") { WeekExplained(week.notes, state.plannedKcalPerDay, onOpenNutrition) }
+
+    // The optional multi-week gym block, folded away: most people never need it, and
+    // the week above already covers the gym days.
+    if (Discipline.GYM in state.disciplines) {
+        Expandable("Advanced: 6-week progression block") {
+            if (state.mesocycle == null) {
+                Text(
+                    "Volume builds week by week, then a lighter week to recover.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
-        ) {
-            PrimaryButton(
-                text = if (selected == todayIndex) "Start today's session" else "Back to today",
-                onClick = { haptics.confirm(); if (selected == todayIndex) startSession(session) else selected = todayIndex },
-            )
+                SecondaryButton("Build my block", viewModel::generate, Modifier.fillMaxWidth())
+            } else {
+                MesocycleView(state, viewModel)
+                state.adjustmentRationale?.let { InfoCard(title = "Tailored to your body", body = it) }
+                if (state.weakPoints.isNotEmpty()) WeakPointCard(state.weakPoints)
+                state.mesocycle.notes.takeIf { it.isNotEmpty() }?.let { HowToRun(it) }
+                androidx.compose.material3.TextButton(onClick = viewModel::generate, modifier = Modifier.fillMaxWidth()) {
+                    Text("Rebuild my block")
+                }
+            }
         }
     }
+}
+
+/** A row that leads to another page. */
+@Composable
+private fun PageRow(title: String, detail: String, onClick: () -> Unit) {
+    com.squeeze.app.ui.components.BrandRow(onClick = onClick) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = com.squeeze.app.ui.components.Ink.sub)
+        }
+        com.squeeze.app.ui.components.Chevron()
     }
 }
 

@@ -164,6 +164,13 @@ class TrainingViewModel @Inject constructor(
         _state.update { it.copy(caliSplit = split) }
     }
 
+    /** Chosen on the plan itself: saved and the week laid out again at once. */
+    fun applyCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
+        _state.update { it.copy(caliSplit = split) }
+        coach.saveCaliSplit(split)
+        refreshWeek()
+    }
+
     fun setGoal(goal: Goal) {
         _state.update { it.copy(goal = goal) }
     }

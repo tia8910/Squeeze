@@ -91,60 +91,46 @@ private const val SHORTEST = 20
 private const val STEP = 5
 
 /**
- * Today at a glance: the muscles it trains, lit; how the user feels; and the time there is. The
- * session changes under the finger.
+ * How the user feels and the time there is, as two pills. Each opens its choices, and the session
+ * under them changes under the finger.
  */
 @Composable
-internal fun SmartTodayCard(today: SmartToday, onFeel: (Readiness) -> Unit, onMinutes: (Int?) -> Unit) {
+internal fun AdjustToday(today: SmartToday, onFeel: (Readiness) -> Unit, onMinutes: (Int?) -> Unit) {
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
-    val sets = today.lifts.sumOf { it.lift.prescription.sets }
-    val lit = today.lifts.mapNotNull { it.lift.group?.onBody() }.toSet()
-    val muscles = today.lifts.mapNotNull { it.lift.group }.distinct().joinToString(", ") { muscleLabel(it) }
-    val minutes = if (today.minutes == null) today.session.minutes else today.fitted.minutes
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(SqueezeShape.Sheet)
-            .background(Brush.verticalGradient(listOf(Color(0xFF12306A), Brand.Navy, Color(0xFF050B18))))
-            .padding(18.dp),
-    ) {
-        Text(today.session.title, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            "About $minutes minutes, $sets sets",
-            color = Color(0xFFB9D3FF),
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        MuscleHologram(
-            rememberCoachHologram(), lit,
-            describe = "Today trains: $muscles",
-            modifier = Modifier.fillMaxWidth().height(250.dp).padding(top = 8.dp),
-        )
-        Text(muscles, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-
-        Text("How do you feel?", color = Color(0xFFB9D3FF), fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+    var open by rememberSaveable { mutableStateOf("") }
+    val feels = listOf(Readiness.TIRED to "Tired", Readiness.OKAY to "Normal", Readiness.GREAT to "Great")
+    val feel = today.feel ?: Readiness.OKAY
+    // Rounded up, so the far end always holds the whole session.
+    val most = (today.fullMinutes + STEP - 1) / STEP * STEP
+    val shortens = most >= SHORTEST + 2 * STEP
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Readiness.TIRED to "Tired", Readiness.OKAY to "Normal", Readiness.GREAT to "Great").forEach { (r, label) ->
-                val on = (today.feel ?: Readiness.OKAY) == r
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(SqueezeShape.Tile)
-                        .background(if (on) Brand.Blue else Color.White.copy(alpha = 0.1f))
-                        .selectable(selected = on, role = Role.RadioButton) { haptics.tick(); onFeel(r) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(label, color = Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
+            Pill("I feel", feels.first { it.first == feel }.second, open == "feel", Modifier.weight(1f)) { open = if (open == "feel") "" else "feel" }
+            if (shortens) {
+                Pill("I have", today.minutes?.let { "$it min" } ?: "Time for all of it", open == "time", Modifier.weight(1f)) { open = if (open == "time") "" else "time" }
             }
         }
-
-        // Rounded up, so the far end always holds the whole session.
-        val most = (today.fullMinutes + STEP - 1) / STEP * STEP
-        if (most >= SHORTEST + 2 * STEP) {
+        if (open == "feel") {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                feels.forEach { (r, label) ->
+                    val on = feel == r
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clip(SqueezeShape.Tile)
+                            .background(if (on) Brand.Blue else Ink.chip)
+                            .selectable(selected = on, role = Role.RadioButton) { haptics.tick(); onFeel(r) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, color = if (on) Color.White else Ink.text, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium) }
+                }
+            }
+        }
+        if (open == "time" && shortens) {
             val value = (today.minutes ?: most).coerceIn(SHORTEST, most)
-            Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Time you have", color = Color(0xFFB9D3FF), fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text(if (today.minutes == null) "Whole session" else "$value min", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Time you have", color = Ink.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(if (today.minutes == null) "Whole session" else "$value min", color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Slider(
                 value = value.toFloat(),
@@ -160,8 +146,41 @@ internal fun SmartTodayCard(today: SmartToday, onFeel: (Readiness) -> Unit, onMi
                 modifier = Modifier.semantics { contentDescription = "Time you have" },
             )
         }
+        todaysWords(today).forEach { Text(it, color = Ink.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp)) }
+    }
+}
 
-        todaysWords(today).forEach { Text(it, color = Color(0xFFDDE8FF), fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 8.dp)) }
+@Composable
+private fun Pill(label: String, value: String, open: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    Column(
+        modifier
+            .clip(SqueezeShape.Tile)
+            .background(if (dark) Brand.DarkCard else Brand.Card)
+            .border(if (open) 1.5.dp else 1.dp, if (open) Brand.Blue else Ink.line, SqueezeShape.Tile)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Text(label, color = Ink.sub, fontSize = 13.sp)
+        Text(value, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** The body of light with the muscles a session trains lit on it. */
+@Composable
+internal fun MusclesLit(groups: List<MuscleGroup>) {
+    val muscles = groups.distinct().joinToString(", ") { muscleLabel(it) }
+    Column(
+        Modifier.fillMaxWidth().clip(SqueezeShape.Card)
+            .background(Brush.verticalGradient(listOf(Color(0xFF12306A), Brand.Navy, Color(0xFF050B18)))).padding(16.dp),
+    ) {
+        MuscleHologram(
+            rememberCoachHologram(), groups.map { it.onBody() }.toSet(),
+            describe = "Trains: $muscles",
+            modifier = Modifier.fillMaxWidth().height(250.dp),
+        )
+        Text(muscles, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }
 
@@ -182,63 +201,9 @@ private fun todaysWords(today: SmartToday): List<String> = buildList {
     if (today.fitted.dropped.isNotEmpty()) add("Left out for time: ${today.fitted.dropped.joinToString(", ")}. The main lifts stay.")
 }
 
-/** Today's lifts with their loads. A tap opens the reason, the strength line and the swaps. */
-@Composable
-internal fun TodaysLifts(lifts: List<LiftToday>, onSwap: (String, String) -> Unit) {
-    if (lifts.isEmpty()) return
-    var open by rememberSaveable { mutableStateOf<String?>(null) }
-    Column {
-        Eyebrow("Today's loads", Modifier.padding(bottom = 6.dp))
-        lifts.forEach { l ->
-            val lift = l.lift
-            val p = lift.prescription
-            val shown = open == lift.name
-            val kg = lift.suggestion.weightKg?.takeIf { it > 0 }
-            Hairline()
-            Column(Modifier.fillMaxWidth().animateContentSize()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable(onClickLabel = if (shown) "Close" else "Why") { open = if (shown) null else lift.name }
-                        .padding(vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(lift.name, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(prescriptionLabel(lift.name, p), color = Ink.sub, fontSize = 13.sp, maxLines = 1)
-                    }
-                    if (lift.unstuck) InkChip("Heavier now", modifier = Modifier.padding(end = 8.dp))
-                    if (l.from != null) InkChip("Swapped", modifier = Modifier.padding(end = 8.dp))
-                    Text(
-                        if (kg != null) "${LiftBook.fmtKg(kg)} kg" else if (p.hold) "Hold" else if (com.squeeze.core.workout.needsWeight(lift.name)) "Pick a weight" else "Bodyweight",
-                        color = if (kg != null) Ink.text else Ink.sub,
-                        fontSize = if (kg != null) 19.sp else 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                }
-                if (shown) {
-                    Column(Modifier.padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StrengthLine.of(lift.strength)?.let { StrengthChart(it) }
-                        Text(lift.suggestion.reason, color = Ink.text, fontSize = 14.sp, lineHeight = 20.sp)
-                        lift.lastOnly?.let {
-                            Text("Last session alone would say ${LiftBook.fmtKg(it)} kg.", color = Ink.sub, fontSize = 13.sp)
-                        }
-                        if (l.from != null) {
-                            TextButton(onClick = { onSwap(lift.name, l.from) }) { Text("Back to ${l.from}", color = Ink.accent) }
-                        }
-                        if (l.swaps.isNotEmpty()) SwapRow(l.swaps, onPick = { onSwap(lift.name, it) })
-                    }
-                }
-            }
-        }
-        Hairline()
-    }
-}
-
 /** Estimated strength session by session, with the line it follows. An off day is a hollow dot. */
 @Composable
-private fun StrengthChart(line: StrengthLine) {
+internal fun StrengthChart(line: StrengthLine) {
     val accent = Ink.accent
     val dot = Ink.text
     val off = Ink.mute

@@ -132,4 +132,18 @@ class CaliSplitTest {
         val names = (2..6).flatMap { d -> SplitStyle.entries.flatMap { sp -> CaliSplit.entries.flatMap { week(d, it, split = sp).sessions() } } }.map { it.shortFocus }.toSet()
         assertTrue(names.all { it.isNotBlank() && it.length <= 14 }, names.toString())
     }
+
+    @Test
+    fun `a session's parts hold every move once`() {
+        for (d in Discipline.entries) for (age in TrainingAge.entries) week(4, sports = setOf(d, Discipline.GYM), age = age).sessions().forEach { s ->
+            val parts = blocksOf(s.items, s.discipline)
+            assertEquals(s.items.size, parts.sumOf { it.second.size }, s.title)
+            assertEquals(s.items.toSet(), parts.flatMap { it.second }.toSet())
+        }
+        fun parts(s: PlannedSession) = blocksOf(s.items, s.discipline).map { it.first }.filter { it != MoveBlock.FAST }
+        val w = week(5)
+        assertEquals(listOf(MoveBlock.SKILL, MoveBlock.CALISTHENICS), parts(w.sessions().first { it.focus == "Push" }))
+        assertEquals(listOf(MoveBlock.WEIGHTS), parts(w.sessions().first { it.focus == "Upper" }))
+        assertTrue(week(4, CaliSplit.MIXED).sessions().all { MoveBlock.WEIGHTS in parts(it) && MoveBlock.CALISTHENICS in parts(it) })
+    }
 }
