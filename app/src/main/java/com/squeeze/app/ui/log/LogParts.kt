@@ -23,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +66,7 @@ private val Soft = Color(0xFFC9D6F0)
 /** The session's header: the coach on video, the title, a live clock and calories, sets done. */
 @Composable
 internal fun SessionHero(title: String, startedAt: Long, weightKg: Double, setsDone: Int, setsPlanned: Int) {
-    Box(Modifier.fillMaxWidth().height(180.dp).clip(SqueezeShape.Sheet)) {
+    Box(Modifier.fillMaxWidth().height(150.dp).clip(SqueezeShape.Sheet)) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_pose_front_flexed,
             Modifier.fillMaxSize(),
@@ -233,6 +235,47 @@ internal fun RestTimer(total: Int, startedAt: Long, next: String?, onSkip: () ->
     if (secondsLeft > 0) RestRing(total, secondsLeft, next, onSkip)
 }
 
+/** The move being done, moving, and a bar that takes a plate for each set. Without a demo, the bar alone. */
+@Composable
+private fun MoveStage(name: String, done: Int, planned: Int) {
+    val move = name.substringAfter(": ")
+    val pictured = com.squeeze.app.ui.components.hasDemo(move)
+    Box(Modifier.fillMaxWidth().height(if (pictured) 210.dp else 76.dp).clip(SqueezeShape.Panel).background(Brush.verticalGradient(listOf(Color(0xFF12306A), Color(0xFF050B18))))) {
+        if (pictured) {
+            com.squeeze.app.ui.components.ExerciseDemo(move, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color(0xF2050B18))))
+        }
+        SetPlates(done, planned, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(64.dp))
+    }
+}
+
+/** Sets as plates on a bar: solid once logged, an outline while still to do. */
+@Composable
+private fun SetPlates(done: Int, planned: Int, modifier: Modifier) {
+    val count = maxOf(done, planned).coerceIn(1, 10)
+    val slide by androidx.compose.animation.core.animateFloatAsState(done.toFloat(), androidx.compose.animation.core.tween(420), label = "plates")
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "$done of $planned sets done" }) {
+        val mid = size.height / 2
+        drawRect(Brush.verticalGradient(listOf(Color(0xFFF4F7FC), Color(0xFF5D6880)), mid - 4.dp.toPx(), mid + 4.dp.toPx()), androidx.compose.ui.geometry.Offset(0f, mid - 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 8.dp.toPx()))
+        val w = 20.dp.toPx()
+        val h = 48.dp.toPx()
+        val round = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx())
+        repeat(count) { i ->
+            val home = 18.dp.toPx() + i * (w + 5.dp.toPx())
+            // The newest plate slides in from the end of the bar.
+            val on = (slide - i).coerceIn(0f, 1f)
+            drawRoundRect(Color(0x99FFFFFF), androidx.compose.ui.geometry.Offset(home, mid - h / 2), androidx.compose.ui.geometry.Size(w, h), round, style = Stroke(1.5.dp.toPx()))
+            if (on > 0f) {
+                val x = home + (size.width - home) * (1f - on)
+                drawRoundRect(
+                    Brush.horizontalGradient(listOf(Color(0xFF0B3FA8), Color(0xFF4C8CFF), Color(0xFF1768FF), Color(0xFF0A3690)), x, x + w),
+                    androidx.compose.ui.geometry.Offset(x, mid - h / 2), androidx.compose.ui.geometry.Size(w, h), round,
+                )
+            }
+        }
+    }
+}
+
 /**
  * One exercise as a card: closed it shows its number, name and plan; open it shows the coach's
  * call for the next set, big steppers for weight and reps, reps in the tank, and Log set.
@@ -374,6 +417,7 @@ internal fun ExerciseAccordion(
         if (!open) return@Column
 
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            MoveStage(exercise.name, todays.size, p.sets)
             // The coach's call for this set.
             Row(
                 Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Color(0x241768FF)).padding(10.dp),
