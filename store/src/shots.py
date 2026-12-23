@@ -17,7 +17,7 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "store" / "src"
 SMALL = "PREVIEW" not in os.environ  # set PREVIEW for a quick look: bigger files, same picture
-OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "store"
+OUT = (pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "store").resolve()
 FONT = (ROOT / "app/src/main/res/font").as_uri()
 RES = (ROOT / "app/src/main/res/drawable-nodpi").as_uri()
 ART = (SRC / "art").as_uri()
