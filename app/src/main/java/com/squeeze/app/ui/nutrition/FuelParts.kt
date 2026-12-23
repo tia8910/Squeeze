@@ -337,7 +337,7 @@ internal fun FuelMealCard(
             meal.items.forEachIndexed { i, item ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fuelLine().copy(alpha = 0.6f)))
                 Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(colours.first()))
+                    Box(Modifier.size(6.dp).clip(CircleShape).background(Brand.BlueLight))
                     Text(
                         if (item.food.startsWith("Vegetables")) "Vegetables" else item.food,
                         style = MaterialTheme.typography.bodyMedium,
@@ -355,7 +355,7 @@ internal fun FuelMealCard(
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), colours.first())
+            MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), Brand.BlueLight)
             MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), Brand.IconBlueLight)
             if (onSkip != null && done != true) {
                 Box(Modifier.weight(1f))
