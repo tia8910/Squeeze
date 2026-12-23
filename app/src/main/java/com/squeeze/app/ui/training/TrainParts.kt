@@ -64,7 +64,7 @@ import com.squeeze.core.workout.PlannedSession
 internal val TrainViolet = Color(0xFF36A0FF)
 internal val TrainVioletDeep = Color(0xFF0757EA)
 
-private val AR_DAYS = listOf("اتنين", "تلات", "أربع", "خميس", "جمعة", "سبت", "حد")
+private val AR_DAYS = listOf("إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت", "أحد")
 private val EN_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 internal fun dayShort(index: Int): String = if (Translator.arabic) AR_DAYS[index] else EN_DAYS[index]
@@ -369,13 +369,13 @@ internal fun muscleLabel(group: com.squeeze.core.program.MuscleGroup): String {
     val ar = com.squeeze.app.i18n.Translator.arabic
     return when (group) {
         com.squeeze.core.program.MuscleGroup.CHEST -> if (ar) "صدر" else "Chest"
-        com.squeeze.core.program.MuscleGroup.BACK -> if (ar) "ضهر" else "Back"
-        com.squeeze.core.program.MuscleGroup.QUADS -> if (ar) "فخد أمامي" else "Quads"
-        com.squeeze.core.program.MuscleGroup.HAMSTRINGS -> if (ar) "فخد خلفي" else "Hamstrings"
-        com.squeeze.core.program.MuscleGroup.GLUTES -> if (ar) "مؤخرة" else "Glutes"
+        com.squeeze.core.program.MuscleGroup.BACK -> if (ar) "ظهر" else "Back"
+        com.squeeze.core.program.MuscleGroup.QUADS -> if (ar) "فخذ أمامي" else "Quads"
+        com.squeeze.core.program.MuscleGroup.HAMSTRINGS -> if (ar) "فخذ خلفي" else "Hamstrings"
+        com.squeeze.core.program.MuscleGroup.GLUTES -> if (ar) "أرداف" else "Glutes"
         com.squeeze.core.program.MuscleGroup.SHOULDERS -> if (ar) "كتف" else "Shoulders"
-        com.squeeze.core.program.MuscleGroup.BICEPS -> if (ar) "باي" else "Biceps"
-        com.squeeze.core.program.MuscleGroup.TRICEPS -> if (ar) "تراي" else "Triceps"
+        com.squeeze.core.program.MuscleGroup.BICEPS -> if (ar) "بايسبس" else "Biceps"
+        com.squeeze.core.program.MuscleGroup.TRICEPS -> if (ar) "ترايسبس" else "Triceps"
         com.squeeze.core.program.MuscleGroup.CALVES -> if (ar) "سمانة" else "Calves"
         com.squeeze.core.program.MuscleGroup.ABS -> if (ar) "بطن" else "Abs"
     }

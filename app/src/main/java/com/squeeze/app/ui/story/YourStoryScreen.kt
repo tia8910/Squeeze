@@ -601,7 +601,7 @@ private fun StatTile(stat: StoryStat, modifier: Modifier) {
             .padding(horizontal = 8.dp, vertical = 9.dp),
     ) {
         androidx.compose.material3.Text(
-            "\u2066${stat.text}\u2069",
+            if (com.squeeze.app.i18n.Translator.arabic) com.squeeze.app.i18n.tr(stat.text) else "\u2066${stat.text}\u2069",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color = Ink.text,
@@ -609,7 +609,7 @@ private fun StatTile(stat: StoryStat, modifier: Modifier) {
         )
         stat.deltaText?.let { d ->
             androidx.compose.material3.Text(
-                "\u2066$d\u2069",
+                if (com.squeeze.app.i18n.Translator.arabic) com.squeeze.app.i18n.tr(d) else "\u2066$d\u2069",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (stat.improved) Ink.good else Ink.mute,

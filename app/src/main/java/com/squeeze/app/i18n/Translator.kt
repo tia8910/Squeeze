@@ -2,6 +2,7 @@ package com.squeeze.app.i18n
 
 import android.content.Context
 import android.util.LruCache
+import com.squeeze.core.text.arabicCounts
 import org.json.JSONObject
 import java.util.Locale
 
@@ -13,12 +14,12 @@ enum class AppLanguage(val label: String) {
 }
 
 /**
- * Turns the English text the app is about to show into Egyptian Arabic.
+ * Turns the English text the app is about to show into Modern Standard Arabic.
  *
  * The app and the coaching library write their text in English, in code. Rather than move nearly
  * three thousand strings into resource files and thread a context through the core library, the
  * text is translated where it is drawn: [com.squeeze.app.ui.i18n.Text] and the few places that
- * draw text outside Compose (notifications, widgets, the share card, the phone voice) pass it
+ * draw text outside Compose (notifications, widgets, the share card) pass it
  * through [tr].
  *
  * The catalog, `assets/i18n/ar.json`, maps each English string to its translation. Strings built
@@ -56,11 +57,10 @@ object Translator {
     }
 
     /**
-     * Whether Arabic can be chosen at all. Off for now: the app ships in English only, on every
-     * phone, whatever its language or a choice saved before. The catalog, the Arabic voice and the
-     * right to left layout all stay in place, so turning this back on is the only step needed.
+     * Whether Arabic can be chosen at all. When this is false the app is in English on every
+     * phone, whatever its language or a choice saved before.
      */
-    const val ARABIC_AVAILABLE = false
+    const val ARABIC_AVAILABLE = true
 
     /** True when [language] means Arabic on this phone. */
     fun isArabic(context: Context, language: AppLanguage = language(context)): Boolean = ARABIC_AVAILABLE && when (language) {
@@ -96,9 +96,6 @@ object Translator {
      * a screen is created, which would put English dates on an Arabic screen.
      */
     fun formatLocale(): Locale = if (arabic) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.ENGLISH
-
-    /** The locale for resources that come in an Arabic version, like the coach's voice clips. */
-    fun resourceLocale(): Locale = if (arabic) Locale("ar") else Locale.ENGLISH
 
     @Synchronized
     private fun load(context: Context) {
@@ -143,7 +140,8 @@ object Translator {
     fun tr(text: String): String {
         if (!arabic || text.isBlank()) return text
         cache.get(text)?.let { return it }
-        var result = translate(text, 0)
+        // "11 أيام" becomes "11 يومًا": the catalog cannot know which number fills its slot.
+        var result = translate(text, 0).arabicCounts()
         // A percentage reads "15.4%" in both languages: kept together, left to right, so the
         // sign never jumps to the other side of the number in an Arabic line.
         if (PERCENT.matches(result)) result = "\u2066" + result.replace(" %", "%") + "\u2069"

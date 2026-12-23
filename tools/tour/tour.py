@@ -6,8 +6,12 @@ text drawn over other text or squeezed into a column of letters, and crashes. Ev
 as text to the log; the screenshots are kept beside it.
 
     python3 tools/tour/tour.py app.apk out/
+
+With TOUR_LANG=arabic the same walk is made in Arabic: the buttons are found by their Arabic words,
+and any English left on a screen is reported too.
 """
 import io
+import json
 import os
 import base64
 import re
@@ -28,6 +32,11 @@ CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "sto
 TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
+ARABIC = os.environ.get("TOUR_LANG") == "arabic"
+WORDS = json.load(open("app/src/main/assets/i18n/ar.json", encoding="utf8")) if ARABIC else {}
+TRAIN_DAYS = r"تدرّب .*أسبوعيًا" if ARABIC else r"Train \d day"
+# Names and marks that stay in Latin letters in an Arabic screen.
+LATIN = re.compile(r"squeeze(\.?fit)?|google|play|pro|health|connect|bmi|rir|rpe|emom|amrap|tabata|pdf|json|csv|gps|dexa|xp|pr|https?|www|fit", re.I)
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
 CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
@@ -143,6 +152,11 @@ def shot(name):
         return None
 
 
+def T(words):
+    """The words as the screen shows them."""
+    return WORDS.get(words, words)
+
+
 def tap(n):
     x0, y0, x1, y1 = n.box
     sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
@@ -151,7 +165,7 @@ def tap(n):
 def tap_text(nodes, *want):
     for w in want:
         for n in nodes:
-            if n.enabled and (n.text == w or n.desc == w):
+            if n.enabled and (n.text in (w, T(w)) or n.desc in (w, T(w))):
                 tap(n)
                 return w
     return None
@@ -197,6 +211,10 @@ def judge(name, nodes, im, density):
                 said.append(f"NO NAME   {n.cls} {w:.0f}x{h:.0f}dp at {n.box}")
             if min(w, h) < 40:
                 said.append(f"SMALL     {w:.0f}x{h:.0f}dp '{n.words()[:50]}'")
+        if ARABIC and n.text and on:
+            left = [x for x in re.findall(r"[A-Za-z]{2,}", n.text) if not LATIN.fullmatch(x)]
+            if left:
+                said.append(f"ENGLISH   '{n.text[:90]}'")
         if n.text and on:
             if w < 34 and h > 60 and len(n.text) > 4:
                 said.append(f"SQUEEZED  {w:.0f}x{h:.0f}dp '{n.text[:50]}'")
@@ -308,13 +326,13 @@ def onboard(density):
             tap_text(nodes, "Don’t allow", "Don't allow")
             time.sleep(1)
             continue
-        if "Man" in words:
+        if T("Man") in words:
             tap_text(nodes, "Man")
             time.sleep(1)
             nodes = dump()
         hit = tap_text(nodes, *NEXT)
         if not hit:
-            t = next((n for n in nodes if re.match(r"Train \d day", n.text)), None)
+            t = next((n for n in nodes if re.match(TRAIN_DAYS, n.text)), None)
             if t:
                 tap(t)
                 hit = t.text
@@ -353,7 +371,7 @@ def record(density, kg, waist, neck, name="celebration"):
         return False
     # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
     for _ in range(6):
-        if any(n.text == "Enter measurements" for n in nodes):
+        if any(n.text == T("Enter measurements") for n in nodes):
             break
         up()
         time.sleep(1)
@@ -362,7 +380,7 @@ def record(density, kg, waist, neck, name="celebration"):
         time.sleep(1)
         up()
         time.sleep(1)
-        again = [n for n in dump() if n.text == "Enter measurements"]
+        again = [n for n in dump() if n.text == T("Enter measurements")]
         if again:
             tap(max(again, key=lambda n: n.box[1]))
         time.sleep(1)
@@ -416,6 +434,9 @@ def main():
     sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-b", "crash", "-c")
     d = density_now()
+    if ARABIC:
+        sh(f"run-as {PKG} sh -c \"mkdir -p shared_prefs; echo '<map><string name=\\\"language\\\">ARABIC</string></map>' > shared_prefs/squeeze_ui.xml\"")
+        print("   language:", sh(f"run-as {PKG} cat shared_prefs/squeeze_ui.xml"))
     onboard(d)
     sh("sync")
     see("home, first time", d, link="body")
@@ -436,7 +457,7 @@ def main():
             sh(f"am force-stop {PKG}")
             open_link(l, 8)
             for _ in range(6):
-                if any(n.text == tab for n in dump()):
+                if any(n.text == T(tab) for n in dump()):
                     break
                 sh("input swipe 540 900 540 1900 200")
                 time.sleep(.6)
@@ -446,6 +467,11 @@ def main():
             else:
                 shot(f"no_tab_{l}")
                 print(f"   ! no tab called {tab} in {l}. There is: " + " | ".join(n.text for n in dump() if n.text)[:400])
+    if ARABIC:
+        # The look does not change with the language, so the small phone is what is left to see.
+        small_phone()
+        finish()
+        return
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
     # Nothing is stored until the look has been changed once, so it is written, not only edited.
@@ -454,6 +480,11 @@ def main():
     for l in CORE:
         open_link(l, 7 if l == CORE[0] else 3.5)
         see("light " + l, d, link=l)
+    small_phone()
+    finish()
+
+
+def small_phone():
     print("\n\n##### small phone, large text")
     sh("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
     time.sleep(3)
@@ -462,6 +493,9 @@ def main():
         see("small " + l, 320, 5, link=l)
     if not record(320, "81.4", "86", "39", "small celebration"):
         print("   ! no second measurement")
+
+
+def finish():
     print(f"\nDone. Crashes: {crashes}. Phone stops: {deaths}. Screens not read: {len(unread)} {unread}")
     if crashes or unread:
         sys.exit(1)

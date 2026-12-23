@@ -115,7 +115,7 @@ class AskCoachViewModel @Inject constructor(
         val q = question.trim().take(MAX_QUESTION)
         val f = facts?.now(context) ?: return false
         if (q.isEmpty()) return false
-        val turn = CoachTalk.reply(q, f, memo)
+        val turn = CoachTalk.reply(q, f, memo, if (com.squeeze.core.brain.ArabicQuestion.isArabic(q)) namesInArabic() else emptyList())
         // A question he did not get leaves the talk where it was.
         if (turn.answer.understood) memo = turn.memo
         next = turn.next
@@ -125,6 +125,10 @@ class AskCoachViewModel @Inject constructor(
         }
         return true
     }
+
+    /** The exercises as the app names them in Arabic, so a name read on a screen can be asked about. */
+    private fun namesInArabic(): List<Pair<String, String>> =
+        com.squeeze.core.program.ExerciseLibrary.ALL.map { com.squeeze.app.i18n.tr(it.name) to it.name }.filter { (ar, en) -> ar != en }
 
     /** What fits the last answer first, then what today asks; nothing asked already, except to go on. */
     private fun notAsked(asked: List<Asked>): List<String> {
@@ -282,9 +286,11 @@ private fun Intro(aloud: Boolean, onAloud: () -> Unit) {
 @Composable
 private fun Question(text: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-        // The user's own words: shown as typed.
+        // The user's own words, shown as typed. A question tapped from the list was read in the
+        // app's language, so it is shown in it too.
+        val shown = androidx.compose.runtime.remember(text) { com.squeeze.app.i18n.tr(text).takeIf { t -> t.none { it in 'a'..'z' || it in 'A'..'Z' } } ?: text }
         androidx.compose.material3.Text(
-            text,
+            shown,
             color = Color.White,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,

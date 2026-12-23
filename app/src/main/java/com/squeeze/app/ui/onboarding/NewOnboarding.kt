@@ -877,7 +877,7 @@ private fun ColumnScope.PlanStep(
     }
 }
 
-/** EN or عربي, small, in the corner: the whole app and the coach's voice switch at once. */
+/** EN or عربي, small, in the corner: every word in the app switches at once. The coach's voice stays as it is. */
 @Composable
 private fun LanguageSwitch() {
     val context = LocalContext.current

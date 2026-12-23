@@ -258,8 +258,9 @@ object CoachTalk {
             (CoachBrain.suggestions(f) + "Which stretches suit me?" + "What can you do?").distinct()
         }
 
-    fun reply(question: String, f: BrainFacts, memo: CoachMemo? = null): CoachTurn {
-        val text = question.lowercase().replace('’', '\'').map { if (it.isLetterOrDigit() || it == '\'') it else ' ' }.joinToString("").split(' ').filter { it.isNotBlank() }.joinToString(" ")
+    /** @param names what the app calls each exercise in Arabic, for a question typed in it */
+    fun reply(question: String, f: BrainFacts, memo: CoachMemo? = null, names: List<Pair<String, String>> = emptyList()): CoachTurn {
+        val text = ArabicQuestion.toEnglish(question, names).lowercase().replace('’', '\'').map { if (it.isLetterOrDigit() || it == '\'') it else ' ' }.joinToString("").split(' ').filter { it.isNotBlank() }.joinToString(" ")
         val list = join(text).split(' ').filter { it.isNotBlank() }.map(::spelled)
         val asked = list.toSet()
         if (asked.isEmpty()) return unknown(f)

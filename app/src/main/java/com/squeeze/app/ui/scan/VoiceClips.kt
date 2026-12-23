@@ -3,8 +3,8 @@ package com.squeeze.app.ui.scan
 /**
  * Which recorded coach clips say a line, by the English text the screens speak.
  *
- * The clips live in `res/raw` as `vo_<id>.mp3`, with Arabic recordings of the same ids in
- * `res/raw-ar`, so the phone's language picks the voice. Lines made of parts, like "Good rep,
+ * The clips live in `res/raw` as `vo_<id>.mp3`. `res/raw-ar` holds a hundred
+ * of them in Egyptian Arabic, which nothing plays today. Lines made of parts, like "Good rep,
  * 5.", map to a short sequence of clips. A line with no clip returns null and is spoken by the
  * phone's own voice instead. The ids match design/voice/lines.json.
  */

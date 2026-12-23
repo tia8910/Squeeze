@@ -212,7 +212,7 @@ internal fun StoryPlayer(
                         durationMillis = if (reduce) 1 else 1_100,
                     ) { shown ->
                         androidx.compose.material3.Text(
-                            "\u2066$shown\u2069",
+                            if (com.squeeze.app.i18n.Translator.arabic) com.squeeze.app.i18n.tr(shown) else "\u2066$shown\u2069",
                             color = if (gold) MotionColors.Gold else Color.White,
                             fontSize = if (photoIds.isEmpty()) 76.sp else 56.sp,
                             fontWeight = FontWeight.ExtraBold,

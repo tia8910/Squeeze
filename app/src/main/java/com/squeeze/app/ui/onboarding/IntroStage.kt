@@ -482,7 +482,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         words.textSize = dp(25f)
         words.textAlign = Paint.Align.LEFT
         words.color = Color.White.copy(alpha = ruler).toArgb()
-        val text = "$cm cm"
+        val text = com.squeeze.app.i18n.tr("$cm cm")
         drawContext.canvas.nativeCanvas.drawText(text, dp(22f), crown + dp(9f), words)
         val from = dp(32f) + words.measureText(text)
         drawRect(Color.White.copy(alpha = ruler), Offset(from, crown), Size(right - from, dp(2f)))
