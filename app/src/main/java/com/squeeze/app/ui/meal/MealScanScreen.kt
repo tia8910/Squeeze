@@ -70,22 +70,19 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.squeeze.app.scan.CameraLight
 import com.squeeze.app.scan.PhoneLean
-import com.squeeze.app.ui.components.LightChip
 import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.app.ui.components.repeatPress
 import com.squeeze.app.ui.form.CameraDenied
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraDown
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.rememberCameraAccess
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.core.nutrition.PlateCutter
 import com.squeeze.core.nutrition.PlateRing
 import com.squeeze.core.nutrition.PlateSize
-import com.squeeze.core.scan.LightReading
-import com.squeeze.core.scan.SteadyLight
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.min
@@ -139,30 +136,26 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
-    val light = remember { CameraLight() }
     val lean = remember { PhoneLean(context) }
-    var reading by remember { mutableStateOf<LightReading?>(null) }
     var off by remember { mutableDoubleStateOf(90.0) }
     val busy = state.stage == MealStage.READING
+    val cameraStart = remember { CameraStart() }
 
     DisposableEffect(Unit) { lean.start(); onDispose { lean.stop() } }
     if (access.allowed) {
         com.squeeze.app.ui.components.KeepScreenOn()
         val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-        LaunchedEffect(turned) {
-            val provider = awaitProvider(context)
-            val live = light.listenTo(Preview.Builder()).build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+        LaunchedEffect(turned, cameraStart.tries) {
+            val provider = cameraStart.open(context) ?: return@LaunchedEffect
+            val live = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
             provider.unbindAll()
             runCatching { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, live) }
         }
         LaunchedEffect(Unit) {
-            val steady = SteadyLight()
-            var tick = 0
             while (true) {
                 delay(250)
                 // Screen up and level is 90 degrees back from upright.
                 lean.tilt?.let { off = abs(90 - it) }
-                if (tick++ % 5 == 0) preview.bitmap?.let { b -> reading = steady.next(CameraLight.read(b, null, light.ev)); b.recycle() }
             }
         }
     }
@@ -187,6 +180,7 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
                 drawCircle(if (flat) Good else Color.White, r, c, style = Stroke(3.dp.toPx()))
                 if (busy) drawArc(Brand.BlueLight, -90f, 360f * state.progress, false, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
             }
+            CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             CameraDenied(access, "The camera is off for Squeeze. You can still pick a photo.", Modifier.align(Alignment.Center))
         }
@@ -202,7 +196,6 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
                 fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                 modifier = Modifier.clip(SqueezeShape.Pill).background(Night.copy(alpha = 0.75f)).padding(horizontal = 16.dp, vertical = 9.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            if (access.allowed && !busy) LightChip(reading)
         }
 
         Column(

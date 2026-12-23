@@ -137,6 +137,9 @@ sealed interface DetectionFailure {
     /** The picked file could not be decoded into an image at all. */
     data object PhotoUnreadable : DetectionFailure
 
+    /** Something in the app itself went wrong on the way to the result. */
+    data object Unfinished : DetectionFailure
+
     /**
      * The silhouette and the pose landmarks disagree about how tall the subject appears.
      *
@@ -273,7 +276,11 @@ class BodyDetector @Inject constructor(
      */
     suspend fun detect(bitmap: Bitmap): DetectionResult = lock.withLock {
         runCatching { detectUpright(bitmap) }
-            .getOrElse { DetectionResult.Failure(DetectionFailure.SegmentationFailed) }
+            .getOrElse {
+                // The person is told the photo is hard to read, which may not be true: keep why.
+                com.squeeze.app.data.CrashNote.write(context, "The body finder failed", it)
+                DetectionResult.Failure(DetectionFailure.SegmentationFailed)
+            }
     }
 
     /**

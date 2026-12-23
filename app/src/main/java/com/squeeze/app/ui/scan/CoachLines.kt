@@ -402,15 +402,6 @@ internal object CoachLines {
         "It is too dark for a sharp photo. Turn on more light." to listOf(
             "cam_dark" to "It is too dark for a sharp photo. Turn on more light.",
         ),
-        "The light is behind you. Put it behind the phone." to listOf(
-            "cam_light_behind" to "The light is behind you. Put it behind the phone.",
-        ),
-        "The light on you is too strong. Step out of it." to listOf(
-            "cam_light_strong" to "The light on you is too strong. Step out of it.",
-        ),
-        "The light hits one side of you. Put it behind the phone." to listOf(
-            "cam_light_side" to "The light hits one side of you. Put it behind the phone.",
-        ),
         "Keep holding." to listOf(
             "cam_keep" to "Keep holding.",
         ),
@@ -541,7 +532,7 @@ internal object CoachLines {
     @Synchronized
     fun vary(text: String): String {
         val pool = variants[text] ?: return text
-        val pick = pool.filter { it.second != lastVariant[text] }.random().second
+        val pick = com.squeeze.core.coach.another(pool.map { it.second }, lastVariant[text]) ?: return text
         lastVariant[text] = pick
         return pick
     }
@@ -549,7 +540,7 @@ internal object CoachLines {
     /** A clip id for the rep praise, a different one from last rep. */
     @Synchronized
     fun praiseId(): String {
-        val pick = repPraise.filter { it.first != lastPraise }.random().first
+        val pick = com.squeeze.core.coach.another(repPraise.map { it.first }, lastPraise) ?: repPraise.first().first
         lastPraise = pick
         return pick
     }

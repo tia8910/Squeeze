@@ -340,7 +340,7 @@ class VideoCheckViewModel @Inject constructor(
         calling = null
         clip.gentle = false
         waiting = true
-        viewModelScope.launch {
+        viewModelScope.launch(unread()) {
             val read = withContext(Dispatchers.Default) {
                 try {
                     readVideo()
@@ -356,6 +356,11 @@ class VideoCheckViewModel @Inject constructor(
             }
             analyse()
         }
+    }
+
+    /** The report could not be made: said on screen, and the check can be filmed again. */
+    private fun unread() = com.squeeze.app.data.CrashNote.guard(context, "A video check could not be read") {
+        _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "Something went wrong reading that video. Please try again.")
     }
 
     /** One frame decoded from the video, waiting for the pose reader. */
@@ -556,7 +561,7 @@ class VideoCheckViewModel @Inject constructor(
         val photos = s.photos
         val known = harvest
         val posesHit = known.posesHit()
-        viewModelScope.launch {
+        viewModelScope.launch(unread()) {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             if (p == null || photos[VideoCheck.Step.FRONT] == null) {
                 _state.value = _state.value.copy(stage = CheckStage.FAILED, failure = "Your front pose was not clear in the video. Try again, head to feet in view and in good light.")
@@ -668,7 +673,11 @@ class VideoCheckViewModel @Inject constructor(
         // Marked first, so a Back pressed during the writes does not discard the folder.
         _state.value = _state.value.copy(saving = true)
         // Finishes even if the screen is left meanwhile, so no half-written check remains.
-        viewModelScope.launch(kotlinx.coroutines.NonCancellable) {
+        val failed = com.squeeze.app.data.CrashNote.guard(context, "A video check could not be saved") {
+            pending = p
+            _state.value = _state.value.copy(saving = false)
+        }
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable + failed) {
             val ids = withContext(Dispatchers.IO) {
                 p.photos.mapNotNull { (step, bitmap) -> photoStore.save(bitmap)?.let { step.name to it } }.toMap()
             }

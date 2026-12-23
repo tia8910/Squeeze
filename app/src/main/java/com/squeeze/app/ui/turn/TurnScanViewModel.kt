@@ -73,8 +73,6 @@ data class TurnUiState(
     val frames: Int = 0,
     val cue: String = "Face the camera, then turn slowly to your right",
     val done: Boolean = false,
-    /** How much light the camera has to work with; null until read. */
-    val light: com.squeeze.core.scan.LightReading? = null,
     val joints: Map<Int, Joint> = emptyMap(),
     val frameAspect: Float = 0.75f,
     val estimate: BodyFatEstimate? = null,
@@ -96,6 +94,9 @@ data class TurnUiState(
     val tapeTuned: Boolean = false,
     /** Scans of today averaged into this one, itself included. */
     val together: Int = 1,
+    val saving: Boolean = false,
+    /** Usually a full phone. The result stays, so it can be saved again. */
+    val saveFailed: Boolean = false,
 )
 
 /**
@@ -129,8 +130,6 @@ class TurnScanViewModel @Inject constructor(
     private var profile: Profile? = null
     private var distanceCm: Double? = null
     private var startedAt = 0L
-    private val steadyLight = com.squeeze.core.scan.SteadyLight()
-    private var lightAt = 0L
 
     private var bestFront: Bitmap? = null
     private var bestFrontJoints: Map<Int, Joint> = emptyMap()
@@ -219,15 +218,10 @@ class TurnScanViewModel @Inject constructor(
     }
 
     /** One upright camera frame. Called on the camera's thread, one at a time. */
-    fun onFrame(frame: Bitmap, timestampMs: Long, ev: Double? = null) {
-        // The body turns, so where the light falls keeps changing: only how much there is matters.
-        if (timestampMs - lightAt > LIGHT_EVERY_MS && _state.value.step == TurnStep.TURNING) {
-            lightAt = timestampMs
-            val light = steadyLight.next(com.squeeze.app.scan.CameraLight.read(frame, null, ev))
-            _state.update { it.copy(light = light) }
-        }
+    fun onFrame(frame: Bitmap, timestampMs: Long) {
         synchronized(frameLock) {
-            if (!closed) readFrame(frame, timestampMs)
+            // One bad frame of hundreds is dropped; it must not take the app with it.
+            if (!closed) runCatching { readFrame(frame, timestampMs) }.onFailure { note(it) }
         }
     }
 
@@ -288,6 +282,19 @@ class TurnScanViewModel @Inject constructor(
         else if (elapsed > GIVE_UP_MS) fail("Missed part of the turn. Go slower, all the way round.")
     }
 
+    /** Only the first of a turn: the same frame trouble tends to repeat. */
+    private var noted = false
+    private fun note(e: Throwable) {
+        if (noted) return
+        noted = true
+        com.squeeze.app.data.CrashNote.write(context, "A 360 scan could not finish", e)
+    }
+
+    /** Runs a step after the turn; whatever goes wrong is said on screen and the turn can be taken again. */
+    private fun attempt(otherwise: () -> Unit, step: suspend () -> Unit) {
+        viewModelScope.launch(com.squeeze.app.data.CrashNote.guard(context, "A 360 scan could not finish", otherwise)) { step() }
+    }
+
     private fun fail(why: String) {
         lean.stop()
         _state.update { it.copy(step = TurnStep.FAILED, failure = why, done = true) }
@@ -298,19 +305,19 @@ class TurnScanViewModel @Inject constructor(
         val taken = synchronized(frameLock) { views.toList() }
         val tilt = synchronized(frameLock) { tilts.sorted().getOrNull(tilts.size / 2) }
         _state.update { it.copy(step = TurnStep.READING) }
-        viewModelScope.launch {
+        attempt(otherwise = { fail("Something went wrong reading that turn. Please try again.") }) {
             val p = profile ?: profileDao.get()?.let { Profile(it.heightCm, it.birthYear, Sex.valueOf(it.sex)) }
             val result = p?.let { who -> withContext(Dispatchers.Default) { TurnSolver.solve(taken, camera(tilt), who.heightCm, who.sex == Sex.FEMALE, distanceCm) } }
             if (p == null || result == null) {
                 fail("Missed part of the turn. Go slower, all the way round.")
-                return@launch
+                return@attempt
             }
             fun cm(level: TurnScan.Level, site: ScanSite) = result.sections[level]?.girthCm
                 ?.takeIf { PlausibleRanges.isPlausibleForHeight(site, it, p.heightCm) }
             val waist = cm(TurnScan.Level.WAIST, ScanSite.WAIST)
             if (waist == null) {
                 fail("Waist and neck weren't clear all the way round. Arms high on your chest, and turn slower.")
-                return@launch
+                return@attempt
             }
             // Earlier scans as the camera gave them, and what the user's tape says about them.
             val today = LocalDate.now().toEpochDay()
@@ -356,7 +363,7 @@ class TurnScanViewModel @Inject constructor(
                 ?: BodyFatCalculator.navy(p, c)
             if (estimate == null) {
                 fail("Waist and neck weren't clear all the way round. Arms high on your chest, and turn slower.")
-                return@launch
+                return@attempt
             }
             val history = runCatching { composition.scanContext(p) }.getOrNull()
             val jump = ScanConsistency.check(
@@ -413,18 +420,21 @@ class TurnScanViewModel @Inject constructor(
 
     fun save() {
         val p = pending ?: return
-        viewModelScope.launch {
+        // One save per turn, however often the button is pressed.
+        if (_state.value.saving) return
+        _state.update { it.copy(saving = true, saveFailed = false) }
+        attempt(otherwise = { _state.update { it.copy(saving = false, saveFailed = true) } }) {
             val photoId = p.photo?.let { withContext(Dispatchers.IO) { photoStore.save(it) } }
             measurementDao.insert(p.entity.copy(photoId = photoId))
             remember(p.reading)
             pending = null
-            _state.update { it.copy(saved = true) }
+            _state.update { it.copy(saved = true, saving = false) }
         }
     }
 
     fun again() {
         pending = null
-        _state.update { it.copy(step = TurnStep.INTRO, estimate = null, failure = null, done = false, saved = false) }
+        _state.update { it.copy(step = TurnStep.INTRO, estimate = null, failure = null, done = false, saved = false, saving = false, saveFailed = false) }
     }
 
     override fun onCleared() {
@@ -442,9 +452,6 @@ class TurnScanViewModel @Inject constructor(
 
     private companion object {
         const val GIVE_UP_MS = 75_000L
-
-        /** How often the light is read. */
-        const val LIGHT_EVERY_MS = 1_200L
         const val PREFS = "squeeze_turn"
         const val KEY_READINGS = "readings"
         const val KEPT = 24

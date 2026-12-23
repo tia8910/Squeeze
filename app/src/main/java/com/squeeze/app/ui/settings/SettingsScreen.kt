@@ -915,6 +915,28 @@ private fun AboutCard() {
                     null,
                     { com.squeeze.app.ui.pro.openWeb(context, com.squeeze.app.ui.pro.TERMS_URL) },
                 )
+                // Only after something went wrong. The person reads it and picks where it goes.
+                val problem = androidx.compose.runtime.remember { com.squeeze.app.data.CrashNote.read(context) }
+                if (problem != null) {
+                    RowDivider()
+                    SettingRow(
+                        { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Notebook, size = 36.dp) },
+                        "Send the last problem",
+                        "What the app noted when it stopped",
+                        {
+                            runCatching {
+                                context.startActivity(
+                                    android.content.Intent.createChooser(
+                                        android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Squeeze problem")
+                                            .putExtra(android.content.Intent.EXTRA_TEXT, problem),
+                                        null,
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }

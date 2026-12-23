@@ -87,7 +87,7 @@ import com.squeeze.app.ui.components.PoseTargets
 import com.squeeze.app.ui.components.rememberPoseGuideState
 import com.squeeze.app.ui.components.rememberPoseTarget
 import com.squeeze.app.ui.form.LivePose
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.uprightAndMirrored
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.scan.PhysiqueCard
@@ -304,7 +304,7 @@ private fun Recording(state: VideoCheckUi, viewModel: VideoCheckViewModel) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         LaunchedEffect(Unit) {
             val file = viewModel.videoFile
-            val provider = awaitProvider(context)
+            val provider = CameraStart().open(context) ?: return@LaunchedEffect viewModel.noVideo()
             // Preview and frames in the same shape, so the outline sits on the body on screen.
             val wide = AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
             val preview = Preview.Builder()

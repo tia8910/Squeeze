@@ -76,7 +76,15 @@ data class ScaleDecision(
     val bodyHeightFraction: Double,
     val source: ScaleSource,
     val disagreementPercent: Double?,
-)
+) {
+    /** The ruler for a body [heightCm] tall in this photograph. */
+    fun recovery(heightCm: Double): ScaleRecovery = ScaleRecovery(
+        heightCm = heightCm,
+        bodyHeightFraction = bodyHeightFraction,
+        statureInferred = source == ScaleSource.TRUNK_SPAN,
+        fromJoints = source == ScaleSource.LANDMARK,
+    )
+}
 
 /**
  * Stature inferred from pose landmarks rather than from the silhouette.
@@ -96,6 +104,9 @@ data class ScaleDecision(
  * about the background.
  */
 object LandmarkStature {
+
+    /** The most of the picture's height a body can be, when its joints say so. */
+    const val TALLEST = 1.6
 
     /**
      * Nose tip to lateral malleolus, as a fraction of standing height.
@@ -185,7 +196,7 @@ object LandmarkStature {
         if (span <= 0.0) return null
 
         val stature = span / NOSE_TO_HIP_FRACTION
-        return stature.takeIf { it in 0.05..1.6 }
+        return stature.takeIf { it in 0.05..TALLEST }
     }
 
     /**
@@ -211,7 +222,7 @@ object LandmarkStature {
         val stature = span / NOSE_TO_ANKLE_FRACTION
         // The pose model extrapolates landmarks past the frame edge, so a nonsensical span is
         // reachable. Anything outside this cannot be a standing adult in shot.
-        return stature.takeIf { it in 0.05..1.6 }
+        return stature.takeIf { it in 0.05..TALLEST }
     }
 }
 

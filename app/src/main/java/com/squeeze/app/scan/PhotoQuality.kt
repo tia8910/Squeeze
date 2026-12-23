@@ -22,6 +22,9 @@ object PhotoQuality {
 
     fun blurred(photo: Bitmap): Boolean = (blur(photo) ?: 0.0) >= FrameQuality.BLURRED
 
+    fun tooDark(photo: Bitmap): Boolean =
+        runCatching { luma(photo, FrameQuality.CENTRE)?.let { FrameQuality.tooDark(it.first) } }.getOrNull() ?: false
+
     private fun luma(photo: Bitmap, region: CropRegion): Pair<IntArray, Int>? {
         // Halved until close, then resized once: a single long jump skips pixels, and skipped
         // pixels look like sharpness that is not there.

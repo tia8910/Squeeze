@@ -70,7 +70,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraDown
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.uprightAndMirrored
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.scan.VoiceGuide
@@ -268,7 +269,6 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(Unit) { onDispose { executor.shutdown() } }
-    val cameraLight = remember { com.squeeze.app.scan.CameraLight() }
     val front = viewModel.lensFacing == CameraCharacteristics.LENS_FACING_FRONT
     val previewView = remember { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
 
@@ -277,9 +277,10 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
         com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-        LaunchedEffect(front, turned) {
-            val provider = awaitProvider(context)
-            val preview = cameraLight.listenTo(Preview.Builder()).build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+        val cameraStart = remember { CameraStart() }
+        LaunchedEffect(front, turned, cameraStart.tries) {
+            val provider = cameraStart.open(context) ?: return@LaunchedEffect
+            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder()
@@ -300,7 +301,7 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                 proxy.close()
                 if (frame == null) return@setAnalyzer
                 val upright = frame.uprightAndMirrored(rotation, mirror = false)
-                viewModel.onFrame(upright, SystemClock.uptimeMillis(), cameraLight.ev)
+                viewModel.onFrame(upright, SystemClock.uptimeMillis())
             }
             provider.unbindAll()
             runCatching {
@@ -333,8 +334,8 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                     .background(if (state.done) Color(0x4D22C55E) else Color(0x4736A0FF))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
-            com.squeeze.app.ui.components.LightChip(state.light)
         }
+        CameraDown(cameraStart, Modifier.align(Alignment.Center))
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -491,6 +492,12 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
             )
         }
 
+        if (state.saveFailed) {
+            Text(
+                "Couldn't save. Check your storage, then try again.",
+                color = Color(0xFFFDBA74), fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp).fillMaxWidth(),
+            )
+        }
         Row(Modifier.padding(top = 18.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Save",

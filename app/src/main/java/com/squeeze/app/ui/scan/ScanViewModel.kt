@@ -49,7 +49,6 @@ import com.squeeze.core.scan.Proportion
 import com.squeeze.core.scan.LandmarkStature
 import com.squeeze.core.scan.NeckReading
 import com.squeeze.core.scan.NeckRefusal
-import com.squeeze.core.scan.ScaleRecovery
 import com.squeeze.core.scan.ScaleSource
 import com.squeeze.core.scan.ScanFraming
 import com.squeeze.core.scan.ScanResult
@@ -404,25 +403,6 @@ class ScanViewModel @Inject constructor(
 
     /** A dark room or a leaning phone is mentioned for a while, then the photo is taken anyway. */
     private val patient = com.squeeze.core.scan.PatientAdvice()
-
-    /** Its own patience, so a leaning phone does not use up the time given to fix the light. */
-    private val lightPatient = com.squeeze.core.scan.PatientAdvice(15_000L)
-    private val steadyLight = com.squeeze.core.scan.SteadyLight()
-    private val _light = MutableStateFlow<com.squeeze.core.scan.LightReading?>(null)
-
-    /** The light in the camera's view right now; null until it has been read. */
-    val light: StateFlow<com.squeeze.core.scan.LightReading?> = _light.asStateFlow()
-
-    /** Reads the light alone, for when the person takes the photo themselves. */
-    suspend fun checkLight(frame: Bitmap, ev: Double?) = withContext(Dispatchers.Default) {
-        judgeLight(frame, null, ev)
-        Unit
-    }
-
-    private fun judgeLight(frame: Bitmap, pose: com.squeeze.core.scan.FrontPoseGeometry?, ev: Double?) =
-        steadyLight.next(
-            com.squeeze.app.scan.CameraLight.read(frame, pose, ev, sideOn = _state.value.step == ScanStep.SIDE),
-        ).also { _light.value = it }
     private var sideBody: DetectedBody? = null
     private var backBody: DetectedBody? = null
     private var frontAspectRatio: Double = 1.0
@@ -474,9 +454,6 @@ class ScanViewModel @Inject constructor(
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
         capturing = step
         patient.reset()
-        lightPatient.reset()
-        steadyLight.reset()
-        _light.value = null
         _state.value = _state.value.copy(step = step, failure = null)
     }
 
@@ -496,7 +473,7 @@ class ScanViewModel @Inject constructor(
         if (_state.value.step != ScanStep.OPTIONAL_EXTRAS) return
 
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
-        viewModelScope.launch { analyse(front, sideBody, backBody) }
+        attempt { analyse(front, sideBody, backBody) }
     }
 
     /**
@@ -512,12 +489,19 @@ class ScanViewModel @Inject constructor(
     /**
      * @param frame straight from the camera, upright and not mirrored, whichever camera it is
      * @param phoneLean degrees the phone leans from upright, or null when it cannot tell
-     * @param ev how much light the camera is working with, see [com.squeeze.app.scan.CameraLight]
      */
-    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null, ev: Double? = null): String? = withContext(Dispatchers.Default) {
+    suspend fun checkFraming(frame: Bitmap, phoneLean: Double? = null): String? = try {
+        advise(frame, phoneLean)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // One frame that could not be judged; the next comes in half a second.
+        com.squeeze.app.data.CrashNote.write(context, "A camera frame could not be judged", e)
+        "Waiting for the camera."
+    }
+
+    private suspend fun advise(frame: Bitmap, phoneLean: Double?): String? = withContext(Dispatchers.Default) {
         val result = detector.detect(frame)
-        val light = judgeLight(frame, (result as? DetectionResult.Success)?.body?.geometry, ev)
-        val now = android.os.SystemClock.elapsedRealtime()
         when (result) {
             // A usable photo can still cost accuracy. The coach asks for the position that
             // gives the best reading: head to feet, centred, arms relaxed and clear, level.
@@ -532,13 +516,12 @@ class ScanViewModel @Inject constructor(
                 )
             }
                 // The body is right; now what the camera itself can lose.
-                ?: patient.next(com.squeeze.core.scan.PhoneLevel.advice(phoneLean), now)
-                ?: lightPatient.next(light?.kind?.advice, now)
-            // Nobody can be found in the dark, so asking for a step to the side would not help.
-            is DetectionResult.Failure -> lightPatient.next(
-                light?.kind?.takeIf { it == com.squeeze.core.scan.LightKind.DARK }?.advice,
-                now,
-            ) ?: when (val reason = result.reason) {
+                ?: patient.next(
+                    com.squeeze.core.scan.PhoneLevel.advice(phoneLean)
+                        ?: "It is too dark for a sharp photo. Turn on more light.".takeIf { com.squeeze.app.scan.PhotoQuality.tooDark(frame) },
+                    android.os.SystemClock.elapsedRealtime(),
+                )
+            is DetectionResult.Failure -> when (val reason = result.reason) {
                 DetectionFailure.NoPersonDetected -> "Step into frame."
                 DetectionFailure.BodyNotFullyVisible,
                 DetectionFailure.BodyCropped,
@@ -551,7 +534,7 @@ class ScanViewModel @Inject constructor(
                 DetectionFailure.ScaleUnreliable ->
                     "The background is blending into you. Try a plainer wall."
 
-                DetectionFailure.PhotoUnreadable -> "Waiting for the camera."
+                DetectionFailure.PhotoUnreadable, DetectionFailure.Unfinished -> "Waiting for the camera."
                 is DetectionFailure.NotFacingCamera -> reason.advice
             }
         }
@@ -562,13 +545,13 @@ class ScanViewModel @Inject constructor(
         if (!canAcceptPhoto()) return
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
 
-        viewModelScope.launch {
+        attempt {
             val bitmap = withContext(Dispatchers.IO) { PhotoLoader.load(context, uri) }
             if (bitmap == null) {
                 // A revoked URI grant or an unsupported format. Without this branch the
                 // upload button silently does nothing, which reads as "upload is broken".
                 fail(DetectionFailure.PhotoUnreadable)
-                return@launch
+                return@attempt
             }
             process(bitmap)
         }
@@ -583,7 +566,22 @@ class ScanViewModel @Inject constructor(
     fun onPhotoCaptured(bitmap: Bitmap) {
         if (!canAcceptPhoto()) return
         _state.value = _state.value.copy(step = ScanStep.ANALYSING, failure = null)
-        viewModelScope.launch { process(bitmap) }
+        attempt { process(bitmap) }
+    }
+
+    /**
+     * One step of the scan. Whatever goes wrong in it costs this photo and nothing else: the
+     * person is told and can take it again, and what happened is noted for whoever has to fix it.
+     */
+    private fun attempt(step: suspend () -> Unit) {
+        viewModelScope.launch(
+            com.squeeze.app.data.CrashNote.guard(context, "A scan could not finish") {
+                // Out of memory is met holding the most photos; let go of the spare ones.
+                extraShots = emptyList()
+                extraFronts = emptyList()
+                fail(DetectionFailure.Unfinished)
+            },
+        ) { step() }
     }
 
     private fun canAcceptPhoto(): Boolean =
@@ -771,18 +769,12 @@ class ScanViewModel @Inject constructor(
             // bug in code that has always run, and hiding it would cost the evidence.
             val measureInCentimetres: () -> ScanResult = {
                 BodyScanAnalyser(
-                    scale = ScaleRecovery(
-                        heightCm = profile.heightCm,
-                        // The cross-checked figure, not the silhouette's own extent.
-                        // Detection has already compared the outline against the pose
-                        // landmarks and, where they disagreed, dropped back to the reference
-                        // that cannot pick up a mirror frame — see ScaleCrossCheck.
-                        bodyHeightFraction = scale.bodyHeightFraction,
-                        // A trunk-framed scan's stature was worked out from the nose-to-hip
-                        // span rather than measured, so it may exceed the frame — which is a
-                        // legitimate reading and used to be an uncaught exception.
-                        statureInferred = scale.source == ScaleSource.TRUNK_SPAN,
-                    ),
+                    // The cross-checked figure, not the silhouette's own extent. Detection has
+                    // already compared the outline against the pose landmarks and, where they
+                    // disagreed, dropped back to the reference that cannot pick up a mirror
+                    // frame: see ScaleCrossCheck. A stature that was worked out rather than
+                    // seen may exceed the frame, and the ruler knows which kind it is.
+                    scale = scale.recovery(profile.heightCm),
                     imageAspectRatio = frontAspectRatio,
                 ).analyse(markers)
             }
@@ -809,11 +801,7 @@ class ScanViewModel @Inject constructor(
             val scale = extra.scale ?: return@mapNotNull null
             runCatching {
                 BodyScanAnalyser(
-                    scale = ScaleRecovery(
-                        heightCm = profile.heightCm,
-                        bodyHeightFraction = scale.bodyHeightFraction,
-                        statureInferred = scale.source == ScaleSource.TRUNK_SPAN,
-                    ),
+                    scale = scale.recovery(profile.heightCm),
                     imageAspectRatio = frontAspectRatio,
                 ).analyse(
                     AutomaticScanBuilder.build(

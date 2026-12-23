@@ -19,6 +19,7 @@ class SqueezeApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.squeeze.app.data.CrashNote.watch(this)
         // After a reboot the coach alarm wakes the app before the phone is first unlocked, when
         // only the alarm's own device storage can be read. Everything else waits for the unlock.
         val users = getSystemService(UserManager::class.java)

@@ -25,7 +25,6 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview as CameraPreview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,11 +116,8 @@ import com.squeeze.core.scan.ScanSite
 import com.squeeze.core.scan.ScanWarning
 import com.squeeze.core.scan.ShapeIndices
 import com.squeeze.core.scan.SilhouetteBodyFat
-import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 
 /**
  * Guided two-photograph body scan.
@@ -140,7 +136,6 @@ fun ScanScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val light by viewModel.light.collectAsStateWithLifecycle()
     // Kept for permission checks only; photo decoding lives in the ViewModel now so the
     // upload path has visible states end to end.
 
@@ -238,8 +233,6 @@ fun ScanScreen(
             onExtraShots = viewModel::onExtraFrontShots,
             onPhotoPicked = viewModel::onPhotoPicked,
             onCheckFraming = viewModel::checkFraming,
-            onCheckLight = viewModel::checkLight,
-            light = light,
         )
 
         ScanStep.ANALYSING -> state.scanner?.let { AiScannerView(it) } ?: AnalysingStep()
@@ -508,10 +501,7 @@ private fun CaptureStep(
      * auto-capture is that the frame it fires on has already passed the same checks the scan
      * will apply afterwards, so a photo it takes cannot be rejected for framing.
      */
-    onCheckFraming: suspend (Bitmap, Double?, Double?) -> String?,
-    /** Reads only the light, while the user takes the photo themselves. */
-    onCheckLight: suspend (Bitmap, Double?) -> Unit,
-    light: com.squeeze.core.scan.LightReading?,
+    onCheckFraming: suspend (Bitmap, Double?) -> String?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -565,8 +555,6 @@ private fun CaptureStep(
             voice.stop()
         }
     }
-
-    val cameraLight = remember { com.squeeze.app.scan.CameraLight() }
 
     // The screen turns without restarting: photos and frames keep the right way up.
     val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
@@ -646,9 +634,12 @@ private fun CaptureStep(
                     override fun onCaptureSuccess(image: ImageProxy) {
                         // Decoded here, on the capture thread, subsampled and turned upright;
                         // only the finished bitmap goes back to the main thread.
-                        val bitmap = image.decodeToBitmap()
-                        image.close()
-                        val blur = bitmap?.let { com.squeeze.app.scan.PhotoQuality.blur(it) }
+                        // An error on this thread would close the app: it is a missed shot instead.
+                        val bitmap = runCatching { image.decodeToBitmap() }
+                            .onFailure { com.squeeze.app.data.CrashNote.write(context, "A photo could not be opened", it) }
+                            .getOrNull()
+                        runCatching { image.close() }
+                        val blur = bitmap?.let { runCatching { com.squeeze.app.scan.PhotoQuality.blur(it) }.getOrNull() }
                         mainHandler.post {
                             // Only on a frame that actually decoded, once per burst. A shutter
                             // for a capture that produced nothing would say the opposite of
@@ -685,7 +676,11 @@ private fun CaptureStep(
     // body turned away from the lens — because both are decided before the shutter and no
     // amount of later arithmetic can undo either.
     LaunchedEffect(autoDetect, step) {
-        if (!autoDetect) framingHint = null
+        if (!autoDetect) {
+            imageAnalysis.clearAnalyzer()
+            framingHint = null
+            return@LaunchedEffect
+        }
 
         // Read on the analyser's own thread; only the hint goes back to the main thread.
         val busy = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -714,13 +709,7 @@ private fun CaptureStep(
             val upright = com.squeeze.app.scan.PhotoLoader.upright(frame, degrees)
 
             scope.launch {
-                if (!autoDetect) {
-                    // The person is taking the photo: only the light is watched.
-                    onCheckLight(upright, cameraLight.ev)
-                    busy.set(false)
-                    return@launch
-                }
-                val hint = onCheckFraming(upright, phoneLean.degrees, cameraLight.ev)
+                val hint = onCheckFraming(upright, phoneLean.degrees)
                 framingHint = hint
                 if (voiceOn && hint != null && countdown == 0 && !shooting) voice.say(hint)
 
@@ -780,24 +769,26 @@ private fun CaptureStep(
     Box(Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
             val previewView = remember { PreviewView(context) }
+            val cameraStart = remember { com.squeeze.app.ui.form.CameraStart() }
 
             // Binding belongs in an effect keyed on what it depends on, not in AndroidView's
             // update lambda. That lambda runs on every recomposition — every countdown tick,
             // every zoom nudge — and each run called unbindAll() and rebound the camera,
             // which is why the preview stuttered and the lens sometimes came back detached.
-            LaunchedEffect(useFrontCamera) {
-                val provider = ProcessCameraProvider.getInstance(context).awaitProvider()
-                val preview = cameraLight.listenTo(CameraPreview.Builder()).build().also {
+            LaunchedEffect(useFrontCamera, autoDetect, cameraStart.tries) {
+                val provider = cameraStart.open(context) ?: return@LaunchedEffect
+                val preview = CameraPreview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
                 provider.unbindAll()
                 val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA
                 else CameraSelector.DEFAULT_BACK_CAMERA
-                // Frames are always watched, for the light; the heavy models run on them only
-                // while the auto camera is on. A camera that cannot do all three at once still
-                // takes photos.
+                // Frames are read only while the auto camera is on: it runs the same heavy
+                // reading as the scan. A camera that cannot do all three at once still takes
+                // photos.
                 camera = runCatching {
-                    provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis)
+                    if (autoDetect) provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture, imageAnalysis)
+                    else provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
                 }.recoverCatching {
                     provider.unbindAll()
                     provider.bindToLifecycle(lifecycleOwner, selector, preview, imageCapture)
@@ -850,6 +841,7 @@ private fun CaptureStep(
             CaptureGuideOverlay()
             if (autoDetect && countdown == 0) LiveScanSweep()
             if (countdown > 0) CountdownOverlay(countdown)
+            com.squeeze.app.ui.form.CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             CameraPermissionRequired(onRequest = onRequestCamera)
         }
@@ -872,9 +864,6 @@ private fun CaptureStep(
                 step = step,
                 onClose = onClose,
                 holding = countdown > 0,
-                light = light.takeIf { hasCameraPermission },
-                watching = hasCameraPermission,
-                advise = !autoDetect,
             )
             // Nothing but the viewfinder while the camera is live and the guide is closed.
             //
@@ -1199,11 +1188,6 @@ private fun PoseHeader(
     step: ScanStep,
     onClose: () -> Unit,
     holding: Boolean,
-    light: com.squeeze.core.scan.LightReading?,
-    /** The camera is on, so there is light to judge. */
-    watching: Boolean,
-    /** Say here what to do about the light; the auto camera says it in its own words. */
-    advise: Boolean,
 ) {
     val gold = Color(0xFF36A0FF) // the blue accent: progress, not a record
     val index = when (step) {
@@ -1237,16 +1221,6 @@ private fun PoseHeader(
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 12.dp, vertical = 7.dp),
                 )
-                if (watching) com.squeeze.app.ui.components.LightChip(light)
-                light?.kind?.advice?.takeIf { advise }?.let {
-                    Text(
-                        it,
-                        color = Color.White,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(SqueezeShape.Tile).background(Color(0xB307101F)).padding(horizontal = 12.dp, vertical = 8.dp),
-                    )
-                }
             }
             // The coach doing this pose, small, so the user copies it from across the room.
             Box(
@@ -1371,6 +1345,9 @@ private fun FailureCard(failure: DetectionFailure) {
 
                     DetectionFailure.PhotoUnreadable ->
                         "That photo won't open. Try another."
+
+                    DetectionFailure.Unfinished ->
+                        "Something went wrong on our side. Take the photo again."
 
                     DetectionFailure.ScaleUnreliable ->
                         "Try a plainer background."
@@ -1770,15 +1747,6 @@ private const val AUTO_DETECT_CONFIRMATIONS = 3
 
 /** Long enough to drop the arm that was holding the phone, short enough not to drift. */
 private const val AUTO_DETECT_COUNTDOWN_SECONDS = 3
-
-/** Suspends until CameraX hands over the provider, instead of nesting a listener callback. */
-private suspend fun ListenableFuture<ProcessCameraProvider>.awaitProvider(): ProcessCameraProvider =
-    suspendCancellableCoroutine { continuation ->
-        addListener(
-            { runCatching { get() }.fold(continuation::resume) { continuation.cancel(it) } },
-            Runnable::run,
-        )
-    }
 
 /**
  * The decision point after the required photograph.
