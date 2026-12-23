@@ -107,6 +107,9 @@ jobs:
         run: ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
 
       - name: Take the pictures
+        env:
+          # "scan" stops after the photo scan; empty takes every screen.
+          STORE_SCREENS: scan
         run: |
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
           python3 -u tools/store/capture.py "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" shots

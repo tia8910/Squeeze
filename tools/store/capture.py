@@ -140,21 +140,15 @@ def onboard():
         time.sleep(4 if hit != "Show me my plan" else 8)
 
 
-def photo_scan():
-    sh(f"pm revoke {PKG} android.permission.CAMERA")
-    sh(f"pm set-permission-flags {PKG} android.permission.CAMERA user-set user-fixed")
-    sh(f"am force-stop {PKG}")
-    open_link("scan", 9)
-    step_to("WEIGHT TODAY", 75)
-    keep("scan_start")
-    tap_text(dump(), "Start the scan")
-    time.sleep(8)
-    im = Image.open("app/src/main/res/drawable-nodpi/pose_m_front.webp").convert("RGB")
+def pick(name, i):
+    """Puts one of the app's own pictures on the phone and chooses it."""
+    im = Image.open("app/src/main/res/drawable-nodpi/" + name).convert("RGB")
     im.resize((im.width * 2, im.height * 2), Image.LANCZOS).save("pick.jpg", quality=95)
-    adb("push", "pick.jpg", "/sdcard/Pictures/pick.jpg")
+    adb("push", "pick.jpg", f"/sdcard/Pictures/pick{i}.jpg")
     sh("content call --uri content://media --method scan_volume --arg external_primary")
     time.sleep(3)
-    keep("scan_pose")
+    if not i:
+        keep("scan_pose")
     for _ in range(8):
         if tap_text(dump(), "Upload front photo", "Upload a photo"):
             break
@@ -166,7 +160,43 @@ def photo_scan():
             tap(photo)
             time.sleep(2)
             tap_text(dump(), "Add", "Done", "Select")
+            return
+
+
+def reading():
+    """Whether the photo was taken: the first step is left, or the refusal stays off the screen."""
+    for _ in range(45):
+        time.sleep(4)
+        words = " | ".join(n.text or n.desc for n in dump() if n.text or n.desc)
+        if "We couldn't read that photo" in words:
+            return False
+        if words and "Upload front photo" not in words:
+            return True
+    return True
+
+
+def photo_scan():
+    sh(f"pm revoke {PKG} android.permission.CAMERA")
+    sh(f"pm set-permission-flags {PKG} android.permission.CAMERA user-set user-fixed")
+    sh(f"am force-stop {PKG}")
+    open_link("scan", 9)
+    step_to("WEIGHT TODAY", 75)
+    keep("scan_start")
+    tap_text(dump(), "Start the scan")
+    time.sleep(8)
+    adb("logcat", "-b", "main", "-c")
+    # The same photo twice: one that is refused and then read says the phone was at fault, not the photo.
+    for i, name in enumerate(("pose_m_front.webp", "pose_m_front.webp", "coach2_front.jpg", "coach_front.jpg")):
+        pick(name, i)
+        if reading():
+            print("   being read:", name)
             break
+        print("   refused:", name, "|", " | ".join(n.text for n in dump() if n.text)[-400:])
+        print("   the app noted:", adb("logcat", "-d", "-v", "raw", "-s", "SqueezeNote:E", t=30)[:3000])
+        adb("logcat", "-b", "main", "-c")
+        keep(f"refused_{i}")
+    else:
+        return False
     end = time.time() + 1500
     i = 0
     while time.time() < end:
@@ -290,6 +320,8 @@ def main():
     on(TODAY)
     attempt("home before the scan", lambda: page("body", 2))
     attempt("photo scan", photo_scan)
+    if os.environ.get("STORE_SCREENS") == "scan":
+        return print("\nDone.")
     attempt("foods", foods)
     attempt("eat", eat)
     attempt("lift", lift)
