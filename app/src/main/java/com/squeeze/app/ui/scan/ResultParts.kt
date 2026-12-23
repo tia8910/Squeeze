@@ -248,7 +248,7 @@ internal fun SidePhotoChip(onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(com.squeeze.app.ui.components.LineIcons.Camera, contentDescription = null, tint = blue, modifier = Modifier.size(18.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Camera, size = 40.dp)
         Text(
             "Add a side photo for a sharper read",
             style = MaterialTheme.typography.labelLarge,

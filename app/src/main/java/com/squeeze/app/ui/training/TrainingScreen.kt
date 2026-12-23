@@ -173,18 +173,7 @@ fun TrainingScreen(
 
                 if (Discipline.GYM in state.disciplines) {
                     SectionKey("EQUIPMENT")
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Equipment.entries.forEach { equipment ->
-                            FilterChip(
-                                selected = equipment in state.equipment,
-                                onClick = { viewModel.toggleEquipment(equipment) },
-                                label = { Text(equipment.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                            )
-                        }
-                    }
+                    EquipmentPicker(state.equipment, viewModel::toggleEquipment)
                 }
 
                 if (onOpenYou != null) {
@@ -712,7 +701,7 @@ private fun Expandable(title: String, content: @Composable () -> Unit) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     com.squeeze.app.ui.components.BrandRow(onClick = { open = !open }) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(if (open) "▲" else "▼", style = MaterialTheme.typography.labelSmall)
+        com.squeeze.app.ui.components.FoldArrow(open)
     }
     if (open) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -731,10 +720,7 @@ private fun SplitPicker(
     onSelect: (com.squeeze.core.program.SplitStyle) -> Unit,
 ) {
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.squeeze.core.program.SplitStyle.entries.forEach { style ->
                 FilterChip(
                     selected = style == selected,
@@ -765,10 +751,7 @@ private fun CaliSplitPicker(
     val options = com.squeeze.core.workout.CaliSplit.options(withGym)
     val shown = selected.takeIf { it in options } ?: com.squeeze.core.workout.CaliSplit.AUTO
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { style ->
                 FilterChip(selected = style == shown, onClick = { onSelect(style) }, label = { Text(style.label) })
             }
@@ -793,8 +776,8 @@ private fun WeekExplained(notes: List<String>, kcalPerDay: Int?, onOpenNutrition
         Column {
             notes.forEachIndexed { i, note ->
                 if (i > 0) com.squeeze.app.ui.components.Hairline()
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                    androidx.compose.material3.Icon(iconFor(note), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.squeeze.app.ui.components.PremiumIcon(iconFor(note), size = 36.dp)
                     Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                 }
             }

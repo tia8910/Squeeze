@@ -437,7 +437,7 @@ private fun ExpandRow(icon: ImageVector, title: String, summary: String, content
                     Text(title, style = MaterialTheme.typography.titleSmall)
                     if (summary.isNotBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.squeeze.app.ui.components.FoldArrow(open, MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         androidx.compose.animation.AnimatedVisibility(open) { content() }
@@ -1026,13 +1026,14 @@ private fun NicknameSheet(onDismiss: () -> Unit) {
                 placeholder = { Text("Your nickname (optional)") },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
-            androidx.compose.material3.Button(
+            com.squeeze.app.ui.components.PrimaryButton(
+                text = "Save",
                 onClick = {
                     com.squeeze.app.data.settings.Nickname.set(context, nick)
                     onDismiss()
                 },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            ) { Text("Save") }
+                modifier = Modifier.padding(top = 12.dp),
+            )
         }
     }
 }

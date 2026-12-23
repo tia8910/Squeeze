@@ -535,8 +535,10 @@ private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> U
                 Text(
                     name,
                     color = if (on) Ink.text else Ink.mute,
-                    fontSize = 17.sp,
+                    fontSize = com.squeeze.app.ui.components.tabSize(17f, 1f),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 Box(
                     Modifier.padding(top = 6.dp).width(28.dp).height(2.dp)
@@ -915,7 +917,7 @@ private fun RowScope.PaceFigure(label: String, value: String) {
 private fun CountdownEditor(lengthS: Int, onChange: (Int) -> Unit) {
     val plan = com.squeeze.core.timer.CountdownPlan
     Column(Modifier.padding(top = 26.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             plan.PRESETS_S.forEach { s -> Pick(IntervalWords.short(s), on = s == lengthS, describe = IntervalWords.duration(s)) { onChange(s) } }
         }
         Spacer(Modifier.height(16.dp))
@@ -954,7 +956,7 @@ private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (Inte
     fun numbers(p: IntervalPlan) = IntervalWords.short(p.workS) + " / " + IntervalWords.short(p.breakS) + if (p.unlimited) "" else " × ${p.rounds}"
     Column(Modifier.padding(top = 26.dp)) {
         Eyebrow("Workouts", Modifier.padding(bottom = 8.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             com.squeeze.core.timer.TimerRecipe.ALL.forEach { r -> Pick(r.name, on = r.plan == plan, describe = "${r.name}: ${r.detail}") { onPick(r.plan) } }
         }
         com.squeeze.core.timer.TimerRecipe.ALL.firstOrNull { it.plan == plan }?.let {
@@ -962,7 +964,7 @@ private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (Inte
         }
         if (saved.isNotEmpty()) {
             Eyebrow("Your timers", Modifier.padding(top = 20.dp, bottom = 8.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 saved.forEach { p -> Pick(numbers(p), on = p == plan, describe = numbers(p)) { onPick(p) } }
             }
             if (plan in saved) {
@@ -1002,9 +1004,10 @@ private fun PastSessions(sessions: List<com.squeeze.app.timer.TimerRecord>) {
 private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
     Column(Modifier.padding(top = 26.dp)) {
         Eyebrow("Quick start", Modifier.padding(bottom = 8.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IntervalPlan.PRESETS.forEach { p ->
                 val on = p.workS == plan.workS && p.breakS == plan.breakS
@@ -1126,8 +1129,8 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
     Row(
         Modifier
             .weight(1f)
-            .clip(CircleShape)
-            .border(1.dp, if (on) Ink.accent else Ink.line, CircleShape)
+            .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
+            .border(1.dp, if (on) Ink.accent else Ink.line, com.squeeze.app.ui.components.SqueezeShape.Panel)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1138,8 +1141,7 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
             color = Ink.text,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
             modifier = Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
         )
         Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)

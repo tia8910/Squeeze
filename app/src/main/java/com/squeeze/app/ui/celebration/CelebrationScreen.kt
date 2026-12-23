@@ -320,7 +320,7 @@ private fun SavedRing(progress: Float, modifier: Modifier = Modifier) {
                 radius = 54.dp.toPx(),
             )
         }
-        Text("✓", color = Color.White, fontSize = 52.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color.White, 64.dp)
     }
 }
 

@@ -213,9 +213,10 @@ fun MachineScanScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = Color(0xFF93A3C4),
                 )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                androidx.compose.foundation.layout.FlowRow(
+                    modifier = Modifier,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     match.candidates.forEach { (guide, _) ->
                         val on = state.selected == guide
@@ -276,7 +277,7 @@ private fun ViewFinder(photo: android.graphics.Bitmap?, searching: Boolean, hint
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Train, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.Center).size(120.dp).alpha(0.35f))
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Machine, Modifier.align(Alignment.Center), size = 96.dp)
         }
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize().padding(22.dp)) {
             val l = 44.dp.toPx()
@@ -419,8 +420,8 @@ private fun WorkoutOnMachine(
     viewModel: MachineScanViewModel,
     onOpenLog: () -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Your workout", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
             if (guide.cardio) {
@@ -440,15 +441,14 @@ private fun WorkoutOnMachine(
                         FilterChip(selected = intensity == i, onClick = { intensity = i }, label = { Text(i.label) })
                     }
                 }
-                Button(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 20, intensity) }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Save ${guide.name.lowercase()} session")
-                }
+                com.squeeze.app.ui.components.PrimaryButton(text = "Save ${guide.name.lowercase()} session", onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 20, intensity) })
             } else {
                 if (state.workouts.size > 1) {
                     Text("Exercises on this machine", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    androidx.compose.foundation.layout.FlowRow(
+                        modifier = Modifier,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                     ) {
                         state.workouts.forEach { ex ->
                             FilterChip(
@@ -486,9 +486,7 @@ private fun WorkoutOnMachine(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 45) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Finish workout")
-                    }
+                    com.squeeze.app.ui.components.SecondaryButton(text = "Finish workout", onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 45) })
                 }
             }
             state.saved?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }

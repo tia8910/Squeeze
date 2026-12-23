@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -223,15 +225,16 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
 
 @Composable
 private fun PlatePicker(plate: PlateSize, onPick: (PlateSize) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+    // All four in view, as equal parts of the row.
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         PlateSize.entries.forEach { p ->
             val on = p == plate
             Column(
-                Modifier.clip(SqueezeShape.Tile).background(if (on) Brand.Blue else Color.White.copy(alpha = 0.08f))
-                    .selectable(selected = on, role = Role.RadioButton) { onPick(p) }.heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 7.dp),
+                Modifier.weight(1f).clip(SqueezeShape.Tile).background(if (on) Brand.Blue else Color.White.copy(alpha = 0.08f))
+                    .selectable(selected = on, role = Role.RadioButton) { onPick(p) }.fillMaxHeight().heightIn(min = 52.dp).padding(horizontal = 3.dp, vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                Text(p.label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                Text(p.label, color = Color.White, fontSize = com.squeeze.app.ui.components.tabSize(13f), fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
                 Text("${p.cm.toInt()} cm", color = if (on) Color.White else Quiet, fontSize = 11.5.sp)
             }
         }
@@ -365,7 +368,7 @@ private fun ItemCard(item: MealItem, mark: Color, viewModel: MealScanViewModel, 
         }
         if (!item.sure || changing) {
             if (!item.sure) Text("Is it ${item.food.name.lowercase()}, or one of these?", color = Color(0xFFFDBA74), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!item.sure) Choice("Yes", false) { viewModel.confirm(item.id) }
                 item.options.forEach { o -> Choice(o, false) { viewModel.rename(item.id, o); changing = false } }
             }

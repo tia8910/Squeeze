@@ -66,9 +66,9 @@ internal fun CoachLine(text: String) {
         Modifier.fillMaxWidth().clip(SqueezeShape.Card)
             .background(Brush.linearGradient(listOf(Color(0x381768FF), Card)))
             .border(1.dp, Line, SqueezeShape.Card).padding(14.dp),
-        verticalAlignment = Alignment.Top,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Bulb, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bulb, size = 38.dp)
         Text(text, color = Ink, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 10.dp))
     }
 }
@@ -128,7 +128,7 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
         }
 
         if (tab == PathTab.SKILLS) {
-            Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Calisthenics.skills.forEach { s ->
                     val on = s.id == cali.skill.id
                     Text(
@@ -176,9 +176,11 @@ internal fun SkillPathCard(cali: CaliState, onPickSkill: (String) -> Unit, onOpe
                 ) {
                     if (state == 2 && i > here + 1) {
                         androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Lock, contentDescription = com.squeeze.app.i18n.tr("Locked"), tint = Soft, modifier = Modifier.size(18.dp))
+                    } else if (state == 0) {
+                        com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Done, 20.dp)
                     } else {
                         androidx.compose.material3.Text(
-                            if (state == 0) "✓" else "${i + 1}",
+                            "${i + 1}",
                             color = when (state) { 0 -> Done; 1 -> Color.White; else -> Soft },
                             fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                         )
@@ -245,12 +247,11 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                     modifier = Modifier.align(Alignment.TopStart).padding(14.dp).clip(SqueezeShape.Pill)
                         .background(Color(0xD91768FF)).padding(horizontal = 11.dp, vertical = 6.dp),
                 )
-                androidx.compose.material3.Text(
-                    "✕", color = Color.White, fontSize = 16.sp,
+                com.squeeze.app.ui.components.Mark(
+                    com.squeeze.app.ui.components.Marks.Close, tint = Color.White,
                     modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).size(36.dp).clip(CircleShape)
                         .background(Color(0x9907101F)).clickable(onClick = onDismiss)
-                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") }.padding(top = 7.dp),
-                    textAlign = TextAlign.Center,
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") }.padding(8.dp),
                 )
                 Text(current, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.BottomStart).padding(16.dp))
             }

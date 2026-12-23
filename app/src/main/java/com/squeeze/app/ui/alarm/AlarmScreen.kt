@@ -219,28 +219,26 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                     )
                 }
             }
-            FlowRow(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            // The whole week in one row, whatever the screen's width.
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (i in 0 until 7) {
                     val day = i + 1
                     val on = day in s.days
                     Box(
-                        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(SqueezeShape.Card)
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(SqueezeShape.Tile)
                             .background(if (on) Accent else Color(0x6607101F))
                             .toggleable(value = on, role = Role.Checkbox) {
                                 change(s.copy(days = if (on) s.days - day else s.days + day, own = if (on) s.own - day else s.own))
-                            }
-                            .padding(horizontal = 10.dp),
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.material3.Text(
                             com.squeeze.app.ui.training.dayShort(i),
                             color = if (on) Color(0xFF081C45) else Color(0xFFC9D6F0),
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.sp,
+                            fontSize = com.squeeze.app.ui.components.tabSize(13f, 1f),
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -365,7 +363,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                 )
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(v.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                    Text("“" + com.squeeze.app.i18n.tr(ALARM_LINES.getValue(v).first()) + "”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                    Text("“" + com.squeeze.app.i18n.tr(ALARM_LINES.getValue(v).first()) + "”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
@@ -374,7 +372,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                         .semantics { contentDescription = com.squeeze.app.i18n.tr(if (playing == v) "Stop" else "Listen") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF081C45) else Color.White, fontWeight = FontWeight.ExtraBold)
+                    com.squeeze.app.ui.components.Mark(if (playing == v) com.squeeze.app.ui.components.Marks.Pause else com.squeeze.app.ui.components.Marks.Play, if (playing == v) Color(0xFF081C45) else Color.White, 26.dp)
                 }
             }
         }

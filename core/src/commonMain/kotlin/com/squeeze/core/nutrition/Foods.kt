@@ -175,6 +175,31 @@ object FoodLibrary {
     )
 
     /**
+     * Foods the plan puts in to cover a nutrient (see [WeekCompleter]). They come in set amounts beside
+     * a meal's main foods, so they are not offered as favourites to build a whole meal from.
+     */
+    val BOOSTERS: List<Food> = listOf(
+        Food("Spinach (cooked)", FoodGroup.STARCHY_VEG, FoodRole.CARB, MAIN, 3.0, 3.8, 0.3,
+            m(fiber = 2.4, calcium = 136.0, iron = 3.6, magnesium = 87.0, potassium = 466.0, zinc = 0.8, vitaminC = 9.8, folate = 146.0),
+            maxGrams = 200),
+        Food("Kidney beans (cooked)", FoodGroup.PLANT_PROTEIN, FoodRole.CARB, MAIN, 8.7, 22.8, 0.5,
+            m(fiber = 6.4, calcium = 35.0, iron = 2.2, magnesium = 42.0, potassium = 405.0, zinc = 1.0, vitaminC = 1.2, folate = 130.0),
+            maxGrams = 250),
+        Food("Pumpkin seeds", FoodGroup.NUTS_SEEDS, FoodRole.FAT, setOf(B, T), 30.0, 11.0, 49.0,
+            m(fiber = 6.0, calcium = 46.0, iron = 8.8, magnesium = 592.0, potassium = 809.0, zinc = 7.8, vitaminC = 1.9, folate = 58.0, omega3 = 0.0),
+            maxGrams = 40),
+        Food("Milk (semi skimmed)", FoodGroup.DAIRY_EGGS, FoodRole.PROTEIN, setOf(B, T), 3.4, 4.8, 1.8,
+            m(calcium = 120.0, magnesium = 11.0, potassium = 150.0, zinc = 0.5, folate = 5.0, b12 = 0.5),
+            maxGrams = 500),
+        Food("Pea protein powder", FoodGroup.PLANT_PROTEIN, FoodRole.PROTEIN, setOf(B, T), 80.0, 4.0, 6.0,
+            m(fiber = 3.0, calcium = 90.0, iron = 12.0, magnesium = 50.0, potassium = 200.0, zinc = 4.0),
+            maxGrams = 60),
+        Food("Oat drink (fortified)", FoodGroup.GRAINS, FoodRole.CARB, setOf(B, T), 1.0, 6.7, 1.5,
+            m(fiber = 0.8, calcium = 120.0, magnesium = 5.0, potassium = 40.0, b12 = 0.38, vitaminD = 1.1),
+            maxGrams = 500),
+    )
+
+    /**
      * Foods the user added themselves, found by [FoodFinder] or typed from a label. Set by the
      * app whenever they change; replaced whole, never mutated, so a reader mid-plan sees one
      * list or the other.
@@ -184,7 +209,7 @@ object FoodLibrary {
     /** The built-in foods and the user's own. */
     val everything: List<Food> get() = ALL + custom.filter { c -> ALL.none { it.name == c.name } }
 
-    fun byName(name: String): Food? = everything.firstOrNull { it.name == name }
+    fun byName(name: String): Food? = everything.firstOrNull { it.name == name } ?: BOOSTERS.firstOrNull { it.name == name }
 
     /** Mixed vegetables — broccoli, spinach, peppers — counted for micronutrients only. */
     val VEGETABLES = m(
@@ -280,13 +305,23 @@ object MealBuilder {
         trainingTime: TrainingTime? = null,
         /** The planned week's training days, Monday first; when given, they replace [trainingDays]'s layout. */
         dayFlags: List<Boolean>? = null,
+    ): List<DayPlan> = week(training, rest, trainingDays, favourites, trainingTime, dayFlags, null)
+
+    internal fun week(
+        training: Macros,
+        rest: Macros,
+        trainingDays: Int,
+        favourites: Set<String>,
+        trainingTime: TrainingTime?,
+        dayFlags: List<Boolean>?,
+        boosts: Boosts?,
     ): List<DayPlan> {
         val onDays = dayFlags?.takeIf { it.size == 7 }?.let { f -> f.indices.filter { f[it] }.toSet() }
             ?: trainingDayIndices(trainingDays)
         return DAY_NAMES.mapIndexed { i, name ->
             val target = if (i in onDays) training else rest
             val night = trainingTime == TrainingTime.NIGHT && i in onDays
-            DayPlan(name + if (i in onDays) " · training" else " · rest", order(buildDay(target, favourites, i, night), trainingTime))
+            DayPlan(name + if (i in onDays) " · training" else " · rest", order(buildDay(target, favourites, i, night, boosts?.extras?.get(i).orEmpty(), boosts?.mains?.get(i).orEmpty()), trainingTime))
         }
     }
 
@@ -329,20 +364,34 @@ object MealBuilder {
             .firstOrNull { it.role == role }
     }
 
-    private fun buildDay(day: Macros, favourites: Set<String>, dayIndex: Int, night: Boolean = false): List<Meal> {
+    private fun buildDay(
+        day: Macros,
+        favourites: Set<String>,
+        dayIndex: Int,
+        night: Boolean = false,
+        extras: Map<MealSlot, List<Pair<Food, Int>>> = emptyMap(),
+        mains: Map<MealSlot, Food> = emptyMap(),
+    ): List<Meal> {
         data class Plan(val share: SlotShare, val protein: Food?, val carb: Food?, val fat: Food?, var p: Double, var c: Double)
 
         val plans = (if (night) NIGHT_SHARES else SHARES).mapIndexed { slotIndex, share ->
             // Lunch and dinner offset by one so the same day gets two different mains.
             val rotation = dayIndex + if (share.slot == MealSlot.DINNER) 1 else 0
-            val protein = pick(share.slot, FoodRole.PROTEIN, favourites, rotation, night)
+            val protein = mains[share.slot] ?: pick(share.slot, FoodRole.PROTEIN, favourites, rotation, night)
             val carb = pick(share.slot, FoodRole.CARB, favourites, rotation + slotIndex, night)
             val fat = if (share.fat > 0) pick(share.slot, FoodRole.FAT, favourites, rotation + slotIndex, night) else null
-            val (p, c) = solve(day.proteinG * share.protein, day.carbsG * share.carbs, protein, carb)
+            // What the set foods bring is taken off the meal first, so the meal still adds up.
+            val set = extras[share.slot].orEmpty()
+            val (p, c) = solve(
+                max(0.0, day.proteinG * share.protein - set.sumOf { (f, g) -> f.protein * g / 100 }),
+                max(0.0, day.carbsG * share.carbs - set.sumOf { (f, g) -> f.carbs * g / 100 }),
+                protein, carb,
+            )
             Plan(share, protein, carb, fat, p, c)
         }
 
-        val fatSoFar = plans.sumOf { (it.p * (it.protein?.fat ?: 0.0) + it.c * (it.carb?.fat ?: 0.0)) / 100 }
+        val fatSoFar = plans.sumOf { (it.p * (it.protein?.fat ?: 0.0) + it.c * (it.carb?.fat ?: 0.0)) / 100 } +
+            extras.values.sumOf { set -> set.sumOf { (f, g) -> f.fat * g / 100 } }
         val fatLeft = max(0.0, day.fatG - fatSoFar)
 
         // Favourites like eggs and salmon bring more fat than the day has room for. Rather
@@ -360,14 +409,14 @@ object MealBuilder {
 
         return plans.map { plan ->
             val fatGrams = plan.fat?.let { fatLeft * plan.share.fat / fatShareTotal / it.fat * 100 } ?: 0.0
-            val portions = listOfNotNull(
+            val portions = (listOfNotNull(
                 plan.protein?.let { it to plan.p },
                 plan.carb?.let { it to plan.c },
                 plan.fat?.let { it to fatGrams },
-            )
-                .groupBy({ it.first }, { it.second })
+            ) + extras[plan.share.slot].orEmpty().map { (f, g) -> f to g.toDouble() })
+                .let { all -> all.groupBy({ it.first }, { it.second }) }
                 .map { (food, grams) -> food to (min(grams.sum(), food.maxGrams.toDouble()) / 5).roundToInt() * 5 }
-                .filter { (_, grams) -> grams > 0 }
+                .filter { (food, grams) -> grams >= leastOf(food) }
 
             assemble(plan.share.slot.label, portions, plan.share.vegetables)
         }
@@ -397,6 +446,9 @@ object MealBuilder {
                 micros = micros,
             )
     }
+
+    /** Less of a food than this is not worth cooking: nobody weighs out 5 g of beef. Oils, nuts and powders come in small amounts. */
+    internal fun leastOf(food: Food): Int = if (food.role == FoodRole.FAT || food.protein >= 50) 5 else 20
 
     internal const val VEGETABLES = "Vegetables (not counted)"
 

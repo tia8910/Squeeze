@@ -90,6 +90,7 @@ fun ProgressScreen(onLog: () -> Unit, viewModel: ProgressViewModel = hiltViewMod
         state.today?.let { WorkoutSummaryCard(it) }
 
         if (state.exercises.isEmpty()) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Train, Modifier.padding(top = 12.dp), size = 88.dp)
             SectionHeader(
                 title = "No lifts logged yet",
                 eyebrow = "Progress",
@@ -122,9 +123,13 @@ private fun ExerciseCard(p: ExerciseProgress) {
     }
     BrandCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row {
-                Text(p.exercise, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(p.trend.label, style = MaterialTheme.typography.labelLarge, color = colour)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Plate, size = 40.dp)
+                Text(p.exercise, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                Text(
+                    p.trend.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = colour,
+                    modifier = Modifier.clip(com.squeeze.app.ui.components.SqueezeShape.Pill).background(colour.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
             }
             Text(
                 "Est. max ${p.latest.estimatedMax.roundToInt()} kg" +
@@ -138,6 +143,7 @@ private fun ExerciseCard(p: ExerciseProgress) {
             Text(p.advice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.material3.TextButton(onClick = { open = !open }) {
                 Text(if (open) "Hide sessions" else "All ${p.sessions.size} sessions")
+                com.squeeze.app.ui.components.FoldArrow(open, size = 20.dp)
             }
             if (open) {
                 p.sessions.asReversed().forEach { s ->
@@ -196,17 +202,7 @@ private fun PersonalRecords(exercises: List<ExerciseProgress>) {
                     .padding(12.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
-                androidx.compose.material3.Text(
-                    "★",
-                    fontSize = 22.sp,
-                    color = androidx.compose.ui.graphics.Color(0xFF2A1C05),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
-                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFFFF0B8), androidx.compose.ui.graphics.Color(0xFFE0A93A))))
-                        .padding(top = 9.dp),
-                )
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Award, size = 52.dp, gold = true)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(p.exercise, color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

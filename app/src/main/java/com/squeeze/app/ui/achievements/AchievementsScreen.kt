@@ -2,15 +2,8 @@ package com.squeeze.app.ui.achievements
 
 import com.squeeze.app.ui.motion.recordGlow
 import com.squeeze.app.ui.motion.animatedBar
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.rotate
+import com.squeeze.app.ui.components.PremiumIcon
 import com.squeeze.app.ui.components.SqueezeShape
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -38,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -50,7 +43,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.CoachRepository
-import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.core.coach.Achievement
 import com.squeeze.core.coach.Achievements
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -80,8 +72,6 @@ class AchievementsViewModel @Inject constructor(
 }
 
 private val BODY_SIZE_AWARDS = setOf("waist_2", "waist_5", "goal")
-
-private val Gold = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEA580C)))
 
 /** Where the next award is earned: "scan", "train" or "fuel". */
 private fun whereToEarn(a: Achievement): String = when {
@@ -139,18 +129,19 @@ fun AchievementsScreen(
                 Modifier
                     .fillMaxWidth()
                     .clip(SqueezeShape.Card)
-                    .background(Gold)
+                    .background(Brush.linearGradient(listOf(Color(0xFF0B2A6B), Color(0xFF081C45))))
+                    .border(1.dp, Color(0xFFF5C55E).copy(alpha = 0.55f), SqueezeShape.Card)
                     // A gold light crosses the latest award; earned today, it sweeps twice
                     // and throws a few gold sparks, once.
                     .recordGlow(isNew = a.earnedOn == LocalDate.now().toEpochDay(), key = a.id)
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Medal(a.emoji, size = 60, shine = true, background = Color.White.copy(alpha = 0.22f))
+                PremiumIcon(iconOf(a), size = 72.dp, gold = isGold(a))
                 Column(Modifier.padding(start = 14.dp)) {
                     Text(
                         if (a.earnedOn == LocalDate.now().toEpochDay()) "NEW · TODAY" else "LATEST · ${day(a.earnedOn!!)}",
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = Color(0xFFF5C55E),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.3.sp,
@@ -170,13 +161,14 @@ fun AchievementsScreen(
                     .border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Panel)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
-                Row(Modifier.fillMaxWidth()) {
-                    Text("Next: ${a.title}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    PremiumIcon(iconOf(a), size = 44.dp, gold = isGold(a))
+                    Text("Next: ${a.title}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
                     Text("${a.progress} of ${a.target}", style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 Box(
                     Modifier
-                        .padding(top = 8.dp)
+                        .padding(top = 12.dp)
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(SqueezeShape.Pill)
@@ -228,7 +220,6 @@ fun AchievementsScreen(
 
 @Composable
 private fun Badge(a: Achievement, modifier: Modifier) {
-    val dark = LocalIsDarkTheme.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier
@@ -240,14 +231,15 @@ private fun Badge(a: Achievement, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (a.earned) {
-            Medal(a.emoji, size = 50, shine = true, background = (if (dark) Color(0xFF1E3A8A) else Color(0xFFE8F0FF)))
-        } else {
-            Box(
-                Modifier.size(50.dp).clip(SqueezeShape.Tile).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Lock, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
+        // A locked award shows what it will be, unlit, with a small lock on its corner.
+        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+            PremiumIcon(iconOf(a), Modifier.alpha(if (a.earned) 1f else 0.34f), size = 58.dp, gold = isGold(a))
+            if (!a.earned) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(24.dp).clip(SqueezeShape.Pill)
+                        .background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, SqueezeShape.Pill),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Lock, contentDescription = null, tint = muted, modifier = Modifier.size(14.dp)) }
             }
         }
         Text(
@@ -266,47 +258,29 @@ private fun Badge(a: Achievement, modifier: Modifier) {
     }
 }
 
-/** An emoji on a rounded tile, with a slow light sweep across earned ones. */
-@Composable
-private fun Medal(emoji: String, size: Int, shine: Boolean, background: Color) {
-    // The band is drawn, not laid out: a running sweep costs a draw pass per frame, never a
-    // relayout of the grid. Still with animations off.
-    val reduce = com.squeeze.app.ui.motion.rememberReducedMotion()
-    val sweep: androidx.compose.runtime.State<Float> = if (shine && !reduce) {
-        rememberInfiniteTransition(label = "shine").animateFloat(
-            initialValue = -1f,
-            targetValue = 2f,
-            animationSpec = infiniteRepeatable(tween(3_200, easing = LinearEasing), RepeatMode.Restart),
-            label = "sweep",
-        )
-    } else {
-        androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
-    }
-    Box(
-        Modifier
-            .size(size.dp)
-            .clip(RoundedCornerShape((size * 0.3f).dp))
-            .background(background)
-            .drawWithContent {
-                drawContent()
-                val t = sweep.value
-                if (!shine || t <= -0.5f || t >= 1.5f) return@drawWithContent
-                val w = this.size.width
-                val bandW = w * 0.3f
-                val cx = w * t
-                rotate(20f, androidx.compose.ui.geometry.Offset(cx, this.size.height / 2f)) {
-                    drawRect(
-                        Color.White.copy(alpha = 0.35f),
-                        topLeft = androidx.compose.ui.geometry.Offset(cx - bandW / 2f, -this.size.height * 0.3f),
-                        size = androidx.compose.ui.geometry.Size(bandW, this.size.height * 1.6f),
-                    )
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(emoji, fontSize = (size * 0.5f).sp)
+/** What each award is stamped with. */
+private fun iconOf(a: Achievement): androidx.compose.ui.graphics.vector.ImageVector {
+    val icons = com.squeeze.app.ui.components.LineIcons
+    return when (a.id) {
+        "first_scan" -> icons.Camera
+        "scans_5" -> icons.Insights
+        "scans_10" -> icons.Scan
+        "side_photo" -> icons.Person
+        "first_workout" -> icons.Train
+        "workouts_10" -> icons.Plate
+        "workouts_25" -> icons.Flame
+        "workouts_50" -> icons.Bolt
+        "streak_4" -> icons.Calendar
+        "streak_12" -> icons.Crown
+        "meals_7" -> icons.Fuel
+        "waist_2" -> icons.Ruler
+        "waist_5" -> icons.Target
+        else -> icons.Award
     }
 }
+
+/** Gold metal is for records and a reached goal, as everywhere else in the app. */
+private fun isGold(a: Achievement) = a.id == "first_record" || a.id == "goal"
 
 private fun day(epochDay: Long): String =
     LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern(if (com.squeeze.app.i18n.Translator.arabic) "d MMM" else "MMM d", com.squeeze.app.i18n.Translator.formatLocale()))

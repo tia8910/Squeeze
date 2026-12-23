@@ -252,7 +252,7 @@ fun ShareScreen(viewModel: ShareViewModel = hiltViewModel()) {
         }
 
         PrimaryButton(text = "Share", onClick = { share(context, card) })
-        OutlinedButton(onClick = { save(context, card) }, modifier = Modifier.fillMaxWidth()) { Text("Save to Photos") }
+        com.squeeze.app.ui.components.SecondaryButton(text = "Save to Photos", onClick = { save(context, card) })
     }
 }
 

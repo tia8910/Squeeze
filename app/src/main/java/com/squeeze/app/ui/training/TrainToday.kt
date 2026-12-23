@@ -139,7 +139,7 @@ internal fun WeekBar(week: HybridWeek, selected: Int, todayIndex: Int, doneDays:
                             }
                         }
                         if (i in doneDays) {
-                            androidx.compose.material3.Text("✓", color = Color(0xFF7DE3A8), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.align(Alignment.TopCenter))
+                            com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF7DE3A8), 18.dp, Modifier.align(Alignment.TopCenter))
                         }
                     }
                     val ink = if (on) Color.White else Color(0xFFC8D7F5)
@@ -381,7 +381,7 @@ internal fun TrainTabs(tab: TrainTab, onPick: (TrainTab) -> Unit) {
                     .background(if (on) (if (dark) Brand.Blue else Brand.Card) else Color.Transparent)
                     .selectable(selected = on, role = Role.Tab) { onPick(t) },
                 contentAlignment = Alignment.Center,
-            ) { Text(t.label, color = if (on) (if (dark) Color.White else Ink.text) else Ink.sub, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, softWrap = false) }
+            ) { Text(t.label, color = if (on) (if (dark) Color.White else Ink.text) else Ink.sub, fontSize = com.squeeze.app.ui.components.tabSize(14f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, softWrap = false) }
         }
     }
 }

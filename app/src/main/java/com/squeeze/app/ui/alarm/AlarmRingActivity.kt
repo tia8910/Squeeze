@@ -353,7 +353,7 @@ class AlarmRingActivity : ComponentActivity() {
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.material3.Text("☀", fontSize = 24.sp, color = Color(0xFF1A1408))
+                com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Sun, Color(0xFF1A1408), 26.dp)
             }
         }
     }

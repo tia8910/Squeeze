@@ -303,7 +303,7 @@ private fun WeightStep(
                 Modifier.fillMaxSize().background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         0f to androidx.compose.ui.graphics.Color(0x8C07101F), 0.28f to androidx.compose.ui.graphics.Color.Transparent,
-                        0.55f to androidx.compose.ui.graphics.Color(0xB3081C45), 0.82f to androidx.compose.ui.graphics.Color(0xF0081C45), 1f to MaterialTheme.colorScheme.background,
+                        0.55f to androidx.compose.ui.graphics.Color(0xB3081C45), 0.82f to androidx.compose.ui.graphics.Color(0xF0081C45), 0.97f to androidx.compose.ui.graphics.Color(0xF0081C45), 1f to MaterialTheme.colorScheme.background,
                     ),
                 ),
             )
@@ -380,9 +380,9 @@ private fun WeightStep(
 
             com.squeeze.app.ui.components.Eyebrow("Choose how", Modifier.padding(top = 10.dp))
             ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back · 30 s", card, line, selected = way == 0, badge = "FREE") { way = 0 }
-            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
+            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Person, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
             onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "Ten poses, one judges card", card, line, selected = way == 2, crown = true) { way = 2 } }
-            onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Notebook, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
+            onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Ruler, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
 
             Text(
                 if (way == 3) "Enter measurements" else "Start the scan",
@@ -446,10 +446,10 @@ private fun ScanWay(
     Column {
         com.squeeze.app.ui.components.Hairline()
         Row(
-            Modifier.fillMaxWidth().selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (selected) ink.accent else ink.mute, modifier = Modifier.size(22.dp))
+            com.squeeze.app.ui.components.PremiumIcon(icon, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.text)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = ink.sub)
@@ -1389,7 +1389,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(com.squeeze.app.ui.components.LineIcons.Person, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(56.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Person, size = 92.dp)
         Text(
             "Your midsection is covered",
             style = MaterialTheme.typography.headlineSmall,
@@ -1402,11 +1402,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Button(
-            onClick = onRetake,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
-        ) { Text("Retake", fontWeight = FontWeight.ExtraBold) }
+        com.squeeze.app.ui.components.PrimaryButton(text = "Retake", onClick = onRetake)
     }
 }
 
@@ -1655,7 +1651,8 @@ private fun ResultStep(
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Button(
+        com.squeeze.app.ui.components.PrimaryButton(
+            text = "Save",
             // A band the user picked wins over the AI's reading: their own call on their body.
             onClick = {
                 onSave(
@@ -1667,19 +1664,16 @@ private fun ResultStep(
             },
             // Off while the scan is being written, so a second tap cannot store it twice.
             enabled = !state.saving && !state.saved,
-            modifier = Modifier.weight(1f).height(54.dp),
-            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
-        ) {
-            Text("Save", fontWeight = FontWeight.ExtraBold)
-        }
+            modifier = Modifier.weight(1f),
+        )
         OutlinedButton(
             onClick = onRetake,
             modifier = Modifier.height(54.dp),
             shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
         ) {
-            androidx.compose.material3.Text(
-                "↺",
-                fontWeight = FontWeight.ExtraBold,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Again,
+                size = 24.dp,
                 modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Retake") },
             )
         }
@@ -1788,7 +1782,7 @@ private fun OptionalExtrasStep(
                 Modifier.size(44.dp).clip(SqueezeShape.Tile).background(Color(0xFF16A34A).copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF16A34A), 26.dp)
             }
             Column(Modifier.padding(start = 12.dp)) {
                 Text(
@@ -1912,13 +1906,7 @@ private fun ExtraOption(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(width = 44.dp, height = 56.dp).clip(SqueezeShape.Chip)
-                .background(primary.copy(alpha = if (highlighted) 0.12f else 0.06f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp))
-        }
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Camera, size = 46.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

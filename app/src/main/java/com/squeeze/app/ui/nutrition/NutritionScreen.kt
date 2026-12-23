@@ -145,6 +145,7 @@ fun NutritionScreen(
 
 @Composable
 private fun NeedsScan(onScan: () -> Unit) {
+    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Fuel, Modifier.padding(top = 8.dp), size = 88.dp)
     SectionHeader(
         title = "Your nutrition plan",
         eyebrow = "Nutrition",
@@ -182,7 +183,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val trainingDays = context.trainingDays?.takeIf { it.size == plan.week.size } ?: plan.week.map { "training" in it.name }
     val training = "training" in dayPlan.name || trainingDays.getOrElse(selected) { false }
     val eaten = if (isToday) state.eaten else emptyList()
-    val target = dayPlan.macros
+    // The target itself, the one Home shows, not what the day's foods happen to add up to.
+    val target = if ("training" in dayPlan.name) plan.trainingDay else plan.restDay
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
     val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
     val soundContext = androidx.compose.ui.platform.LocalContext.current
@@ -245,6 +247,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     }
     // What the week is short of, up top where it is seen, with the foods that fix it.
     MicroGapsCard(plan.micros.filter { it.short })
+    CompleteCard(plan, context.teen)
     if (isToday) {
         // Said before the meals, where the tap happens.
         Text(
@@ -329,7 +332,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         )
     }
     plan.warnings.take(2).forEach { warning ->
-        Text("• $warning", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        // Something to know, not something that went wrong.
+        Text(warning, style = MaterialTheme.typography.bodySmall, color = com.squeeze.app.ui.components.Ink.sub)
     }
 
 }
@@ -346,7 +350,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = water, modifier = Modifier.weight(1f))
+            Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.weight(1f))
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) {
@@ -411,7 +415,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
     val share = androidx.compose.ui.platform.LocalContext.current
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Plate, size = 38.dp)
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Basket, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("Shopping list", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
                 Text(
@@ -420,7 +424,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium)
+            com.squeeze.app.ui.components.FoldArrow(open)
         }
         if (open) {
             list.forEach { (group, foods) ->
@@ -443,7 +447,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                                 .background(if (got) com.squeeze.app.ui.theme.Brand.Success else androidx.compose.ui.graphics.Color.Transparent)
                                 .border(1.5.dp, if (got) com.squeeze.app.ui.theme.Brand.Success else MaterialTheme.colorScheme.outline, SqueezeShape.Small),
                             contentAlignment = Alignment.Center,
-                        ) { if (got) androidx.compose.material3.Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall) }
+                        ) { if (got) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, androidx.compose.ui.graphics.Color.White, 16.dp) }
                         Text(
                             item.food,
                             style = MaterialTheme.typography.bodyMedium,
@@ -495,19 +499,20 @@ private fun DetailsTab(
     val plan = context.plan
     ShoppingCard(context, bought, onToggleBought)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f))
-        PlanTile("%,d".format(plan.trainingDay.calories), "Training day", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
-        PlanTile("%,d".format(plan.restDay.calories), "Rest day", Modifier.weight(1f))
+        PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Flame)
+        PlanTile("%,d".format(plan.trainingDay.calories), "Training day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Train, accent = com.squeeze.app.ui.theme.Brand.Success)
+        PlanTile("%,d".format(plan.restDay.calories), "Rest day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Bed)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f))
+        PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Person)
         if (context.teen) {
-            PlanTile("${plan.trainingDay.proteinG} g", "Protein a day", Modifier.weight(1f))
+            PlanTile("${plan.trainingDay.proteinG} g", "Protein a day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Fuel)
         } else {
             PlanTile(
                 (if (plan.intendedKgPerWeek > 0) "+" else "") + plan.intendedKgPerWeek.fixed(2),
                 "kg per week",
                 Modifier.weight(1f),
+                icon = com.squeeze.app.ui.components.LineIcons.Scale,
             )
         }
     }
@@ -585,12 +590,24 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // What the list does for the body and the goal, worked out again after every tick, off the main thread.
+    val advice by androidx.compose.runtime.produceState<com.squeeze.core.nutrition.PickAdvice?>(null, state.favourites, state.context) {
+        val context = state.context ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.squeeze.core.nutrition.PickGuide.advise(state.favourites, context.plan, context.goal, context.teen)
+        }
+    }
+    advice?.let { PickGuideCard(it, onPick = { food ->
+        viewModel.toggleFood(food)
+        FoodLibrary.byName(food)?.let { group = it.group }
+    }) }
     val foods = FoodLibrary.everything.filter { it.group == group }.map { it.name }
     FoodPicker(
         group = group,
         onGroup = { group = it },
         foods = foods,
         picked = state.favourites,
+        tags = advice?.tags.orEmpty(),
         onToggle = viewModel::toggleFood,
         onToggleAll = { viewModel.toggleGroup(foods) },
     )
@@ -651,6 +668,9 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                 FoodResultRow(
                     title = r.name,
                     detail = "Per 100 g: ${r.protein.fmt()} g protein · ${r.carbs.fmt()} g carbs · ${r.fat.fmt()} g fat",
+                    good = state.context?.let { c ->
+                        remember(r.name, c) { com.squeeze.core.nutrition.PickGuide.about(com.squeeze.core.nutrition.FoodFinder.toFood(r), c.plan, c.goal) }
+                    },
                     action = "Add",
                     onClick = { viewModel.addMatch(r); query = "" },
                 )
@@ -664,7 +684,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
 
             if (state.customFoods.isNotEmpty()) {
                 Text("Your own foods", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     state.customFoods.forEach { name ->
                         // Its numbers were typed from a label: gone by one slip of a finger is not fair.
                         var removing by remember(name) { mutableStateOf(false) }
@@ -682,9 +702,10 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                             onClick = { viewModel.toggleFood(name) },
                             label = { Text(name) },
                             trailingIcon = {
-                                androidx.compose.material3.Text(
-                                    "✕",
-                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Remove")) { removing = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                com.squeeze.app.ui.components.Mark(
+                                    com.squeeze.app.ui.components.Marks.Close,
+                                    size = 18.dp,
+                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Remove")) { removing = true }.size(38.dp).padding(10.dp),
                                 )
                             },
                         )
@@ -696,7 +717,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
 }
 
 @Composable
-private fun FoodResultRow(title: String, detail: String, action: String, onClick: () -> Unit) {
+private fun FoodResultRow(title: String, detail: String, action: String, good: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -708,6 +729,7 @@ private fun FoodResultRow(title: String, detail: String, action: String, onClick
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            good?.let { Text("For your goal: $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.good) }
         }
         androidx.compose.material3.Button(onClick = onClick, shape = SqueezeShape.Tile) { Text(action) }
     }
@@ -732,7 +754,7 @@ private fun LabelForm(
             value = name, onValueChange = { name = it }, label = { Text("Name") },
             singleLine = true, shape = SqueezeShape.Tile, modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             FoodGroup.entries.forEach { g ->
                 FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g.label) })
             }
@@ -789,7 +811,7 @@ private fun MicroGapsCard(gaps: List<com.squeeze.core.nutrition.MicroCoverage>) 
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
-            Text(if (open) "▲" else "▼", color = ink, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+            com.squeeze.app.ui.components.FoldArrow(open, ink, modifier = Modifier.padding(start = 8.dp))
         }
         if (!open) {
             Text("Tap to see the foods that fix it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))

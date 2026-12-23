@@ -206,7 +206,7 @@ internal fun com.squeeze.core.brain.Shortcut.icon(): ImageVector = when (this) {
 @Composable
 internal fun QuickRow(picks: List<com.squeeze.core.brain.Shortcut>, onPick: (com.squeeze.core.brain.Shortcut) -> Unit, modifier: Modifier = Modifier) {
     if (picks.isEmpty()) return
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         picks.forEach { s ->
             Column(
                 Modifier.weight(1f).homeCard()
@@ -215,13 +215,16 @@ internal fun QuickRow(picks: List<com.squeeze.core.brain.Shortcut>, onPick: (com
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                PremiumIcon(s.icon(), size = 38.dp)
+                PremiumIcon(s.icon(), size = 46.dp)
                 Text(
                     s.short,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = com.squeeze.app.ui.components.Ink.text,
-                    maxLines = 1,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    // Two lines for all of them, so a long name neither touches the edge nor drops its card.
+                    minLines = if (picks.any { it.short.length > 9 }) 2 else 1,
+                    maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
@@ -373,10 +376,9 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
             PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
             // A paler gold: the brand gold is under 4:1 on the bright blue end of this card.
             Text("WELCOME BACK", color = Color(0xFFFFE3A3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
-            Text(
-                "✕",
-                color = Color(0xFFC9D6F0),
-                textAlign = TextAlign.Center,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Close,
+                tint = Color(0xFFC9D6F0),
                 modifier = Modifier
                     .size(48.dp)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close")) {

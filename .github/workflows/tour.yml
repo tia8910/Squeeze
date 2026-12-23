@@ -75,6 +75,8 @@ jobs:
           python-version: "3.11"
 
       - name: Walk the app
+        env:
+          TOUR_LOG_SHOTS: "1"
         run: |
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
           python3 -u tools/tour/tour.py "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" tour

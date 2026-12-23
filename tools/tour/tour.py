@@ -9,6 +9,7 @@ as text to the log; the screenshots are kept beside it.
 """
 import io
 import os
+import base64
 import re
 import subprocess
 import sys
@@ -23,6 +24,8 @@ LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "phy
          "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex", "meal"]
 # Screens that change with the setup enough to be worth seeing in every one.
 CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal"]
+# Pages inside a page, by the words on their tab.
+TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
@@ -129,6 +132,12 @@ def shot(name):
     try:
         im = Image.open(io.BytesIO(b)).convert("RGB")
         im.save(os.path.join(OUT, name + ".jpg"), quality=80)
+        if os.environ.get("TOUR_LOG_SHOTS"):
+            # A small copy in the log itself, for a reviewer who cannot open the saved files.
+            small = im.resize((360, im.height * 360 // im.width))
+            jpg = io.BytesIO()
+            small.save(jpg, "JPEG", quality=46)
+            print(f"SHOT {name} {base64.b64encode(jpg.getvalue()).decode()}")
         return im
     except Exception:
         return None
@@ -213,7 +222,8 @@ def judge(name, nodes, im, density):
 def ours(log):
     """Whether a crash log is this app's. The phone's own programs can stop too, most often its
     status bar just after a restart. A log that names nobody counts as ours."""
-    names = [a or b for a, b in re.findall(r"Process: ([\w.]+)|>>> ([\w.]+)", log)]
+    # A program of the phone is named by its path, "/vendor/bin/hw/…"; a second process of an app by ":name".
+    names = [(a or b).split(":")[0] for a, b in re.findall(r"Process: ([^\s,]+)|>>> (\S+)", log)]
     return not names or PKG in names
 
 
@@ -322,7 +332,26 @@ def record(density, kg, waist, neck):
     open_link("scan")
     nodes = dump()
     print("   scan offers:", " | ".join(n.text or n.desc for n in nodes if n.text or n.desc)[:900])
-    hit = tap_text(nodes, "Type my measurements", "Enter by hand", "Tape measure", "I have a tape", "Manual", "Use a tape instead")
+    # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
+    for _ in range(3):
+        if any(n.text == "Enter measurements" for n in nodes):
+            break
+        sh("input swipe 540 1700 540 700 300")
+        time.sleep(1)
+        nodes = dump()
+    if tap_text(nodes, "Enter measurements"):
+        time.sleep(1)
+        sh("input swipe 540 1700 540 700 300")
+        time.sleep(1)
+        again = [n for n in dump() if n.text == "Enter measurements"]
+        if again:
+            tap(max(again, key=lambda n: n.box[1]))
+        time.sleep(1)
+        nodes = dump()
+    if any(n.cls == "EditText" for n in nodes):
+        hit = "Enter measurements"
+    else:
+        hit = tap_text(nodes, "Type my measurements", "Enter by hand", "Tape measure", "I have a tape", "Manual", "Use a tape instead")
     if not hit:
         n = next((n for n in nodes if re.search(r"tape|by hand|type", n.text, re.I)), None)
         if not n:
@@ -338,11 +367,16 @@ def record(density, kg, waist, neck):
         time.sleep(.8)
         sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 6)
         sh(f"input text {value}")
+    # The number pad covers the Save button: put it away before reading and saving.
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1.5)
     see("add measurement", density, 3)
     for _ in range(5):
         if tap_text(dump(), "Save measurement"):
             break
         sh("input swipe 540 1700 540 700 300")
+    else:
+        print("   ! the measurement was not saved")
     time.sleep(4)
     see("celebration", density, 3)
 
@@ -363,9 +397,26 @@ def main():
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
+        for tab in TABS.get(l, []):
+            # A tab keeps its place at the top of the page, so go back up to it first.
+            sh(f"am force-stop {PKG}")
+            open_link(l, 8)
+            for _ in range(6):
+                if any(n.text == tab for n in dump()):
+                    break
+                sh("input swipe 540 900 540 1900 200")
+                time.sleep(.6)
+            if tap_text(dump(), tab):
+                time.sleep(2.5)
+                see(f"dark {l} {tab.lower()}", d)
+            else:
+                shot(f"no_tab_{l}")
+                print(f"   ! no tab called {tab} in {l}. There is: " + " | ".join(n.text for n in dump() if n.text)[:400])
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
-    sh(f"run-as {PKG} sed -i 's/>DARK</>LIGHT</' shared_prefs/squeeze_ui.xml")
+    # Nothing is stored until the look has been changed once, so it is written, not only edited.
+    sh(f"run-as {PKG} sed -i -e '/theme_mode/d' -e 's#</map>#<string name=\"theme_mode\">LIGHT</string></map>#' shared_prefs/squeeze_ui.xml")
+    print("   look now:", sh(f"run-as {PKG} grep -o 'theme_mode.*' shared_prefs/squeeze_ui.xml"))
     for l in CORE:
         open_link(l, 7 if l == CORE[0] else 3.5)
         see("light " + l, d, link=l)

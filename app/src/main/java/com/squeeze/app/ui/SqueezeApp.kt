@@ -469,7 +469,10 @@ fun SqueezeApp(
         androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
     }
     Scaffold(
-        containerColor = if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
+        containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER) {
+            // Always dark pages: their ground runs under the status bar too, in either look.
+            Color(0xFF07101F)
+        } else if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // Screens with their own header (camera screens, the paywalls, the story) draw it.
@@ -824,6 +827,8 @@ fun SqueezeApp(
                         whatIf = state.summary?.whatIf,
                         progress = state.goalProgress,
                         onEditGoal = { goToTab(Destination.SETTINGS) },
+                        hasTarget = state.profile?.let { it.targetEpochDay != null && (it.targetBodyFatPercent != null || it.targetWeightKg != null) } == true,
+                        onScan = openScan,
                         onReroute = { r ->
                             val p = state.profile
                             val unit = state.summary?.road?.unit

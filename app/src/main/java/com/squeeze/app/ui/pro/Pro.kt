@@ -401,9 +401,10 @@ private fun PaywallContent(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF207101F), Color(0xFF07101F))))
+                    // Solid from the first line of text down, so nothing scrolls through it.
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color(0xFF07101F), 1f to Color(0xFF07101F)))
                     .navigationBarsPadding()
-                    .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 12.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 40.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
             message?.let { BillingNote(it, Color(0xFF8DB3FF)) }
@@ -1257,7 +1258,9 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
  */
 @Composable
 private fun ProHero(goalLine: String?, headline: String?, status: String?, onClose: () -> Unit, onTitleLongPress: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(440.dp)) {
+    // Shorter on a small phone, so the title stands clear of the button bar.
+    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    Box(Modifier.fillMaxWidth().height((tall * 0.56f).dp.coerceIn(300.dp, 440.dp))) {
         com.squeeze.app.ui.components.CoachClip(
             com.squeeze.app.R.raw.coach_welcome,
             Modifier.fillMaxSize(),

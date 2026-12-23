@@ -221,7 +221,7 @@ private fun MoveRow(i: Int, move: Move, current: Int) {
                     },
                 ),
             contentAlignment = Alignment.Center,
-        ) { Text(if (done) "✓" else "${i + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
+        ) { if (done) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color.White, 16.dp) else Text("${i + 1}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
         Text(
             "${move.name} · ${move.detail}",
             color = if (current < 0 || now || done) Color.White else Color(0xFF8FA6D1),

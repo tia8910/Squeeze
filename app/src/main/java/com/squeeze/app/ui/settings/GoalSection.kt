@@ -162,7 +162,10 @@ fun GoalSection(
     val hasGoal = targetBodyFatPercent != null || targetWeightKg != null
 
     BrandCard(modifier.fillMaxWidth()) {
-        Text("Your goal", style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Target, size = 44.dp)
+            Text("Your goal", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
+        }
 
         Text(
             text = if (teen) {
@@ -175,10 +178,7 @@ fun GoalSection(
             modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
         )
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             offered.forEach { candidate ->
                 FilterChip(
                     selected = option == candidate,
@@ -207,6 +207,7 @@ fun GoalSection(
                     null
                 },
                 singleLine = true,
+                shape = com.squeeze.app.ui.components.SqueezeShape.Tile,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
@@ -224,6 +225,7 @@ fun GoalSection(
                     null
                 },
                 singleLine = true,
+                shape = com.squeeze.app.ui.components.SqueezeShape.Tile,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )

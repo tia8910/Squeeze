@@ -191,6 +191,9 @@ fun RoadScreen(
     onEditGoal: () -> Unit,
     onReroute: (Reroute) -> Unit,
     onMission: (MissionKind) -> Unit,
+    /** A target with a date is already set; only the starting point is missing. */
+    hasTarget: Boolean = false,
+    onScan: () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp),
@@ -198,12 +201,17 @@ fun RoadScreen(
     ) {
         if (road == null) {
             Card {
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, Modifier.padding(bottom = 12.dp), size = 80.dp)
                 Text("No road yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = Ink.text)
                 Text(
-                    "Set a target with a date and take a scan. Your coach splits the way into checkpoints and changes the route when you need it.",
+                    if (hasTarget) {
+                        "Your target is set. One scan shows where you start, and your coach splits the way into checkpoints."
+                    } else {
+                        "Set a target with a date and take a scan. Your coach splits the way into checkpoints and changes the route when you need it."
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = Ink.sub, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp),
                 )
-                PrimaryButton(text = "Set my target", onClick = onEditGoal)
+                if (hasTarget) PrimaryButton(text = "Start body scan", onClick = onScan) else PrimaryButton(text = "Set my target", onClick = onEditGoal)
             }
             return@Column
         }

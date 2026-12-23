@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -134,14 +136,14 @@ internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit
                             .padding(vertical = 10.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        androidx.compose.material3.Icon(d.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
+                        com.squeeze.app.ui.components.PremiumIcon(d.icon(), size = 44.dp)
                         Text(
                             d.short(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 7.dp),
                         )
                     }
                 }
@@ -196,7 +198,7 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
                 Modifier
                     .weight(1f)
                     .choice(a == age, SqueezeShape.Panel) { onPick(a) }
-                    .padding(12.dp),
+                    .padding(horizontal = 9.dp, vertical = 12.dp),
             ) {
                 Row(Modifier.height(18.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     listOf(8, 13, 18).forEachIndexed { b, h ->
@@ -215,9 +217,11 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
                         TrainingAge.INTERMEDIATE -> "Intermediate"
                         TrainingAge.ADVANCED -> "Advanced"
                     },
-                    style = MaterialTheme.typography.labelLarge,
+                    fontSize = 13.sp,
+                    letterSpacing = (-0.2).sp,
                     fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
+                    // "Intermediate" is wider than a third of a small screen: it goes to a second line, whole.
+                    maxLines = 2,
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
@@ -234,49 +238,66 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
     }
 }
 
-/** When they train, as tiles with the hours beneath. */
+/** When they train, as tiles with the hours beneath, all of them in view. */
 @Composable
 internal fun TimePicker(time: com.squeeze.core.coach.TrainingTime?, onPick: (com.squeeze.core.coach.TrainingTime) -> Unit) {
-    Row(
-        Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        com.squeeze.core.coach.TrainingTime.entries.forEach { t ->
-            val on = t == time
-            Column(
-                Modifier
-                    .width(92.dp)
-                    .clip(SqueezeShape.Tile)
-                    .background(if (on) MaterialTheme.colorScheme.onBackground else cardFill())
-                    .border(1.dp, if (on) Color.Transparent else cardLine(), SqueezeShape.Tile)
-                    .clickable { onPick(t) }
-                    .padding(vertical = 12.dp, horizontal = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                androidx.compose.material3.Icon(
-                    SportIcons.of(t),
-                    contentDescription = null,
-                    tint = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    t.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-                Text(
-                    t.window,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (on) MaterialTheme.colorScheme.background.copy(alpha = 0.7f) else muted(),
-                    maxLines = 1,
-                )
+    PickTiles(com.squeeze.core.coach.TrainingTime.entries, 2) { t, cell ->
+        val on = t == time
+        Row(
+            cell.pickTile(on) { onPick(t) }.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.squeeze.app.ui.components.PremiumIcon(SportIcons.of(t), size = 40.dp)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(t.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                Text(t.window, fontSize = 12.sp, color = muted(), maxLines = 2)
             }
         }
     }
 }
+
+/** What there is to train with, each as its own object. */
+@Composable
+internal fun EquipmentPicker(have: Set<com.squeeze.core.program.Equipment>, onToggle: (com.squeeze.core.program.Equipment) -> Unit) {
+    val icons = com.squeeze.app.ui.components.LineIcons
+    PickTiles(com.squeeze.core.program.Equipment.entries, 3) { e, cell ->
+        val (label, icon) = when (e) {
+            com.squeeze.core.program.Equipment.BARBELL -> "Barbell" to icons.Plate
+            com.squeeze.core.program.Equipment.DUMBBELL -> "Dumbbells" to icons.Train
+            com.squeeze.core.program.Equipment.MACHINE -> "Machines" to icons.Machine
+            com.squeeze.core.program.Equipment.CABLE -> "Cables" to icons.Cable
+            com.squeeze.core.program.Equipment.BODYWEIGHT -> "Bodyweight" to icons.Person
+        }
+        Column(
+            cell.pickTile(e in have, Role.Checkbox) { onToggle(e) }.padding(vertical = 12.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/** Choices in rows of [across], every one on screen at once. */
+@Composable
+private fun <T> PickTiles(all: List<T>, across: Int, tile: @Composable (T, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        all.chunked(across).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { tile(it, Modifier.weight(1f)) }
+                repeat(across - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.pickTile(on: Boolean, role: Role = Role.RadioButton, onClick: () -> Unit): Modifier = this
+    .clip(SqueezeShape.Panel)
+    .background(if (on) com.squeeze.app.ui.components.Ink.chip else cardFill())
+    .border(if (on) 2.dp else 1.dp, if (on) Brand.Blue else cardLine(), SqueezeShape.Panel)
+    .clickable(role = role, onClick = onClick)
+    .semantics { selected = on }
 
 /** Sets done this week against the plan, priorities in the deeper blue. */
 @Composable
