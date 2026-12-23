@@ -498,7 +498,7 @@ private fun TopBar(step: IntroStep, onBack: () -> Unit) {
             if (Translator.ARABIC_AVAILABLE) LanguageSwitch()
         } else {
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Go back"), tint = Color.White)
             }
             val last = IntroStep.entries.lastIndex
             val share by animateFloatAsState(step.ordinal / last.toFloat(), tween(700, easing = Glide), label = "progress")

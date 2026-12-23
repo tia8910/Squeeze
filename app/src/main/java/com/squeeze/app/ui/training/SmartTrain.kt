@@ -143,7 +143,7 @@ internal fun AdjustToday(today: SmartToday, onFeel: (Readiness) -> Unit, onMinut
                 },
                 valueRange = SHORTEST.toFloat()..most.toFloat(),
                 steps = ((most - SHORTEST) / STEP - 1).coerceAtLeast(0),
-                modifier = Modifier.semantics { contentDescription = "Time you have" },
+                modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Time you have") },
             )
         }
         todaysWords(today).forEach { Text(it, color = Ink.sub, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 10.dp)) }
@@ -159,7 +159,7 @@ private fun Pill(label: String, value: String, open: Boolean, modifier: Modifier
             .background(if (dark) Brand.DarkCard else Brand.Card)
             .border(if (open) 1.5.dp else 1.dp, if (open) Brand.Blue else Ink.line, SqueezeShape.Tile)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { stateDescription = if (open) "Open" else "Closed" }
+            .semantics(mergeDescendants = true) { stateDescription = com.squeeze.app.i18n.tr(if (open) "Open" else "Closed") }
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Text(label, color = Ink.sub, fontSize = 13.sp)
@@ -215,7 +215,7 @@ internal fun StrengthChart(line: StrengthLine) {
     }
     Canvas(
         Modifier.fillMaxWidth().height(96.dp).padding(vertical = 6.dp)
-            .semantics { contentDescription = "Strength over the last ${values.size} sessions, $way" },
+            .semantics { contentDescription = com.squeeze.app.i18n.tr("Strength over the last ${values.size} sessions, $way") },
     ) {
         val lo = minOf(values.min(), line.at(0), line.now) * 0.985
         val hi = maxOf(values.max(), line.at(0), line.now) * 1.015
@@ -296,7 +296,7 @@ internal fun WeekRepairCard(view: WeekView, today: Int, done: Set<Int>, onMove: 
                                 }
                             },
                         )
-                        .semantics(mergeDescendants = true) { stateDescription = "${DAY_NAMES[i]}, $word" }
+                        .semantics(mergeDescendants = true) { stateDescription = com.squeeze.app.i18n.tr("${DAY_NAMES[i]}, $word") }
                         .padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

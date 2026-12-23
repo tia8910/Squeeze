@@ -126,7 +126,7 @@ internal fun RoadLight(road: RoadPlan, modifier: Modifier = Modifier) {
 @Composable
 private fun Dial(value: () -> Float, here: Float, words: String, onSlide: (Float) -> Unit, onGo: (Float) -> Unit) {
     val measurer = rememberTextMeasurer()
-    val names = listOf(0f to tr("Start"), here to tr("Today"), 1f to tr("Goal"))
+    val names = listOf(0f to tr("The start"), here to tr("Today"), 1f to tr("Goal"))
     val label = tr("Date on your road")
     Canvas(
         Modifier

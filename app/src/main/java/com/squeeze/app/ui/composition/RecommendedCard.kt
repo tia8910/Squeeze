@@ -86,7 +86,7 @@ internal fun RecommendedCard(facts: BrainFacts, pro: Boolean, scans: Int, onOpen
                 }
                 Box(
                     Modifier.size(48.dp).clickable(role = Role.Button) { FeatureStore.putAway(context, r.feature) }
-                        .semantics { contentDescription = "Don't suggest ${r.feature.title}" },
+                        .semantics { contentDescription = com.squeeze.app.i18n.tr("Don't suggest ${r.feature.title}") },
                     contentAlignment = Alignment.Center,
                 ) { com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Ink.mute, 18.dp) }
             }

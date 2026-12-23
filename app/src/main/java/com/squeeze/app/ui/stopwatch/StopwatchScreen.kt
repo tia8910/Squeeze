@@ -732,6 +732,8 @@ private fun RoundCounter(phase: IntervalPhase, plan: IntervalPlan, color: Color,
 
 @Composable
 private fun BigTime(main: String, small: String, beat: Float) {
+    // A clock reads left to right in every language.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
             "\u2066$main\u2069",
@@ -758,6 +760,7 @@ private fun BigTime(main: String, small: String, beat: Float) {
                 modifier = Modifier.padding(start = 2.dp, bottom = 9.dp),
             )
         }
+    }
     }
 }
 
@@ -884,7 +887,7 @@ private fun LapPace(laps: List<Long>) {
         }
         Canvas(
             Modifier.fillMaxWidth().height(72.dp).padding(top = 12.dp)
-                .semantics { contentDescription = "Laps side by side, ${stats.steady}% even" },
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Laps side by side, ${stats.steady}% even") },
         ) {
             val top = shown.max().toFloat()
             val gap = 4.dp.toPx()

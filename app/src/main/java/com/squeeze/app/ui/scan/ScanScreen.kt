@@ -349,7 +349,7 @@ private fun WeightStep(
                             },
                             modifier = Modifier.width(180.dp),
                         )
-                        androidx.compose.material3.Text("kg", fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
+                        androidx.compose.material3.Text(com.squeeze.app.i18n.tr("kg"), fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
                     }
                     RoundStep("+") { nudge(0.1) }
                 }
@@ -906,7 +906,7 @@ private fun CaptureStep(
             ) {
                 Icon(
                     imageVector = if (guideExpanded) Icons.Default.Close else Icons.Default.HelpOutline,
-                    contentDescription = if (guideExpanded) "Hide the guide" else "How to stand",
+                    contentDescription = com.squeeze.app.i18n.tr(if (guideExpanded) "Hide the guide" else "How to stand"),
                 )
             }
         }
@@ -1206,7 +1206,7 @@ private fun PoseHeader(
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClose)
+            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, "Go back", onClose)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { i ->
                     Box(

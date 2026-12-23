@@ -126,7 +126,7 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                     }
                     .semantics {
                         contentDescription = tr("Your road")
-                        stateDescription = said
+                        stateDescription = tr(said)
                         progressBarRangeInfo = ProgressBarRangeInfo(week.toFloat(), 0f..road.weeks.toFloat(), (road.weeks - 1).coerceAtLeast(0))
                         setProgress { week = it.roundToInt().coerceIn(0, road.weeks); true }
                     },

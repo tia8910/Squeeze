@@ -256,7 +256,7 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
         )
         ScanLight()
         Row(Modifier.fillMaxWidth().padding(12.dp)) {
-            Glass("Back", onClose) { BackArrow(Color.White) }
+            Glass("Go back", onClose) { BackArrow(Color.White) }
             Spacer(Modifier.weight(1f))
             Glass("Close", onClose) { Mark(Marks.Close, Color.White, 22.dp) }
         }

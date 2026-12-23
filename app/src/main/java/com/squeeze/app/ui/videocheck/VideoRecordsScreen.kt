@@ -231,7 +231,7 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
             // Back inside one check goes to the list, not out of the records.
             androidx.activity.compose.BackHandler(enabled = open != null) { viewModel.close() }
             androidx.compose.foundation.layout.Box(
-                Modifier.size(48.dp).clickable(onClickLabel = com.squeeze.app.i18n.tr(if (open != null) "Back" else "Close")) { if (open != null) viewModel.close() else onClose() },
+                Modifier.size(48.dp).clickable(onClickLabel = com.squeeze.app.i18n.tr(if (open != null) "Go back" else "Close")) { if (open != null) viewModel.close() else onClose() },
                 contentAlignment = Alignment.Center,
             ) {
                 if (open != null) com.squeeze.app.ui.components.BackArrow(Color.White) else com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Color.White, 24.dp)

@@ -168,7 +168,7 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 com.squeeze.app.ui.motion.CountUp(ml / 1000.0, { "%.1f".format(it) }, durationMillis = 700) { shown ->
                     androidx.compose.material3.Text(
-                        "$shown / ${"%.1f".format(goal / 1000.0)} L",
+                        "\u2066$shown / ${"%.1f".format(goal / 1000.0)}\u2069 " + tr("L"),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -185,7 +185,7 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
             modifier = Modifier
                 .pressClickable(shape = SqueezeShape.Chip, pressedScale = 0.92f, onClick = onAdd)
                 .background(Color.White)
-                .semantics { contentDescription = "Add a glass of water" }
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Add a glass of water") }
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }

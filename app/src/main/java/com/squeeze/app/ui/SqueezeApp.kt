@@ -1323,7 +1323,7 @@ private fun EditorialTopBar(title: String, onBack: (() -> Unit)?) {
                 IconButton(onClick = onBack) {
                     com.squeeze.app.ui.components.BackArrow(
                         tint = com.squeeze.app.ui.components.Ink.text,
-                        modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Back") },
+                        modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Go back") },
                     )
                 }
             } else {

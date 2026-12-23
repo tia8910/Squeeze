@@ -293,7 +293,7 @@ private fun SoundButton(audible: Boolean, onClick: () -> Unit) {
             .background(Night.copy(alpha = 0.45f))
             .border(1.dp, Color.White.copy(alpha = 0.2f), shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (audible) "Turn music off" else "Turn music on" }
+            .semantics { contentDescription = com.squeeze.app.i18n.tr(if (audible) "Turn music off" else "Turn music on") }
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

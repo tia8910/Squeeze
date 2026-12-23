@@ -280,7 +280,7 @@ private fun FingerprintButton(stage: LockStage, onClick: () -> Unit) {
                 ),
             )
             .clickable(enabled = stage == LockStage.IDLE, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = if (done) "Unlocked" else "Unlock with fingerprint" },
+            .semantics { contentDescription = com.squeeze.app.i18n.tr(if (done) "Unlocked" else "Unlock with fingerprint") },
         contentAlignment = Alignment.Center,
     ) {
         if (done) {

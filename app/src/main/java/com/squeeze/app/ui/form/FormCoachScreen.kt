@@ -505,7 +505,7 @@ private fun CameraPicker(front: Boolean, onFront: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("CAMERA", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            listOf(false to "Back", true to "Front").forEach { (useFront, label) ->
+            listOf(false to (if (com.squeeze.app.i18n.Translator.arabic) "خلفية" else "Back"), true to "Front").forEach { (useFront, label) ->
                 val on = front == useFront
                 Box(
                     Modifier

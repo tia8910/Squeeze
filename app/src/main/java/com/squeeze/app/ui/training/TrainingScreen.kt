@@ -478,7 +478,7 @@ private fun PlanPart(
         }
     }
     state.weekView?.let { view -> WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek) }
-    PageRow("Edit sports, days and split", week.disciplines.joinToString(", ") { it.label } + ". ${week.trainingDays} days", onEdit)
+    PageRow("Edit sports, days and split", week.disciplines.joinToString(", ") { com.squeeze.app.i18n.tr(it.label) } + ". " + com.squeeze.app.i18n.tr("${week.trainingDays} days"), onEdit)
     SportPrograms(state) { d, p -> viewModel.setSport(d, p, now = true) }
     Expandable("Your week, explained") { WeekExplained(week.notes, state.plannedKcalPerDay, onOpenNutrition) }
 

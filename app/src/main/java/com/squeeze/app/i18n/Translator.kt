@@ -114,6 +114,10 @@ object Translator {
                 .filter { (k, _) -> k.trim() != k && k.trim() !in fixed }
                 .associate { (k, v) -> k.trim() to v.trim() }
         }
+        // Steps kept as one text joined with "|" are shown one by one.
+        exact = exact + exact.entries.filter { (k, v) -> '|' in k && k.count { it == '|' } == v.count { it == '|' } }
+            .flatMap { (k, v) -> k.split('|').map { it.trim() }.zip(v.split('|').map { it.trim() }) }
+            .filter { (k, _) -> k !in exact }
         folded = exact.entries.associate { (k, v) -> k.lowercase(Locale.ROOT) to v }
         // Longest fixed text first, so the most specific template wins. Templates are also found
         // without the spaces or the " · " that join them to the rest of a line.
@@ -141,7 +145,7 @@ object Translator {
         if (!arabic || text.isBlank()) return text
         cache.get(text)?.let { return it }
         // "11 أيام" becomes "11 يومًا": the catalog cannot know which number fills its slot.
-        var result = translate(text, 0).arabicCounts()
+        var result = HELD.replace(translate(text, 0).arabicCounts()) { "$RTL${it.groupValues[1]}$END" }
         // A percentage reads "15.4%" in both languages: kept together, left to right, so the
         // sign never jumps to the other side of the number in an Arabic line.
         if (PERCENT.matches(result)) result = "\u2066" + result.replace(" %", "%") + "\u2069"
@@ -152,6 +156,18 @@ object Translator {
     private fun translate(text: String, depth: Int): String {
         exact[text]?.let { return it }
         folded[text.lowercase(Locale.ROOT)]?.let { return it }
+
+        // A piece held left to right as one, "⁦175 cm⁩". Once Arabic words are in it, it reads from the right.
+        if (text.length > 2 && text.first() == LTR && text.indexOf(END) == text.lastIndex) {
+            val inside = text.substring(1, text.lastIndex)
+            return LTR + translate(inside, depth) + END
+        }
+        // The same sentence with its full stop added in code, or a list of two known things.
+        if (text.length > 1 && text.last() == '.') known(text.dropLast(1))?.let { return "$it." }
+        if (text.split(" and ").size == 2) {
+            val (a, b) = text.split(" and ").map(::known)
+            if (a != null && b != null) return "$a و$b"
+        }
 
         // Keep surrounding spaces and quotes, translate what is inside.
         val core = text.trim { it.isWhitespace() || it in WRAP }
@@ -208,6 +224,16 @@ object Translator {
         }
         return out
     }
+
+    /** The translation of exactly [text], or null. */
+    private fun known(text: String): String? = exact[text] ?: folded[text.lowercase(Locale.ROOT)]
+
+    private const val LTR = '\u2066'
+    private const val RTL = '\u2067'
+    private const val END = '\u2069'
+
+    /** Pieces held left to right that now hold Arabic words, as in "⁦3 × 6 إلى 10⁩", are held right to left instead. */
+    private val HELD = Regex("\u2066([^\u2066\u2069]*[\u0621-\u064A][^\u2066\u2069]*)\u2069")
 
     private val SLOT = Regex("""\{\d+\}""")
     private const val MAX_DEPTH = 3

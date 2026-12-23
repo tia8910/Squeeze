@@ -305,7 +305,7 @@ private fun Header(story: Story?, onClose: () -> Unit, onPlay: () -> Unit, onSha
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Back"), onClick = onClose),
+                Modifier.size(44.dp).clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Go back"), onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { com.squeeze.app.ui.components.BackArrow(tint = Ink.text) }
             Text("Your story", style = MaterialTheme.typography.titleMedium, color = Ink.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))

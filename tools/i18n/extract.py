@@ -29,7 +29,8 @@ CATALOG = ROOT / "app/src/main/assets/i18n/ar.json"
 # Lines whose strings are never shown to people.
 SKIP_LINE = re.compile(
     r"^\s*(import|package)\b|@Query|execSQL|Log\.[dewiv]\(|getSharedPreferences|"
-    r"\blabel\s*=\s*\"|const val [A-Z_]*(KEY|PREFS|ACTION|ROUTE|TAG|DIRECTORY|ALIAS|TRANSFORMATION|ID)\b|"
+    # An animation's name starts in lower case; a field's label starts with a capital.
+    r"\blabel\s*=\s*\"[a-z]|const val [A-Z_]*(KEY|PREFS|ACTION|ROUTE|TAG|DIRECTORY|ALIAS|TRANSFORMATION|ID)\b|"
     r"\bKEY_[A-Z_]*\s*=|setAction\(|putExtra\(|getStringExtra|composable\(|navigate\(|"
     r"Regex\(|\.toRegex\(|contentType|mimeType|setType\(|\.task\"|SimpleDateFormat|ofPattern\(|"
     r"@Suppress|getIdentifier|createNotificationChannel|NotificationChannel\("
@@ -40,7 +41,7 @@ SKIP_FILES = {"DemoFrames.kt"}
 
 # Single strings that look like words but are identifiers or data.
 IGNORE = {
-    "AndroidKeyStore", "AES/GCM/NoPadding", "SHA-256", "UTF-8", "Unknown",
+    "AndroidKeyStore", "AES/GCM/NoPadding", "SHA-256", "UTF-8", "Unknown", "NaN", "SkiErg", "EN",
 }
 
 def strings_in(line: str):
@@ -195,7 +196,7 @@ def is_text(key: str) -> bool:
         return False
     if re.fullmatch(r"[a-z0-9_.\-/:]+", bare):          # routes, keys, file names
         return False
-    if re.fullmatch(r"[A-Za-z]+[A-Z][A-Za-z]*", bare):  # camelCase identifiers
+    if re.fullmatch(r"[a-z]+[A-Z][A-Za-z]*", bare):  # camelCase identifiers
         return False
     if re.fullmatch(r"[A-Z0-9_]+", bare) and "_" in bare:  # CONSTANT_NAMES
         return False
@@ -212,7 +213,10 @@ def is_text(key: str) -> bool:
 # listed here so a rewritten catalog that loses one is caught.
 SHORT_WORDS = (
     "g", "kg", "KG", "cm", "km", "kcal", "min", "{0} g", "{0} kg", "{0} cm", "{0} s", "{0} h", "{0} kcal", "reps", "sets", "seconds", "SECONDS",
-    "days", "weeks", "degrees", "to", "then", "last", "protein", "check-ins", "symmetry", "posture", "shoulder/hip",
+    "days", "weeks", "degrees", "to", "then", "last", "protein", "check-ins", "symmetry", "posture", "shoulder/hip", "exercise", "exercises", "L", "µg", "{0} µg", "{0} days",
+    # Joined in code: what a food brings (PickGuide.kt), and what a stretch goes with (Flexibility.kt).
+    "{0} g of protein in 100 g, with {1}.", "Protein, with {0}.", "Keeps you full, with {0}.", "Energy for training, with {0}.", "Healthy fat, with {0}.",
+    "lifting", "yoga", "run", "ride", "swim", "game", "climb", "match", "boxing or martial arts",
 )
 
 
@@ -228,6 +232,9 @@ def extract():
                     continue
                 for literal in strings_in(line):
                     key = to_key(literal)
+                    # One word in capitals is a heading on a screen, and a code anywhere else.
+                    if re.fullmatch(r"[A-Z]+", key) and "/ui/" not in str(path):
+                        continue
                     if is_text(key):
                         keys.setdefault(key, set()).add(f"{path.relative_to(ROOT)}:{lineno}")
     return keys

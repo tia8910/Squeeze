@@ -228,7 +228,7 @@ private fun ProgramCard(d: Discipline, read: SportRead?, profile: SportProfile, 
         read?.progress?.let { p ->
             Box(
                 Modifier.fillMaxWidth().height(6.dp).clip(SqueezeShape.Pill).background(Ink.line)
-                    .semantics { contentDescription = "${(p * 100).roundToInt()} percent of the way" },
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("${(p * 100).roundToInt()} percent of the way") },
             ) { Box(Modifier.fillMaxWidth(p.coerceIn(0.02f, 1f)).fillMaxHeight().clip(SqueezeShape.Pill).background(Brand.Blue)) }
         }
         read?.paces?.takeIf { it.isNotEmpty() }?.let { paces ->
