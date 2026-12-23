@@ -329,8 +329,8 @@ def onboard(density):
 
 def up():
     """A finger moving up the middle of the screen, whatever its size."""
-    size = re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]
-    w, h = map(int, size)
+    size = re.findall(r"(\d+)x(\d+)", sh("wm size"))
+    w, h = map(int, size[-1]) if size else (1080, 2400)
     sh(f"input swipe {w // 2} {int(h * .7)} {w // 2} {int(h * .3)} 300")
 
 
@@ -339,6 +339,8 @@ def record(density, kg, waist, neck, name="celebration"):
     open_link("scan")
     nodes = dump()
     print("   scan offers:", " | ".join(n.text or n.desc for n in nodes if n.text or n.desc)[:900])
+    if not nodes:
+        return False
     # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
     for _ in range(6):
         if any(n.text == "Enter measurements" for n in nodes):
@@ -407,13 +409,12 @@ def main():
     onboard(d)
     sh("sync")
     see("home, first time", d, link="body")
-    for again in range(2):
+    for again in range(4):
         if record(d, "82", "88", "39"):
             break
         # The phone may have stopped on the way: start it and type the measurement once more.
-        if not dump():
-            revive("the measurement")
-            open_link("body", 9)
+        if revive("the measurement"):
+            open_link("body", 12)
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
