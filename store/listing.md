@@ -83,6 +83,17 @@ Terms of use: https://squeeze.fit/terms
 • The start button stays in reach on small phones
 • Fixes for the camera scan
 
+## Graphics (in this folder)
+
+| Play Console field | File |
+|---|---|
+| App icon (512 × 512) | icon-512.png |
+| Feature graphic (1024 × 500) | feature-1024x500.png |
+| Phone screenshots (8, 1080 × 1920, in order) | screenshot-1.png to screenshot-8.png |
+
+The eight are one long picture, so upload them in order. Make them again with
+`python3 store/src/shots.py`; the app screens in them come from the "Store pictures" job.
+
 ## Rules for this copy
 
 No dashes as punctuation, no "never", no "AI" or "model". Before publishing, check that the free
