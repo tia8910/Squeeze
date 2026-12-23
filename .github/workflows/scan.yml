@@ -12,6 +12,9 @@ on:
       - "app/src/main/java/com/squeeze/app/ui/scan/**"
       - "app/src/main/java/com/squeeze/app/ui/turn/**"
       - "app/src/main/java/com/squeeze/app/ui/meal/**"
+      - "app/src/main/java/com/squeeze/app/ui/form/**"
+      - "app/src/main/java/com/squeeze/app/ui/physique/**"
+      - "app/src/main/java/com/squeeze/app/ui/videocheck/**"
       - "gradle/libs.versions.toml"
   workflow_dispatch:
 
@@ -61,11 +64,16 @@ jobs:
           sudo dkms status || true
           ls "/lib/modules/$(uname -r)/kernel/drivers/media/v4l2-core" || true
           if sudo modprobe v4l2loopback devices=1 video_nr=0 exclusive_caps=1 card_label=coach && [ -e /dev/video0 ]; then
+            # The system sets the device's owner a moment after it appears, which undid the chmod.
+            sudo udevadm settle
             sudo chmod 666 /dev/video0
             nohup ffmpeg -loglevel error -re -stream_loop -1 -i app/src/main/res/raw/coach_turn_360.mp4 \
               -vf "scale=-2:480,pad=640:480:(ow-iw)/2:0,format=yuyv422,fps=15" -f v4l2 /dev/video0 > feed.log 2>&1 &
             sleep 4
             cat feed.log
+          fi
+          if pgrep -x ffmpeg > /dev/null; then
+            "$ANDROID_HOME/emulator/emulator" -webcam-list || true
             echo "TOUR_CAMERA=webcam0" >> "$GITHUB_ENV"
           else
             echo "::warning::No camera feed on this machine; the camera shows a test pattern"
@@ -86,7 +94,7 @@ jobs:
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6
           # The body finder draws with OpenGL ES 3.1. A software drawn phone offers 3.0 unless asked,
           # and then no photo can be read: ways of drawing are tried until one has it.
-          for gpu in swangle_indirect swiftshader_indirect swiftshader swangle host; do
+          for gpu in swangle_indirect swangle_indirect swiftshader_indirect swiftshader swangle host; do
             nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu $gpu -feature GLESDynamicVersion -memory 4096 -camera-front $TOUR_CAMERA -camera-back $TOUR_CAMERA > emulator.log 2>&1 &
             for i in $(seq 60); do
               if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
@@ -97,6 +105,19 @@ jobs:
             GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 'GLES:' | tr -d '\r')"
             echo "$gpu: ${GL:-did not start}"
             if echo "$GL" | grep -qE "OpenGL ES 3\.[1-9]"; then
+              CAMERAS="$(adb shell dumpsys media.camera 2>/dev/null | grep -m1 -oE 'Number of camera devices: [0-9]+' | grep -oE '[0-9]+$' || true)"
+              echo "cameras: ${CAMERAS:-unknown}"
+              # A phone with no camera cannot test the camera: a drawn one takes its place.
+              if [ "${CAMERAS:-0}" -lt 2 ] && [ "$TOUR_CAMERA" != emulated ]; then
+                grep -iE "camera|webcam" emulator.log | tail -10 || true
+                echo "::warning::The coach's video did not reach the phone's camera; it shows a test pattern"
+                TOUR_CAMERA=emulated
+                echo "TOUR_CAMERA=emulated" >> "$GITHUB_ENV"
+                pkill -9 -f qemu-system || true
+                sleep 4
+                rm -f "$ANDROID_AVD_HOME"/tour.avd/*.lock
+                continue
+              fi
               echo "TOUR_GPU=$gpu -feature GLESDynamicVersion" >> "$GITHUB_ENV"
               exit 0
             fi

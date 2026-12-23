@@ -70,7 +70,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraDown
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.uprightAndMirrored
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.scan.VoiceGuide
@@ -276,8 +277,9 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
         com.squeeze.app.ui.components.KeepScreenOn()
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
         val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-        LaunchedEffect(front, turned) {
-            val provider = awaitProvider(context)
+        val cameraStart = remember { CameraStart() }
+        LaunchedEffect(front, turned, cameraStart.tries) {
+            val provider = cameraStart.open(context) ?: return@LaunchedEffect
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
                 .setResolutionSelector(
@@ -333,6 +335,7 @@ private fun Turning(state: TurnUiState, viewModel: TurnScanViewModel) {
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
+        CameraDown(cameraStart, Modifier.align(Alignment.Center))
         Column(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

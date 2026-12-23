@@ -87,7 +87,8 @@ import com.squeeze.app.ui.form.CoachGhost
 import com.squeeze.app.ui.form.CoachPhoto
 import com.squeeze.app.ui.form.CoachView
 import com.squeeze.app.ui.form.LivePose
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraDown
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.uprightAndMirrored
 import com.squeeze.app.ui.scan.VoiceGuide
 import com.squeeze.core.form.Joint
@@ -1016,9 +1017,10 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
             val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-            LaunchedEffect(front, turned) {
+            val cameraStart = remember { CameraStart() }
+            LaunchedEffect(front, turned, cameraStart.tries) {
                 previewView.display?.rotation?.let { capture.targetRotation = it }
-                val provider = awaitProvider(context)
+                val provider = cameraStart.open(context) ?: return@LaunchedEffect
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val analysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -1090,6 +1092,7 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                     .border(1.dp, Color(0x40FFFFFF), SqueezeShape.Tile),
                 poster = pose.coachPoster(),
             )
+            CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(

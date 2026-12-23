@@ -75,7 +75,8 @@ import com.squeeze.app.ui.components.PrimaryButton
 import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.app.ui.components.repeatPress
 import com.squeeze.app.ui.form.CameraDenied
-import com.squeeze.app.ui.form.awaitProvider
+import com.squeeze.app.ui.form.CameraDown
+import com.squeeze.app.ui.form.CameraStart
 import com.squeeze.app.ui.form.rememberCameraAccess
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
@@ -138,13 +139,14 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
     val lean = remember { PhoneLean(context) }
     var off by remember { mutableDoubleStateOf(90.0) }
     val busy = state.stage == MealStage.READING
+    val cameraStart = remember { CameraStart() }
 
     DisposableEffect(Unit) { lean.start(); onDispose { lean.stop() } }
     if (access.allowed) {
         com.squeeze.app.ui.components.KeepScreenOn()
         val turned = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-        LaunchedEffect(turned) {
-            val provider = awaitProvider(context)
+        LaunchedEffect(turned, cameraStart.tries) {
+            val provider = cameraStart.open(context) ?: return@LaunchedEffect
             val live = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
             provider.unbindAll()
             runCatching { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, live) }
@@ -178,6 +180,7 @@ private fun Shoot(state: MealScanState, viewModel: MealScanViewModel) {
                 drawCircle(if (flat) Good else Color.White, r, c, style = Stroke(3.dp.toPx()))
                 if (busy) drawArc(Brand.BlueLight, -90f, 360f * state.progress, false, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(7.dp.toPx(), cap = StrokeCap.Round))
             }
+            CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             CameraDenied(access, "The camera is off for Squeeze. You can still pick a photo.", Modifier.align(Alignment.Center))
         }

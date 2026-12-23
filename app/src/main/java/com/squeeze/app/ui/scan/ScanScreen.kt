@@ -25,7 +25,6 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview as CameraPreview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -117,11 +116,8 @@ import com.squeeze.core.scan.ScanSite
 import com.squeeze.core.scan.ScanWarning
 import com.squeeze.core.scan.ShapeIndices
 import com.squeeze.core.scan.SilhouetteBodyFat
-import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
 
 /**
  * Guided two-photograph body scan.
@@ -638,9 +634,12 @@ private fun CaptureStep(
                     override fun onCaptureSuccess(image: ImageProxy) {
                         // Decoded here, on the capture thread, subsampled and turned upright;
                         // only the finished bitmap goes back to the main thread.
-                        val bitmap = image.decodeToBitmap()
-                        image.close()
-                        val blur = bitmap?.let { com.squeeze.app.scan.PhotoQuality.blur(it) }
+                        // An error on this thread would close the app: it is a missed shot instead.
+                        val bitmap = runCatching { image.decodeToBitmap() }
+                            .onFailure { com.squeeze.app.data.CrashNote.write(context, "A photo could not be opened", it) }
+                            .getOrNull()
+                        runCatching { image.close() }
+                        val blur = bitmap?.let { runCatching { com.squeeze.app.scan.PhotoQuality.blur(it) }.getOrNull() }
                         mainHandler.post {
                             // Only on a frame that actually decoded, once per burst. A shutter
                             // for a capture that produced nothing would say the opposite of
@@ -770,13 +769,14 @@ private fun CaptureStep(
     Box(Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
             val previewView = remember { PreviewView(context) }
+            val cameraStart = remember { com.squeeze.app.ui.form.CameraStart() }
 
             // Binding belongs in an effect keyed on what it depends on, not in AndroidView's
             // update lambda. That lambda runs on every recomposition — every countdown tick,
             // every zoom nudge — and each run called unbindAll() and rebound the camera,
             // which is why the preview stuttered and the lens sometimes came back detached.
-            LaunchedEffect(useFrontCamera, autoDetect) {
-                val provider = ProcessCameraProvider.getInstance(context).awaitProvider()
+            LaunchedEffect(useFrontCamera, autoDetect, cameraStart.tries) {
+                val provider = cameraStart.open(context) ?: return@LaunchedEffect
                 val preview = CameraPreview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
                 }
@@ -841,6 +841,7 @@ private fun CaptureStep(
             CaptureGuideOverlay()
             if (autoDetect && countdown == 0) LiveScanSweep()
             if (countdown > 0) CountdownOverlay(countdown)
+            com.squeeze.app.ui.form.CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             CameraPermissionRequired(onRequest = onRequestCamera)
         }
@@ -1746,15 +1747,6 @@ private const val AUTO_DETECT_CONFIRMATIONS = 3
 
 /** Long enough to drop the arm that was holding the phone, short enough not to drift. */
 private const val AUTO_DETECT_COUNTDOWN_SECONDS = 3
-
-/** Suspends until CameraX hands over the provider, instead of nesting a listener callback. */
-private suspend fun ListenableFuture<ProcessCameraProvider>.awaitProvider(): ProcessCameraProvider =
-    suspendCancellableCoroutine { continuation ->
-        addListener(
-            { runCatching { get() }.fold(continuation::resume) { continuation.cancel(it) } },
-            Runnable::run,
-        )
-    }
 
 /**
  * The decision point after the required photograph.

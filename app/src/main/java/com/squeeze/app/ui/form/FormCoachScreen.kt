@@ -95,8 +95,6 @@ import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * What the coach is set up for: the exercise that judges it, and the name its sets are logged
@@ -709,9 +707,10 @@ private fun LiveStep(
             com.squeeze.app.ui.components.KeepScreenOn()
             AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
-            LaunchedEffect(front) {
+            val cameraStart = remember { CameraStart() }
+            LaunchedEffect(front, cameraStart.tries) {
                 val useFront = front
-                val provider = awaitProvider(context)
+                val provider = cameraStart.open(context) ?: return@LaunchedEffect
                 previewView.display?.rotation?.let { screenRotation.set(it) }
                 // Until the motion sensor has spoken, the phone is taken to be held like the screen.
                 if (!heldKnown.get()) heldRotation.set(screenRotation.get())
@@ -841,6 +840,7 @@ private fun LiveStep(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            CameraDown(cameraStart, Modifier.align(Alignment.Center))
         } else {
             CameraDenied(camera, "The form coach needs the camera.", Modifier.align(Alignment.Center))
         }
@@ -1110,9 +1110,4 @@ internal fun Bitmap.uprightAndMirrored(degrees: Int, mirror: Boolean): Bitmap {
         if (mirror) postScale(-1f, 1f)
     }
     return Bitmap.createBitmap(this, 0, 0, width, height, m, true)
-}
-
-internal suspend fun awaitProvider(context: Context): ProcessCameraProvider = suspendCoroutine { cont ->
-    val future = ProcessCameraProvider.getInstance(context)
-    future.addListener({ cont.resume(future.get()) }, ContextCompat.getMainExecutor(context))
 }

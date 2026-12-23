@@ -9,6 +9,7 @@ prints the stack, with its real names put back from the mapping.
     TOUR_PKG=fit.squeeze.app python3 tools/tour/scan.py app.apk out/ mapping.txt
 """
 import os
+import re
 import subprocess
 import sys
 import time
@@ -60,7 +61,7 @@ def look(name):
     if not nodes:
         print("   (the screen could not be read:", sh("uiautomator dump /sdcard/w.xml 2>&1").strip()[:160], "|", sh("dumpsys window | grep -m1 mCurrentFocus").strip()[:120] + ")")
     shot("scan_" + name.replace(" ", "_"))
-    print(f"   [{name}] " + " | ".join(dict.fromkeys(n.text or n.desc for n in nodes if n.pkg == PKG and (n.text or n.desc)))[:700])
+    print(f"   [{name}] " + " | ".join(dict.fromkeys(n.text or n.desc for n in nodes if n.pkg == PKG and (n.text or n.desc)))[:1500])
     return nodes
 
 
@@ -96,9 +97,18 @@ def begin(way=None):
         press(way, scroll=True)
         time.sleep(1)
     # A busy phone can lose a tap: the scan has started once its button is gone.
-    for _ in range(5):
+    for i in range(5):
         if not press("Start the scan", scroll=True):
             return
+        if i:
+            # Lost once already: a finger rests on a button for a moment, which a bare tap does not.
+            n = next((n for n in dump() if (n.text or n.desc) == "Start the scan"), None)
+            if not n:
+                return
+            x, y = (n.box[0] + n.box[2]) // 2, (n.box[1] + n.box[3]) // 2
+            print("   the tap was lost: button at", n.box, "|", sh("dumpsys window | grep -m1 mCurrentFocus").strip()[:120])
+            print("   ", adb("logcat", "-d", "-v", "brief", "-s", "ActivityManager:E", "InputDispatcher:W", t=30)[-600:])
+            sh(f"input swipe {x} {y} {x} {y} 150")
         for _ in range(6):
             time.sleep(4)
             nodes = dump()
@@ -112,13 +122,19 @@ reports = 0
 def finish(what, wait=1200):
     """From a photo taken to a saved record. The muscle read alone takes this phone over seven minutes."""
     end = time.time() + wait
+    refused = 0
     while time.time() < end:
         if crash(what):
             return False
         nodes = dump()
         if tap_text(nodes, "Show my report now"):
             print("   the photo was read")
-        if any(n.text == "Retake" for n in nodes):
+        # A side or back photo the app will not use leaves its step open: go on without it.
+        refused = refused + 1 if any(n.desc in ("Upload side photo", "Upload back photo") or n.text in ("Upload side photo", "Upload back photo") for n in nodes) else 0
+        if refused == 20:
+            look(what + " photo not used")
+            sh("input keyevent 4")
+        if any("Retake" in (n.text, n.desc) for n in nodes):
             look(what + " result")
             global reports
             reports += 1
@@ -278,6 +294,12 @@ def main():
     time.sleep(3)
     tour.onboard(280)
     crash("start")
+    cameras = re.search(r"Number of camera devices: (\d+)", sh("dumpsys media.camera"))
+    print("   cameras on this phone:", cameras.group(1) if cameras else "unknown")
+    # The camera first: it is what people use, and what the photos alone do not show.
+    camera_allowed(True)
+    step("Photo from the camera", camera)
+    step("Auto camera", auto)
     camera_allowed(False)
     front = picture("coach_front.jpg")
     side, back = ("Side photo", picture("coach2_side.jpg")), ("Back photo", picture("coach_back.jpg"))
@@ -289,8 +311,6 @@ def main():
     step("3 photos, with animations", photos(front, side, back))
     sh("settings put global animator_duration_scale 0")
     camera_allowed(True)
-    step("Photo from the camera", camera)
-    step("Auto camera", auto)
     step("360 turn", turn)
     step("Live physique check", live("physique", "Start", seconds=50))
     step("Video check", live("video", "Start recording", seconds=60))
