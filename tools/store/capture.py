@@ -298,7 +298,8 @@ def attempt(name, run):
 
 def main():
     os.makedirs(tour.OUT, exist_ok=True)
-    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    # The library that reads photos has no Intel version, so the phone's own version runs, translated.
+    print(adb("install", "-r", "-g", "--abi", "arm64-v8a", sys.argv[1], t=300))
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
     first = TODAY - datetime.timedelta(days=7 * len(WEIGHT))
