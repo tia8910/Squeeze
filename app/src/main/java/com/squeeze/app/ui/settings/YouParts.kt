@@ -185,7 +185,7 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
                             val v = value + d
                             val shown = v in range
                             androidx.compose.material3.Text(
-                                if (shown) (if (d == 0) com.squeeze.app.i18n.tr("$v$suffix") else "$v") else " ",
+                                if (shown) (if (d == 0) com.squeeze.app.i18n.tr("\u2066$v$suffix\u2069") else "$v") else " ",
                                 color = when (kotlin.math.abs(d)) { 0 -> ink; 1 -> mute; else -> mute.copy(alpha = 0.75f) },
                                 fontSize = when (kotlin.math.abs(d)) { 0 -> 40.sp; 1 -> 22.sp; else -> 16.sp },
                                 fontFamily = com.squeeze.app.ui.theme.Outfit,

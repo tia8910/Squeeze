@@ -368,16 +368,17 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         }
     }
     val typed = query.trim()
-    if (typed.isNotEmpty() && pool.none { it.first.equals(typed, ignoreCase = true) || com.squeeze.app.i18n.tr(it.first) == typed }) {
+    if (typed.isNotEmpty() && pool.none { it.first.equals(typed, ignoreCase = true) || com.squeeze.app.i18n.Translator.arabicMove(it.first) == typed }) {
         com.squeeze.app.ui.components.PrimaryButton(text = com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\""), onClick = { viewModel.addExercise(typed); query = "" })
     }
     com.squeeze.app.ui.components.SecondaryButton("Not sure about a machine? Scan it", onScanMachine)
 }
 
-/** Whether [query] is part of the name the app shows for [name], whatever shape its letters are typed in. */
+/** Whether [query] is part of what [name] is called in Arabic, whatever shape its letters are typed in. */
 private fun foundInArabic(name: String, query: String): Boolean =
-    com.squeeze.app.i18n.Translator.arabic &&
-        com.squeeze.core.nutrition.FoodFinder.normalise(com.squeeze.app.i18n.tr(name)).contains(com.squeeze.core.nutrition.FoodFinder.normalise(query))
+    com.squeeze.app.i18n.Translator.arabicMove(name)?.let {
+        com.squeeze.core.nutrition.FoodFinder.normalise(it).contains(com.squeeze.core.nutrition.FoodFinder.normalise(query))
+    } ?: false
 
 @Composable
 private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {

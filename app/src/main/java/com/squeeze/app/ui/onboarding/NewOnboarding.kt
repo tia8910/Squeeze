@@ -586,10 +586,10 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = Soft, fontSize = 15.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                 Nudge("\u2212", words) { set(now - 1) }
-                Row(Modifier.widthIn(min = 82.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                com.squeeze.app.ui.i18n.NumberAndUnit { Row(Modifier.widthIn(min = 82.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                     androidx.compose.material3.Text("$value", color = Color.White, fontFamily = Outfit, fontSize = 28.sp, fontWeight = FontWeight.Medium)
                     if (unit.isNotEmpty()) androidx.compose.material3.Text(Translator.tr(unit), color = Ice, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                }
+                } }
                 Nudge("+", words) { set(now + 1) }
             }
             Canvas(

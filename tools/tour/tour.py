@@ -37,6 +37,19 @@ WORDS = json.load(open("app/src/main/assets/i18n/ar.json", encoding="utf8")) if 
 TRAIN_DAYS = r"تدرّب .*أسبوعيًا" if ARABIC else r"Train \d day"
 # Names and marks that stay in Latin letters in an Arabic screen.
 LATIN = re.compile(r"squeeze(\.?fit)?|google|play|pro|health|connect|bmi|rir|rpe|emom|amrap|tabata|pdf|json|csv|gps|dexa|xp|pr|https?|www|fit|en|drive", re.I)
+def move_words():
+    """The words of the exercise names, which stay in English in every language (MoveNames.kt)."""
+    root = "core/src/commonMain/kotlin/com/squeeze/core/"
+    said = " ".join(re.sub(r"[^A-Za-z ]", " ", v) for v in WORDS.values() if re.search(r"[A-Za-z]{3}", v))
+    for f in ("workout/MoveNames.kt", "workout/ExerciseGuides.kt", "workout/Calisthenics.kt", "workout/PowerTraining.kt", "workout/Flexibility.kt",
+              "workout/Equipment.kt", "program/ExerciseLibrary.kt", "form/FormLibrary.kt"):
+        for name in re.findall(r'"([A-Z][^"|.]{2,48})"', open(root + f, encoding="utf8").read()):
+            said += " " + re.sub(r"[^A-Za-z ]", " ", name)
+    words = {w.lower() for w in said.split()}
+    return words | {w + "s" for w in words}
+
+
+MOVES = move_words() if ARABIC else set()
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
 CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
@@ -212,7 +225,7 @@ def judge(name, nodes, im, density):
             if min(w, h) < 40:
                 said.append(f"SMALL     {w:.0f}x{h:.0f}dp '{n.words()[:50]}'")
         if ARABIC and n.text and on:
-            left = [x for x in re.findall(r"[A-Za-z]{2,}", n.text) if not LATIN.fullmatch(x)]
+            left = [x for x in re.findall(r"[A-Za-z]{2,}", n.text) if not LATIN.fullmatch(x) and x.lower() not in MOVES]
             if left:
                 said.append(f"ENGLISH   '{n.text[:90]}'")
         if n.text and on:

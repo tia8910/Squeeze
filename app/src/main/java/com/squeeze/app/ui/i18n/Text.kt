@@ -94,6 +94,19 @@ fun Text(
     )
 }
 
+/**
+ * For a number with its unit inside a part kept left to right, such as a dial or a chart: in Arabic
+ * the number comes first from the right and the unit after it, "150 غ".
+ */
+@Composable
+fun NumberAndUnit(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (LocalArabic.current) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+        content = content,
+    )
+}
+
 /** [text] in the app's language, for strings handed to something other than [Text]. */
 @Composable
 fun tr(text: String): String {

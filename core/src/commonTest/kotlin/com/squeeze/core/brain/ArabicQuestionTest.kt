@@ -76,6 +76,10 @@ class ArabicQuestionTest {
     }
 
     @Test
+    fun anExerciseNamedInEnglishInsideAnArabicQuestion() =
+        assertEquals(answer("How do I do a back squat?").title, answer("كيف أؤدي تمرين Back Squat؟").title)
+
+    @Test
     fun englishIsLeftAlone() = assertEquals("How do I do a back squat?", ArabicQuestion.toEnglish("How do I do a back squat?", names))
 
     @Test

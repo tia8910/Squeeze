@@ -403,7 +403,7 @@ private fun MachineStat(value: String, label: String, modifier: Modifier) {
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
         ) {
-            androidx.compose.material3.Text(value, fontSize = 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, color = Color.White)
+            Text(value, fontSize = 22.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, color = Color.White)
         }
         Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF93A3C4))
     }

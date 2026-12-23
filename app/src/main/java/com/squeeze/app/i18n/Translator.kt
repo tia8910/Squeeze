@@ -3,6 +3,7 @@ package com.squeeze.app.i18n
 import android.content.Context
 import android.util.LruCache
 import com.squeeze.core.text.arabicCounts
+import com.squeeze.core.workout.MoveNames
 import org.json.JSONObject
 import java.util.Locale
 
@@ -37,6 +38,7 @@ object Translator {
 
     private var exact: Map<String, String> = emptyMap()
     private var folded: Map<String, String> = emptyMap()
+    private var moves: Map<String, String> = emptyMap()
     private var templates: List<Pair<Regex, String>> = emptyList()
     private var pieces: List<Pair<String, String>> = emptyList()
     private val cache = LruCache<String, String>(4000)
@@ -106,6 +108,10 @@ object Translator {
         val obj = JSONObject(json)
         val all = HashMap<String, String>(obj.length() * 2)
         obj.keys().forEach { key -> all[key] = obj.getString(key) }
+        // Exercise names stay in English on screen. Their Arabic is kept aside, so they can still
+        // be searched for and asked about in Arabic.
+        moves = all.filterKeys(MoveNames::isName).entries.associate { (k, v) -> k.lowercase(Locale.ROOT) to v }
+        all.keys.removeAll(MoveNames::isName)
 
         // Pieces of sentences are stored with the spaces that join them; they are also found
         // without, once the sentence around them has been split apart.
@@ -153,7 +159,14 @@ object Translator {
         return result
     }
 
+    /** What [name] is called in Arabic, for a search or a question typed in it; null when nothing is known. */
+    fun arabicMove(name: String): String? = if (arabic) moves[name.lowercase(Locale.ROOT)] else null
+
+    /** An exercise's name as it stands. One that ends in a mark, "(light)", is held together so the mark stays at its end. */
+    private fun move(name: String): String = if (name.last().isLetterOrDigit()) name else LTR + name + END
+
     private fun translate(text: String, depth: Int): String {
+        if (MoveNames.isName(text)) return move(text)
         exact[text]?.let { return it }
         folded[text.lowercase(Locale.ROOT)]?.let { return it }
 

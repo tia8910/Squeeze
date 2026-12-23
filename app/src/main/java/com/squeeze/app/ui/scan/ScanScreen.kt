@@ -326,7 +326,7 @@ private fun WeightStep(
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     RoundStep("−") { nudge(-0.1) }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    Box(Modifier.weight(1f)) { com.squeeze.app.ui.i18n.NumberAndUnit { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = weight,
                             onValueChange = { t -> touched = true; weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
@@ -350,7 +350,7 @@ private fun WeightStep(
                             modifier = Modifier.width(180.dp),
                         )
                         androidx.compose.material3.Text(com.squeeze.app.i18n.tr("kg"), fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
-                    }
+                    } } }
                     RoundStep("+") { nudge(0.1) }
                 }
                 // The ruler slides under the needle as the weight moves by tenths.

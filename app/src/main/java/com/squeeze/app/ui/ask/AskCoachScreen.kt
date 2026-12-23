@@ -126,9 +126,9 @@ class AskCoachViewModel @Inject constructor(
         return true
     }
 
-    /** The exercises as the app names them in Arabic, so a name read on a screen can be asked about. */
+    /** What the exercises are called in Arabic, so one can be asked about in Arabic too. */
     private fun namesInArabic(): List<Pair<String, String>> =
-        com.squeeze.core.program.ExerciseLibrary.ALL.map { com.squeeze.app.i18n.tr(it.name) to it.name }.filter { (ar, en) -> ar != en }
+        com.squeeze.core.program.ExerciseLibrary.ALL.mapNotNull { e -> com.squeeze.app.i18n.Translator.arabicMove(e.name)?.let { it to e.name } }
 
     /** What fits the last answer first, then what today asks; nothing asked already, except to go on. */
     private fun notAsked(asked: List<Asked>): List<String> {
