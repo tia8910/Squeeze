@@ -261,7 +261,11 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
             Glass("Close", onClose) { Mark(Marks.Close, Color.White, 22.dp) }
         }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, top = 76.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // On its own dark ground: on a small phone it lands on the bright part of the photo.
+            Row(
+                Modifier.clip(CircleShape).background(Color(0xB3050B18)).padding(start = 5.dp, top = 5.dp, end = 12.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(Modifier.size(22.dp).clip(CircleShape).background(Brand.Blue), contentAlignment = Alignment.Center) { Mark(Marks.Tick, Color.White, 15.dp) }
                 Text(words.saved, color = Color(0xFFD9ECFF), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
             }
