@@ -132,11 +132,11 @@ def frames():
     f.append(photo("hero", f"left:-90px;top:360px;width:1040px;height:1849px;z-index:8;{soft(5, 0, 22)}")
              + "<div style='position:absolute;inset:0;z-index:7;background:linear-gradient(180deg,transparent 12%,rgba(3,7,24,.96) 25%);-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent)'></div>"
              + "<div class='fade' style='background:linear-gradient(180deg,transparent 62%,rgba(3,6,14,.75) 100%)'></div>"
-             + phone("result_0", 520, 860, 7, .76, 13, "rotateY(-14deg)")
+             + phone("result_0", 442, 860, 7, .76, 13, "rotateY(-14deg)")
              + cap("Your body fat", "from one photo", "Lean mass and your main muscles too"))
     # 2. Muscle by muscle.
-    f.append(photo("statue", f"left:-210px;top:400px;width:960px;height:1707px;z-index:3;{soft(4, 20, 14)}")
-             + phone("result_2", 356, 470, 4, .94, 12, "rotateY(-10deg)")
+    f.append(photo("statue", f"left:-225px;top:400px;width:960px;height:1707px;z-index:8;{soft(4, 20, 14)}")
+             + phone("result_2", 302, 470, 4, .94, 12, "rotateY(-10deg)")
              + cap("Your muscles", "read one by one", "See what is strong and what to build next"))
     # 3. The steel doors.
     f.append(f"<div style='position:absolute;inset:0;z-index:9;overflow:hidden'>{door(-1)}{door(1)}</div>"
