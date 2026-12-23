@@ -104,7 +104,12 @@ jobs:
           python tools/vlm/prepare_clip.py
 
       - name: Build
-        run: ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
+        # Screens with a body photo refuse screenshots, which is right on a person's phone. The photo
+        # here is the coach's, so this throwaway build, and no build that ships, lets them be taken.
+        run: |
+          sed -i 's/window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)/Unit/' app/src/main/java/com/squeeze/app/ui/components/SecureScreen.kt
+          ! grep -q 'addFlags' app/src/main/java/com/squeeze/app/ui/components/SecureScreen.kt
+          ./gradlew :app:assembleDebug -PemulatorAbi=x86_64 --no-daemon -q
 
       - name: Take the pictures
         env:
