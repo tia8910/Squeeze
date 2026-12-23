@@ -327,6 +327,16 @@ def onboard(density):
     return done
 
 
+def act_free(on):
+    """A test build is always Pro; this makes it act as a free user until told otherwise."""
+    f = "shared_prefs/squeeze_entitlements.xml"
+    sh(f"am force-stop {PKG}")
+    sh(f"run-as {PKG} sh -c \"[ -f {f} ] || echo '<map></map>' > {f}\"")
+    sh(f"run-as {PKG} sed -i -e 's#<boolean name=.act_free. value=.[a-z]*. />##' -e 's#<map />#<map></map>#' -e 's#</map>#<boolean name=\"act_free\" value=\"{str(on).lower()}\" /></map>#' {f}")
+    print("   as a free user:", sh(f"run-as {PKG} grep -o 'act_free.*' {f}"))
+    sh("sync")
+
+
 def up():
     """A finger moving up the middle of the screen, whatever its size."""
     size = re.findall(r"(\d+)x(\d+)", sh("wm size"))
@@ -409,12 +419,15 @@ def main():
     onboard(d)
     sh("sync")
     see("home, first time", d, link="body")
+    # The saved screen as a free user meets it, doors closed; test builds are Pro otherwise.
+    act_free(True)
     for again in range(4):
         if record(d, "82", "88", "39"):
             break
         # The phone may have stopped on the way: start it and type the measurement once more.
         if revive("the measurement"):
             open_link("body", 12)
+    act_free(False)
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)

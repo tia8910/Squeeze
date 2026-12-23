@@ -135,10 +135,13 @@ class Entitlements @Inject constructor(
     private fun load(): EntitlementState {
         val paid = prefs.getBoolean(KEY_PRO, false)
         val review = prefs.getBoolean(KEY_REVIEW, false)
+        // A test build can be told to act as a free user, to see the screens a free user sees. In a
+        // release build DEBUG is false and none of this exists.
+        val unlocked = BuildConfig.DEBUG && !prefs.getBoolean(KEY_ACT_FREE, false)
         return EntitlementState(
-            pro = paid || review || BuildConfig.DEBUG || !BuildConfig.PRO_ON_SALE,
+            pro = paid || review || unlocked || !BuildConfig.PRO_ON_SALE,
             plan = if (paid) prefs.getString(KEY_PLAN, null) else if (review) Products.REVIEW_ACCESS else null,
-            debugUnlocked = BuildConfig.DEBUG && !paid && !review,
+            debugUnlocked = unlocked && !paid && !review,
             onSale = BuildConfig.PRO_ON_SALE,
             trialDaysLeft = if (paid) trialDaysLeft() else null,
             basePlan = if (paid) prefs.getString(KEY_BASE_PLAN, null) else null,
@@ -155,6 +158,7 @@ class Entitlements @Inject constructor(
 
     private companion object {
         const val PREFS = "squeeze_entitlements"
+        const val KEY_ACT_FREE = "act_free"
         const val KEY_PRO = "pro"
         const val KEY_PLAN = "plan"
         const val KEY_REVIEW = "review_access"

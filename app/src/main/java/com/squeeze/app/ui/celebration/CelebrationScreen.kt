@@ -107,14 +107,12 @@ fun CelebrationScreen(
     onNextStep: () -> Unit = {},
     /** Set for free users. */
     onOpenPro: (() -> Unit)? = null,
-    /** The user's target body fat, for the plan line on the Pro card. */
-    targetBodyFat: Double? = null,
 ) {
     // Back, the arrow and the close all land on the body screen, where the new entry shows.
     androidx.activity.compose.BackHandler(onBack = onViewProgress)
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
     com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        Saved(words, preview, bodyFatPercent, entries, daysTracked, onViewProgress, onTrain, nextStep, onNextStep, onOpenPro, targetBodyFat)
+        Saved(words, preview, bodyFatPercent, entries, daysTracked, onViewProgress, onTrain, nextStep, onNextStep, onOpenPro)
     }
 }
 
@@ -130,7 +128,6 @@ private fun Saved(
     nextStep: com.squeeze.core.coach.JourneyStep?,
     onNextStep: () -> Unit,
     onOpenPro: (() -> Unit)?,
-    target: Double?,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -169,7 +166,7 @@ private fun Saved(
 
     Box(Modifier.fillMaxSize().background(SavedNight)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = barHeight + 8.dp)) {
-            Hero(facts, words, bodyFat, target, goalDay, onHome)
+            Hero(facts, words, bodyFat, goalDay, onHome)
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (road != null && goalDay != null) SavedRoadCard(road, goalDay)
                 if (day != null) {
@@ -224,7 +221,7 @@ private fun Saved(
             val trialDays = if (pro) null else com.squeeze.app.ui.pro.rememberOfferTrialDays()?.takeIf { it > 0 }
             when {
                 pro -> {
-                    PrimaryButton(text = if (day?.today == true) tr("Start {0}").replace("{0}", tr(day.title)) else tr("See my week"), onClick = onTrain)
+                    PrimaryButton(text = if (day?.today == true) tr("Start {0}").replace("{0}", tr(day.title.substringAfter(", "))) else tr("See my week"), onClick = onTrain)
                     if (day?.today == true) Under("Today, ${day.minutes} minutes")
                 }
                 day != null && !open -> {
@@ -242,7 +239,7 @@ private fun Saved(
 
 /** The coach, the light that reads the body, and the number. */
 @Composable
-private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bodyFat: Double?, target: Double?, goalDay: String?, onClose: () -> Unit) {
+private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bodyFat: Double?, goalDay: String?, onClose: () -> Unit) {
     // Shorter on a small phone, so what comes next is seen to be there.
     val tall = (LocalConfiguration.current.screenHeightDp * 0.47f).dp.coerceIn(300.dp, 420.dp)
     Box(Modifier.fillMaxWidth().heightIn(min = tall)) {
@@ -276,6 +273,7 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
             } else {
                 Text("Logged", color = Color.White, fontSize = 44.sp, lineHeight = 50.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium, modifier = Modifier.padding(vertical = 6.dp))
             }
+            val target = facts.target
             val goal = if (target != null && goalDay != null) "Goal ${if (target % 1.0 == 0.0) "${target.toInt()}" else "%.1f".format(java.util.Locale.ENGLISH, target)}% by $goalDay" else null
             Text(
                 words.change ?: goal ?: if (facts.teen) "Skill, strength and enough food to grow." else "Measured, not guessed. That is what works.",

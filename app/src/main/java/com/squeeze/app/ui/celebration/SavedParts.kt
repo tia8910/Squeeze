@@ -234,7 +234,7 @@ private fun DayInside(preview: ProPreview, day: ProPreview.DayOne, teen: Boolean
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(day.title, color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                Text(day.title.substringAfter(", "), color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                 val n = day.moves.size
                 Text(if (n > 0) "${day.minutes} min, $n " + (if (n == 1) "exercise" else "exercises") else "${day.minutes} min", color = SavedSoft, fontSize = 13.sp)
             }
