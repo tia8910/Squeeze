@@ -108,7 +108,7 @@ jobs:
 
       - name: Take the pictures
         env:
-          # "scan" stops after the photo scan; empty takes every screen.
+          # "scan" takes the photo scan and the main tabs; empty takes every screen.
           STORE_SCREENS: scan
         run: |
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0

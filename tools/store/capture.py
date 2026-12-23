@@ -321,15 +321,18 @@ def main():
     on(TODAY)
     attempt("home before the scan", lambda: page("body", 2))
     attempt("photo scan", photo_scan)
-    if os.environ.get("STORE_SCREENS") == "scan":
-        return print("\nDone.")
-    attempt("foods", foods)
+    short = os.environ.get("STORE_SCREENS") == "scan"
+    if not short:
+        attempt("foods", foods)
     attempt("eat", eat)
-    attempt("lift", lift)
-    for link, n in (("body", 4), ("train", 3), ("fuel", 4), ("insights", 4), ("road", 3), ("guide/pull-up", 1), ("guide/back-squat", 1),
+    if not short:
+        attempt("lift", lift)
+    for link, n in (("train", 3), ("fuel", 2), ("body", 2)) if short else (("body", 4), ("train", 3), ("fuel", 4), ("insights", 4), ("road", 3), ("guide/pull-up", 1), ("guide/back-squat", 1),
                     ("form", 1), ("video", 1), ("physique", 2), ("awards", 1), ("progress", 2), ("alarm", 1), ("stopwatch", 1),
                     ("morning", 1), ("machine", 1), ("flex", 1), ("story", 1), ("compare", 1), ("ask", 1)):
         attempt(link, lambda: page(link, n))
+    if short:
+        return print("\nDone.")
 
     def orbit():
         sh(f"am force-stop {PKG}")
