@@ -236,7 +236,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                             com.squeeze.app.ui.training.dayShort(i),
                             color = if (on) Color(0xFF081C45) else Color(0xFFC9D6F0),
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.sp,
+                            fontSize = com.squeeze.app.ui.components.tabSize(13f, 1f),
                             maxLines = 1,
                             softWrap = false,
                         )

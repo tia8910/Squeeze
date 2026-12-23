@@ -216,7 +216,7 @@ fun InsightsScreen(
         }
         Text(
             "Every insight is worked out on this phone",
-            color = Color(0xFF93A3C4), fontSize = 11.sp, textAlign = TextAlign.Center,
+            color = com.squeeze.app.ui.components.Ink.sub, fontSize = 11.sp, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         )
     }

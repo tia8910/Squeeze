@@ -308,7 +308,7 @@ internal fun FuelMealCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             com.squeeze.app.ui.components.PremiumIcon(icon, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(meal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text(meal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 if (training) {
                     Text(
                         "Before and after training",
@@ -316,8 +316,6 @@ internal fun FuelMealCard(
                         fontWeight = FontWeight.ExtraBold,
                         // #36A0FF is 2.7:1 on the white card; the theme accent reads in both.
                         color = com.squeeze.app.ui.components.Ink.accent,
-                        maxLines = 1,
-                        softWrap = false,
                     )
                 }
             }
@@ -356,8 +354,8 @@ internal fun FuelMealCard(
         }
 
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), Brand.BlueLight)
-            MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), Brand.IconBlueLight)
+            MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), com.squeeze.app.ui.components.Ink.accent)
+            MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), com.squeeze.app.ui.components.Ink.accent)
             if (onSkip != null && done != true) {
                 Box(Modifier.weight(1f))
                 Text(

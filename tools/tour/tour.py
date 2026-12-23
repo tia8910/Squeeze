@@ -366,11 +366,16 @@ def record(density, kg, waist, neck):
         time.sleep(.8)
         sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 6)
         sh(f"input text {value}")
+    # The number pad covers the Save button: put it away before reading and saving.
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1.5)
     see("add measurement", density, 3)
     for _ in range(5):
         if tap_text(dump(), "Save measurement"):
             break
         sh("input swipe 540 1700 540 700 300")
+    else:
+        print("   ! the measurement was not saved")
     time.sleep(4)
     see("celebration", density, 3)
 
@@ -394,6 +399,11 @@ def main():
         for tab in TABS.get(l, []):
             # A tab keeps its place at the top of the page, so go back up to it first.
             open_link(l)
+            for _ in range(6):
+                if any(n.text == tab for n in dump()):
+                    break
+                sh("input swipe 540 900 540 1900 200")
+                time.sleep(.6)
             if tap_text(dump(), tab):
                 time.sleep(2.5)
                 see(f"dark {l} {tab.lower()}", d)

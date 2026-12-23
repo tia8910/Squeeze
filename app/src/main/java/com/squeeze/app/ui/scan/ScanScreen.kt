@@ -303,7 +303,7 @@ private fun WeightStep(
                 Modifier.fillMaxSize().background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         0f to androidx.compose.ui.graphics.Color(0x8C07101F), 0.28f to androidx.compose.ui.graphics.Color.Transparent,
-                        0.55f to androidx.compose.ui.graphics.Color(0xB3081C45), 0.82f to androidx.compose.ui.graphics.Color(0xF0081C45), 1f to MaterialTheme.colorScheme.background,
+                        0.55f to androidx.compose.ui.graphics.Color(0xB3081C45), 0.82f to androidx.compose.ui.graphics.Color(0xF0081C45), 0.97f to androidx.compose.ui.graphics.Color(0xF0081C45), 1f to MaterialTheme.colorScheme.background,
                     ),
                 ),
             )

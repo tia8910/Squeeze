@@ -183,7 +183,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     val trainingDays = context.trainingDays?.takeIf { it.size == plan.week.size } ?: plan.week.map { "training" in it.name }
     val training = "training" in dayPlan.name || trainingDays.getOrElse(selected) { false }
     val eaten = if (isToday) state.eaten else emptyList()
-    val target = dayPlan.macros
+    // The target itself, the one Home shows, not what the day's foods happen to add up to.
+    val target = if ("training" in dayPlan.name) plan.trainingDay else plan.restDay
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
     val fx = com.squeeze.app.ui.motion.LocalScreenFx.current
     val soundContext = androidx.compose.ui.platform.LocalContext.current
@@ -331,7 +332,8 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
         )
     }
     plan.warnings.take(2).forEach { warning ->
-        Text("• $warning", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        // Something to know, not something that went wrong.
+        Text(warning, style = MaterialTheme.typography.bodySmall, color = com.squeeze.app.ui.components.Ink.sub)
     }
 
 }
@@ -348,7 +350,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = water, modifier = Modifier.weight(1f))
+            Text("WATER", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.weight(1f))
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) {
