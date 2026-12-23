@@ -1135,7 +1135,7 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
             .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
             .border(1.dp, if (on) Ink.accent else Ink.line, com.squeeze.app.ui.components.SqueezeShape.Panel)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Ink.accent else Ink.line))
@@ -1145,7 +1145,7 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 2,
-            modifier = Modifier.weight(1f).padding(start = 8.dp, end = 8.dp),
+            modifier = Modifier.weight(1f).padding(start = 6.dp, end = 4.dp),
         )
         Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
