@@ -210,7 +210,7 @@ internal fun TodaysLifts(lifts: List<LiftToday>, onSwap: (String, String) -> Uni
                     if (lift.unstuck) InkChip("Heavier now", modifier = Modifier.padding(end = 8.dp))
                     if (l.from != null) InkChip("Swapped", modifier = Modifier.padding(end = 8.dp))
                     Text(
-                        if (kg != null) "${LiftBook.fmtKg(kg)} kg" else if (p.hold) "Hold" else "Bodyweight",
+                        if (kg != null) "${LiftBook.fmtKg(kg)} kg" else if (p.hold) "Hold" else if (com.squeeze.core.workout.needsWeight(lift.name)) "Pick a weight" else "Bodyweight",
                         color = if (kg != null) Ink.text else Ink.sub,
                         fontSize = if (kg != null) 19.sp else 14.sp,
                         fontWeight = FontWeight.SemiBold,

@@ -119,6 +119,9 @@ data class HybridWeek(
  * intervals to a long session as they are added. The scan's weak points come first on
  * every strength day and get more weekly sets.
  *
+ * **Gym and calisthenics.** The two are planned as one (see [CaliSplit]): push and pull days with
+ * the gym round them, or bodyweight moves inside the gym days.
+ *
  * **Power.** Every week carries explosive work: a short block of jumps, throws or fast pushes
  * and pulls early in two or three sessions, leg days first, dosed by experience, age and the
  * block week, and shaped for the user's sports (see [PowerTraining]).
@@ -173,6 +176,8 @@ object HybridPlanner {
         answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
         /** The user's own program for each sport, and what the log says about it; see [SportProfile]. */
         sports: SportContext = SportContext(),
+        /** How the user likes calisthenics in the week; the coach chooses by default. */
+        caliSplit: CaliSplit = CaliSplit.AUTO,
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
@@ -182,16 +187,33 @@ object HybridPlanner {
         val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
         // The second half of a block's building weeks: one rep closer to failure, a round more.
         val late = !deload && weekInBlock != null && pos > 1 && pos - 1 >= (interval - 1) / 2
-        val cali = CaliInput(caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split, if (teen) emptyMap() else answers, sports)
         val chosen = disciplines.sortedBy { it.ordinal }.ifEmpty { listOf(Discipline.GYM) }
         // At most six days: one day a week stays free to recover.
         val days = daysPerWeek.coerceIn(1, 6)
         val notes = mutableListOf<String>()
 
         // ── Share the sessions out ───────────────────────────────────────────────────────
-        val counts = allocate(chosen, days, goal)
+        val shared = allocate(chosen, days, goal)
+        val style = CaliWeek.resolve(caliSplit, shared[Discipline.GYM] ?: 0, shared[Discipline.CALISTHENICS] ?: 0)
+        val counts = CaliWeek.counts(shared, style)
+        val both = Discipline.GYM in chosen && Discipline.CALISTHENICS in chosen
+        val mixed = both && style == CaliSplit.MIXED
+        val beside = both && style == CaliSplit.PUSH_PULL
+        val cali = CaliInput(
+            caliLevels, skill, skillLevel, teen, if (teen) null else ageYears, weekInBlock, deload, pos, late, split,
+            if (teen) emptyMap() else answers, sports, style, mixed, beside,
+        )
         notes += "${if (teen) teenLabel(goal) else goalLabel(goal)} across ${chosen.joinToString { it.label }} on $days days: " +
-            counts.entries.joinToString { (d, n) -> "${d.label} ×$n" } + "."
+            counts.entries.joinToString { (d, n) -> "${if (mixed && d == Discipline.GYM) "Gym with calisthenics" else d.label} ×$n" } + "."
+        if (mixed) {
+            notes += "Calisthenics is part of your gym days: bodyweight moves first, while you are fresh, then the weights."
+        } else if (beside) {
+            notes += if (split == com.squeeze.core.program.SplitStyle.AUTO) {
+                "Calisthenics and gym share the work: calisthenics takes push and pull, and the gym starts with your legs."
+            } else {
+                "Calisthenics takes push and pull days, beside the gym split you chose."
+            }
+        }
 
         // ── The hard day budget ──────────────────────────────────────────────────────────
         val budget = hardBudget(trainingAge, band)
@@ -547,24 +569,67 @@ object HybridPlanner {
 
     private fun gym(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, equipment: Set<Equipment>, cali: CaliInput): List<PlannedSession> {
         val teen = cali.teen
-        val split = if (n == 1) {
+        // The coach's own split fits round the calisthenics days; one the user chose stays theirs.
+        val around = cali.beside && cali.split == com.squeeze.core.program.SplitStyle.AUTO
+        val split = if (around) {
+            CaliWeek.gymBeside(n)
+        } else if (n == 1) {
             listOf(com.squeeze.core.program.SplitDay("Full Body", listOf(MuscleGroup.QUADS, MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS, MuscleGroup.ABS)))
         } else {
             SplitPlanner.plan(n.coerceIn(2, 6), cali.split)
         }
         val week = split.take(n)
         val weekly = GymSessions.weeklyTargets(goal, age, weak, days = week.size, teen = teen, ageYears = cali.ageYears, growth = volumeGrowth(goal, cali), answers = cali.answers)
+            .mapValues { (g, sets) -> if (around && g in CaliWeek.SHARED) (sets + 1) / 2 else sets }
         return week.indices.map { i ->
             val day = week[i]
-            val planned = GymSessions.session(week, i, weekly, goal, age, weak, equipment, teen, cali.ageYears)
+            val lifts = GymSessions.session(week, i, weekly, goal, age, weak, equipment, teen, cali.ageYears)
+            val planned = if (cali.mixed) mix(lifts, i, goal, age, weak, cali) else lifts
             val items = if (cali.deload) planned.map(Deload::item) else planned.map { ramped(it, cali, age) }
-            val focus = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}."
+            val focus = "${day.name}: ${day.groups.joinToString { it.name.lowercase() }}." +
+                if (cali.mixed) " Calisthenics first, then the weights." else ""
             PlannedSession(
-                Discipline.GYM, "Gym, ${day.name}", minutes = GymSessions.minutes(items),
+                Discipline.GYM, "${if (cali.mixed) "Gym + calisthenics" else "Gym"}, ${day.name}", minutes = GymSessions.minutes(items),
                 intensity = if (cali.deload) Intensity.EASY else Intensity.MODERATE, items = items,
                 why = if (cali.deload) "$DELOAD_NOTE $focus" else focus,
             )
         }
+    }
+
+    /**
+     * A gym day with calisthenics in it. A bodyweight move at the user's level takes the place of
+     * the last lift for its muscle, set for set, so the day trains the same amount. The first,
+     * heaviest lift stays unless it is the only one: then the push gives way one day and the pull
+     * the next. A day with nothing to trade ends with a core move. The skill, when there is one,
+     * opens up to three upper body days.
+     */
+    private fun mix(lifts: List<PlannedItem>, i: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedItem> {
+        val rest = lifts.toMutableList()
+        val moves = mutableListOf<PlannedItem>()
+        fun step(track: CaliTrack, taken: Set<String>): CaliStep? {
+            val steps = Calisthenics.tracks.getValue(track)
+            val at = (cali.levels[track] ?: Calisthenics.placement(track, age)).coerceIn(0, steps.lastIndex)
+            return (at downTo 0).map { steps[it] }.firstOrNull { !isDuplicate(it.name, taken) }
+        }
+        fun item(step: CaliStep, group: MuscleGroup, sets: Int): PlannedItem {
+            val made = caliItem(step, null, group, goal, age, group in weak, teen = cali.teen, ageYears = cali.ageYears)
+            return withPrescription(made, made.prescription!!.copy(sets = sets))
+        }
+        for (group in listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS, MuscleGroup.ABS)) {
+            val at = rest.indices.filter { rest[it].group == group }
+            val turn = if (i % 2 == 0) MuscleGroup.CHEST else MuscleGroup.BACK
+            if (at.isEmpty() || (at.size == 1 && group != MuscleGroup.ABS && group != turn)) continue
+            val others = rest.filterIndexed { k, _ -> k != at.last() } + moves
+            val step = step(Calisthenics.trackFor(group)!!, others.map { it.name.lowercase() }.toSet()) ?: continue
+            moves += item(step, group, rest.removeAt(at.last()).prescription!!.sets)
+        }
+        val finisher = if (moves.isNotEmpty()) emptyList() else {
+            listOfNotNull(step(CaliTrack.CORE, rest.map { it.name.lowercase() }.toSet())?.let { item(it, MuscleGroup.ABS, 2) })
+        }
+        val upper = lifts.any { it.group == MuscleGroup.CHEST || it.group == MuscleGroup.BACK || it.group == MuscleGroup.SHOULDERS }
+        val skill = listOfNotNull(cali.skill?.takeIf { upper && i < 3 }?.let { skillItem(it, cali.skillLevel, goal, age, cali) })
+        return skill + moves.sortedBy { it.group == MuscleGroup.ABS }.filter { it.group != MuscleGroup.ABS } + rest +
+            moves.filter { it.group == MuscleGroup.ABS } + finisher
     }
 
     /** Each calisthenics pattern as a ladder, easiest first. */
@@ -585,9 +650,10 @@ object HybridPlanner {
     /** True when [move] is already in the session by name, or is the same movement ("Chin-up" and "Chin-up (slow eccentric)", "Parallel-bar dip" and "Dips"). */
     private fun isDuplicate(move: String, used: Set<String>): Boolean {
         val m = move.lowercase()
-        val root = m.substringBefore(" (")
+        // Lowering from a chin-up is the chin-up, one step easier.
+        val root = m.substringBefore(" (").removePrefix("negative ")
         return used.any { u ->
-            val r = u.substringBefore(" (")
+            val r = u.substringBefore(" (").removePrefix("negative ")
             u == m || r == root || (("dip" in r) && ("dip" in root) && !r.startsWith("bench") && !root.startsWith("bench"))
         }
     }
@@ -617,6 +683,12 @@ object HybridPlanner {
         val answers: Map<MuscleGroup, com.squeeze.core.program.Answer> = emptyMap(),
         /** The user's own program for each sport. */
         val sports: SportContext = SportContext(),
+        /** How calisthenics is split, worked out for this week. */
+        val caliSplit: CaliSplit = CaliSplit.AUTO,
+        /** Calisthenics goes into the gym days. */
+        val mixed: Boolean = false,
+        /** Push and pull calisthenics days stand beside gym days. */
+        val beside: Boolean = false,
     ) {
         val band: Int get() = OlderAdult.band(ageYears)
     }
@@ -634,14 +706,16 @@ object HybridPlanner {
         val fullBody = listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.QUADS, MuscleGroup.ABS)
         val upper = listOf(MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS, MuscleGroup.BICEPS)
         val lower = listOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.CALVES, MuscleGroup.ABS)
+        val pushPull = if (cali.caliSplit == CaliSplit.PUSH_PULL) CaliWeek.pushPull(n, withGym = cali.beside) else null
         return (0 until n).map { i ->
             val (name, base) = when {
-                n >= 4 -> if (i % 2 == 0) "Upper" to upper else "Lower & core" to lower
+                pushPull != null -> pushPull[i].let { it.name to it.groups }
+                n >= 4 && cali.caliSplit != CaliSplit.FULL_BODY -> if (i % 2 == 0) "Upper" to upper else "Lower & core" to lower
                 i % 2 == 0 -> "Full body A" to (fullBody + MuscleGroup.TRICEPS)
                 else -> "Full body B" to (fullBody + MuscleGroup.HAMSTRINGS + MuscleGroup.SHOULDERS)
             }
             // A weak point missing from this day is added, then everything weak goes first.
-            val groups = (base + weak.filter { it in LADDERS && it !in base && n < 4 }).distinct()
+            val groups = (base + weak.filter { it in LADDERS && it !in base && n < 4 && pushPull == null }).distinct()
                 .sortedByDescending { it in weak }
             val used = mutableSetOf<String>()
             val items = groups.flatMap { group ->
@@ -655,6 +729,10 @@ object HybridPlanner {
                     val picks = if (track == CaliTrack.CORE) {
                         listOf(steps[at], steps[if (i % 2 == 0) 2.coerceAtMost(steps.lastIndex) else 5.coerceAtMost(steps.lastIndex)])
                             .distinctBy { it.name }
+                    } else if (pushPull != null && (track == CaliTrack.PUSH || track == CaliTrack.PULL)) {
+                        // A day of its own has room for a second move: rows beside pull ups, and
+                        // the push one step down.
+                        listOf(steps[at], if (track == CaliTrack.PULL) steps[0] else steps[(at - 1).coerceAtLeast(0)]).distinctBy { it.name }
                     } else {
                         listOf(steps[at])
                     }
@@ -682,13 +760,13 @@ object HybridPlanner {
                 // A skill is practised often and fresh: first in every session of a short week,
                 // and on the upper days of an upper and lower week.
                 val sk = cali.skill
-                if (sk != null && skillDay(i, n)) {
+                if (sk != null && skillDay(i, n, pushPull != null)) {
                     listOf(skillItem(sk, cali.skillLevel, goal, age, cali)) + list
                 } else {
                     list
                 }
             }.let { list -> if (cali.deload) list.map(Deload::item) else list }
-            val withSkill = cali.skill != null && skillDay(i, n)
+            val withSkill = cali.skill != null && skillDay(i, n, pushPull != null)
             PlannedSession(
                 Discipline.CALISTHENICS, "Calisthenics, $name", minutes = if (cali.deload) 35 else if (withSkill) 60 else 50,
                 intensity = if (cali.deload) Intensity.EASY else Intensity.MODERATE,
@@ -704,7 +782,7 @@ object HybridPlanner {
     }
 
     /** The skill goes on every session of a week of up to three, and on every other one past that. */
-    private fun skillDay(i: Int, n: Int) = n <= 3 || i % 2 == 0
+    private fun skillDay(i: Int, n: Int, pushPull: Boolean) = n <= 3 || if (pushPull) i < 3 else i % 2 == 0
 
     /**
      * The skill as a planned item: practice, not a workout. More short sets than a strength

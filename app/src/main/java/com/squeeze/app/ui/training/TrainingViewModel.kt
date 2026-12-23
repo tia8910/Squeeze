@@ -41,6 +41,8 @@ data class TrainingUiState(
     val equipment: Set<Equipment> = Equipment.entries.toSet(),
     /** The gym split the user likes. */
     val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
+    /** How calisthenics sits in the week. */
+    val caliSplit: com.squeeze.core.workout.CaliSplit = com.squeeze.core.workout.CaliSplit.AUTO,
     val mesocycle: Mesocycle? = null,
     /** Why the composition trend changed the prescription, if it did. */
     val adjustmentRationale: String? = null,
@@ -143,6 +145,7 @@ class TrainingViewModel @Inject constructor(
                     trainingTime = time,
                     equipment = equipment ?: it.equipment,
                     split = runCatching { coach.savedSplit() }.getOrDefault(it.split),
+                    caliSplit = runCatching { coach.savedCaliSplit() }.getOrDefault(it.caliSplit),
                 )
             }
             refreshWeek()
@@ -155,6 +158,10 @@ class TrainingViewModel @Inject constructor(
 
     fun setSplit(split: com.squeeze.core.program.SplitStyle) {
         _state.update { it.copy(split = split) }
+    }
+
+    fun setCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
+        _state.update { it.copy(caliSplit = split) }
     }
 
     fun setGoal(goal: Goal) {
@@ -227,6 +234,7 @@ class TrainingViewModel @Inject constructor(
                 // The week, the log and the calories are built with this equipment from now on.
                 coach.saveEquipment(current.equipment)
                 coach.saveSplit(current.split)
+                coach.saveCaliSplit(current.caliSplit)
                 current.sports.filterKeys { it in chosen }.forEach { (d, p) -> coach.saveSportProfile(d, p) }
                 _state.update { it.copy(disciplines = chosen) }
                 loadWeek()

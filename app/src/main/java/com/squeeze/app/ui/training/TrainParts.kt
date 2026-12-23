@@ -72,7 +72,7 @@ internal fun Discipline.icon(): androidx.compose.ui.graphics.vector.ImageVector 
 
 /** "3 × 8 to 12", or "3 × 20 to 40 s" for a hold. */
 internal fun prescriptionLabel(name: String, p: com.squeeze.core.workout.Prescription): String {
-    val unit = if (com.squeeze.app.ui.log.isHold(name)) " " + com.squeeze.app.i18n.tr("s") else ""
+    val unit = if (p.hold || com.squeeze.app.ui.log.isHold(name)) " " + com.squeeze.app.i18n.tr("s") else ""
     return "${p.sets} × ${p.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${p.reps.last}$unit"
 }
 

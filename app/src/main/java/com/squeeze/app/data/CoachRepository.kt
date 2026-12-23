@@ -695,6 +695,7 @@ class CoachRepository @Inject constructor(
             // The planner spaces hard sessions and leg days on the weekdays the user really trains.
             trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
             split = savedSplit(),
+            caliSplit = savedCaliSplit(),
             // Sets follow how each muscle has answered so far.
             answers = runCatching { muscleAnswers() }.getOrDefault(emptyMap()).mapValues { it.value.answer },
             // Each sport's own program, with paces and progress read from the log.
@@ -825,6 +826,16 @@ class CoachRepository @Inject constructor(
 
     fun saveSplit(split: com.squeeze.core.program.SplitStyle) {
         trainingPrefs.edit().putString(KEY_SPLIT, split.name).apply()
+    }
+
+    /** How calisthenics sits in the week, chosen on Train; the coach picks until they choose. */
+    fun savedCaliSplit(): com.squeeze.core.workout.CaliSplit =
+        trainingPrefs.getString(KEY_CALI_SPLIT, null)
+            ?.let { runCatching { com.squeeze.core.workout.CaliSplit.valueOf(it) }.getOrNull() }
+            ?: com.squeeze.core.workout.CaliSplit.AUTO
+
+    fun saveCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
+        trainingPrefs.edit().putString(KEY_CALI_SPLIT, split.name).apply()
     }
 
     /**
@@ -1542,6 +1553,7 @@ class CoachRepository @Inject constructor(
         const val GLASS_ML = 250
         const val KEY_EQUIPMENT = "equipment"
         const val KEY_SPLIT = "split"
+        const val KEY_CALI_SPLIT = "cali_split"
         const val KEY_SPORT = "sport_"
         const val KEY_WEEK_SINCE = "week_since"
         const val KEY_EDITS_WEEK = "edits_week"
