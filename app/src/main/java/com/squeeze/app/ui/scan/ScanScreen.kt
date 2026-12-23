@@ -295,7 +295,8 @@ private fun WeightStep(
         weight = "%.1f".format(java.util.Locale.ENGLISH, next.coerceIn(30.0, 300.0))
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
         // The coach setting the phone up and stepping back: shown, not told.
         Box(Modifier.fillMaxWidth().height(340.dp)) {
             com.squeeze.app.ui.components.CoachClip(com.squeeze.app.R.raw.coach_scan_setup, Modifier.fillMaxSize(), poster = com.squeeze.app.R.drawable.coach2_quarter)
@@ -385,27 +386,6 @@ private fun WeightStep(
             onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Ruler, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
 
             Text(
-                if (way == 3) "Enter measurements" else "Start the scan",
-                color = androidx.compose.ui.graphics.Color.White,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
-                    .background(com.squeeze.app.ui.theme.Brand.Blue)
-                    .clickable {
-                        val kg = weight.toCm() ?: knownWeightKg.takeIf { !touched }
-                        when (way) {
-                            1 -> onTurnScan?.invoke(kg) ?: onConfirm(kg)
-                            2 -> onVideoCheck?.invoke(kg) ?: onConfirm(kg)
-                            3 -> onManual?.invoke(kg) ?: onConfirm(kg)
-                            else -> onConfirm(kg)
-                        }
-                    }
-                    .padding(vertical = 16.dp),
-            )
-            Text(
                 "Scan without weight",
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
@@ -414,8 +394,32 @@ private fun WeightStep(
                 modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { onConfirm(null) }.padding(vertical = 14.dp),
             )
 
-            androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+            androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
         }
+    }
+        // The start stays in reach however small the screen: the choices scroll, this does not.
+        Text(
+            if (way == 3) "Enter measurements" else "Start the scan",
+            color = androidx.compose.ui.graphics.Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .fillMaxWidth()
+                .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
+                .background(com.squeeze.app.ui.theme.Brand.Blue)
+                .clickable {
+                    val kg = weight.toCm() ?: knownWeightKg.takeIf { !touched }
+                    when (way) {
+                        1 -> onTurnScan?.invoke(kg) ?: onConfirm(kg)
+                        2 -> onVideoCheck?.invoke(kg) ?: onConfirm(kg)
+                        3 -> onManual?.invoke(kg) ?: onConfirm(kg)
+                        else -> onConfirm(kg)
+                    }
+                }
+                .padding(vertical = 16.dp),
+        )
     }
 }
 
