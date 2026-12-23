@@ -339,6 +339,15 @@ def onboard(density):
             tap_text(nodes, "Don’t allow", "Don't allow")
             time.sleep(1)
             continue
+        if T("Light app") in words:
+            # The look changes under the finger: seen in light, then back to the dark the tour starts from.
+            tap_text(nodes, "Light app")
+            time.sleep(2)
+            nodes = dump()
+            judge("start light", nodes, shot("start_light"), density)
+            tap_text(nodes, "Dark app")
+            time.sleep(1)
+            nodes = dump()
         if T("Man") in words:
             tap_text(nodes, "Man")
             time.sleep(1)
@@ -359,7 +368,7 @@ def onboard(density):
 
 
 def at_the_start():
-    return any(n.text in (T("Get started"), T("Let's begin")) for n in dump())
+    return any(n.text in (T("Get started"), T("Let's begin"), T("Choose your language")) for n in dump())
 
 
 def act_free(on):
