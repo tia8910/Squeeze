@@ -416,7 +416,7 @@ object MealBuilder {
             ) + extras[plan.share.slot].orEmpty().map { (f, g) -> f to g.toDouble() })
                 .let { all -> all.groupBy({ it.first }, { it.second }) }
                 .map { (food, grams) -> food to (min(grams.sum(), food.maxGrams.toDouble()) / 5).roundToInt() * 5 }
-                .filter { (_, grams) -> grams > 0 }
+                .filter { (food, grams) -> grams >= leastOf(food) }
 
             assemble(plan.share.slot.label, portions, plan.share.vegetables)
         }
@@ -446,6 +446,9 @@ object MealBuilder {
                 micros = micros,
             )
     }
+
+    /** Less of a food than this is not worth cooking: nobody weighs out 5 g of beef. Oils, nuts and powders come in small amounts. */
+    internal fun leastOf(food: Food): Int = if (food.role == FoodRole.FAT || food.protein >= 50) 5 else 20
 
     internal const val VEGETABLES = "Vegetables (not counted)"
 

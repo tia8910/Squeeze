@@ -54,6 +54,18 @@ class WeekCompleterTest {
     }
 
     @Test
+    fun `no meal asks for a crumb of a food`() = everyone { who, plan, _ ->
+        plan.week.forEach { d ->
+            d.meals.forEach { m ->
+                m.items.forEach { i ->
+                    val food = FoodLibrary.byName(i.food) ?: return@forEach
+                    assertTrue(i.grams >= MealBuilder.leastOf(food), "$who ${d.name} ${m.name}: $i")
+                }
+            }
+        }
+    }
+
+    @Test
     fun `a food the user would not eat is not put in`() = everyone { who, plan, liked ->
         if (liked.isEmpty()) return@everyone
         val groups = liked.mapNotNull { FoodLibrary.byName(it)?.group }.toSet()

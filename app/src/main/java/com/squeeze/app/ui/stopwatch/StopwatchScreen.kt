@@ -535,7 +535,7 @@ private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> U
                 Text(
                     name,
                     color = if (on) Ink.text else Ink.mute,
-                    fontSize = com.squeeze.app.ui.components.tabSize(17f),
+                    fontSize = com.squeeze.app.ui.components.tabSize(17f, 1f),
                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     softWrap = false,

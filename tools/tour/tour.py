@@ -399,7 +399,8 @@ def main():
         see("dark " + l, d, link=l)
         for tab in TABS.get(l, []):
             # A tab keeps its place at the top of the page, so go back up to it first.
-            open_link(l)
+            sh(f"am force-stop {PKG}")
+            open_link(l, 8)
             for _ in range(6):
                 if any(n.text == tab for n in dump()):
                     break
@@ -409,7 +410,8 @@ def main():
                 time.sleep(2.5)
                 see(f"dark {l} {tab.lower()}", d)
             else:
-                print(f"   ! no tab called {tab} in {l}")
+                shot(f"no_tab_{l}")
+                print(f"   ! no tab called {tab} in {l}. There is: " + " | ".join(n.text for n in dump() if n.text)[:400])
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
     # Nothing is stored until the look has been changed once, so it is written, not only edited.

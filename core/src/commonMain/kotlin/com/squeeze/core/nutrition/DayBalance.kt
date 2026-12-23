@@ -136,7 +136,7 @@ object DayBalance {
         val grams = mapOf(p to pg, c to cg, f to fg)
         return MealBuilder.assemble(
             meal.name,
-            known.map { (food, was) -> food to (grams[food]?.let(::five) ?: was) }.filter { it.second > 0 },
+            known.map { (food, was) -> food to (grams[food]?.let(::five) ?: was) }.filter { it.second >= MealBuilder.leastOf(it.first) },
             vegetables,
         )
     }
