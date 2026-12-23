@@ -411,7 +411,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
     val share = androidx.compose.ui.platform.LocalContext.current
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Plate, size = 38.dp)
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Basket, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("Shopping list", style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
                 Text(
@@ -495,19 +495,20 @@ private fun DetailsTab(
     val plan = context.plan
     ShoppingCard(context, bought, onToggleBought)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f))
-        PlanTile("%,d".format(plan.trainingDay.calories), "Training day", Modifier.weight(1f), accent = com.squeeze.app.ui.theme.Brand.Success)
-        PlanTile("%,d".format(plan.restDay.calories), "Rest day", Modifier.weight(1f))
+        PlanTile("%,d".format(plan.maintenanceCalories), "Daily burn", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Flame)
+        PlanTile("%,d".format(plan.trainingDay.calories), "Training day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Train, accent = com.squeeze.app.ui.theme.Brand.Success)
+        PlanTile("%,d".format(plan.restDay.calories), "Rest day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Bed)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f))
+        PlanTile(plan.leanMassKg?.let { "${it.fixed(1)} kg" } ?: "--", "Lean mass", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Person)
         if (context.teen) {
-            PlanTile("${plan.trainingDay.proteinG} g", "Protein a day", Modifier.weight(1f))
+            PlanTile("${plan.trainingDay.proteinG} g", "Protein a day", Modifier.weight(1f), icon = com.squeeze.app.ui.components.LineIcons.Fuel)
         } else {
             PlanTile(
                 (if (plan.intendedKgPerWeek > 0) "+" else "") + plan.intendedKgPerWeek.fixed(2),
                 "kg per week",
                 Modifier.weight(1f),
+                icon = com.squeeze.app.ui.components.LineIcons.Scale,
             )
         }
     }

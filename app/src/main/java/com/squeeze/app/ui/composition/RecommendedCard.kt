@@ -78,7 +78,7 @@ internal fun RecommendedCard(facts: BrainFacts, pro: Boolean, scans: Int, onOpen
                     Modifier.weight(1f).clickable(role = Role.Button) { onOpen(r.feature.open) }.padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PremiumIcon(r.feature.icon(), size = 40.dp)
+                    PremiumIcon(r.feature.icon(), size = 48.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(r.feature.title, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Text(r.why, color = Ink.sub, fontSize = 13.sp, lineHeight = 18.sp)

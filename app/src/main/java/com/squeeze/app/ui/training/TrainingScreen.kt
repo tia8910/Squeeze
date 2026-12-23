@@ -173,18 +173,7 @@ fun TrainingScreen(
 
                 if (Discipline.GYM in state.disciplines) {
                     SectionKey("EQUIPMENT")
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Equipment.entries.forEach { equipment ->
-                            FilterChip(
-                                selected = equipment in state.equipment,
-                                onClick = { viewModel.toggleEquipment(equipment) },
-                                label = { Text(equipment.name.lowercase().replaceFirstChar { it.uppercase() }) },
-                            )
-                        }
-                    }
+                    EquipmentPicker(state.equipment, viewModel::toggleEquipment)
                 }
 
                 if (onOpenYou != null) {
@@ -731,10 +720,7 @@ private fun SplitPicker(
     onSelect: (com.squeeze.core.program.SplitStyle) -> Unit,
 ) {
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.squeeze.core.program.SplitStyle.entries.forEach { style ->
                 FilterChip(
                     selected = style == selected,
@@ -765,10 +751,7 @@ private fun CaliSplitPicker(
     val options = com.squeeze.core.workout.CaliSplit.options(withGym)
     val shown = selected.takeIf { it in options } ?: com.squeeze.core.workout.CaliSplit.AUTO
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             options.forEach { style ->
                 FilterChip(selected = style == shown, onClick = { onSelect(style) }, label = { Text(style.label) })
             }

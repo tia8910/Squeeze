@@ -472,7 +472,7 @@ internal fun FoodPicker(
 
 /** A number and what it is, in a tile. */
 @Composable
-internal fun PlanTile(value: String, label: String, modifier: Modifier, accent: Color? = null) {
+internal fun PlanTile(value: String, label: String, modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, accent: Color? = null) {
     Column(
         modifier
             .clip(SqueezeShape.Panel)
@@ -480,6 +480,7 @@ internal fun PlanTile(value: String, label: String, modifier: Modifier, accent: 
             .border(1.dp, fuelLine(), SqueezeShape.Panel)
             .padding(13.dp),
     ) {
+        icon?.let { com.squeeze.app.ui.components.PremiumIcon(it, Modifier.padding(bottom = 8.dp), size = 38.dp) }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             androidx.compose.material3.Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = accent ?: MaterialTheme.colorScheme.onBackground)
         }
@@ -501,9 +502,9 @@ internal fun ReasonList(lines: List<String>) {
     ) {
         lines.forEachIndexed { i, line ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fuelLine()))
-            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
-                androidx.compose.material3.Icon(icons[i % icons.size], contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.squeeze.app.ui.components.PremiumIcon(icons[i % icons.size], size = 38.dp)
+                Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 14.dp))
             }
         }
     }

@@ -131,6 +131,9 @@ object LineIcons {
     val Bed = icon("bed", "M3.5 18.5V6.5M3.5 14.5h17v4M20.5 14.5v-2.5a3 3 0 0 0-3-3h-7v5.5", circle(7f, 11.5f, 1.8f))
     val Person = icon("person", circle(12f, 5.5f, 2.2f), "M12 8.5v6.5M8 11h8M10 21l2-6 2 6")
     val Scale = icon("scale", "M12 4v16M6 20h12", "M4 8h16M4 8l-2 6h4zM20 8l-2 6h4z")
+    /** A cable station's pulley, its cable and the handle. */
+    val Cable = icon("cable", circle(10f, 8f, 4f), "M14 8v7", "M11.5 18a2.5 2.5 0 0 1 5 0z", "M10 4V2.5")
+    val Basket = icon("basket", "M3.5 10h17l-2 10h-13z", "M8 10l3-6M16 10l-3-6M9.5 13.5v3M14.5 13.5v3")
     val Share = icon("share", circle(17.5f, 5.5f, 2.5f), circle(6.5f, 12f, 2.5f), circle(17.5f, 18.5f, 2.5f), "M8.7 10.8l6.6-3.9M8.7 13.2l6.6 3.9")
 }
 
@@ -185,7 +188,7 @@ fun BoxScope.OrbitOverlay(
     val reduce = rememberReduceMotion()
     val progress by animateFloatAsState(
         if (open) 1f else 0f,
-        if (reduce) androidx.compose.animation.core.snap<Float>() else spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        if (reduce) androidx.compose.animation.core.snap<Float>() else spring(dampingRatio = 0.78f, stiffness = 260f),
         label = "orbit",
     )
     val scrim by animateFloatAsState(if (open) 1f else 0f, if (reduce) androidx.compose.animation.core.snap<Float>() else tween(260), label = "scrim")
@@ -197,7 +200,7 @@ fun BoxScope.OrbitOverlay(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = scrim }
-                .background(Brush.verticalGradient(listOf(Color(0x8C050B18), Color(0xEB081C45))))
+                .background(Brush.verticalGradient(listOf(Color(0xC7050B18), Color(0xF5081C45))))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
     }
@@ -272,7 +275,7 @@ fun BoxScope.OrbitOverlay(
                 contentAlignment = Alignment.Center,
             ) {
                 // Open, the hub keeps the scan glyph: a tap there scans.
-                PlateOrb(open = open, glyph = LineIcons.Scan, size = 72.dp, closeGlyph = false)
+                PlateOrb(open = open, size = 72.dp)
             }
         }
 

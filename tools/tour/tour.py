@@ -9,6 +9,7 @@ as text to the log; the screenshots are kept beside it.
 """
 import io
 import os
+import base64
 import re
 import subprocess
 import sys
@@ -129,6 +130,12 @@ def shot(name):
     try:
         im = Image.open(io.BytesIO(b)).convert("RGB")
         im.save(os.path.join(OUT, name + ".jpg"), quality=80)
+        if os.environ.get("TOUR_LOG_SHOTS"):
+            # A small copy in the log itself, for a reviewer who cannot open the saved files.
+            small = im.resize((360, im.height * 360 // im.width))
+            jpg = io.BytesIO()
+            small.save(jpg, "JPEG", quality=46)
+            print(f"SHOT {name} {base64.b64encode(jpg.getvalue()).decode()}")
         return im
     except Exception:
         return None

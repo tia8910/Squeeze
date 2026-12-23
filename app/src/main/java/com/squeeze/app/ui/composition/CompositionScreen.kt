@@ -364,8 +364,37 @@ private fun FilteredTrend(
         } else {
             // Said rather than left blank. An empty space where a chart belongs reads as a
             // broken feature; naming what is missing turns it into an instruction.
-            InfoCard("One more reading and your line appears.")
+            FirstReading(points.lastOrNull(), factor.unitSuffix, colour)
         }
+    }
+}
+
+/** One reading so far: its point, and where the next one joins it. */
+@Composable
+private fun FirstReading(point: TrendPoint?, unit: String, colour: androidx.compose.ui.graphics.Color) {
+    val ink = com.squeeze.app.ui.components.Ink
+    val line = ink.line
+    BrandCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(point?.let { "⁦%.1f⁩".format(it.level) + unit } ?: "First reading", color = ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text("Next reading", color = ink.sub, style = MaterialTheme.typography.labelLarge)
+        }
+        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(72.dp)) {
+            val mid = size.height / 2
+            val r = 7.dp.toPx()
+            val from = androidx.compose.ui.geometry.Offset(r * 2.4f, mid)
+            val to = androidx.compose.ui.geometry.Offset(size.width - r * 2.4f, mid)
+            drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1f), androidx.compose.ui.geometry.Offset(size.width, size.height - 1f), 1.dp.toPx())
+            // Level, not rising or falling: nothing is known yet about which way it goes.
+            drawLine(
+                colour.copy(alpha = 0.55f), from, to, 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round,
+                androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 9.dp.toPx())),
+            )
+            drawCircle(colour.copy(alpha = 0.2f), r * 2.1f, from)
+            drawCircle(colour, r, from)
+            drawCircle(colour, r, to, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+        }
+        Text("One more reading and your line appears.", color = ink.sub, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
     }
 }
 
@@ -390,8 +419,7 @@ private fun MoreTools(actions: HomeActions, onAddMeasurement: () -> Unit) {
                     "Video check, form coach, compare, awards, tape",
                     style = MaterialTheme.typography.bodySmall,
                     color = com.squeeze.app.ui.components.Ink.sub,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    maxLines = 2,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
@@ -418,7 +446,7 @@ private val HeroGold = androidx.compose.ui.graphics.Color(0xFFF5C55E)
 private val HeroSoft = androidx.compose.ui.graphics.Color(0xFFC9D6F0)
 
 /** One record: what it is, the value, and whether the latest check-in set it. */
-private data class BodyRecord(val label: String, val value: String, val isNew: Boolean)
+private data class BodyRecord(val label: String, val value: String, val isNew: Boolean, val icon: androidx.compose.ui.graphics.vector.ImageVector = com.squeeze.app.ui.components.LineIcons.Award)
 
 /**
  * Your records, side by side under the hero: the lowest body fat, the most muscle, how many
@@ -429,10 +457,10 @@ private fun RecordsStrip(fat: List<TrendPoint>, lean: List<TrendPoint>, measurem
     val records = buildList {
         if (!teen) fat.minByOrNull { it.level }?.let { add(BodyRecord("Lowest body fat", "⁦%.1f%%⁩".format(it.level), fat.size >= 2 && it.epochDay == fat.last().epochDay)) }
         lean.maxByOrNull { it.level }?.let { add(BodyRecord("Most muscle", "⁦%.1f kg⁩".format(it.level), lean.size >= 2 && it.epochDay == lean.last().epochDay)) }
-        add(BodyRecord("Check-ins", measurements.size.toString(), false))
+        add(BodyRecord("Check-ins", measurements.size.toString(), false, com.squeeze.app.ui.components.LineIcons.Check))
         if (measurements.isNotEmpty()) {
             val days = maxOf(measurements.maxOf { it.epochDay }, LocalDate.now().toEpochDay()) - measurements.minOf { it.epochDay } + 1
-            add(BodyRecord("Days tracked", days.toString(), false))
+            add(BodyRecord("Days tracked", days.toString(), false, com.squeeze.app.ui.components.LineIcons.Calendar))
         }
     }
     Column(Modifier.entrance(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -480,23 +508,8 @@ private fun RecordTile(record: BodyRecord) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(SqueezeShape.Chip)
-                .background(
-                    androidx.compose.ui.graphics.Brush.linearGradient(
-                        if (record.isNew) {
-                            listOf(HeroGold, androidx.compose.ui.graphics.Color(0xFF9C6B12))
-                        } else {
-                            listOf(androidx.compose.ui.graphics.Color(0xFF36A0FF), androidx.compose.ui.graphics.Color(0xFF081C45))
-                        },
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(com.squeeze.app.ui.components.LineIcons.Award, contentDescription = null, tint = if (record.isNew) androidx.compose.ui.graphics.Color(0xFF1A1408) else androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
-        }
+        // Gold metal for a record the latest check-in set, steel for the rest.
+        com.squeeze.app.ui.components.PremiumIcon(record.icon, size = 44.dp, gold = record.isNew)
         if (record.isNew) {
             Text("NEW RECORD", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = HeroGold)
         }
