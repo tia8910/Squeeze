@@ -245,6 +245,7 @@ private fun TodayTab(context: NutritionContext, state: NutritionUiState, viewMod
     }
     // What the week is short of, up top where it is seen, with the foods that fix it.
     MicroGapsCard(plan.micros.filter { it.short })
+    CompleteCard(plan, context.teen)
     if (isToday) {
         // Said before the meals, where the tap happens.
         Text(
@@ -586,12 +587,24 @@ private fun FavouritesSection(state: NutritionUiState, viewModel: NutritionViewM
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    // What the list does for the body and the goal, worked out again after every tick, off the main thread.
+    val advice by androidx.compose.runtime.produceState<com.squeeze.core.nutrition.PickAdvice?>(null, state.favourites, state.context) {
+        val context = state.context ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.squeeze.core.nutrition.PickGuide.advise(state.favourites, context.plan, context.goal, context.teen)
+        }
+    }
+    advice?.let { PickGuideCard(it, onPick = { food ->
+        viewModel.toggleFood(food)
+        FoodLibrary.byName(food)?.let { group = it.group }
+    }) }
     val foods = FoodLibrary.everything.filter { it.group == group }.map { it.name }
     FoodPicker(
         group = group,
         onGroup = { group = it },
         foods = foods,
         picked = state.favourites,
+        tags = advice?.tags.orEmpty(),
         onToggle = viewModel::toggleFood,
         onToggleAll = { viewModel.toggleGroup(foods) },
     )
@@ -652,6 +665,9 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                 FoodResultRow(
                     title = r.name,
                     detail = "Per 100 g: ${r.protein.fmt()} g protein · ${r.carbs.fmt()} g carbs · ${r.fat.fmt()} g fat",
+                    good = state.context?.let { c ->
+                        remember(r.name, c) { com.squeeze.core.nutrition.PickGuide.about(com.squeeze.core.nutrition.FoodFinder.toFood(r), c.plan, c.goal) }
+                    },
                     action = "Add",
                     onClick = { viewModel.addMatch(r); query = "" },
                 )
@@ -698,7 +714,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
 }
 
 @Composable
-private fun FoodResultRow(title: String, detail: String, action: String, onClick: () -> Unit) {
+private fun FoodResultRow(title: String, detail: String, action: String, good: String? = null, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -710,6 +726,7 @@ private fun FoodResultRow(title: String, detail: String, action: String, onClick
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            good?.let { Text("For your goal: $it", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.good) }
         }
         androidx.compose.material3.Button(onClick = onClick, shape = SqueezeShape.Tile) { Text(action) }
     }

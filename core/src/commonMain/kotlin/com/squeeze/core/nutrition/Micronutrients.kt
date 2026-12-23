@@ -115,8 +115,14 @@ object MicroTargets {
                 add("${gap.nutrient.label} averages ${gap.percent}% across this week, add ${gap.nutrient.fixes}.")
             }
             if (goal == Goal.CUT || goal == Goal.MAKE_WEIGHT) {
-                add("A deficit means less food and so less of every micronutrient in it. Keep " +
-                    "vegetables and fruit at most meals; a basic multivitamin is cheap insurance.")
+                add(
+                    if (coverage.none { it.short }) {
+                        "You eat less in a deficit, so keep the vegetables, fruit and added foods in. They are what covers your vitamins and minerals."
+                    } else {
+                        "A deficit means less food and so less of every micronutrient in it. Keep " +
+                            "vegetables and fruit at most meals; a basic multivitamin is cheap insurance."
+                    },
+                )
             }
             if (trainingDaysPerWeek >= 4) {
                 add("On ${trainingDaysPerWeek} training days a week you sweat out sodium, " +

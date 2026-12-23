@@ -212,7 +212,9 @@ internal fun balanceNote(day: BalancedDay, state: NutritionUiState, teen: Boolea
 internal fun GapSwapCard(day: BalancedDay, context: NutritionContext, state: NutritionUiState, viewModel: NutritionViewModel) {
     val haptics = rememberHaptics()
     val swap = remember(day, context) {
-        FoodSwaps.best(day, context.plan.micros.associate { it.nutrient to it.target }, context.favourites)
+        FoodSwaps.best(day, context.plan.micros
+            // Vitamin D, omega 3 and B12 are covered over the week, not on every single day.
+            .filter { it.nutrient !in com.squeeze.core.nutrition.WeekCompleter.STORED }.associate { it.nutrient to it.target }, context.favourites)
     }
     if (swap == null && state.foodSwaps.isEmpty()) return
     Panel {

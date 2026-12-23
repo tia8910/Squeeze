@@ -122,10 +122,16 @@ object DayBalance {
         val p = known.firstOrNull { it.first.role == FoodRole.PROTEIN }?.first
         val c = known.firstOrNull { it.first.role == FoodRole.CARB }?.first
         val f = known.firstOrNull { it.first.role == FoodRole.FAT }?.first
-        val (gp, gc) = MealBuilder.solve(protein, carbs, p, c)
+        // Foods beside the main three keep their amount, and what they bring comes off the meal first.
+        val rest = known.filter { (food, _) -> food != p && food != c && food != f }
+        val (gp, gc) = MealBuilder.solve(
+            max(0.0, protein - rest.sumOf { (food, g) -> food.protein * g / 100 }),
+            max(0.0, carbs - rest.sumOf { (food, g) -> food.carbs * g / 100 }),
+            p, c,
+        )
         val pg = p?.let { gp.coerceIn(0.0, it.maxGrams.toDouble()) } ?: 0.0
         val cg = c?.let { gc.coerceIn(0.0, it.maxGrams.toDouble()) } ?: 0.0
-        val inThem = (pg * (p?.fat ?: 0.0) + cg * (c?.fat ?: 0.0)) / 100
+        val inThem = (pg * (p?.fat ?: 0.0) + cg * (c?.fat ?: 0.0)) / 100 + rest.sumOf { (food, g) -> food.fat * g / 100 }
         val fg = f?.let { (max(0.0, fat - inThem) / it.fat * 100).coerceAtMost(it.maxGrams.toDouble()) } ?: 0.0
         val grams = mapOf(p to pg, c to cg, f to fg)
         return MealBuilder.assemble(

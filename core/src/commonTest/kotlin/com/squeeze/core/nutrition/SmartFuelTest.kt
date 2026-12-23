@@ -90,6 +90,8 @@ class SmartFuelTest {
 
     @Test
     fun `a swap keeps the calories and closes a gap`() {
+        // A day as the foods alone make it: the plan's own week has no gap left to close.
+        val meals = MealBuilder.build(target)
         val day = DayBalance.balance(meals, target)
         val high = Micronutrient.entries.associateWith { n -> meals.sumOf { it.micros[n] ?: 0.0 } * if (n == Micronutrient.CALCIUM) 3.0 else 0.5 }
         val s = assertNotNull(FoodSwaps.best(day, high, emptySet()))

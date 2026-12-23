@@ -133,6 +133,10 @@ data class NutritionPlan(
     val warnings: List<String>,
     /** What the food log and the scale say the user really burns; null until they can. */
     val realBurn: RealBurn? = null,
+    /** Foods put into [week] so no nutrient is short. */
+    val additions: List<Addition> = emptyList(),
+    /** What food alone does not cover, counted in [micros]. */
+    val supplements: List<Supplement> = emptyList(),
 )
 
 /**
@@ -414,16 +418,11 @@ object NutritionPlanner {
         // supply on an average day of it.
         // The week's own days stay the training days even once logged sessions set the burn,
         // so the meals, the home card and the Fuel tab agree on which day trains.
-        val week = MealBuilder.week(trainingDay, restDay, mealDays, input.favouriteFoods, input.trainingTime, flags)
-        val meals = week.firstOrNull { "training" in it.name }?.meals ?: week.first().meals
         val microTargets = MicroTargets.targets(input.sex, input.ageYears, days, calories, teen)
-        val micros = microTargets.map { (nutrient, target) ->
-            MicroCoverage(
-                nutrient,
-                target,
-                week.sumOf { d -> d.meals.sumOf { it.micros[nutrient] ?: 0.0 } } / week.size,
-            )
-        }
+        val full = WeekCompleter.complete(trainingDay, restDay, mealDays, input.favouriteFoods, input.trainingTime, flags, microTargets)
+        val week = full.week
+        val meals = week.firstOrNull { "training" in it.name }?.meals ?: week.first().meals
+        val micros = microTargets.map { (nutrient, target) -> MicroCoverage(nutrient, target, full.supplied.getValue(nutrient)) }
         if (input.favouriteFoods.isNotEmpty()) {
             reasoning += "Your meals rotate through the ${input.favouriteFoods.size} foods you picked."
         }
@@ -454,6 +453,8 @@ object NutritionPlanner {
             reasoning = reasoning,
             warnings = warnings,
             realBurn = real,
+            additions = full.additions,
+            supplements = full.supplements,
         )
     }
 

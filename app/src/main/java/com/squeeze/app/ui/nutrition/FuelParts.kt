@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -392,6 +393,8 @@ internal fun FoodPicker(
     onGroup: (FoodGroup) -> Unit,
     foods: List<String>,
     picked: Set<String>,
+    /** What a food is good for here, under its name. */
+    tags: Map<String, String> = emptyMap(),
     onToggle: (String) -> Unit,
     onToggleAll: () -> Unit,
 ) {
@@ -424,19 +427,27 @@ internal fun FoodPicker(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             foods.forEach { name ->
                 val on = name in picked
-                Text(
-                    (if (on) "✓ " else "") + tr(name),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    // Ink.good: Brand.Success on its own 16% tint is 2.9:1 in light theme.
-                    color = if (on) com.squeeze.app.ui.components.Ink.good else fuelMuted(),
-                    modifier = Modifier
+                Row(
+                    Modifier
                         .clip(SqueezeShape.Pill)
                         .background(if (on) Brand.Success.copy(alpha = 0.16f) else Color.Transparent)
                         .border(1.dp, if (on) Brand.Success.copy(alpha = 0.5f) else fuelLine(), SqueezeShape.Pill)
-                        .clickable { onToggle(name) }
+                        .toggleable(value = on, role = androidx.compose.ui.semantics.Role.Checkbox) { onToggle(name) }
                         .padding(horizontal = 13.dp, vertical = 9.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (on) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, com.squeeze.app.ui.components.Ink.good, 18.dp, Modifier.padding(end = 6.dp))
+                    Column {
+                        Text(
+                            name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            // Ink.good: Brand.Success on its own 16% tint is 2.9:1 in light theme.
+                            color = if (on) com.squeeze.app.ui.components.Ink.good else com.squeeze.app.ui.components.Ink.text,
+                        )
+                        tags[name]?.let { Text(it, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = com.squeeze.app.ui.components.Ink.accent) }
+                    }
+                }
             }
         }
         Text(
