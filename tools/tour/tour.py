@@ -222,7 +222,8 @@ def judge(name, nodes, im, density):
 def ours(log):
     """Whether a crash log is this app's. The phone's own programs can stop too, most often its
     status bar just after a restart. A log that names nobody counts as ours."""
-    names = [a or b for a, b in re.findall(r"Process: ([\w.]+)|>>> ([\w.]+)", log)]
+    # A program of the phone is named by its path, "/vendor/bin/hw/…"; a second process of an app by ":name".
+    names = [(a or b).split(":")[0] for a, b in re.findall(r"Process: ([^\s,]+)|>>> (\S+)", log)]
     return not names or PKG in names
 
 
