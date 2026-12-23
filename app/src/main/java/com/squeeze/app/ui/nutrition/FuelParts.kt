@@ -396,7 +396,7 @@ internal fun FoodPicker(
     onToggle: (String) -> Unit,
     onToggleAll: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FoodGroup.entries.forEach { g ->
             val on = g == group
             Text(
@@ -456,7 +456,7 @@ internal fun FoodPicker(
             modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill).clickable(onClick = onToggleAll).padding(vertical = 4.dp),
         )
     }
-    Row(
+    if (picked.isNotEmpty()) Row(
         Modifier
             .fillMaxWidth()
             .clip(SqueezeShape.Panel)
@@ -467,7 +467,7 @@ internal fun FoodPicker(
     ) {
         com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Check, size = 36.dp)
         Text(
-            "${picked.size} foods picked · meals tuned to them",
+            (if (picked.size == 1) "1 food picked" else "${picked.size} foods picked") + " · meals tuned to " + (if (picked.size == 1) "it" else "them"),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = com.squeeze.app.ui.components.Ink.good,
