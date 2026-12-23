@@ -220,7 +220,10 @@ private fun Sums(onRight: () -> Unit, onDone: () -> Unit) {
                         .clickable(enabled = key.isNotEmpty(), role = Role.Button) { press(key) }
                         .semantics { if (key == "⌫") contentDescription = "Delete" },
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text(key, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium) }
+                ) {
+                    if (key == "⌫") com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Erase, Color.White, 24.dp)
+                    else androidx.compose.material3.Text(key, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                }
             }
         }
     }

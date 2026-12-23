@@ -30,9 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.CenterFocusStrong
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -240,7 +238,7 @@ fun FocusCard(summary: DashboardSummary, onOpenScan: () -> Unit, modifier: Modif
     val muted = if (dark) Brand.DarkMuted else Brand.Muted
     BrandCard(modifier.fillMaxWidth().pressClickable(onClick = onOpenScan), contentPadding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(Icons.Rounded.CenterFocusStrong)
+            PremiumIcon(LineIcons.Scan, size = 44.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text("FOCUS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
                 Text(
@@ -253,19 +251,6 @@ fun FocusCard(summary: DashboardSummary, onOpenScan: () -> Unit, modifier: Modif
             }
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
         }
-    }
-}
-
-@Composable
-private fun IconBadge(icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(SqueezeShape.Chip)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -299,15 +284,7 @@ fun CoachTipCard(tips: List<String>, modifier: Modifier = Modifier) {
             .padding(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            Modifier
-                .size(32.dp)
-                .clip(SqueezeShape.Chip)
-                .background(Brush.linearGradient(listOf(Brand.Blue, Brand.IconBlueDeep))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.Lightbulb, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
-        }
+        PremiumIcon(LineIcons.Bulb, size = 42.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Eyebrow("Coach tip", color = accent)
             AnimatedContent(

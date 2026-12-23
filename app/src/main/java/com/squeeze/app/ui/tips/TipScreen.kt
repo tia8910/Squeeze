@@ -100,7 +100,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                         Box(
                             Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF34D399).copy(alpha = 0.16f)),
                             contentAlignment = Alignment.Center,
-                        ) { androidx.compose.material3.Text("✓", color = Color(0xFF34D399), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold) }
+                        ) { com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF34D399), 18.dp) }
                         Text(point, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 12.dp))
                     }
                 }

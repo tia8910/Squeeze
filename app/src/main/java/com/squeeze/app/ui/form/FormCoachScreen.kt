@@ -1056,7 +1056,7 @@ private fun DoneStep(
 
         val kg = weight.latinDigits().toDoubleOrNull() ?: 0.0
         PrimaryButton(text = "Start set ${set + 1}", onClick = { onNextSet(kg) })
-        OutlinedButton(onClick = { onFinish(kg) }, modifier = Modifier.fillMaxWidth()) { Text("Save and finish") }
+        com.squeeze.app.ui.components.SecondaryButton(text = "Save and finish", onClick = { onFinish(kg) })
         Text("Every set is saved to your log.", style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }

@@ -374,7 +374,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
                         .semantics { contentDescription = com.squeeze.app.i18n.tr(if (playing == v) "Stop" else "Listen") },
                     contentAlignment = Alignment.Center,
                 ) {
-                    androidx.compose.material3.Text(if (playing == v) "❚❚" else "▶", color = if (playing == v) Color(0xFF081C45) else Color.White, fontWeight = FontWeight.ExtraBold)
+                    com.squeeze.app.ui.components.Mark(if (playing == v) com.squeeze.app.ui.components.Marks.Pause else com.squeeze.app.ui.components.Marks.Play, if (playing == v) Color(0xFF081C45) else Color.White, 26.dp)
                 }
             }
         }

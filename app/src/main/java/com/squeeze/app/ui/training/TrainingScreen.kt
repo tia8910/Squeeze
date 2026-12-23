@@ -701,7 +701,7 @@ private fun Expandable(title: String, content: @Composable () -> Unit) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     com.squeeze.app.ui.components.BrandRow(onClick = { open = !open }) {
         Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Text(if (open) "▲" else "▼", style = MaterialTheme.typography.labelSmall)
+        com.squeeze.app.ui.components.FoldArrow(open)
     }
     if (open) {
         Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
@@ -776,8 +776,8 @@ private fun WeekExplained(notes: List<String>, kcalPerDay: Int?, onOpenNutrition
         Column {
             notes.forEachIndexed { i, note ->
                 if (i > 0) com.squeeze.app.ui.components.Hairline()
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                    androidx.compose.material3.Icon(iconFor(note), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.squeeze.app.ui.components.PremiumIcon(iconFor(note), size = 36.dp)
                     Text(note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                 }
             }

@@ -685,11 +685,10 @@ private fun IntroStep(onStart: () -> Unit, onClose: () -> Unit, onReports: () ->
                     letterSpacing = 1.2.sp,
                     modifier = Modifier.weight(1f),
                 )
-                androidx.compose.material3.Text(
-                    "✕",
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClick = onClose).padding(8.dp),
+                com.squeeze.app.ui.components.Mark(
+                    com.squeeze.app.ui.components.Marks.Close,
+                    tint = Color.White,
+                    modifier = Modifier.size(48.dp).clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose).padding(12.dp),
                 )
             }
             Text("Your physique, read live", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
@@ -1215,9 +1214,8 @@ private fun LiveStep(viewModel: PhysiqueCheckViewModel, onCaptured: (PhysiquePos
                         drawCircle(Color(0x26FFFFFF), style = Stroke(6.dp.toPx()))
                         drawArc(Color(0xFF4ADE80), -90f, 360f * progress, useCenter = false, style = Stroke(6.dp.toPx()))
                     }
-                    Text(
+                    if (captured) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color.White, 34.dp) else Text(
                         when {
-                            captured -> "✓"
                             start == null -> "·"
                             else -> "${count.takeIf { it > 0 } ?: HOLD_SECONDS}"
                         },

@@ -26,11 +26,12 @@ fun UpdateReadyCard(onRestart: () -> Unit, modifier: Modifier = Modifier) {
             .fillMaxWidth(),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            PremiumIcon(LineIcons.Bolt, size = 44.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text("Update ready", fontWeight = FontWeight.Bold)
                 Text("Restart Squeeze to finish installing it.")
             }
-            Button(onClick = onRestart) { Text("Restart") }
+            Button(onClick = onRestart, shape = SqueezeShape.Tile) { Text("Restart") }
         }
     }
 }

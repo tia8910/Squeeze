@@ -136,14 +136,14 @@ internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit
                             .padding(vertical = 10.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        androidx.compose.material3.Icon(d.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.onBackground, modifier = Modifier.size(24.dp))
+                        com.squeeze.app.ui.components.PremiumIcon(d.icon(), size = 44.dp)
                         Text(
                             d.short(),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 7.dp),
                         )
                     }
                 }

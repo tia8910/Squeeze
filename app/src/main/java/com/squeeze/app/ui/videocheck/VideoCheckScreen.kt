@@ -177,15 +177,13 @@ private fun TopBar(state: VideoCheckUi, onClose: () -> Unit) {
         Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Text(
-            "✕",
-            color = Color.White,
-            fontSize = 20.sp,
-            textAlign = TextAlign.Center,
+        com.squeeze.app.ui.components.Mark(
+            com.squeeze.app.ui.components.Marks.Close,
+            tint = Color.White,
             modifier = Modifier
                 .size(48.dp)
                 .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose)
-                .padding(top = 10.dp)
+                .padding(12.dp)
                 .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
         )
         Text("Video check", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
@@ -543,7 +541,7 @@ private fun Analysing(state: VideoCheckUi) {
                     Box(
                         Modifier.size(22.dp).clip(CircleShape).background(if (ok) Green.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.08f)),
                         contentAlignment = Alignment.Center,
-                    ) { androidx.compose.material3.Text(if (ok) "✓" else "${i + 1}", color = if (ok) Green else Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
+                    ) { if (ok) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Green, 15.dp) else androidx.compose.material3.Text("${i + 1}", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold) }
                     Text(line, color = if (ok) Color.White else Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
                 }
             }
@@ -743,7 +741,7 @@ private fun JudgesCardView(card: com.squeeze.core.physique.JudgesCard) {
 @Composable
 private fun Failed(why: String, onAgain: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Film, contentDescription = null, tint = Color.White, modifier = Modifier.size(44.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Film, size = 88.dp)
         Text(why, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
         WhiteButton("Try again", onAgain, Modifier.padding(top = 22.dp))
     }

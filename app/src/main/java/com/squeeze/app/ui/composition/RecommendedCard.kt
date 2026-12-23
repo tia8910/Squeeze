@@ -88,7 +88,7 @@ internal fun RecommendedCard(facts: BrainFacts, pro: Boolean, scans: Int, onOpen
                     Modifier.size(48.dp).clickable(role = Role.Button) { FeatureStore.putAway(context, r.feature) }
                         .semantics { contentDescription = "Don't suggest ${r.feature.title}" },
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text("✕", color = Ink.mute, fontSize = 14.sp) }
+                ) { com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Ink.mute, 18.dp) }
             }
         }
     }

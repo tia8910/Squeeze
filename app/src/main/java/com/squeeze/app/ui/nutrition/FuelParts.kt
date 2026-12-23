@@ -236,14 +236,14 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
 @Composable
 internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         trainingDays.forEachIndexed { i, training ->
             val on = i == selected
             Column(
                 Modifier
-                    .width(52.dp)
+                    .weight(1f)
                     .clip(SqueezeShape.Tile)
                     .background(if (on) MaterialTheme.colorScheme.onBackground else fuelCard())
                     .border(1.dp, if (on) Color.Transparent else fuelLine(), SqueezeShape.Tile)
@@ -262,17 +262,17 @@ internal fun FuelDays(trainingDays: List<Boolean>, selected: Int, todayIndex: In
                         else -> fuelMuted()
                     },
                 )
-                androidx.compose.material3.Icon(if (training) com.squeeze.app.ui.components.LineIcons.Train else com.squeeze.app.ui.components.LineIcons.Bed, contentDescription = null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 3.dp).size(16.dp))
+                androidx.compose.material3.Icon(if (training) com.squeeze.app.ui.components.LineIcons.Train else com.squeeze.app.ui.components.LineIcons.Bed, contentDescription = null, tint = if (on) MaterialTheme.colorScheme.background else fuelMuted(), modifier = Modifier.padding(top = 3.dp).size(18.dp))
             }
         }
     }
 }
 
-private fun mealLook(name: String): Pair<androidx.compose.ui.graphics.vector.ImageVector, List<Color>> = when (name) {
-    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun to listOf(Color(0xFF36A0FF), Color(0xFF1768FF))
-    "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel to listOf(Color(0xFF36A0FF), Color(0xFF0757EA))
-    "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt to listOf(Color(0xFF1768FF), Color(0xFF081C45))
-    else -> com.squeeze.app.ui.components.LineIcons.Moon to listOf(Color(0xFF5B7CB8), Color(0xFF081C45))
+private fun mealIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector = when (name) {
+    "Breakfast" -> com.squeeze.app.ui.components.LineIcons.Sun
+    "Lunch" -> com.squeeze.app.ui.components.LineIcons.Fuel
+    "Around training" -> com.squeeze.app.ui.components.LineIcons.Bolt
+    else -> com.squeeze.app.ui.components.LineIcons.Moon
 }
 
 /** One meal: a header with its icon and tick, each food on its own line, then kcal and protein. */
@@ -288,7 +288,7 @@ internal fun FuelMealCard(
     onToggle: () -> Unit,
 ) {
     val training = meal.name == "Around training"
-    val (icon, colours) = mealLook(meal.name)
+    val icon = mealIcon(meal.name)
     val shape = SqueezeShape.Card
     Column(
         Modifier
@@ -305,10 +305,7 @@ internal fun FuelMealCard(
             .padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(SqueezeShape.Chip).background(Brush.linearGradient(colours)),
-                contentAlignment = Alignment.Center,
-            ) { androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp)) }
+            com.squeeze.app.ui.components.PremiumIcon(icon, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(meal.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
                 if (training) {
@@ -331,7 +328,7 @@ internal fun FuelMealCard(
                         .background(if (done) Brand.Success else Color.Transparent)
                         .border(2.dp, if (done) Brand.Success else fuelLine(), CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { if (done) androidx.compose.material3.Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold) }
+                ) { if (done) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color.White, 18.dp) }
             }
         }
 
@@ -459,7 +456,7 @@ internal fun FoodPicker(
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Check, contentDescription = null, tint = Brand.Success, modifier = Modifier.size(20.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Check, size = 36.dp)
         Text(
             "${picked.size} foods picked · meals tuned to them",
             style = MaterialTheme.typography.labelLarge,

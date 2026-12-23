@@ -420,7 +420,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(if (open) "⌃" else "⌄", style = MaterialTheme.typography.titleMedium)
+            com.squeeze.app.ui.components.FoldArrow(open)
         }
         if (open) {
             list.forEach { (group, foods) ->
@@ -443,7 +443,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                                 .background(if (got) com.squeeze.app.ui.theme.Brand.Success else androidx.compose.ui.graphics.Color.Transparent)
                                 .border(1.5.dp, if (got) com.squeeze.app.ui.theme.Brand.Success else MaterialTheme.colorScheme.outline, SqueezeShape.Small),
                             contentAlignment = Alignment.Center,
-                        ) { if (got) androidx.compose.material3.Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelSmall) }
+                        ) { if (got) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, androidx.compose.ui.graphics.Color.White, 16.dp) }
                         Text(
                             item.food,
                             style = MaterialTheme.typography.bodyMedium,
@@ -665,7 +665,7 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
 
             if (state.customFoods.isNotEmpty()) {
                 Text("Your own foods", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = muted, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     state.customFoods.forEach { name ->
                         // Its numbers were typed from a label: gone by one slip of a finger is not fair.
                         var removing by remember(name) { mutableStateOf(false) }
@@ -683,9 +683,10 @@ private fun AddFoodCard(state: NutritionUiState, viewModel: NutritionViewModel) 
                             onClick = { viewModel.toggleFood(name) },
                             label = { Text(name) },
                             trailingIcon = {
-                                androidx.compose.material3.Text(
-                                    "✕",
-                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Remove")) { removing = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+                                com.squeeze.app.ui.components.Mark(
+                                    com.squeeze.app.ui.components.Marks.Close,
+                                    size = 18.dp,
+                                    modifier = Modifier.clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Remove")) { removing = true }.size(38.dp).padding(10.dp),
                                 )
                             },
                         )
@@ -733,7 +734,7 @@ private fun LabelForm(
             value = name, onValueChange = { name = it }, label = { Text("Name") },
             singleLine = true, shape = SqueezeShape.Tile, modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             FoodGroup.entries.forEach { g ->
                 FilterChip(selected = g == group, onClick = { group = g }, label = { Text(g.label) })
             }
@@ -790,7 +791,7 @@ private fun MicroGapsCard(gaps: List<com.squeeze.core.nutrition.MicroCoverage>) 
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(start = 12.dp).weight(1f),
             )
-            Text(if (open) "▲" else "▼", color = ink, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 8.dp))
+            com.squeeze.app.ui.components.FoldArrow(open, ink, modifier = Modifier.padding(start = 8.dp))
         }
         if (!open) {
             Text("Tap to see the foods that fix it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))

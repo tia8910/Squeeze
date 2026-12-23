@@ -365,7 +365,7 @@ private fun ItemCard(item: MealItem, mark: Color, viewModel: MealScanViewModel, 
         }
         if (!item.sure || changing) {
             if (!item.sure) Text("Is it ${item.food.name.lowercase()}, or one of these?", color = Color(0xFFFDBA74), fontSize = 13.5.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!item.sure) Choice("Yes", false) { viewModel.confirm(item.id) }
                 item.options.forEach { o -> Choice(o, false) { viewModel.rename(item.id, o); changing = false } }
             }

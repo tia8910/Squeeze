@@ -2,23 +2,29 @@ package com.squeeze.app.ui.measurement
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.squeeze.app.ui.components.BrandCard
+import com.squeeze.app.ui.components.LineIcons
+import com.squeeze.app.ui.components.PremiumIcon
+import com.squeeze.app.ui.components.PrimaryButton
+import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.core.model.MeasurementInput
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -53,7 +59,7 @@ fun AddMeasurementScreen(
     ) {
         GuidanceCard(female)
 
-        Section("Weight") {
+        Section("Weight", LineIcons.Scale) {
             NumberField(
                 value = form.weightKg,
                 onValueChange = { v -> viewModel.update { it.copy(weightKg = v) } },
@@ -63,7 +69,7 @@ fun AddMeasurementScreen(
             )
         }
 
-        Section("Tape measurements") {
+        Section("Tape measurements", LineIcons.Ruler) {
             // Neck and waist come first because they are the two the body-fat equation
             // actually needs; the rest are tracked for their own sake.
             NumberField(form.neckCm, { v -> viewModel.update { it.copy(neckCm = v) } }, "Neck (cm)", MeasurementInput.NECK, last = last[MeasurementInput.NECK])
@@ -87,7 +93,7 @@ fun AddMeasurementScreen(
             }
         }
 
-        Section("Reference scan") {
+        Section("Reference scan", LineIcons.Scan) {
             NumberField(
                 value = form.referenceBodyFat,
                 onValueChange = { v -> viewModel.update { it.copy(referenceBodyFat = v) } },
@@ -104,23 +110,18 @@ fun AddMeasurementScreen(
             )
         }
 
-        Section("Note") {
+        Section("Note", LineIcons.Notebook) {
             OutlinedTextField(
                 value = form.note,
                 onValueChange = { v -> viewModel.update { it.copy(note = v) } },
                 label = { Text("Optional") },
                 singleLine = true,
+                shape = SqueezeShape.Tile,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        Button(
-            onClick = viewModel::save,
-            enabled = form.canSave,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Save measurement")
-        }
+        PrimaryButton(text = "Save measurement", onClick = viewModel::save, enabled = form.canSave)
         if (!form.canSave) {
             Text(
                 if (form.hasMistake) "Fix the number marked in red to save." else "Type at least one number to save.",
@@ -135,33 +136,36 @@ fun AddMeasurementScreen(
 
 @Composable
 private fun GuidanceCard(female: Boolean) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.82f),
-        ),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Measure the same way every time", style = MaterialTheme.typography.titleSmall)
-            Text(
-                // Protocol advice beats algorithm advice here: consistency is the single
-                // biggest lever the user controls over whether their trend is readable.
-                text = if (female) {
-                    "Morning, before breakfast. Waist at its narrowest, hips at their widest, neck just under the larynx. Snug, not tight."
-                } else {
-                    "Morning, before breakfast. Waist at the navel, neck below the Adam's apple. Snug, not tight."
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
+    BrandCard(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PremiumIcon(LineIcons.Sun, size = 48.dp)
+            Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Measure the same way every time", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    // Protocol advice beats algorithm advice here: consistency is the single
+                    // biggest lever the user controls over whether their trend is readable.
+                    text = if (female) {
+                        "Morning, before breakfast. Waist at its narrowest, hips at their widest, neck just under the larynx. Snug, not tight."
+                    } else {
+                        "Morning, before breakfast. Waist at the navel, neck below the Adam's apple. Snug, not tight."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
-        content()
+private fun Section(title: String, icon: ImageVector, content: @Composable () -> Unit) {
+    BrandCard(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PremiumIcon(icon, size = 40.dp)
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            }
+            content()
+        }
     }
 }
 
@@ -186,6 +190,7 @@ private fun NumberField(
         isError = error != null,
         supportingText = (error ?: ask)?.let { { Text(it, color = if (error != null) MaterialTheme.colorScheme.error else com.squeeze.app.ui.theme.Brand.Warning) } },
         singleLine = true,
+        shape = SqueezeShape.Tile,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Decimal,
             imeAction = ImeAction.Next,

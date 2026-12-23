@@ -139,15 +139,13 @@ fun TurnScanScreen(
             Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Text(
-                "✕",
-                color = Color.White,
-                fontSize = 20.sp,
-                textAlign = TextAlign.Center,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Close,
+                tint = Color.White,
                 modifier = Modifier
                     .size(48.dp)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = leave)
-                    .padding(top = 10.dp)
+                    .padding(12.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Close") },
             )
             Text("360° scan", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
@@ -245,9 +243,7 @@ private fun IntroRow(icon: androidx.compose.ui.graphics.vector.ImageVector, titl
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(SqueezeShape.Chip).background(Blue.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            androidx.compose.material3.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        }
+        com.squeeze.app.ui.components.PremiumIcon(icon, size = 44.dp)
         Column(Modifier.padding(start = 12.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
             Text(sub, color = Muted, fontSize = 12.sp)
@@ -507,12 +503,9 @@ private fun Result(state: TurnUiState, onSave: () -> Unit, onAgain: () -> Unit) 
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f).clip(SqueezeShape.Panel).background(Color.White).clickable(onClick = onSave).padding(vertical = 15.dp),
             )
-            androidx.compose.material3.Text(
-                "↺",
-                color = Color(0xFFC9D6F0),
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Again,
+                tint = Color(0xFFC9D6F0),
                 modifier = Modifier.width(56.dp).clip(SqueezeShape.Panel).border(1.dp, Color.White.copy(alpha = 0.2f), SqueezeShape.Panel)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Scan again"), onClick = onAgain).padding(vertical = 14.dp)
                     .semantics { contentDescription = com.squeeze.app.i18n.tr("Scan again") },
@@ -570,7 +563,7 @@ private fun Failed(why: String, onAgain: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        androidx.compose.material3.Text("↻", color = Color.White, fontSize = 48.sp)
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Scan, size = 88.dp)
         Text(why, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
         Text(
             "Try again",

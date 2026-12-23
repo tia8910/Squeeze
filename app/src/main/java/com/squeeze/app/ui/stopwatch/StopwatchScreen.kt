@@ -915,7 +915,7 @@ private fun RowScope.PaceFigure(label: String, value: String) {
 private fun CountdownEditor(lengthS: Int, onChange: (Int) -> Unit) {
     val plan = com.squeeze.core.timer.CountdownPlan
     Column(Modifier.padding(top = 26.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             plan.PRESETS_S.forEach { s -> Pick(IntervalWords.short(s), on = s == lengthS, describe = IntervalWords.duration(s)) { onChange(s) } }
         }
         Spacer(Modifier.height(16.dp))
@@ -954,7 +954,7 @@ private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (Inte
     fun numbers(p: IntervalPlan) = IntervalWords.short(p.workS) + " / " + IntervalWords.short(p.breakS) + if (p.unlimited) "" else " × ${p.rounds}"
     Column(Modifier.padding(top = 26.dp)) {
         Eyebrow("Workouts", Modifier.padding(bottom = 8.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             com.squeeze.core.timer.TimerRecipe.ALL.forEach { r -> Pick(r.name, on = r.plan == plan, describe = "${r.name}: ${r.detail}") { onPick(r.plan) } }
         }
         com.squeeze.core.timer.TimerRecipe.ALL.firstOrNull { it.plan == plan }?.let {
@@ -962,7 +962,7 @@ private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (Inte
         }
         if (saved.isNotEmpty()) {
             Eyebrow("Your timers", Modifier.padding(top = 20.dp, bottom = 8.dp))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 saved.forEach { p -> Pick(numbers(p), on = p == plan, describe = numbers(p)) { onPick(p) } }
             }
             if (plan in saved) {
@@ -1002,9 +1002,10 @@ private fun PastSessions(sessions: List<com.squeeze.app.timer.TimerRecord>) {
 private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
     Column(Modifier.padding(top = 26.dp)) {
         Eyebrow("Quick start", Modifier.padding(bottom = 8.dp))
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IntervalPlan.PRESETS.forEach { p ->
                 val on = p.workS == plan.workS && p.breakS == plan.breakS

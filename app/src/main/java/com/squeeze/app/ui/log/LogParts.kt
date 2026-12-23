@@ -362,8 +362,8 @@ internal fun ExerciseAccordion(
                     ),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.material3.Text(
-                    if (finished) "✓" else "${index + 1}",
+                if (finished) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF07101F), 18.dp) else androidx.compose.material3.Text(
+                    "${index + 1}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = if (finished || open) Color(0xFF07101F) else MaterialTheme.colorScheme.onSurface,

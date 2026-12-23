@@ -289,7 +289,7 @@ internal fun StoryPlayer(
                             StoryMusic.setEnabled(context, musicOn)
                         },
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text(if (musicOn) "♪" else "🔇", color = Color.White, fontSize = 18.sp) }
+                ) { com.squeeze.app.ui.components.Mark(if (musicOn) com.squeeze.app.ui.components.Marks.Music else com.squeeze.app.ui.components.Marks.Mute, Color.White, 22.dp) }
                 Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier
@@ -298,7 +298,7 @@ internal fun StoryPlayer(
                         .background(Color(0x6607101F))
                         .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose),
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text("✕", color = Color.White, fontSize = 18.sp) }
+                ) { com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Color.White, 22.dp) }
             }
         }
     }

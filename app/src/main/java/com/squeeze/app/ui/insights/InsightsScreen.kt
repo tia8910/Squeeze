@@ -248,7 +248,7 @@ private fun StarterCard(scanned: Boolean, teen: Boolean, onScan: () -> Unit, onT
             ) {
                 PremiumIcon(if (done) LineIcons.Check else icon, size = 34.dp)
                 Text(title, color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                if (done) androidx.compose.material3.Text("✓", color = Green, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold) else com.squeeze.app.ui.components.Chevron(Color.White)
+                if (done) com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Green, 22.dp) else com.squeeze.app.ui.components.Chevron(Color.White)
             }
         }
     }

@@ -246,7 +246,7 @@ fun WeeklyStoryScreen(
                 Box(
                     Modifier.size(48.dp).clip(SqueezeShape.Pill).background(Color(0x6607101F)).clickable(onClickLabel = com.squeeze.app.i18n.tr("Close"), onClick = onClose),
                     contentAlignment = Alignment.Center,
-                ) { androidx.compose.material3.Text("✕", color = Color.White, fontSize = 18.sp) }
+                ) { com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Color.White, 22.dp) }
             }
         }
         if (pager.currentPage < 4) {

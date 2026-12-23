@@ -845,7 +845,7 @@ fun PhysiqueCard(
                         Modifier.size(24.dp).clip(SqueezeShape.Small).background(Color(0xFF16A34A).copy(alpha = 0.16f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                        com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF16A34A), 18.dp)
                     }
                     Column(Modifier.padding(start = 10.dp)) {
                         Text(group.label, style = MaterialTheme.typography.titleSmall)
@@ -872,7 +872,7 @@ fun PhysiqueCard(
             val notable = posture.filter { it.notable }
             if (notable.isEmpty()) {
                 Row(verticalAlignment = Alignment.Top) {
-                    Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                    com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF16A34A), 18.dp)
                     Text("Shoulders and hips sit level.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 10.dp))
                 }
             } else {

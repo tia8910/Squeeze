@@ -148,6 +148,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Compare, size = 72.dp)
                 Text("Two scans needed", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     if (state.photoScans == 0) "Take your first photo. Add one next week and compare here."
@@ -218,7 +219,7 @@ fun CompareScreen(onScan: () -> Unit = {}, viewModel: CompareViewModel = hiltVie
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("⇆", color = Color(0xFF0B1B3F), fontWeight = FontWeight.Bold)
+                com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Swap, Color(0xFF0B1B3F), 24.dp)
             }
             Tag(before?.let { day(it.epochDay) } ?: "", Modifier.align(Alignment.TopStart))
             // The newest scan is only "Today" on the day it was taken.

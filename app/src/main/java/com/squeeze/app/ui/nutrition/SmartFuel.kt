@@ -105,7 +105,7 @@ internal fun FoodComposer(state: NutritionUiState, viewModel: NutritionViewModel
                 .clickable(role = Role.Button) { haptics.tick(); onScanMeal() }.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Icon(com.squeeze.app.ui.components.LineIcons.Camera, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(24.dp))
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Camera, size = 46.dp)
             Column(Modifier.padding(start = 12.dp)) {
                 Text("Scan your plate", color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Names the foods and works out the grams", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp)

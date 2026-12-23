@@ -4,10 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,7 +104,7 @@ private fun Overview(state: FlexUiState, session: FlexSession, viewModel: FlexVi
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (state.sports.size > 1) {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.sports.forEach { d ->
                         val on = d == session.discipline
                         Pill(d.label, on, Modifier.selectable(selected = on, role = Role.Tab) { viewModel.setSport(d) })
@@ -143,9 +143,10 @@ private fun Overview(state: FlexUiState, session: FlexSession, viewModel: FlexVi
                 Column {
                     Text("Where do you feel tight?", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     Text("Those stretches come first.", color = Quiet, fontSize = 12.5.sp)
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         FlexArea.entries.forEach { a ->
                             val on = a in state.tight

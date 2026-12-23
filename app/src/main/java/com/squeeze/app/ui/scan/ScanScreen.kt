@@ -1389,7 +1389,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(com.squeeze.app.ui.components.LineIcons.Person, contentDescription = null, tint = com.squeeze.app.ui.components.Ink.accent, modifier = Modifier.size(56.dp))
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Person, size = 92.dp)
         Text(
             "Your midsection is covered",
             style = MaterialTheme.typography.headlineSmall,
@@ -1402,11 +1402,7 @@ private fun CoveredResult(onRetake: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Button(
-            onClick = onRetake,
-            modifier = Modifier.fillMaxWidth().height(54.dp),
-            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
-        ) { Text("Retake", fontWeight = FontWeight.ExtraBold) }
+        com.squeeze.app.ui.components.PrimaryButton(text = "Retake", onClick = onRetake)
     }
 }
 
@@ -1655,7 +1651,8 @@ private fun ResultStep(
             .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Button(
+        com.squeeze.app.ui.components.PrimaryButton(
+            text = "Save",
             // A band the user picked wins over the AI's reading: their own call on their body.
             onClick = {
                 onSave(
@@ -1667,19 +1664,16 @@ private fun ResultStep(
             },
             // Off while the scan is being written, so a second tap cannot store it twice.
             enabled = !state.saving && !state.saved,
-            modifier = Modifier.weight(1f).height(54.dp),
-            shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
-        ) {
-            Text("Save", fontWeight = FontWeight.ExtraBold)
-        }
+            modifier = Modifier.weight(1f),
+        )
         OutlinedButton(
             onClick = onRetake,
             modifier = Modifier.height(54.dp),
             shape = com.squeeze.app.ui.components.SqueezeShape.Panel,
         ) {
-            androidx.compose.material3.Text(
-                "↺",
-                fontWeight = FontWeight.ExtraBold,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Again,
+                size = 24.dp,
                 modifier = Modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("Retake") },
             )
         }
@@ -1788,7 +1782,7 @@ private fun OptionalExtrasStep(
                 Modifier.size(44.dp).clip(SqueezeShape.Tile).background(Color(0xFF16A34A).copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("✓", color = Color(0xFF16A34A), fontWeight = FontWeight.Bold)
+                com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Tick, Color(0xFF16A34A), 26.dp)
             }
             Column(Modifier.padding(start = 12.dp)) {
                 Text(
@@ -1912,13 +1906,7 @@ private fun ExtraOption(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(width = 44.dp, height = 56.dp).clip(SqueezeShape.Chip)
-                .background(primary.copy(alpha = if (highlighted) 0.12f else 0.06f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = primary, modifier = Modifier.size(20.dp))
-        }
+        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Camera, size = 46.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

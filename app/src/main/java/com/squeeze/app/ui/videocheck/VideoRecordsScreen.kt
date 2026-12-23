@@ -234,7 +234,7 @@ fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoR
                 Modifier.size(48.dp).clickable(onClickLabel = com.squeeze.app.i18n.tr(if (open != null) "Back" else "Close")) { if (open != null) viewModel.close() else onClose() },
                 contentAlignment = Alignment.Center,
             ) {
-                if (open != null) com.squeeze.app.ui.components.BackArrow(Color.White) else androidx.compose.material3.Text("✕", color = Color.White, fontSize = 22.sp)
+                if (open != null) com.squeeze.app.ui.components.BackArrow(Color.White) else com.squeeze.app.ui.components.Mark(com.squeeze.app.ui.components.Marks.Close, Color.White, 24.dp)
             }
         }
     }

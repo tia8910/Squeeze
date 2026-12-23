@@ -376,10 +376,9 @@ internal fun WinBackCard(change: Double?, onPro: () -> Unit) {
             PremiumIcon(LineIcons.Crown, size = 34.dp, gold = true)
             // A paler gold: the brand gold is under 4:1 on the bright blue end of this card.
             Text("WELCOME BACK", color = Color(0xFFFFE3A3), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f).padding(start = 10.dp))
-            Text(
-                "✕",
-                color = Color(0xFFC9D6F0),
-                textAlign = TextAlign.Center,
+            com.squeeze.app.ui.components.Mark(
+                com.squeeze.app.ui.components.Marks.Close,
+                tint = Color(0xFFC9D6F0),
                 modifier = Modifier
                     .size(48.dp)
                     .clickable(onClickLabel = com.squeeze.app.i18n.tr("Close")) {
