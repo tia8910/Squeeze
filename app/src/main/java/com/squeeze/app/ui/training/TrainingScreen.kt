@@ -155,7 +155,14 @@ fun TrainingScreen(
 
                 if (Discipline.GYM in state.disciplines || state.disciplines.isEmpty()) {
                     SectionKey("TRAINING SPLIT")
-                    SplitPicker(state.split, state.daysPerWeek, viewModel::setSplit)
+                    // With calisthenics in the week the gym days are planned round it, so the plain gym week would mislead.
+                    SplitPicker(state.split, state.daysPerWeek, showWeek = Discipline.CALISTHENICS !in state.disciplines, viewModel::setSplit)
+                }
+
+                if (Discipline.CALISTHENICS in state.disciplines) {
+                    val withGym = Discipline.GYM in state.disciplines
+                    SectionKey(if (withGym) "GYM AND CALISTHENICS" else "CALISTHENICS SPLIT")
+                    CaliSplitPicker(state.caliSplit, withGym, viewModel::setCaliSplit)
                 }
 
                 SectionKey("EXPERIENCE")
@@ -380,6 +387,7 @@ fun TrainingScreen(
             }
         }
     }
+    // The button is about the day on screen: on another day it says so, and leads back to today.
     todaySession?.let { session ->
         // Sticky on every phone size: today's session is one tap away wherever the page is.
         Box(
@@ -394,8 +402,8 @@ fun TrainingScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
         ) {
             PrimaryButton(
-                text = "Start today's session",
-                onClick = { haptics.confirm(); startSession(session) },
+                text = if (selected == todayIndex) "Start today's session" else "Back to today",
+                onClick = { haptics.confirm(); if (selected == todayIndex) startSession(session) else selected = todayIndex },
             )
         }
     }
@@ -600,6 +608,7 @@ private fun Expandable(title: String, content: @Composable () -> Unit) {
 private fun SplitPicker(
     selected: com.squeeze.core.program.SplitStyle,
     days: Int,
+    showWeek: Boolean,
     onSelect: (com.squeeze.core.program.SplitStyle) -> Unit,
 ) {
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -616,6 +625,7 @@ private fun SplitPicker(
             }
         }
         Text(selected.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!showWeek) return@Column
         val week = com.squeeze.core.program.SplitPlanner.plan(days.coerceIn(2, 6), selected).map { it.name }
         Text(
             week.joinToString("  ·  "),
@@ -623,6 +633,28 @@ private fun SplitPicker(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )
+    }
+}
+
+/** How calisthenics sits in the week: its own push and pull days, or inside the gym days. */
+@Composable
+private fun CaliSplitPicker(
+    selected: com.squeeze.core.workout.CaliSplit,
+    withGym: Boolean,
+    onSelect: (com.squeeze.core.workout.CaliSplit) -> Unit,
+) {
+    val options = com.squeeze.core.workout.CaliSplit.options(withGym)
+    val shown = selected.takeIf { it in options } ?: com.squeeze.core.workout.CaliSplit.AUTO
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { style ->
+                FilterChip(selected = style == shown, onClick = { onSelect(style) }, label = { Text(style.label) })
+            }
+        }
+        Text(shown.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

@@ -2,6 +2,7 @@ package com.squeeze.core.workout
 
 import com.squeeze.core.model.TrainingAge
 import com.squeeze.core.program.Equipment
+import com.squeeze.core.program.MuscleGroup
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -386,7 +387,15 @@ internal object PowerTraining {
             }
             kind == Kind.UPPER -> {
                 val drills = when {
-                    d == Discipline.CALISTHENICS -> listOf(push(c, i, bodyweight = true), if (c.novice || c.teen || c.band > 0) ROW else PULL)
+                    d == Discipline.CALISTHENICS -> {
+                        // A push day gets the push and a pull day the pull.
+                        val chest = s.items.any { it.group == MuscleGroup.CHEST }
+                        val back = s.items.any { it.group == MuscleGroup.BACK }
+                        listOfNotNull(
+                            push(c, i, bodyweight = true).takeIf { chest || !back },
+                            (if (c.novice || c.teen || c.band > 0) ROW else PULL).takeIf { back || !chest },
+                        )
+                    }
                     c.combat -> listOf(rotational(c), push(c, i, bodyweight = true))
                     c.climb -> listOf(climbPull(c), overhead(c))
                     c.swim -> listOf(overhead(c), push(c, i))
