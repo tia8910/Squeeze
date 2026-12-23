@@ -36,10 +36,12 @@ data class SavedRoad(val start: Double, val now: Double, val target: Double, val
  * no body fat, no target and nothing built from a body reading.
  *
  * @param change what moved since the first reading, only when it went towards the goal
+ * @param average why the number can differ from the reading just taken; null on a first entry
  */
 data class SavedWords(
     val saved: String,
     val change: String?,
+    val average: String?,
     val weekTitle: String,
     val weekLine: String,
     val doorTitle: String,
@@ -49,6 +51,9 @@ data class SavedWords(
 object SavedMoment {
     /** Smaller moves than this are the measurement, not the body. */
     private const val REAL_CHANGE = 0.5
+
+    /** Two scans on one day differ by the scan. A body needs about a week to show a change. */
+    private const val DAYS_TO_CHANGE = 7
 
     fun words(f: SavedFacts): SavedWords {
         val first = f.entries <= 1
@@ -60,6 +65,7 @@ object SavedMoment {
                 else -> "Saved. Check in ${f.entries}"
             },
             change = change(f),
+            average = if (first || number == null) null else "The average of your readings, so one scan cannot throw it off.",
             weekTitle = when {
                 f.pro -> "Your week is ready"
                 first || f.teen -> "Your first week is ready".takeIf { first } ?: "Your next week is ready"
@@ -78,15 +84,14 @@ object SavedMoment {
     private fun change(f: SavedFacts): String? {
         val now = f.now ?: return null
         val start = f.first ?: return null
-        if (f.teen || f.entries <= 1) return null
+        if (f.teen || f.entries <= 1 || f.today - f.firstDay < DAYS_TO_CHANGE) return null
         val moved = now - start
         val wanted = f.target?.let { it - start } ?: return null
         if (abs(moved) < REAL_CHANGE || moved * wanted <= 0) return null
         val weeks = ((f.today - f.firstDay) / 7.0).roundToInt()
         val how = (if (moved < 0) "Down " else "Up ") + abs(moved).fixed(1) + " points"
         return when {
-            weeks <= 0 -> "$how already"
-            weeks == 1 -> "$how in a week"
+            weeks <= 1 -> "$how in a week"
             else -> "$how in $weeks weeks"
         }
     }

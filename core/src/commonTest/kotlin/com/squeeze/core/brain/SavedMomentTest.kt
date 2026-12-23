@@ -32,6 +32,17 @@ class SavedMomentTest {
     }
 
     @Test
+    fun `scans days apart are averaged and claim no change`() {
+        val again = first.copy(first = 9.7, now = 10.4, target = 11.0, entries = 2)
+        assertNull(SavedMoment.words(again).change)
+        assertNull(SavedMoment.words(again.copy(today = day + 6)).change)
+        assertEquals("Up 0.7 points in a week", SavedMoment.words(again.copy(today = day + 7)).change)
+        assertNotNull(SavedMoment.words(again).average)
+        assertNull(SavedMoment.words(first).average)
+        assertNull(SavedMoment.words(again.copy(teen = true)).average)
+    }
+
+    @Test
     fun `under 18 no body fat, target or road is mentioned`() {
         val teen = first.copy(teen = true, entries = 3, now = 16.0)
         val w = SavedMoment.words(teen)

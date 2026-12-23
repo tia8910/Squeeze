@@ -279,6 +279,7 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
                 words.change ?: goal ?: if (facts.teen) "Skill, strength and enough food to grow." else "Measured, not guessed. That is what works.",
                 color = SavedSoft, fontSize = 15.sp, lineHeight = 21.sp,
             )
+            words.average?.let { Text(it, color = SavedSoft, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }
