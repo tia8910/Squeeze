@@ -208,8 +208,16 @@ def is_text(key: str) -> bool:
     return True
 
 
+# Words is_text() takes for code (a unit, a lone lower case word) that the app does show. They are
+# listed here so a rewritten catalog that loses one is caught.
+SHORT_WORDS = (
+    "g", "kg", "KG", "cm", "km", "kcal", "min", "{0} g", "{0} kg", "{0} cm", "{0} s", "{0} h", "{0} kcal", "reps", "sets", "seconds", "SECONDS",
+    "days", "weeks", "degrees", "to", "then", "last", "protein", "check-ins", "symmetry", "posture", "shoulder/hip",
+)
+
+
 def extract():
-    keys = {}
+    keys = {k: {"tools/i18n/extract.py:SHORT_WORDS"} for k in SHORT_WORDS}
     for base in SOURCES:
         for path in sorted(base.rglob("*.kt")):
             if path.name in SKIP_FILES:
@@ -242,7 +250,7 @@ def main():
         print("  slots differ:", k)
     for k in missing[:20]:
         print("  missing:", k, "  ", sorted(keys[k])[0])
-    # Missing Arabic is a warning while the app ships in English; --strict makes it fail.
+    # CI runs --strict: the app ships in Arabic, so a missing line fails there. Here it is a warning.
     if missing and "--strict" not in sys.argv:
         print(f"::warning::{len(missing)} strings have no Arabic yet")
     sys.exit(1 if bad or (missing and "--strict" in sys.argv) else 0)

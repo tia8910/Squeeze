@@ -36,7 +36,7 @@ ARABIC = os.environ.get("TOUR_LANG") == "arabic"
 WORDS = json.load(open("app/src/main/assets/i18n/ar.json", encoding="utf8")) if ARABIC else {}
 TRAIN_DAYS = r"تدرّب .*أسبوعيًا" if ARABIC else r"Train \d day"
 # Names and marks that stay in Latin letters in an Arabic screen.
-LATIN = re.compile(r"squeeze(\.?fit)?|google|play|pro|health|connect|bmi|rir|rpe|emom|amrap|tabata|pdf|json|csv|gps|dexa|xp|pr|https?|www|fit", re.I)
+LATIN = re.compile(r"squeeze(\.?fit)?|google|play|pro|health|connect|bmi|rir|rpe|emom|amrap|tabata|pdf|json|csv|gps|dexa|xp|pr|https?|www|fit|en|drive", re.I)
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
 CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
@@ -345,6 +345,10 @@ def onboard(density):
     return done
 
 
+def at_the_start():
+    return any(n.text in (T("Get started"), T("Let's begin")) for n in dump())
+
+
 def act_free(on):
     """A test build is always Pro; this makes it act as a free user until told otherwise."""
     f = "shared_prefs/squeeze_entitlements.xml"
@@ -439,7 +443,19 @@ def main():
         print("   language:", sh(f"run-as {PKG} cat shared_prefs/squeeze_ui.xml"))
     onboard(d)
     sh("sync")
-    see("home, first time", d, link="body")
+    # The phone can stop just as the first answers are saved and forget them. Every screen after
+    # that would be the first one, so the questions are answered again.
+    for _ in range(3):
+        see("home, first time", d, link="body")
+        open_link("body", 6)
+        if not at_the_start():
+            break
+        print("   ! back at the start: answering again")
+        onboard(d)
+        sh("sync")
+        time.sleep(3)
+    else:
+        sys.exit("The app never got past its first questions")
     # The saved screen as a free user meets it, doors closed; test builds are Pro otherwise.
     act_free(True)
     for again in range(4):

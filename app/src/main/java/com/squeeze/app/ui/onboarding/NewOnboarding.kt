@@ -588,7 +588,7 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
                 Nudge("\u2212", words) { set(now - 1) }
                 Row(Modifier.widthIn(min = 82.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                     androidx.compose.material3.Text("$value", color = Color.White, fontFamily = Outfit, fontSize = 28.sp, fontWeight = FontWeight.Medium)
-                    if (unit.isNotEmpty()) androidx.compose.material3.Text(unit, color = Ice, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                    if (unit.isNotEmpty()) androidx.compose.material3.Text(Translator.tr(unit), color = Ice, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
                 }
                 Nudge("+", words) { set(now + 1) }
             }
@@ -598,7 +598,7 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
                     .height(40.dp)
                     .semantics {
                         contentDescription = words
-                        stateDescription = "$value $unit"
+                        stateDescription = Translator.tr("$value $unit")
                         progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat(), (range.last - range.first - 1).coerceAtLeast(0))
                         setProgress { set(it.roundToInt()); true }
                     }
@@ -832,7 +832,7 @@ private fun ColumnScope.PlanStep(
     val rows = listOfNotNull(
         Translator.tr("Training") to if (picked.size > 4) Translator.tr("{0} days a week").replace("{0}", "${picked.size}") else picked.joinToString(" ") { dayShort(it.value - 1) },
         macros?.let { Translator.tr("Each day") to String.format(java.util.Locale.US, "%,d kcal", it.calories) },
-        macros?.let { Translator.tr("Protein") to "${it.proteinG} g" },
+        macros?.let { Translator.tr("Protein") to Translator.tr("${it.proteinG} g") },
         target?.let { Translator.tr("Goal by {0}").replace("{0}", date) to "${it.weightKg.toInt()} kg" },
         Translator.tr("First up") to Translator.tr("A 30 second scan"),
     )
