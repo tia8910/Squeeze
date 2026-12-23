@@ -378,7 +378,12 @@ def record(density, kg, waist, neck):
     else:
         print("   ! the measurement was not saved")
     time.sleep(4)
-    see("celebration", density, 3)
+    see("celebration", density, 4)
+    if tap_text(dump(), "Open my week"):
+        time.sleep(4)
+        see("celebration open", density, 4)
+    else:
+        print("   ! no week to open")
 
 
 def main():
