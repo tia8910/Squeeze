@@ -40,6 +40,9 @@ def crash(where):
     lines = [l for l in log.splitlines() if not l.startswith("-----")]
     if not lines:
         return False
+    if not tour.ours(log):
+        print(f"   (a program of the phone itself stopped during {where}: {log[:600]})")
+        return False
     found.append(where)
     plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
     print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")

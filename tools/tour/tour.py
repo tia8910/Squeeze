@@ -210,10 +210,21 @@ def judge(name, nodes, im, density):
     return texts
 
 
+def ours(log):
+    """Whether a crash log is this app's. The phone's own programs can stop too, most often its
+    status bar just after a restart. A log that names nobody counts as ours."""
+    names = [a or b for a, b in re.findall(r"Process: ([\w.]+)|>>> ([\w.]+)", log)]
+    return not names or PKG in names
+
+
 def crashed(where):
     global crashes
     log = adb("logcat", "-d", "-b", "crash", t=20)
     if "FATAL" in log or "beginning of crash" in log and PKG in log:
+        if not ours(log):
+            print(f"   (a program of the phone itself stopped on {where}: {log[:600]})")
+            adb("logcat", "-b", "crash", "-c")
+            return
         crashes += 1
         print(f"!!! CRASH on {where}\n" + "\n".join(log.splitlines()[:45]))
         adb("logcat", "-b", "crash", "-c")
