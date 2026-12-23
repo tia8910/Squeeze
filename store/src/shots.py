@@ -16,13 +16,14 @@ from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SRC = ROOT / "store" / "src"
+SMALL = "PREVIEW" not in os.environ  # set PREVIEW for a quick look: bigger files, same picture
 OUT = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "store"
 FONT = (ROOT / "app/src/main/res/font").as_uri()
 RES = (ROOT / "app/src/main/res/drawable-nodpi").as_uri()
 ART = (SRC / "art").as_uri()
 CAP = (SRC / "phone").as_uri()
 W, H, N = 1080, 1920, 8
-BAR = 1150  # the barbell's middle
+BAR = 1240  # the barbell's middle
 
 
 def find_chrome():
@@ -128,25 +129,27 @@ def soft(top, left, right):
 def frames():
     f = []
     # 1. The scan light turns the statue into the man.
-    f.append(photo("hero", f"left:-90px;top:330px;width:1040px;height:1849px;z-index:8;{soft(4, 0, 12)}")
+    f.append(photo("hero", f"left:-90px;top:360px;width:1040px;height:1849px;z-index:8;{soft(5, 0, 22)}")
+             + "<div style='position:absolute;inset:0;z-index:7;background:linear-gradient(180deg,transparent 12%,rgba(3,7,24,.96) 25%);-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent)'></div>"
              + "<div class='fade' style='background:linear-gradient(180deg,transparent 62%,rgba(3,6,14,.75) 100%)'></div>"
              + phone("result_0", 520, 860, 7, .76, 13, "rotateY(-14deg)")
-             + cap("Your body fat", "from one photo", "One front photo, read on your phone"))
+             + cap("Your body fat", "from one photo", "Lean mass and your main muscles too"))
     # 2. Muscle by muscle.
-    f.append(photo("statue", f"left:-210px;top:400px;width:960px;height:1707px;z-index:3;{soft(4, 0, 14)}")
+    f.append(photo("statue", f"left:-210px;top:400px;width:960px;height:1707px;z-index:3;{soft(4, 20, 14)}")
              + phone("result_2", 356, 470, 4, .94, 12, "rotateY(-10deg)")
-             + cap("Every muscle", "read one by one", "See what is strong and what to build next"))
+             + cap("Your muscles", "read one by one", "See what is strong and what to build next"))
     # 3. The steel doors.
     f.append(f"<div style='position:absolute;inset:0;z-index:9;overflow:hidden'>{door(-1)}{door(1)}</div>"
              + phone("saved_0", 210, 462, 0, .92)
              + cap("Your week", "opens after a scan", "Training and meals built from your number"))
     # 4. The app's own bar meets the bar.
-    f.append(phone("train_0", 210, 606, 0, .98)
+    f.append(phone("train_0", 210, 696, 0, .98)
              + cap("Loaded for", "your sport", "Gym, calisthenics, running, yoga and more"))
     # 5. The coach holds the bar of the whole row.
-    f.append(photo("deadlift", f"left:20px;top:266px;width:1010px;height:1580px;background-size:cover;background-position:50% 100%;transform:rotate(1.6deg);z-index:8;{soft(8, 6, 6)}")
+    f.append(photo("deadlift", f"left:98px;top:384px;width:866px;height:1470px;background-size:cover;background-position:50% 30%;transform:rotate(1.6deg);z-index:8;{soft(6, 5, 7)}")
+             + f"<div style='position:absolute;inset:0;z-index:9'>{plates(920, [(60, 560, 'b'), (40, 380, 'b'), (24, 170, 's')])}</div>"
              + "<div class='fade' style='background:linear-gradient(180deg,transparent 78%,rgba(3,6,14,.7) 100%)'></div>"
-             + phone("form_0", 640, 1180, 8, .62, 13, "rotateY(-12deg)")
+             + phone("form_0", 610, 1290, 8, .60, 13, "rotateY(-12deg)")
              + cap("You lift.", "He counts.", "A coach who calls your reps and your form out loud"))
     # 6. Fuel.
     f.append(phone("fuel_0", 210, 470, -3, .95)
@@ -157,8 +160,8 @@ def frames():
              + phone("road_0", 390, 520, 4, .92, 12, "rotateY(-8deg)")
              + cap("See where", "your road leads", "Your goal, your date, every week between"))
     # 8. It stays here.
-    f.append(f"<div class='ic' style='left:90px;top:640px;width:900px;height:900px;z-index:10'><img src='{ART}/plate.png' style='width:100%'></div>"
-             + tile("lock", 330, 880, 420, 0, z=15)
+    f.append(f"<div class='ic' style='left:130px;top:{BAR - 410}px;width:820px;height:820px;z-index:10'><img src='{ART}/plate.png' style='width:100%'></div>"
+             + tile("lock", 340, BAR - 200, 400, 0, z=15)
              + cap("It stays on", "your phone", "Photos and videos are read here and kept here")
              + "<div style='position:absolute;left:0;right:0;bottom:120px;text-align:center;z-index:20'>"
              + f"<img src='{ART}/logo.png' style='height:150px;vertical-align:middle'><span style='font-family:O;font-weight:700;font-size:78px;letter-spacing:-2px;vertical-align:middle;margin-left:22px'>Squeeze <span style='color:#36A0FF'>Fit</span></span></div>")
@@ -199,7 +202,7 @@ def feature():
     <div style='position:absolute;left:62px;top:70px;z-index:9;white-space:nowrap'>
       <img src='{ART}/logo.png' style='height:62px;vertical-align:middle'><span style='font-family:O;font-weight:700;font-size:35px;letter-spacing:-1px;vertical-align:middle;margin-left:12px'>Squeeze <span style='color:#36A0FF'>Fit</span></span>
       <div style='font-family:O;font-weight:700;font-size:82px;line-height:.98;letter-spacing:-3px;margin-top:34px'>Know your body.<br><span style='background:linear-gradient(180deg,#A9DBFF,#2F8DFF);-webkit-background-clip:text;color:transparent'>Train for it.</span></div>
-      <div style='font-size:25px;font-weight:500;color:#C9DBF7;margin-top:22px'>Body fat from one photo, then a plan built for you</div>
+      <div style='font-size:24px;font-weight:500;color:#C9DBF7;margin-top:22px'>Body fat from one photo, then a plan built for you</div>
     </div></div>"""
 
 
@@ -217,11 +220,11 @@ def main():
     shoot(page(), W * N, H, row)
     im = Image.open(row).convert("RGB")
     for i in range(N):
-        im.crop((i * W, 0, (i + 1) * W, H)).save(OUT / f"screenshot-{i + 1}.png", optimize=True)
+        im.crop((i * W, 0, (i + 1) * W, H)).save(OUT / f"screenshot-{i + 1}.png", optimize=SMALL)
     row.unlink()
     shoot(feature(), 1024, 500, OUT / "feature-1024x500.png")
     f = OUT / "feature-1024x500.png"
-    Image.open(f).convert("RGB").save(f, optimize=True)
+    Image.open(f).convert("RGB").save(f, optimize=SMALL)
 
 
 if __name__ == "__main__":
