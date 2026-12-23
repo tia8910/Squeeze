@@ -327,21 +327,28 @@ def onboard(density):
     return done
 
 
-def record(density, kg, waist, neck):
-    """One tape measurement, typed the way a user would."""
+def up():
+    """A finger moving up the middle of the screen, whatever its size."""
+    size = re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1]
+    w, h = map(int, size)
+    sh(f"input swipe {w // 2} {int(h * .7)} {w // 2} {int(h * .3)} 300")
+
+
+def record(density, kg, waist, neck, name="celebration"):
+    """One tape measurement, typed the way a user would. True once it is saved."""
     open_link("scan")
     nodes = dump()
     print("   scan offers:", " | ".join(n.text or n.desc for n in nodes if n.text or n.desc)[:900])
     # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
-    for _ in range(3):
+    for _ in range(6):
         if any(n.text == "Enter measurements" for n in nodes):
             break
-        sh("input swipe 540 1700 540 700 300")
+        up()
         time.sleep(1)
         nodes = dump()
     if tap_text(nodes, "Enter measurements"):
         time.sleep(1)
-        sh("input swipe 540 1700 540 700 300")
+        up()
         time.sleep(1)
         again = [n for n in dump() if n.text == "Enter measurements"]
         if again:
@@ -355,7 +362,7 @@ def record(density, kg, waist, neck):
     if not hit:
         n = next((n for n in nodes if re.search(r"tape|by hand|type", n.text, re.I)), None)
         if not n:
-            return
+            return False
         tap(n)
     time.sleep(2.5)
     for value in (kg, neck, waist):
@@ -370,20 +377,22 @@ def record(density, kg, waist, neck):
     # The number pad covers the Save button: put it away before reading and saving.
     sh("input keyevent KEYCODE_BACK")
     time.sleep(1.5)
-    see("add measurement", density, 3)
-    for _ in range(5):
+    see(name + " form", density, 3)
+    for _ in range(8):
         if tap_text(dump(), "Save measurement"):
             break
-        sh("input swipe 540 1700 540 700 300")
+        up()
     else:
         print("   ! the measurement was not saved")
+        return False
     time.sleep(4)
-    see("celebration", density, 4)
+    see(name, density, 4)
     if tap_text(dump(), "Open my week"):
         time.sleep(4)
-        see("celebration open", density, 4)
+        see(name + " open", density, 4)
     else:
         print("   ! no week to open")
+    return True
 
 
 def main():
@@ -398,7 +407,13 @@ def main():
     onboard(d)
     sh("sync")
     see("home, first time", d, link="body")
-    record(d, "82", "88", "39")
+    for again in range(2):
+        if record(d, "82", "88", "39"):
+            break
+        # The phone may have stopped on the way: start it and type the measurement once more.
+        if not dump():
+            revive("the measurement")
+            open_link("body", 9)
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
@@ -431,6 +446,8 @@ def main():
     for l in CORE:
         open_link(l, 5)
         see("small " + l, 320, 5, link=l)
+    if not record(320, "81.4", "86", "39", "small celebration"):
+        print("   ! no second measurement")
     print(f"\nDone. Crashes: {crashes}. Phone stops: {deaths}. Screens not read: {len(unread)} {unread}")
     if crashes or unread:
         sys.exit(1)
