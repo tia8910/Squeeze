@@ -145,6 +145,7 @@ fun NutritionScreen(
 
 @Composable
 private fun NeedsScan(onScan: () -> Unit) {
+    com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Fuel, Modifier.padding(top = 8.dp), size = 88.dp)
     SectionHeader(
         title = "Your nutrition plan",
         eyebrow = "Nutrition",

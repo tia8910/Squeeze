@@ -188,6 +188,18 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, onLink: (String) -> Unit = {
                         if (!aloud) voice.stop()
                     }
                 }
+                // Nothing asked yet: the questions today asks for, each a tap away.
+                if (state.asked.isEmpty()) itemsIndexed(state.suggestions) { _, q ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, Ink.line, SqueezeShape.Panel)
+                            .clickable(role = Role.Button) { viewModel.ask(q) }.heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(q, color = Ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                        com.squeeze.app.ui.components.Chevron(Ink.accent)
+                    }
+                }
                 itemsIndexed(state.asked) { i, a ->
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Question(a.question)
@@ -197,7 +209,7 @@ fun AskCoachScreen(onAction: (BrainAction) -> Unit, onLink: (String) -> Unit = {
             }
         }
 
-        if (state.suggestions.isNotEmpty()) {
+        if (state.suggestions.isNotEmpty() && state.asked.isNotEmpty()) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

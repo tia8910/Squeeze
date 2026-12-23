@@ -380,9 +380,9 @@ private fun WeightStep(
 
             com.squeeze.app.ui.components.Eyebrow("Choose how", Modifier.padding(top = 10.dp))
             ScanWay(com.squeeze.app.ui.components.LineIcons.Scan, "3 photos", "Front, side and back · 30 s", card, line, selected = way == 0, badge = "FREE") { way = 0 }
-            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Compare, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
+            onTurnScan?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Person, "360 turn", "One slow turn in front of the camera", card, line, selected = way == 1, badge = "FREE") { way = 1 } }
             onVideoCheck?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Film, "Video with the coach", "Ten poses, one judges card", card, line, selected = way == 2, crown = true) { way = 2 } }
-            onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Notebook, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
+            onManual?.let { ScanWay(com.squeeze.app.ui.components.LineIcons.Ruler, "Enter measurements", "Tape and scale, no photo", card, line, selected = way == 3, badge = "FREE") { way = 3 } }
 
             Text(
                 if (way == 3) "Enter measurements" else "Start the scan",
@@ -446,10 +446,10 @@ private fun ScanWay(
     Column {
         com.squeeze.app.ui.components.Hairline()
         Row(
-            Modifier.fillMaxWidth().selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick).padding(vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            androidx.compose.material3.Icon(icon, contentDescription = null, tint = if (selected) ink.accent else ink.mute, modifier = Modifier.size(22.dp))
+            com.squeeze.app.ui.components.PremiumIcon(icon, size = 46.dp)
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ink.text)
                 Text(sub, style = MaterialTheme.typography.bodySmall, color = ink.sub)

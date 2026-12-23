@@ -442,8 +442,10 @@ internal fun ExerciseAccordion(
                 com.squeeze.app.ui.components.SwapRow(exercise.swaps, onSwap)
             }
             val startKg = advice.weightKg ?: exercise.suggestion.weightKg ?: exercise.lastSets.maxOfOrNull { it.weightKg } ?: 0.0
+            // The first set ever is done at the top of the range, as the coach's line above asks.
+            val firstTime = todays.isEmpty() && exercise.lastSets.isEmpty()
             var kg by remember(exercise.name, todays.size) { mutableDoubleStateOf(startKg) }
-            var reps by remember(exercise.name, todays.size) { mutableIntStateOf(if (hold) p.reps.first.coerceAtLeast(5) else advice.reps.coerceAtLeast(1)) }
+            var reps by remember(exercise.name, todays.size) { mutableIntStateOf(if (hold) p.reps.first.coerceAtLeast(5) else if (firstTime) p.reps.last else advice.reps.coerceAtLeast(1)) }
             var rir by remember(exercise.name, todays.size, teen) { mutableIntStateOf(p.rir.coerceIn(minRir, 3)) }
             val repStep = if (hold) 5 else 1
             val step = Coaching.increment(exercise.compound, exercise.lowerBody)

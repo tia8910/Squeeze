@@ -401,9 +401,10 @@ private fun PaywallContent(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xF207101F), Color(0xFF07101F))))
+                    // Solid from the first line of text down, so nothing scrolls through it.
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.17f to Color(0xFF07101F), 1f to Color(0xFF07101F)))
                     .navigationBarsPadding()
-                    .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 12.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 40.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
             message?.let { BillingNote(it, Color(0xFF8DB3FF)) }

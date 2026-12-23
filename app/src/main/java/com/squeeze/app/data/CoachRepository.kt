@@ -1419,7 +1419,9 @@ class CoachRepository @Inject constructor(
 
     /**
      * Today's nutrition plan from everything the app knows, or null without a profile or a
-     * logged weight — a plan built on an invented weight would be precise and wrong.
+     * weight the user gave — a plan built on an invented weight would be precise and wrong. The one
+     * typed in the first questions counts until the first measurement: those questions already
+     * showed the day's calories from it.
      */
     suspend fun nutritionPlan(): NutritionContext? {
         customFoods()
@@ -1432,7 +1434,9 @@ class CoachRepository @Inject constructor(
         val today = LocalDate.now().toEpochDay()
 
         val measurements = measurementDao.since(Long.MIN_VALUE).sortedByDescending { it.epochDay }
-        val latestWeight = measurements.firstOrNull { it.weightKg != null } ?: return null
+        val logged = measurements.firstOrNull { it.weightKg != null }
+        val latestKg = logged?.weightKg ?: com.squeeze.app.data.settings.WeightMemory.recall(context) ?: return null
+        val latestDay = logged?.epochDay ?: today
 
         val snapshot = composition.snapshot(profile)
         val bodyFat = snapshot.latest?.level
@@ -1446,7 +1450,7 @@ class CoachRepository @Inject constructor(
         val aiScanned = measurements.any { it.visualBodyFatPercent != null }
         // Exactly the last 14 days, today included: "since today - 14" held 15 days of sessions
         // and divided them by 14, about 7% more exercise than was done.
-        val logged = activityDao.since(today - (LOGGED_WINDOW_DAYS - 1))
+        val sessions = activityDao.since(today - (LOGGED_WINDOW_DAYS - 1))
         val week = week()
         // The trend correction the last check-in settled on, so the loop remembers it.
         // It holds only for the history and goal it was learnt from: weigh-ins deleted, a
@@ -1465,8 +1469,8 @@ class CoachRepository @Inject constructor(
             sex = profile.sex,
             ageYears = LocalDate.now().year - profile.birthYear,
             heightCm = profile.heightCm,
-            weightKg = weightTrend.lastOrNull()?.level ?: latestWeight.weightKg!!,
-            weightDaysOld = today - latestWeight.epochDay,
+            weightKg = weightTrend.lastOrNull()?.level ?: latestKg,
+            weightDaysOld = if (logged == null) null else today - latestDay,
             bodyFatPercent = bodyFat,
             bodyFatSource = if (aiScanned) "your body-fat trend, led by the body scan" else "your body-fat trend",
             goal = profile.goal,
@@ -1481,9 +1485,9 @@ class CoachRepository @Inject constructor(
             priorityGroups = aiWeakGroupNames(profile.goal),
             favouriteFoods = favouriteFoods(),
             trainingTime = trainingTime(),
-            loggedExerciseKcalPerDay = logged.takeIf { it.isNotEmpty() }?.let { s -> s.sumOf { it.netKcal } / LOGGED_WINDOW_DAYS.toDouble() },
-            loggedSessions = logged.size,
-            plannedExerciseKcalPerDay = week?.netKcalPerDay(weightTrend.lastOrNull()?.level ?: latestWeight.weightKg!!),
+            loggedExerciseKcalPerDay = sessions.takeIf { it.isNotEmpty() }?.let { s -> s.sumOf { it.netKcal } / LOGGED_WINDOW_DAYS.toDouble() },
+            loggedSessions = sessions.size,
+            plannedExerciseKcalPerDay = week?.netKcalPerDay(weightTrend.lastOrNull()?.level ?: latestKg),
             plannedSummary = week?.let { w ->
                 w.days.flatMap { it.sessions }.groupingBy { it.discipline.label }.eachCount()
                     .entries.joinToString { (d, n) -> "$d ×$n" }
@@ -1497,7 +1501,7 @@ class CoachRepository @Inject constructor(
             // stopped say nothing about the days since.
             eatenPerDay = mealLogDao.since(today - EATEN_WINDOW_DAYS).filter { it.epochDay < today }
                 .groupBy { it.epochDay }.map { (_, rows) -> rows.sumOf { it.calories } },
-            weightSlopeKgPerWeek = weightTrend.lastOrNull()?.takeIf { weightTrend.size >= 3 && today - latestWeight.epochDay <= 14 }?.weeklyChange,
+            weightSlopeKgPerWeek = weightTrend.lastOrNull()?.takeIf { weightTrend.size >= 3 && today - latestDay <= 14 }?.weeklyChange,
             weightSlopeStdDev = weightTrend.lastOrNull()?.weeklyChangeStdDev,
             previousAdjustmentKcal = storedAdjustment,
             previousAdjustmentDaysAgo = storedAdjustment?.let { today - adjustmentDay },

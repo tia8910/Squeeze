@@ -280,7 +280,7 @@ private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel)
                         maxLines = 1,
                     )
                     Text(
-                        "${pick.session.items.size} exercises · ${pick.session.minutes} min",
+                        "${pick.session.items.count { it.prescription != null }} exercises · ${pick.session.minutes} min",
                         color = ink.copy(alpha = 0.92f),
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,

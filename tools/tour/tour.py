@@ -24,6 +24,8 @@ LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "phy
          "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex", "meal"]
 # Screens that change with the setup enough to be worth seeing in every one.
 CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal"]
+# Pages inside a page, by the words on their tab.
+TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
@@ -329,7 +331,26 @@ def record(density, kg, waist, neck):
     open_link("scan")
     nodes = dump()
     print("   scan offers:", " | ".join(n.text or n.desc for n in nodes if n.text or n.desc)[:900])
-    hit = tap_text(nodes, "Type my measurements", "Enter by hand", "Tape measure", "I have a tape", "Manual", "Use a tape instead")
+    # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
+    for _ in range(3):
+        if any(n.text == "Enter measurements" for n in nodes):
+            break
+        sh("input swipe 540 1700 540 700 300")
+        time.sleep(1)
+        nodes = dump()
+    if tap_text(nodes, "Enter measurements"):
+        time.sleep(1)
+        sh("input swipe 540 1700 540 700 300")
+        time.sleep(1)
+        again = [n for n in dump() if n.text == "Enter measurements"]
+        if again:
+            tap(max(again, key=lambda n: n.box[1]))
+        time.sleep(1)
+        nodes = dump()
+    if any(n.cls == "EditText" for n in nodes):
+        hit = "Enter measurements"
+    else:
+        hit = tap_text(nodes, "Type my measurements", "Enter by hand", "Tape measure", "I have a tape", "Manual", "Use a tape instead")
     if not hit:
         n = next((n for n in nodes if re.search(r"tape|by hand|type", n.text, re.I)), None)
         if not n:
@@ -370,9 +391,19 @@ def main():
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
+        for tab in TABS.get(l, []):
+            # A tab keeps its place at the top of the page, so go back up to it first.
+            open_link(l)
+            if tap_text(dump(), tab):
+                time.sleep(2.5)
+                see(f"dark {l} {tab.lower()}", d)
+            else:
+                print(f"   ! no tab called {tab} in {l}")
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
-    sh(f"run-as {PKG} sed -i 's/>DARK</>LIGHT</' shared_prefs/squeeze_ui.xml")
+    # Nothing is stored until the look has been changed once, so it is written, not only edited.
+    sh(f"run-as {PKG} sed -i -e '/theme_mode/d' -e 's#</map>#<string name=\"theme_mode\">LIGHT</string></map>#' shared_prefs/squeeze_ui.xml")
+    print("   look now:", sh(f"run-as {PKG} grep -o 'theme_mode.*' shared_prefs/squeeze_ui.xml"))
     for l in CORE:
         open_link(l, 7 if l == CORE[0] else 3.5)
         see("light " + l, d, link=l)

@@ -824,6 +824,8 @@ fun SqueezeApp(
                         whatIf = state.summary?.whatIf,
                         progress = state.goalProgress,
                         onEditGoal = { goToTab(Destination.SETTINGS) },
+                        hasTarget = state.profile?.let { it.targetEpochDay != null && (it.targetBodyFatPercent != null || it.targetWeightKg != null) } == true,
+                        onScan = openScan,
                         onReroute = { r ->
                             val p = state.profile
                             val unit = state.summary?.road?.unit
