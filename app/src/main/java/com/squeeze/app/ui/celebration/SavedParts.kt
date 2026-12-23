@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -118,7 +119,7 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                     .height(96.dp)
                     .pointerInput(road) { detectTapGestures { week = weekAt(it.x, size.width.toFloat()) } }
                     .pointerInput(road) {
-                        androidx.compose.foundation.gestures.detectHorizontalDragGestures { change, _ ->
+                        detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             week = weekAt(change.position.x, size.width.toFloat())
                         }
