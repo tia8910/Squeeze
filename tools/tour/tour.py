@@ -55,6 +55,7 @@ CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
 stucks = 0
 unread = []
+asked = []
 deaths = 0
 # How the phone draws. Software drawing can take the whole phone down, so each restart tries the next way.
 GPUS = [os.environ["TOUR_GPU"]] if os.environ.get("TOUR_GPU") else ["swiftshader_indirect", "swangle_indirect", "guest"]
@@ -291,6 +292,12 @@ def see(name, density, pages=6, link=None):
     """Reads a screen from top to bottom. If the phone stops on the way, starts it and reads once more."""
     if read(name, density, pages):
         return
+    # The phone's own question about notifications can come up over a screen. It was answered just now.
+    if asked:
+        asked.clear()
+        time.sleep(2)
+        if read(name, density, pages):
+            return
     if revive(name) and link:
         open_link(link, 9)
         if read(name + " again", density, pages):
@@ -313,7 +320,8 @@ def read(name, density, pages):
             print("   not in the app:", nodes[0].pkg, " | ".join(n.text for n in nodes if n.text)[:200])
             if any("responding" in n.text for n in nodes):
                 stuck()
-            tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app")
+            if tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app") and "permissioncontroller" in nodes[0].pkg:
+                asked.append(name)
             crashed(name)
             return False
         texts = judge(name, nodes, im, density)
