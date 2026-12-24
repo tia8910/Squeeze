@@ -53,6 +53,7 @@ MOVES = move_words() if ARABIC else set()
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
 CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
+stucks = 0
 unread = []
 deaths = 0
 # How the phone draws. Software drawing can take the whole phone down, so each restart tries the next way.
@@ -271,6 +272,18 @@ def crashed(where):
         adb("logcat", "-b", "crash", "-c")
 
 
+def stuck():
+    """What the app was doing when it stopped answering: its main and drawing threads, for the first two times."""
+    global stucks
+    stucks += 1
+    if stucks > 2:
+        return
+    log = sh("su 0 sh -c 'cat $(ls -t /data/anr/* | head -1)'")
+    for block in log.split("\n\n"):
+        if re.match(r'\s*"(main|RenderThread|scan-line)"', block):
+            print("\n".join("      " + l[:170] for l in block.strip().splitlines()[:26]))
+
+
 def see(name, density, pages=6, link=None):
     """Reads a screen from top to bottom. If the phone stops on the way, starts it and reads once more."""
     if read(name, density, pages):
@@ -295,6 +308,8 @@ def read(name, density, pages):
             return False
         if not any(n.pkg == PKG for n in nodes):
             print("   not in the app:", nodes[0].pkg, " | ".join(n.text for n in nodes if n.text)[:200])
+            if any("responding" in n.text for n in nodes):
+                stuck()
             tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app")
             crashed(name)
             return False

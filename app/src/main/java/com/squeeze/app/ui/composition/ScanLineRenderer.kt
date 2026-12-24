@@ -61,6 +61,15 @@ internal class ScanLineRenderer(
     private var playing = true
     private var drawn = false
     private var hasFrame = false
+
+    /**
+     * True from handing the view a picture until it has shown it, and whether anything changed
+     * meanwhile. Only one picture is ever on its way. A view that is off the screen takes none, and
+     * handing it more would leave this thread stuck inside the graphics driver, whose lock the rest
+     * of the app needs to draw: the whole app would stop answering.
+     */
+    private var waiting = false
+    private var late = false
     private var width = 0
     private var height = 0
     private var shrink = 1f
@@ -136,7 +145,13 @@ internal class ScanLineRenderer(
         return !queued
     }
 
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+    // The view has taken the last picture, so there is room for the next one.
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+        gl.post {
+            waiting = false
+            if (late) draw()
+        }
+    }
 
     private val redraw = Runnable { draw() }
 
@@ -156,6 +171,7 @@ internal class ScanLineRenderer(
         window = EGL14.eglCreateWindowSurface(display, configs[0], texture, intArrayOf(EGL14.EGL_NONE), 0)
         check(window != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
         check(EGL14.eglMakeCurrent(display, window, window, eglContext)) { "eglMakeCurrent" }
+        EGL14.eglSwapInterval(display, 0)
 
         program = GLES20.glCreateProgram()
         GLES20.glAttachShader(program, compile(GLES20.GL_VERTEX_SHADER, VERTEX))
@@ -226,6 +242,8 @@ internal class ScanLineRenderer(
     private fun draw() {
         val f = frame ?: return
         if (!hasFrame || window == EGL14.EGL_NO_SURFACE || width == 0 || height == 0) return
+        late = waiting
+        if (waiting) return
         GLES20.glViewport(0, 0, width, height)
         GLES20.glUniformMatrix4fv(at("m"), 1, false, matrix, 0)
         GLES20.glUniform1f(at("tall"), height.toFloat())
@@ -236,7 +254,9 @@ internal class ScanLineRenderer(
         GLES20.glUniform3fv(at("band"), 3, f.bands, 0)
         GLES20.glUniform1fv(at("lit"), 3, lit, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
-        if (EGL14.eglSwapBuffers(display, window) && !drawn) {
+        if (!EGL14.eglSwapBuffers(display, window)) return
+        waiting = true
+        if (!drawn) {
             drawn = true
             main.post(onFirstFrame)
         }
@@ -247,6 +267,8 @@ internal class ScanLineRenderer(
         player = null
         prepared = false
         hasFrame = false
+        waiting = false
+        late = false
         inputSurface?.release()
         inputSurface = null
         input?.release()
