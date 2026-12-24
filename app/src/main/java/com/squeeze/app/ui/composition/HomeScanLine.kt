@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,8 +20,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -31,6 +38,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +54,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,6 +68,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.squeeze.app.R
+import com.squeeze.app.i18n.tr
 import com.squeeze.app.ui.components.LocalFemaleCoach
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.motion.rememberReducedMotion
@@ -207,15 +221,18 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
             }
         }
         // Which names have room above the words at the foot. What to build keeps its place first.
-        val listTop = 40.dp
+        val listTop = 62.dp
         val rows = with(density) { ((clearBelow.toDp() - listTop - 8.dp - (HEAD.toDp() + 14.dp) * 2) / ROW.toDp()).toInt() }.coerceAtLeast(0)
         val build = points.build.take(rows)
         val strong = points.strong.take(rows - build.size)
         val any = strong.isNotEmpty() || build.isNotEmpty()
+        // The user's own choice, kept on the phone: his muscles in colour with their names, or just him.
+        val prefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE) } }
+        var coloured by remember { mutableStateOf(prefs.getBoolean(COLOURED, true)) }
         // The muscles take their colour where the line has passed; a scan that loads late fades in.
-        val bright = animateFloatAsState(if (any) 1f else 0f, tween(if (still) 0 else 420), label = "zones")
+        val bright = animateFloatAsState(if (any && coloured) 1f else 0f, tween(if (still) 0 else 420), label = "zones")
         val passed by remember { androidx.compose.runtime.derivedStateOf { eased(sweep.value) > 0.45f } }
-        val named = animateFloatAsState(if (any && passed) 1f else 0f, tween(if (still) 0 else 420), label = "names")
+        val named = animateFloatAsState(if (any && coloured && passed) 1f else 0f, tween(if (still) 0 else 420), label = "names")
         val light = remember(strong, build) { { b: Float -> ZoneLight(lights(strong, b), lights(build, b)) } }
         key(coach) {
             StageClip(coach.clip, coach.zones, frame, sweep.asState(), bright, light, onReady = { ready = true }, onFailed = { failed = true })
@@ -231,15 +248,47 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 to = left + across * coach.from - 10.dp
                 from = if (wide) (to - 190.dp).coerceAtLeast(side) else side
             }
+            ShowSwitch(coloured, Modifier.absoluteOffset(from, 10.dp).width((to - from).coerceAtLeast(96.dp))) {
+                coloured = it
+                prefs.edit().putBoolean(COLOURED, it).apply()
+            }
             Column(
                 Modifier.absoluteOffset(from, listTop).width((to - from).coerceAtLeast(96.dp)).graphicsLayer {
                     alpha = named.value
                     translationY = (1f - named.value) * 8.dp.toPx()
-                },
+                }.then(if (coloured) Modifier else Modifier.clearAndSetSemantics {}),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 PointList("Strengths", strong, StrongGreen)
                 PointList("To develop", build, BuildCoral)
+            }
+        }
+    }
+}
+
+private const val COLOURED = "home_muscles_coloured"
+
+/** Shows or hides the coloured muscles and their names. */
+@Composable
+private fun ShowSwitch(on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+    val says = tr(if (on) "Hide muscles" else "Show muscles")
+    Box(modifier.height(48.dp), contentAlignment = Alignment.CenterStart) {
+        Row(
+            Modifier.height(48.dp).clickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button,
+            ) { onChange(!on) }.clearAndSetSemantics {
+                contentDescription = says
+                role = Role.Button
+                onClick { onChange(!on); true }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)).padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (on) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, Modifier.size(16.dp), tint = Color.White)
+                Text(if (on) "Hide" else "Show", color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
         }
     }
