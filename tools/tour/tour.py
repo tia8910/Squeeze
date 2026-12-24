@@ -487,6 +487,7 @@ def main():
         if revive("the measurement"):
             open_link("body", 12)
     act_free(False)
+    home_line()
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
@@ -520,6 +521,20 @@ def main():
         see("light " + l, d, link=l)
     small_phone()
     finish()
+
+
+def home_line():
+    """The line of light on the home runs only with animation on, so it is filmed on its own."""
+    print("\n\n##### the line of light on the home")
+    sh("settings put global animator_duration_scale 1")
+    sh(f"am force-stop {PKG}")
+    open_link("body", 2)
+    for i in range(6):
+        shot(f"line_{i}")
+        time.sleep(.8)
+    sh("settings put global animator_duration_scale 0")
+    sh(f"am force-stop {PKG}")
+    crashed("home line")
 
 
 def small_phone():

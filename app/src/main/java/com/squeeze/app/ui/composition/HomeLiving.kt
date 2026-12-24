@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.mutableStateOf
@@ -78,8 +79,8 @@ private val HeroIce = Color(0xFF9CCBFF)
 private val HeroNavyInk = Color(0xFF0B1B3F)
 
 /**
- * The living hero, first on the home and edge to edge: the coach at work, body fat large over
- * him, the way to the goal as a line of light, and the one next action as a white pill at the
+ * The living hero, first on the home and edge to edge: the coach read by a line of light, body fat
+ * large below him, the way to the goal as a line of light, and the one next action as a white pill at the
  * foot. With no reading yet the pill starts the first scan.
  */
 @Composable
@@ -100,6 +101,8 @@ internal fun LivingHero(
     emptyLine: String? = null,
     /** What today's call is decided from; without it the action follows the time of day. */
     facts: com.squeeze.core.brain.BrainFacts? = null,
+    /** The newest chest, waist and hips, written beside the coach. */
+    lines: BodyLines = BodyLines(),
     /** How far the list has scrolled, read while drawing: the coach drifts slower than the page. */
     scrolled: () -> Int = { 0 },
 ) {
@@ -123,6 +126,8 @@ internal fun LivingHero(
     }
     val (tapped, markTapped) = rememberNextActionTapped()
     val shape = RoundedCornerShape(32.dp)
+    // Where the number's words begin, so no measure is written over them.
+    var wordsTop by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
         modifier
             .bleed(PAGE_SIDE)
@@ -130,31 +135,37 @@ internal fun LivingHero(
             .clip(shape)
             .background(HeroNight),
     ) {
-        Box(Modifier.fillMaxWidth().height(if (latest == null) 330.dp else 410.dp).clipToBounds()) {
-            // The coach at work behind the number, drifting slower than the page as it scrolls.
-            com.squeeze.app.ui.components.CoachClip(
-                R.raw.coach_hero,
-                Modifier.fillMaxSize().graphicsLayer {
+        Box(Modifier.fillMaxWidth().height(if (latest == null) 330.dp else 452.dp).clipToBounds()) {
+            // The coach, read by a line of light when the home opens, drifting slower than the page
+            // as it scrolls.
+            ScanLineCoach(
+                lines = if (teen) BodyLines() else lines,
+                reading = latest?.let { it.epochDay to it.level },
+                clearBelow = wordsTop,
+                side = PAGE_SIDE,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
                     val y = scrolled()
                     translationY = y * 0.3f
                     val grow = 1f + (y / 5_000f).coerceIn(0f, 0.18f)
                     scaleX = grow
                     scaleY = grow
                 },
-                poster = R.drawable.coach_hero_poster,
             )
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        0f to HeroNight.copy(alpha = 0.45f),
-                        0.2f to Color.Transparent,
-                        0.45f to Color.Transparent,
-                        0.8f to HeroNight.copy(alpha = 0.86f),
+                        0f to Color.Transparent,
+                        0.55f to Color.Transparent,
+                        0.85f to HeroNight.copy(alpha = 0.8f),
                         1f to HeroNight,
                     ),
                 ),
             )
-            Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = PAGE_SIDE)) {
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .onGloballyPositioned { wordsTop = it.positionInParent().y.toInt() }
+                    .padding(horizontal = PAGE_SIDE),
+            ) {
                 HeroNumber(latest)
                 if (goal != null && latest != null) {
                     val fraction = if (startLevel != null && startLevel > goal) ((startLevel - latest.level) / (startLevel - goal)).toFloat() else 0f
