@@ -131,7 +131,6 @@ private class ScanCoach(
 /** The home's button for the user's own photo, and the photo once there is one. */
 internal class SelfControl(
     val look: SelfLook?,
-    val pro: Boolean,
     /** The photo is being read: nobody stands there until it is. */
     val waiting: Boolean,
     val onOpen: () -> Unit,
@@ -290,7 +289,7 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 val has = self.look != null
                 HeroChip(
                     com.squeeze.app.ui.components.LineIcons.Person, if (has) "Change" else "My photo", if (has) "Change your photo" else "My photo",
-                    Modifier.absoluteOffset(from, 10.dp).then(chip), pro = !self.pro, onTap = self.onOpen,
+                    Modifier.absoluteOffset(from, 10.dp).then(chip), onTap = self.onOpen,
                 )
                 if (!coloured || !any) self.onCompare?.let {
                     HeroChip(com.squeeze.app.ui.components.LineIcons.Compare, "Then and now", "Then and now", Modifier.absoluteOffset(from, 10.dp + CHIP * chips).then(chip), onTap = it)
@@ -337,10 +336,10 @@ private fun ShowSwitch(on: Boolean, modifier: Modifier, onChange: (Boolean) -> U
     ) { onChange(!on) }
 }
 
-/** A small button over the stage. [says] is its full name for a screen reader; [pro] adds the gold crown. */
+/** A small button over the stage. [says] is its full name for a screen reader. */
 @Composable
-private fun HeroChip(icon: ImageVector, text: String, says: String, modifier: Modifier, pro: Boolean = false, onTap: () -> Unit) {
-    val name = if (pro) listOf(tr(says), "Pro").joinToString() else tr(says)
+private fun HeroChip(icon: ImageVector, text: String, says: String, modifier: Modifier, onTap: () -> Unit) {
+    val name = tr(says)
     Box(modifier.height(CHIP), contentAlignment = Alignment.CenterStart) {
         Row(
             Modifier.height(CHIP).clickable(
@@ -358,7 +357,6 @@ private fun HeroChip(icon: ImageVector, text: String, says: String, modifier: Mo
             ) {
                 Icon(icon, null, Modifier.size(16.dp), tint = Color.White)
                 Text(text, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                if (pro) Icon(com.squeeze.app.ui.components.LineIcons.Crown, null, Modifier.padding(start = 6.dp).size(15.dp), tint = com.squeeze.app.ui.theme.Brand.Gold)
             }
         }
     }

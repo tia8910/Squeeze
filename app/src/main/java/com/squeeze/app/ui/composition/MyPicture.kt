@@ -299,25 +299,23 @@ class MyPictureViewModel @Inject constructor(
     }
 }
 
-private enum class Page { NONE, PICK, CUT, MENU, SELL, COMPARE }
+private enum class Page { NONE, PICK, CUT, MENU, COMPARE }
 
 /**
- * The button on the home and everything it opens. Free users are shown what it does; members pick
- * a photo, see it cut out, and stand where the coach stood.
+ * The button on the home and everything it opens. The user picks a photo, sees it cut
+ * out, and stands where the coach stood. Free for everyone.
  */
 @Composable
 internal fun rememberSelfControl(
     measurements: List<MeasurementEntity>,
     female: Boolean,
-    pro: Boolean,
     level: Double,
     levelOf: (MeasurementEntity) -> Double?,
-    onOpenPro: () -> Unit,
     viewModel: MyPictureViewModel = hiltViewModel(),
 ): SelfControl {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scanned = remember(measurements) { measurements.mapNotNull { it.photoId } }
-    LaunchedEffect(scanned, female, pro) { if (pro) viewModel.sync(female) }
+    LaunchedEffect(scanned, female) { viewModel.sync(female) }
     var page by rememberSaveable { mutableStateOf(Page.NONE) }
     val context = LocalContext.current
 
@@ -376,12 +374,6 @@ internal fun rememberSelfControl(
             }
             Quiet("Close", close)
         }
-        Page.SELL -> Sheet(close) {
-            Icon(LineIcons.Crown, null, Modifier.size(34.dp), tint = com.squeeze.app.ui.theme.Brand.Gold)
-            Title("Watch your own body change", "Your photo in the coach's place, your strengths on it in colour, and your first scan beside today with one swipe.")
-            PrimaryButton("See Pro", onClick = { page = Page.NONE; onOpenPro() })
-            Quiet("Not now", close)
-        }
         Page.CUT -> Full(close) {
             CutPage(
                 state, onFace = viewModel::hideFace,
@@ -399,11 +391,11 @@ internal fun rememberSelfControl(
     }
     DisposableEffect(Unit) { onDispose { if (page != Page.CUT) runCatching { if (shot.exists() && page == Page.NONE) shot.delete() } } }
 
-    val look = state.look.takeIf { pro }
-    val open = { page = if (!pro) Page.SELL else if (state.has) Page.MENU else Page.PICK }
-    val waiting = pro && state.waiting
-    return remember(look, pro, waiting, state.firstScan, state.has) {
-        SelfControl(look, pro, waiting, open, if (look != null && state.firstScan != null) ({ page = Page.COMPARE }) else null)
+    val look = state.look
+    val open = { page = if (state.has) Page.MENU else Page.PICK }
+    val waiting = state.waiting
+    return remember(look, waiting, state.firstScan, state.has) {
+        SelfControl(look, waiting, open, if (look != null && state.firstScan != null) ({ page = Page.COMPARE }) else null)
     }
 }
 
