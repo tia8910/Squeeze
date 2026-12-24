@@ -35,8 +35,8 @@ internal class ScanLineFrame(
  * Plays a coach clip through a small shader: a hologram below the line of light, the coach himself
  * above it, and nothing at all around him.
  *
- * The clip holds the picture on its left half and the coach's outline on its right half, because
- * phone video has no transparency of its own. The player, its callbacks and the drawing all live
+ * The clip holds the picture on its left, then the coach's outline, then a small blurred outline,
+ * because phone video has no transparency of its own. The player, its callbacks and the drawing all live
  * on one thread, so nothing here needs a lock.
  */
 internal class ScanLineRenderer(
@@ -63,6 +63,7 @@ internal class ScanLineRenderer(
     private var hasFrame = false
     private var width = 0
     private var height = 0
+    private var shrink = 1f
     private val matrix = FloatArray(16)
 
     /** One triangle larger than the view, which covers it all. Read again at every draw. */
@@ -99,9 +100,8 @@ internal class ScanLineRenderer(
     }
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+        sized(texture, width, height)
         gl.post {
-            this.width = width
-            this.height = height
             runCatching { setUp(texture) }.onFailure {
                 tearDown()
                 main.post(onFailed)
@@ -110,10 +110,20 @@ internal class ScanLineRenderer(
     }
 
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+        sized(texture, width, height)
+        gl.post(redraw)
+    }
+
+    /** The clip has no detail past [DENSITY], so a sharper screen is drawn at that and scaled up. */
+    private fun sized(texture: SurfaceTexture, width: Int, height: Int) {
+        val shrink = (DENSITY / app.resources.displayMetrics.density).coerceAtMost(1f)
+        val w = (width * shrink).toInt().coerceAtLeast(1)
+        val h = (height * shrink).toInt().coerceAtLeast(1)
+        texture.setDefaultBufferSize(w, h)
         gl.post {
-            this.width = width
-            this.height = height
-            draw()
+            this.width = w
+            this.height = h
+            this.shrink = shrink
         }
     }
 
@@ -219,7 +229,7 @@ internal class ScanLineRenderer(
         GLES20.glViewport(0, 0, width, height)
         GLES20.glUniformMatrix4fv(at("m"), 1, false, matrix, 0)
         GLES20.glUniform1f(at("tall"), height.toFloat())
-        GLES20.glUniform4f(at("box"), f.left, f.top, f.width, f.height)
+        GLES20.glUniform4f(at("box"), f.left * shrink, f.top * shrink, f.width * shrink, f.height * shrink)
         GLES20.glUniform2f(at("fade"), f.fadeFrom, f.fadeTo)
         GLES20.glUniform1f(at("sy"), line)
         GLES20.glUniform1f(at("glow"), glow)
@@ -254,6 +264,8 @@ internal class ScanLineRenderer(
     }
 
     private companion object {
+        const val DENSITY = 2.5f
+
         const val VERTEX = """attribute vec2 q; void main() { gl_Position = vec4(q, 0.0, 1.0); }"""
 
         val FRAGMENT = """
@@ -269,20 +281,17 @@ internal class ScanLineRenderer(
             vec3 clip(float x, float y) { return texture2D(v, (m * vec4(x, 1.0 - y, 0.0, 1.0)).xy).rgb; }
             float outline(vec2 p) {
               if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 0.0;
-              return clip(0.5 + clamp(p.x, 0.004, 0.996) * 0.5, p.y).r;
+              return clip((720.0 + clamp(p.x, 0.004, 0.996) * 720.0) / 1632.0, p.y).r;
             }
             void main() {
               vec2 p = (vec2(gl_FragCoord.x, tall - gl_FragCoord.y) - box.xy) / box.zw;
               float cut = 1.0 - smoothstep(fade.x, fade.y, p.y);
               float a = outline(p) * cut;
-              // The outline blurred: the light round him, and the rim inside his edge.
-              float soft = 0.0;
-              if (p.x > -0.06 && p.x < 1.06) {
-                for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++)
-                  soft += outline(p + vec2((float(i) - 1.5) * 0.0195, (float(j) - 1.5) * 0.011));
-              }
-              soft = soft / 16.0 * cut;
-              vec3 c = p.x < 0.0 || p.x > 1.0 ? vec3(0.0) : clip(clamp(p.x, 0.004, 0.996) * 0.5, p.y);
+              // The outline blurred: the light round him, and the rim inside his edge. It comes ready
+              // made in the clip, 192 by 320 at the top right, so a slow phone reads it once.
+              float soft = p.x < -0.09 || p.x > 1.09 ? 0.0
+                : clip((1440.0 + (p.x + 0.1) / 1.2 * 192.0) / 1632.0, clamp(p.y, 0.004, 0.996) * 0.25).r * cut;
+              vec3 c = p.x < 0.0 || p.x > 1.0 ? vec3(0.0) : clip(clamp(p.x, 0.004, 0.996) * 720.0 / 1632.0, p.y);
               float l = dot(c, vec3(0.3, 0.59, 0.11));
               // The line wraps round the body.
               float bend = 0.22 * (p.x - 0.5) * (p.x - 0.5);

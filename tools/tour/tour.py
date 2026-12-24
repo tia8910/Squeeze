@@ -528,10 +528,11 @@ def home_line():
     print("\n\n##### the line of light on the home")
     sh("settings put global animator_duration_scale 1")
     sh(f"am force-stop {PKG}")
-    open_link("body", 2)
-    for i in range(6):
-        shot(f"line_{i}")
-        time.sleep(.8)
+    # A cold start takes this phone about ten seconds, so it is filmed for long enough to see it.
+    open_link("body", 5)
+    for i in range(16):
+        shot(f"line_{i:02d}")
+        time.sleep(.6)
     sh("settings put global animator_duration_scale 0")
     sh(f"am force-stop {PKG}")
     crashed("home line")
