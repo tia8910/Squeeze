@@ -105,6 +105,8 @@ internal fun LivingHero(
     points: BodyPoints = BodyPoints(),
     /** How far the list has scrolled, read while drawing: the coach drifts slower than the page. */
     scrolled: () -> Int = { 0 },
+    /** The user's own photo in place of the coach; null hides the button for it. */
+    self: SelfControl? = null,
 ) {
     val goal = target?.takeIf { !teen }
     val pick = if (latest == null) {
@@ -143,6 +145,7 @@ internal fun LivingHero(
                 reading = latest?.let { it.epochDay to it.level },
                 clearBelow = wordsTop,
                 side = PAGE_SIDE,
+                self = self,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     val y = scrolled()
                     translationY = y * 0.3f

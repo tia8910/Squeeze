@@ -1,6 +1,7 @@
 package com.squeeze.app.ui.composition
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
@@ -52,6 +53,9 @@ internal class ScanLineRenderer(
     @param:DrawableRes private val zones: Int,
     private val onFirstFrame: () -> Unit,
     private val onFailed: () -> Unit,
+    /** The user's own photo in place of the coach's clip, laid out the same way, and its muscles. */
+    private val photo: Bitmap? = null,
+    private val photoZones: Bitmap? = null,
 ) : TextureView.SurfaceTextureListener {
     private val app = context.applicationContext
     private val main = Handler(android.os.Looper.getMainLooper())
@@ -217,8 +221,16 @@ internal class ScanLineRenderer(
                 draw()
             }
         }, gl)
+        // A photo goes the way of a clip with one frame.
+        if (photo != null) video.setDefaultBufferSize(photo.width, photo.height)
         val surface = Surface(video)
         inputSurface = surface
+        if (photo != null) {
+            val canvas = surface.lockCanvas(null)
+            canvas.drawBitmap(photo, 0f, 0f, null)
+            surface.unlockCanvasAndPost(canvas)
+            return
+        }
 
         // Made on this thread, so its callbacks arrive here too.
         val media = MediaPlayer()
@@ -240,7 +252,7 @@ internal class ScanLineRenderer(
 
     /** Where his muscles are, on the second texture. The clip stays on the first, which is left active. */
     private fun setUpZones() {
-        val picture = checkNotNull(BitmapFactory.decodeResource(app.resources, zones, BitmapFactory.Options().apply { inScaled = false })) { "zones" }
+        val picture = photoZones ?: checkNotNull(BitmapFactory.decodeResource(app.resources, zones, BitmapFactory.Options().apply { inScaled = false })) { "zones" }
         val names = IntArray(1)
         GLES20.glGenTextures(1, names, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
@@ -250,7 +262,7 @@ internal class ScanLineRenderer(
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, picture, 0)
-        picture.recycle()
+        if (picture !== photoZones) picture.recycle()
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glUniform1i(at("v"), 0)
         GLES20.glUniform1i(at("zones"), 1)
