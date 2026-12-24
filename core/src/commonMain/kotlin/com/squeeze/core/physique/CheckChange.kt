@@ -16,8 +16,8 @@ object CheckChanges {
     /** Two checks a day apart differ by about this much in body fat points. */
     const val BODY_FAT_POINTS = 1.5
 
-    /** And in a muscle's score, 0 to 1: about twice what one settled score can be off by. */
-    const val MUSCLE = 0.12
+    /** And in a muscle's score, 0 to 1, once the effect of body fat is taken out. Two checks of one body differ by about 0.11. */
+    const val MUSCLE = 0.15
 
     private const val MOST = 4
 
@@ -33,8 +33,10 @@ object CheckChanges {
                 out += CheckChange("Body fat ${if (d < 0) "down" else "up"} ${tenths / 10}.${tenths % 10} points", d < 0)
             }
         }
+        // More fat over the same muscle reads as less muscle, and a cut as growth.
+        val fat = if (bodyFat != null && bodyFatBefore != null) bodyFat - bodyFatBefore else 0.0
         scores.mapNotNull { (g, now) -> scoresBefore[g]?.let { g to now - it } }
-            .filter { abs(it.second) >= MUSCLE }
+            .filter { (g, d) -> (d - com.squeeze.core.scan.MuscleProgress.fatEffect(g, fat)).let { abs(it) >= MUSCLE && it * d > 0 } && abs(d) >= MUSCLE / 2 }
             .sortedByDescending { abs(it.second) }
             .forEach { (g, d) -> out += CheckChange("${g.label} ${if (d > 0) "up" else "down"} ${(abs(d) * 100).roundToInt()}", d > 0) }
         return out.take(MOST)

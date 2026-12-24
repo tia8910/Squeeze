@@ -124,6 +124,17 @@ These are made pictures of one person, the waist wording was picked on them, and
 are what they were drawn to look like, not lab results. A real photograph with a known figure is
 still what this needs most.
 
+## Dark photos, and progress between scans
+
+Measured on six made pictures. With less light on the sensor (half, a third, a fifth) the waist
+reading was 2.0 points off and muscle scores 15 to 18 points in 100; brightened first by `Exposure`,
+0.45 points and 8 or 9. The gain comes from the brightest 2% of the whole frame, not from the body.
+
+One body at 10 and at 24% read its chest 85 and 51, arms 87 and 66, legs 71 and 56: more fat over the
+same muscle. `MuscleProgress` takes that out, and weighs the outline's sizes against the trunk, which
+move far less with light: shoulders over waist 0.7%, shoulders 1.8%, arms 2.9%, thighs 4.3%.
+The slopes come from one made body, so they are a first estimate, not a law.
+
 ## Muscle groups
 
 The same image encoder also judges six muscle groups one at a time (`PhysiqueRegions` crops

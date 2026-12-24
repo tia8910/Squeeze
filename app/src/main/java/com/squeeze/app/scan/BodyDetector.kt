@@ -425,9 +425,45 @@ class BodyDetector @Inject constructor(
         }
     }
 
+    /**
+     * The joints of a photo already the right way up and how big each part is against the trunk.
+     * The outline is read on the body's own part of the photo, so someone standing far away keeps
+     * as many points as someone near. Null when nobody is found.
+     */
+    suspend fun sizes(bitmap: Bitmap): Pair<FrontPoseGeometry, com.squeeze.core.scan.BodySizes?>? = lock.withLock {
+        runCatching {
+            ensureLoaded()
+            val pose = geometryOf(bitmap) ?: return@runCatching null
+            val joints = with(pose) {
+                listOfNotNull(shoulderLeft, shoulderRight, hipLeft, hipRight, nose, elbowLeft, elbowRight, wristLeft, wristRight, kneeLeft, kneeRight, ankleLeft, ankleRight)
+            }
+            val wide = joints.maxOf { it.x } - joints.minOf { it.x }
+            val tall = joints.maxOf { it.y } - joints.minOf { it.y }
+            val left = ((joints.minOf { it.x } - wide * 0.25) * bitmap.width).toInt().coerceIn(0, bitmap.width - 2)
+            val top = ((joints.minOf { it.y } - tall * 0.12) * bitmap.height).toInt().coerceIn(0, bitmap.height - 2)
+            val right = ((joints.maxOf { it.x } + wide * 0.25) * bitmap.width).toInt().coerceIn(left + 1, bitmap.width)
+            val bottom = ((joints.maxOf { it.y } + tall * 0.12) * bitmap.height).toInt().coerceIn(top + 1, bitmap.height)
+            val stage = Bitmap.createScaledBitmap(Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top), OUTLINE, OUTLINE, true)
+            val sure = roughOutline(stage, 1) ?: return@runCatching pose to null
+            pose to com.squeeze.core.scan.BodySizes.of(pose, bitmap.width.toDouble() / bitmap.height) { x, y ->
+                val fx = (x * bitmap.width - left) / (right - left) * OUTLINE - 0.5
+                val fy = (y * bitmap.height - top) / (bottom - top) * OUTLINE - 0.5
+                if (fx < 0 || fy < 0 || fx >= OUTLINE - 1 || fy >= OUTLINE - 1) {
+                    0.0
+                } else {
+                    val i = fx.toInt()
+                    val j = fy.toInt()
+                    val a = sure[j * OUTLINE + i] * (1 - (fx - i)) + sure[j * OUTLINE + i + 1] * (fx - i)
+                    val b = sure[(j + 1) * OUTLINE + i] * (1 - (fx - i)) + sure[(j + 1) * OUTLINE + i + 1] * (fx - i)
+                    a + (b - a) * (fy - j)
+                }
+            }
+        }.getOrNull()
+    }
+
     /** How sure the part reader is of the person, at the size of [stage]. Its own reader, closed after. */
-    private fun roughOutline(stage: Bitmap): FloatArray? {
-        val half = Bitmap.createScaledBitmap(stage, stage.width / 2, stage.height / 2, true)
+    private fun roughOutline(stage: Bitmap, shrink: Int = 2): FloatArray? {
+        val half = if (shrink == 1) stage else Bitmap.createScaledBitmap(stage, stage.width / shrink, stage.height / shrink, true)
         val reader = ImageSegmenter.createFromOptions(
             context,
             ImageSegmenter.ImageSegmenterOptions.builder()
@@ -454,7 +490,7 @@ class BodyDetector @Inject constructor(
             }
         } finally {
             reader.close()
-            half.recycle()
+            if (half !== stage) half.recycle()
         }
     }
 
@@ -852,6 +888,8 @@ class BodyDetector @Inject constructor(
         const val LANDMARK_HIP_LEFT = 23
         const val LANDMARK_HIP_RIGHT = 24
         const val LANDMARK_KNEE_LEFT = 25
+        /** The part reader's own size. */
+        const val OUTLINE = 256
         const val LANDMARK_KNEE_RIGHT = 26
         const val LANDMARK_ANKLE_LEFT = 27
         const val LANDMARK_ANKLE_RIGHT = 28

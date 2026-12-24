@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -322,8 +323,9 @@ data class ScanUiState(
      * Null when the model did not run — see [appearance] for when that is.
      */
     val physique: PhysiqueReport? = null,
-    /** The last saved physique read before today, and its day, for "since last scan". */
-    val previousPhysique: Pair<Long, Map<MuscleGroup, Double>>? = null,
+    /** Which muscles changed over all scans. Arrives a few seconds after the rest of the result. */
+    val progress: com.squeeze.core.scan.ProgressReport? = null,
+    val progressReading: Boolean = false,
     /** Earlier body fat readings as (day, percent), for the change and the record on the result. */
     val previousReadings: List<Pair<Long, Double>> = emptyList(),
     /** What the scanner screen draws while the models run; null outside [ScanStep.ANALYSING]. */
@@ -375,6 +377,7 @@ class ScanViewModel @Inject constructor(
     private val profileDao: ProfileDao,
     private val photoStore: ScanPhotoStore,
     private val coach: CoachRepository,
+    private val history: com.squeeze.app.data.MuscleHistory,
     private val appReview: com.squeeze.app.play.AppReview,
     private val composition: com.squeeze.app.data.BodyCompositionRepository,
 ) : ViewModel() {
@@ -1042,7 +1045,9 @@ class ScanViewModel @Inject constructor(
                 // The tape equation on photo girths only when nothing else read the body: an
                 // arm against the ribs widens the waist and puts it ten points high.
                 val bodyFat = (
-                    listOfNotNull(reading?.percent, shapeEstimate?.percent)
+                    // The settled read alone where there is one: the outline's own figure hardly moves
+                    // from 11.6% and pulled a soft body's average down to where abs could show.
+                    (reading?.let { listOf(it.percent) } ?: listOfNotNull(shapeEstimate?.percent))
                         .filter { it.isFinite() && it in 3.0..60.0 }
                         .ifEmpty {
                             listOfNotNull(BodyFatCalculator.navy(profile.toScanProfile(), result.circumferences)?.percent)
@@ -1118,9 +1123,6 @@ class ScanViewModel @Inject constructor(
         extraFronts = emptyList()
         backBitmap = null
 
-        // Read before the update, so nothing suspends inside it and overwrites a change made
-        // on the main thread meanwhile.
-        val previousPhysique = physique?.let { coach.physiqueBefore(LocalDate.now().toEpochDay()) }
         _state.update { it.copy(
             step = ScanStep.RESULT,
             scanner = null,
@@ -1128,7 +1130,8 @@ class ScanViewModel @Inject constructor(
             physique = physique,
             withheld = girthCheck.withheld,
             photoIssues = girthCheck.issues,
-            previousPhysique = previousPhysique,
+            progress = null,
+            progressReading = physique != null && frontBitmap != null,
             appearance = appearance,
             appearanceShown = appearanceShown,
             unsteadyRead = (reading?.spread ?: 0.0) > AppearanceEstimator.UNSTEADY_SPREAD,
@@ -1180,7 +1183,30 @@ class ScanViewModel @Inject constructor(
                 ?.let { PostureAnalysis.analyse(it, front.framing.hipsInShot, frontAspectRatio) }
                 .orEmpty(),
         ) }
+        val photo = frontBitmap
+        if (physique != null && photo != null) compare(physique, photo)
     }
+
+    /** Lays this scan beside the saved ones while the result is already on screen. */
+    private fun compare(physique: PhysiqueReport, photo: Bitmap) {
+        comparing?.cancel()
+        comparing = viewModelScope.launch {
+            val report = runCatching {
+                val looks = physique.scores.associate { it.group to it.score }
+                val marks = history.marks(photo)
+                history.progress(
+                    com.squeeze.core.scan.ScanPoint(
+                        LocalDate.now().toEpochDay(), looks,
+                        com.squeeze.app.data.MuscleHistory.seen(marks.sizes, looks.keys), marks.fat,
+                    ),
+                )
+            }.getOrNull()
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            _state.update { it.copy(progress = report, progressReading = false) }
+        }
+    }
+
+    private var comparing: kotlinx.coroutines.Job? = null
 
     /** Back width, read from the back photo; empty without one, or with a shirt over it. */
     private suspend fun readBackWidth(back: DetectedBody?): Map<MuscleGroup, Double> {
@@ -1288,6 +1314,7 @@ class ScanViewModel @Inject constructor(
                     scores = report.scores.associate { it.group to it.score },
                     hidden = report.hidden.toSet(),
                 )
+                history.catchUp()
             }
             _state.update { it.copy(saved = true, saving = false) }
           } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1300,6 +1327,7 @@ class ScanViewModel @Inject constructor(
     }
 
     fun restart() {
+        comparing?.cancel()
         frontBitmap = null
         frontBody = null
         extraShots.forEach { runCatching { it.recycle() } }

@@ -1606,7 +1606,7 @@ private fun ResultStep(
 
         // What the AI made of each muscle group, read against the user's goal.
         state.hologram?.let { YourLight(it) }
-        state.physique?.let { PhysiqueCard(it, previous = state.previousPhysique, posture = state.posture) }
+        state.physique?.let { PhysiqueCard(it, progress = state.progress, comparing = state.progressReading, posture = state.posture) }
 
         if (state.withheld.isNotEmpty()) NextPhotoTags(state.withheld.keys.toList())
 

@@ -104,6 +104,7 @@ fun InsightsScreen(
 ) {
     LaunchedEffect(Unit) { viewModel.refresh() }
     val log by viewModel.log.collectAsStateWithLifecycle()
+    val progress by viewModel.progress.collectAsStateWithLifecycle()
     // A teen's Insights keep to training, food and habits: no body fat trend, target or date.
     val teen by viewModel.teen.collectAsStateWithLifecycle()
     val loaded by viewModel.loaded.collectAsStateWithLifecycle()
@@ -187,7 +188,7 @@ fun InsightsScreen(
         FindingsCard(findings, onOpenTraining, onOpen)
         StrengthCard(input)
         ConsistencyCard(input)
-        BalanceCard(log?.balance.orEmpty(), pro, onOpenPro, onScan)
+        BalanceCard(log?.balance.orEmpty(), progress, pro, onOpenPro, onScan)
 
         if (onOpenStory != null) {
             Row(
@@ -510,7 +511,7 @@ private fun ConsistencyCard(input: InsightInput) {
 }
 
 @Composable
-private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> Unit, onScan: () -> Unit) {
+private fun BalanceCard(rows: List<BalanceRow>, progress: com.squeeze.core.scan.ProgressReport?, pro: Boolean, onOpenPro: () -> Unit, onScan: () -> Unit) {
     SectionCard {
         Eyebrow("BODY BALANCE")
         if (rows.isEmpty()) {
@@ -538,13 +539,18 @@ private fun BalanceCard(rows: List<BalanceRow>, pro: Boolean, onOpenPro: () -> U
                                     .background(if (r.score < 0.45) Color(0xFFF59E0B) else if (r.score < 0.7) BlueLight else Green),
                             )
                         }
-                        val c = r.change
+                        val c = progress?.changes?.firstOrNull { it.group == r.group }
                         androidx.compose.material3.Text(
-                            when { c == null -> ""; c > 0.02 -> "↑"; c < -0.02 -> "↓"; else -> "=" },
-                            color = if ((c ?: 0.0) > 0.02) Green else if ((c ?: 0.0) < -0.02) Gold else Soft,
+                            when { c == null || c.verdict == com.squeeze.core.scan.MuscleVerdict.TOO_EARLY -> ""; c.up -> "↑"; c.down -> "↓"; else -> "=" },
+                            color = if (c?.up == true) Green else if (c?.down == true) Gold else Soft,
                             fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.End, modifier = Modifier.width(22.dp),
                         )
                     }
+                }
+                // Why each arrow points where it does.
+                progress?.changes?.filter { it.up || it.down }?.forEach { c ->
+                    Text(c.group.label, color = Ink, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))
+                    c.reasons.forEach { Text(it, color = Soft, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) }
                 }
             }
             if (!pro) {

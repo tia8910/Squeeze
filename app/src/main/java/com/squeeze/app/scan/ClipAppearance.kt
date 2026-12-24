@@ -49,6 +49,9 @@ class ClipAppearance @Inject constructor(
     private var musclePrompts: Map<MuscleGroup, List<MusclePromptPair>>? = null
     private var unavailable = false
 
+    /** How much the photo being read is brightened; 1 for a well lit one. See Exposure. */
+    private var gain = 1f
+
     /** While a camera is following a pose: rests between looks, so the outline on screen keeps up. */
     @Volatile
     var gentle = false
@@ -78,6 +81,7 @@ class ClipAppearance @Inject constructor(
             // Four looks at the torso: the crop, a tighter and a looser framing, and the crop
             // mirrored. Read together they steady the figure; read apart they say whether
             // this photograph can be trusted. See AppearanceEstimator.readSteady.
+            gain = gainOf(photo)
             val framings = region?.let { com.squeeze.core.scan.PhysiqueRegions.augment(it) } ?: listOf(null)
             val looks = framings.flatMapIndexed { i, framed ->
                 val input = framed?.let { crop(photo, it) } ?: photo
@@ -90,6 +94,7 @@ class ClipAppearance @Inject constructor(
                 }
             }
             val others = extras.mapNotNull { (other, framed) ->
+                gain = gainOf(other)
                 val input = framed?.let { crop(other, it) } ?: other
                 try {
                     embed(loaded, input)
@@ -130,6 +135,7 @@ class ClipAppearance @Inject constructor(
         if (unavailable) return emptyMap()
         return runCatching {
             val loaded = session ?: load() ?: return emptyMap()
+            gain = gainOf(photo)
             val pairs = musclePrompts ?: readMusclePrompts().also { musclePrompts = it }
             regions.mapNotNull { (group, boxes) ->
                 val wordings = pairs[group] ?: return@mapNotNull null
@@ -160,6 +166,18 @@ class ClipAppearance @Inject constructor(
             }.toMap()
         }.getOrElse { emptyMap() }
     }
+
+    private fun gainOf(photo: Bitmap): Float = runCatching {
+        val small = Bitmap.createScaledBitmap(photo, 96, 96, true)
+        val pixels = IntArray(96 * 96)
+        small.getPixels(pixels, 0, 96, 0, 0, 96, 96)
+        if (small !== photo) small.recycle()
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            pixels[i] = (299 * ((p shr 16) and 0xFF) + 587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000
+        }
+        com.squeeze.core.scan.Exposure.gain(com.squeeze.core.scan.Exposure.brightest(pixels)).toFloat()
+    }.getOrDefault(1f)
 
     private fun mirror(source: Bitmap): Bitmap? = runCatching {
         val flip = android.graphics.Matrix().apply { preScale(-1f, 1f) }
@@ -197,6 +215,7 @@ class ClipAppearance @Inject constructor(
         if (unavailable) return null
         return runCatching {
             val loaded = session ?: load() ?: return null
+            gain = 1f
             embed(loaded, photo)
         }.getOrNull()
     }
@@ -326,12 +345,14 @@ class ClipAppearance @Inject constructor(
         val out = FloatArray(3 * plane)
         for (i in 0 until plane) {
             val p = argb[i]
-            out[i] = (((p shr 16) and 0xFF) / 255f - MEAN[0]) / STD[0]
-            out[plane + i] = (((p shr 8) and 0xFF) / 255f - MEAN[1]) / STD[1]
-            out[2 * plane + i] = ((p and 0xFF) / 255f - MEAN[2]) / STD[2]
+            out[i] = (lit((p shr 16) and 0xFF) - MEAN[0]) / STD[0]
+            out[plane + i] = (lit((p shr 8) and 0xFF) - MEAN[1]) / STD[1]
+            out[2 * plane + i] = (lit(p and 0xFF) - MEAN[2]) / STD[2]
         }
         return out
     }
+
+    private fun lit(v: Int): Float = (v / 255f * gain).coerceAtMost(1f)
 
     private companion object {
         const val MODEL_ASSET = "clip_vitb32_laion_q4.onnx"

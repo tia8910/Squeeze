@@ -712,6 +712,47 @@ private fun LegendRow(color: Color, title: String, detail: String, muted: Color)
     }
 }
 
+/** Muscle by muscle: what grew, what fat hides or shows, what held, and how sure that is. */
+@Composable
+private fun MuscleProgressCard(progress: com.squeeze.core.scan.ProgressReport?) {
+    val dark = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
+    val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
+    com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("MUSCLE PROGRESS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            if (progress == null) {
+                Text("Comparing with your earlier scans…", style = MaterialTheme.typography.bodySmall, color = muted)
+                return@Column
+            }
+            if (progress.scans < 2) {
+                Text("This scan is your starting point. Scan again in 4 weeks, in the same light and pose, to see which muscles grew.", style = MaterialTheme.typography.bodySmall, color = muted)
+                return@Column
+            }
+            Text("${progress.scans} scans over ${progress.days} days", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+            progress.changes.forEach { change ->
+                val color = verdictColor(change.verdict, muted)
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(change.group.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        change.sure?.let { Text("$it% sure", style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(end = 8.dp)) }
+                        StatusTag(change.verdict.label, color)
+                    }
+                    change.reasons.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+                    change.next?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+            progress.nextScanIn?.let { Text("Best next scan: in $it days, same light and pose.", style = MaterialTheme.typography.bodySmall, color = muted) }
+        }
+    }
+}
+
+private fun verdictColor(verdict: com.squeeze.core.scan.MuscleVerdict, quiet: Color): Color = when (verdict) {
+    com.squeeze.core.scan.MuscleVerdict.GROWING, com.squeeze.core.scan.MuscleVerdict.LIKELY -> StrongGreen
+    com.squeeze.core.scan.MuscleVerdict.SHARPER, com.squeeze.core.scan.MuscleVerdict.HOLDING -> BalancedBlue
+    com.squeeze.core.scan.MuscleVerdict.SLIPPING, com.squeeze.core.scan.MuscleVerdict.COVERED -> FocusAmber
+    com.squeeze.core.scan.MuscleVerdict.TOO_EARLY -> quiet
+}
+
 /**
  * The AI's physique analysis on the result screen: every group it judged, the strengths and
  * weak points for the user's goal, and what to do about each weak point.
@@ -720,7 +761,9 @@ private fun LegendRow(color: Color, title: String, detail: String, muted: Color)
 fun PhysiqueCard(
     report: PhysiqueReport,
     modifier: Modifier = Modifier,
-    previous: Pair<Long, Map<MuscleGroup, Double>>? = null,
+    /** Which muscles changed over all scans; [comparing] while that is still being read. */
+    progress: com.squeeze.core.scan.ProgressReport? = null,
+    comparing: Boolean = false,
     /** Whole-body findings from the measurements — waist-to-height, body fat, lean mass. */
     measured: List<com.squeeze.core.bodycomp.BodyFinding> = emptyList(),
     /** Shoulder and hip level from the pose, shown under the groups. */
@@ -737,11 +780,12 @@ fun PhysiqueCard(
 
         BodyMapCard(report)
 
+        if (progress != null || comparing) MuscleProgressCard(progress)
+
         com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 report.scores.forEach { score ->
                     val sweep by androidx.compose.animation.core.animateFloatAsState(score.score.toFloat(), androidx.compose.animation.core.tween(900), label = "bar")
-                    val change = previous?.second?.get(score.group)?.let { score.score - it }
                     val tone = toneOf(score.development)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(score.group.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(92.dp))
@@ -774,14 +818,6 @@ fun PhysiqueCard(
                                 ) "Hidden" else tone.label,
                                 tone.color,
                             )
-                            // Smaller moves are two photos of the same muscle, not progress.
-                            change?.takeIf { kotlin.math.abs(it) >= com.squeeze.core.scan.PhysiqueAnalysis.REAL_CHANGE }?.let {
-                                Text(
-                                    "${if (it > 0) "▲" else "▼"} ${(kotlin.math.abs(it) * 100).toInt()}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = muted,
-                                )
-                            }
                         }
                     }
                 }
