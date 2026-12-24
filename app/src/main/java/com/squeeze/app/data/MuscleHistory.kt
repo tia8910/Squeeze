@@ -121,7 +121,8 @@ class MuscleHistory @Inject constructor(
 
         /** Marks a scan as read. A change in how photos are read moves the number, and all are read again. */
         private const val READ_BY = 1
-        private const val READ = "MARKS=$READ_BY"
+        private const val MARKS = "MARKS"
+        private const val READ = "$MARKS=$READ_BY"
         private const val ARM = "SIZE_ARM"
         private const val SHOULDERS = "SIZE_SHOULDERS"
         private const val WAIST = "SIZE_WAIST"
