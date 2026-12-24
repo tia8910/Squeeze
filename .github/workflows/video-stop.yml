@@ -1,0 +1,172 @@
+name: Video check, before and after
+
+# Temporary: finds out why the video check stops. Removed before this branch is merged.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/video-stop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: video-stop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  video:
+    name: Video check (${{ matrix.name }} ${{ matrix.n }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [before, now]
+        n: [1, 2]
+        include:
+          - name: before
+            ref: bff99e13210158cb9076f9f8475fdcc9337ab1fb
+          - name: now
+            ref: ""
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          path: latest
+
+      - name: Set up JDK
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+
+      - name: Android SDK and emulator
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" \
+            "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      # The phone's camera is this computer's, and this computer's camera is a video of the coach.
+      - name: Put the coach in front of the camera
+        run: |
+          sudo apt-get update -qq
+          # One at a time: a package this machine does not have must not stop the others.
+          for p in ffmpeg "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)" v4l2loopback-dkms; do
+            sudo apt-get install -y -qq "$p" > /dev/null || echo "No $p"
+          done
+          sudo dkms status || true
+          ls "/lib/modules/$(uname -r)/kernel/drivers/media/v4l2-core" || true
+          if sudo modprobe v4l2loopback devices=1 video_nr=0 exclusive_caps=1 card_label=coach && [ -e /dev/video0 ]; then
+            # The system sets the device's owner a moment after it appears, which undid the chmod.
+            sudo udevadm settle
+            sudo chmod 666 /dev/video0
+            nohup ffmpeg -loglevel error -re -stream_loop -1 -i app/src/main/res/raw/coach_turn_360.mp4 \
+              -vf "scale=-2:480,pad=640:480:(ow-iw)/2:0,format=yuyv422,fps=15" -f v4l2 /dev/video0 > feed.log 2>&1 &
+            sleep 4
+            cat feed.log
+          fi
+          if pgrep -x ffmpeg > /dev/null; then
+            "$ANDROID_HOME/emulator/emulator" -webcam-list || true
+            echo "TOUR_CAMERA=webcam0" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No camera feed on this machine; the camera shows a test pattern"
+            echo "TOUR_CAMERA=emulated" >> "$GITHUB_ENV"
+          fi
+
+      # Before the build, so a phone that will not start is known in a minute, not in ten.
+      - name: Start the phone
+        run: |
+          sudo apt-get install -y -qq libpulse0 libxkbfile1 libxcb-cursor0 libnss3 > /dev/null || true
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/avd" PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
+          free -m; nproc
+          ls -l /dev/kvm || true
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n tour -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          # The body finder draws with OpenGL ES 3.1. A software drawn phone offers 3.0 unless asked,
+          # and then no photo can be read: ways of drawing are tried until one has it.
+          for gpu in swangle_indirect swangle_indirect swiftshader_indirect swiftshader swangle host; do
+            nohup emulator -avd tour -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu $gpu -feature GLESDynamicVersion -memory 4096 -camera-front $TOUR_CAMERA -camera-back $TOUR_CAMERA > emulator.log 2>&1 &
+            for i in $(seq 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then break; fi
+              if [ "$i" -gt 3 ] && ! pgrep -f "qemu|emulator" > /dev/null; then break; fi
+              sleep 4
+            done
+            sleep 5
+            GL="$(adb shell dumpsys SurfaceFlinger 2>/dev/null | grep -m1 'GLES:' | tr -d '\r')"
+            echo "$gpu: ${GL:-did not start}"
+            if echo "$GL" | grep -qE "OpenGL ES 3\.[1-9]"; then
+              CAMERAS="$(adb shell dumpsys media.camera 2>/dev/null | grep -m1 -oE 'Number of camera devices: [0-9]+' | grep -oE '[0-9]+$' || true)"
+              echo "cameras: ${CAMERAS:-unknown}"
+              # A phone with no camera cannot test the camera: a drawn one takes its place.
+              if [ "${CAMERAS:-0}" -lt 2 ] && [ "$TOUR_CAMERA" != emulated ]; then
+                grep -iE "camera|webcam" emulator.log | tail -10 || true
+                echo "::warning::The coach's video did not reach the phone's camera; it shows a test pattern"
+                TOUR_CAMERA=emulated
+                echo "TOUR_CAMERA=emulated" >> "$GITHUB_ENV"
+                pkill -9 -f qemu-system || true
+                sleep 4
+                rm -f "$ANDROID_AVD_HOME"/tour.avd/*.lock
+                continue
+              fi
+              echo "TOUR_GPU=$gpu -feature GLESDynamicVersion" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            pkill -9 -f qemu-system || true
+            sleep 4
+            rm -f "$ANDROID_AVD_HOME"/tour.avd/*.lock
+          done
+          tail -40 emulator.log
+          echo "::error::No way of drawing on this machine has OpenGL ES 3.1, so photos cannot be read here"
+          exit 1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.11"
+
+      - name: On-device picture model
+        run: |
+          pip install --quiet --require-hashes --only-binary=:all: -r .github/requirements/clip.txt
+          python tools/vlm/prepare_clip.py
+
+      # The release build, with two differences: it also carries code for the emulator's Intel
+      # processor, and Pro is open so its screens can be reached. It is signed with the public debug
+      # key, for this machine only.
+      - name: Build
+        run: |
+          sed -i 's/^val proOnSale = true/val proOnSale = false/' app/build.gradle.kts
+          ./gradlew :app:assembleRelease -PemulatorAbi=x86_64 --no-daemon -q
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks app/debug.keystore --ks-pass pass:android --out scan.apk \
+            "$(find app/build/outputs/apk/release -name '*.apk' | head -1)"
+          unzip -l scan.apk 'lib/*' | awk '{print $4}'
+
+      - name: Scan
+        env:
+          TOUR_PKG: fit.squeeze.app
+          TOUR_ONLY: video
+        run: |
+          cp latest/tools/tour/scan.py tools/tour/scan.py
+          python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
+          python3 -u tools/tour/scan.py scan.apk tour "$(find app/build/outputs/mapping/release -name mapping.txt | head -1)"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: video-${{ matrix.name }}-${{ matrix.n }}
+          path: tour/
+          retention-days: 14
+          if-no-files-found: warn
