@@ -19,7 +19,11 @@ concurrency:
 
 jobs:
   tour:
-    name: App tour
+    name: App tour (${{ matrix.lang }})
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [english, arabic]
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -77,6 +81,7 @@ jobs:
       - name: Walk the app
         env:
           TOUR_LOG_SHOTS: "1"
+          TOUR_LANG: ${{ matrix.lang }}
         run: |
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0
           python3 -u tools/tour/tour.py "$(find app/build/outputs/apk/debug -name '*.apk' | head -1)" tour
@@ -85,7 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: app-tour
+          name: app-tour-${{ matrix.lang }}
           path: tour/
           retention-days: 14
           if-no-files-found: warn

@@ -75,7 +75,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.squeeze.app.data.CoachRepository
@@ -505,7 +504,7 @@ private fun CameraPicker(front: Boolean, onFront: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("CAMERA", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = muted)
-            listOf(false to "Back", true to "Front").forEach { (useFront, label) ->
+            listOf(false to (if (com.squeeze.app.i18n.Translator.arabic) "خلفية" else "Back"), true to "Front").forEach { (useFront, label) ->
                 val on = front == useFront
                 Box(
                     Modifier
@@ -1074,7 +1073,7 @@ internal class LivePose(context: Context, accurate: Boolean = false) {
                 PoseLandmarker.createFromOptions(
                     context,
                     PoseLandmarker.PoseLandmarkerOptions.builder()
-                        .setBaseOptions(BaseOptions.builder().setModelAssetPath(model).build())
+                        .setBaseOptions(com.squeeze.app.scan.ReaderFile.options(context, model))
                         .setRunningMode(RunningMode.VIDEO)
                         .setNumPoses(1)
                         .setMinPoseDetectionConfidence(MIN_CONFIDENCE)

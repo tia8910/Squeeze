@@ -1,5 +1,6 @@
 package com.squeeze.core.nutrition
 
+import com.squeeze.core.text.latinDigits
 import kotlin.math.roundToInt
 
 /** A food as it is eaten and logged, per 100 g. [each] is the weight of one, for things counted. */
@@ -171,39 +172,50 @@ object FoodReader {
             FoodFinder.CATALOG.filter { c -> FoodLibrary.ALL.none { it.name == c.name } }.map { c ->
                 Entry(
                     Eatable(c.name, c.protein, c.carbs, c.fat, portion(c.name, c.group), ONE[c.name]),
-                    (listOf(c.name, c.name.substringBefore(" (")) + c.aliases + MORE_NAMES[c.name].orEmpty()).map(FoodFinder::normalise).distinct(),
+                    (listOf(c.name, c.name.substringBefore(" (")) + c.aliases + MORE_NAMES[c.name].orEmpty() + ARABIC_FOODS[c.name].orEmpty()).map(FoodFinder::normalise).distinct(),
                 )
             } +
-            DISHES.map { (food, also) -> Entry(food, (listOf(food.name) + also).map(FoodFinder::normalise)) }
+            DISHES.map { (food, also) -> Entry(food, (listOf(food.name) + also + ARABIC_FOODS[food.name].orEmpty()).map(FoodFinder::normalise)) }
     }
 
     private fun entry(f: Food) = Entry(
         Eatable(f.name, f.protein, f.carbs, f.fat, portion(f.name, f.group), ONE[f.name]),
-        (listOf(f.name, f.name.substringBefore(" (")) + MORE_NAMES[f.name].orEmpty()).map(FoodFinder::normalise).distinct(),
+        (listOf(f.name, f.name.substringBefore(" (")) + MORE_NAMES[f.name].orEmpty() + ARABIC_FOODS[f.name].orEmpty()).map(FoodFinder::normalise).distinct(),
     )
 
     private val NUMBERS = mapOf(
         "a" to 1.0, "an" to 1.0, "one" to 1.0, "two" to 2.0, "three" to 3.0, "four" to 4.0, "five" to 5.0, "six" to 6.0,
         "half" to 0.5, "quarter" to 0.25, "couple" to 2.0, "dozen" to 12.0,
+        "واحد" to 1.0, "واحدة" to 1.0, "اثنان" to 2.0, "اثنين" to 2.0, "ثلاث" to 3.0, "ثلاثة" to 3.0, "أربع" to 4.0, "أربعة" to 4.0,
+        "خمس" to 5.0, "خمسة" to 5.0, "ست" to 6.0, "ستة" to 6.0, "نصف" to 0.5, "نص" to 0.5, "ربع" to 0.25,
     )
     private val UNITS = mapOf(
         "g" to 1.0, "gr" to 1.0, "gm" to 1.0, "gram" to 1.0, "grams" to 1.0, "ml" to 1.0, "kg" to 1000.0, "kilo" to 1000.0, "l" to 1000.0, "oz" to 28.0,
         "cup" to 200.0, "cups" to 200.0, "bowl" to 300.0, "bowls" to 300.0, "glass" to 250.0, "glasses" to 250.0, "mug" to 300.0,
         "tbsp" to 15.0, "tablespoon" to 15.0, "tablespoons" to 15.0, "spoon" to 15.0, "spoons" to 15.0, "tsp" to 5.0, "teaspoon" to 5.0, "teaspoons" to 5.0,
         "handful" to 30.0,
+        "غ" to 1.0, "جم" to 1.0, "جرام" to 1.0, "غرام" to 1.0, "جراما" to 1.0, "غراما" to 1.0, "غرامًا" to 1.0, "جرامات" to 1.0, "غرامات" to 1.0, "مل" to 1.0,
+        "كيلو" to 1000.0, "كجم" to 1000.0, "كغ" to 1000.0, "لتر" to 1000.0, "كوب" to 200.0, "أكواب" to 200.0, "كوبين" to 400.0, "كوبان" to 400.0,
+        "طبق" to 300.0, "وعاء" to 300.0, "كأس" to 250.0, "ملعقة" to 15.0, "ملاعق" to 15.0, "معلقة" to 15.0, "ملعقتين" to 30.0, "ملعقتان" to 30.0,
+        "حفنة" to 30.0,
     )
     private val SMALL_TALK = setOf(
         "i", "ate", "had", "of", "the", "some", "my", "for", "lunch", "dinner", "breakfast", "just", "plate", "plates", "piece", "pieces", "slice", "slices",
         "portion", "serving", "servings", "scoop", "scoops", "can", "grilled", "boiled", "fresh", "homemade", "small", "medium", "big", "large", "extra", "x",
+        "أكلت", "تناولت", "على", "من", "قطعة", "قطع", "شريحة", "شرائح", "حبة", "حبات", "صغير", "صغيرة", "كبير", "كبيرة", "متوسط", "متوسطة", "طازج", "طازجة",
     )
     private val SPLIT = Regex("""\s*(?:[,+&;\n]|\band\b|\bwith\b|\bplus\b|\bthen\b)\s*""")
-    private val DIGIT_UNIT = Regex("""(\d)([a-z])""")
+
+    /** In Arabic "and" is one letter joined to the next word: "بيض وخبز". Words that only begin with it stay whole. */
+    private val ARABIC_SPLIT = Regex("\\s*[،؛]\\s*|\\s+(?:مع|ثم)\\s+|\\s+و\\s*(?=[\u0621-\u064A]{2})(?!اي(?:\\s|$)|رق|اف|احد|عاء|جبة)")
+    private val ARABIC_DUAL = Regex("^([\u0621-\u064A]{3,})ت(?:ين|ان)$")
+    private val DIGIT_UNIT = Regex("(\\d)([a-z\u0621-\u064A])")
 
     /** The food called exactly [name], as the meal scan names it. */
     fun named(name: String): Eatable? = (FoodLibrary.custom.map(::entry) + fixed).firstOrNull { it.food.name == name }?.food
 
     fun read(line: String): List<ReadFood> =
-        line.lowercase().replace("½", " half ").split(SPLIT).map { it.trim() }.filter { it.isNotEmpty() }.take(12).map(::part)
+        line.latinDigits().lowercase().replace("½", " half ").split(SPLIT).flatMap { it.split(ARABIC_SPLIT) }.map { it.trim() }.filter { it.isNotEmpty() }.take(12).map(::part)
 
     private fun part(text: String): ReadFood {
         var count: Double? = null
@@ -211,13 +223,20 @@ object FoodReader {
         var size = 1.0
         val words = mutableListOf<String>()
         for (w in text.replace(DIGIT_UNIT, "$1 $2").split(' ', '\t').filter { it.isNotBlank() }) {
+            // "بيضتين" is two eggs in one word.
+            val pair = if (w in UNITS || w in NUMBERS) null else ARABIC_DUAL.matchEntire(w)?.groupValues?.get(1)
+            if (pair != null && count == null) {
+                count = 2.0
+                words += pair + "ة"
+                continue
+            }
             val number = w.trim('.').toDoubleOrNull() ?: if (w == "1/2") 0.5 else if (w == "1/4") 0.25 else null
             when {
                 number != null -> if (count == null) count = number
                 // "half a banana": the first number word counts and the next is only grammar.
                 w in NUMBERS -> if (count == null) count = NUMBERS.getValue(w)
                 w in UNITS && unit == null -> unit = UNITS.getValue(w)
-                w in SMALL_TALK -> size = when (w) { "small" -> 0.7; "big", "large", "extra" -> 1.4; else -> size }
+                w in SMALL_TALK -> size = when (w) { "small", "صغير", "صغيرة" -> 0.7; "big", "large", "extra", "كبير", "كبيرة" -> 1.4; else -> size }
                 else -> words += w
             }
         }

@@ -264,7 +264,7 @@ fun SettingsScreen(
                         SettingRow(
                             { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Globe, size = 36.dp) },
                             "Language",
-                            if (com.squeeze.app.i18n.Translator.arabic) "العربي" else "English",
+                            if (com.squeeze.app.i18n.Translator.arabic) "العربية" else "English",
                             { sheet = "lang" },
                         )
                     }

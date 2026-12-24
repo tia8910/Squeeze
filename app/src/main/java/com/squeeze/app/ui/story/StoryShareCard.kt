@@ -205,39 +205,42 @@ internal fun renderStoryCard(
     val brandFit = Paint(brand).apply { color = BLUE_LIGHT }
     c.drawText(".fit", pad + 120f + brand.measureText("Squeeze"), 166f, brandFit)
 
+    // In Arabic the card reads from the right: text sits as far from the right edge as it would from the left.
+    fun put(text: String, x: Float, y: Float, p: Paint) = c.drawText(text, if (arabic) w - x - p.measureText(text) else x, y, p)
+
     var y = 330f
     // Kicker and headline.
     val kicker = tr(if (focus != null) "MY STORY · ${focus.title.uppercase()}" else "MY STORY SO FAR")
-    c.drawText(kicker, pad, y, paint(36f, true, BLUE_LIGHT))
+    put(kicker, pad, y, paint(36f, true, BLUE_LIGHT))
     y += 30f
     val headline = when {
         focus != null -> focus.big?.let { bigText(it, focus) } ?: tr(focus.title)
         story.startBodyFat != null && story.nowBodyFat != null && story.checkIns >= 2 ->
-            "${fixed1(story.startBodyFat!!)}% → ${fixed1(story.nowBodyFat!!)}%"
+            "\u2066${fixed1(story.startBodyFat!!)}% → ${fixed1(story.nowBodyFat!!)}%\u2069"
         else -> tr(if (story.workouts == 1) "1 workout" else "${story.workouts} workouts")
     }
     val headPaint = paint(if (headline.length > 14) 96f else 120f, true)
     while (headPaint.measureText(headline) > inner && headPaint.textSize > 48f) headPaint.textSize -= 4f
     y += headPaint.textSize
-    c.drawText(headline, pad, y, headPaint)
+    put(headline, pad, y, headPaint)
     val sub = if (focus != null) tr(focus.caption) else tr(story.subtitle)
     val subPaint = paint(40f, false, alpha = 215)
     wrap(sub, subPaint, inner).take(2).forEach { line ->
         y += 56f
-        c.drawText(line, pad, y, subPaint)
+        put(line, pad, y, subPaint)
     }
     y += 50f
 
     // Start → now, one row per figure.
     val rows: List<Triple<String, String, Pair<String?, Boolean>>> = if (focus != null) {
-        focus.stats.take(4).map { s -> Triple(tr(s.label), s.text, (s.deltaText to s.improved)) }
+        focus.stats.take(4).map { s -> Triple(tr(s.label), tr(s.text), (s.deltaText?.let(tr) to s.improved)) }
     } else {
         buildList<Triple<String, String, Pair<String?, Boolean>>> {
             fun row(label: String, a: Double?, b: Double?, unit: String, good: Int) {
                 if (a == null || b == null) return
                 val d = b - a
                 val stat = StoryStat(label, b, unit, 1, d, good)
-                add(Triple(tr(label), "${fixed1(a)}$unit → ${fixed1(b)}$unit", ((if (story.checkIns >= 2) stat.deltaText else null) to stat.improved)))
+                add(Triple(tr(label), if (arabic && unit.isNotBlank() && unit != "%") "\u2066${fixed1(a)} → ${fixed1(b)}\u2069 ${tr(unit.trim())}" else "\u2066${fixed1(a)}$unit → ${fixed1(b)}$unit\u2069", ((if (story.checkIns >= 2) stat.deltaText?.let(tr) else null) to stat.improved)))
             }
             row("Body fat", story.startBodyFat, story.nowBodyFat, "%", -1)
             row("Weight", story.startWeight, story.nowWeight, " kg", 0)
@@ -254,13 +257,13 @@ internal fun renderStoryCard(
         val r = RectF(pad, y, w - pad, y + rowH)
         c.drawRoundRect(r, 32f, 32f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x1FFFFFFF })
         val base = y + rowH / 2 + 14f
-        c.drawText(label, pad + 36f, base, paint(36f, false, alpha = 200))
+        put(label, pad + 36f, base, paint(36f, false, alpha = 200))
         val deltaText = delta.first
         val dp = paint(36f, true, if (delta.second) 0xFF3DDC97.toInt() else 0xFFB9D3FF.toInt())
         val deltaW = deltaText?.let { dp.measureText(it) + 28f } ?: 0f
         val vp = paint(44f, true)
-        c.drawText(value, w - pad - 36f - deltaW - vp.measureText(value), base, vp)
-        deltaText?.let { c.drawText(it, w - pad - 36f - dp.measureText(it), base, dp) }
+        c.drawText(value, if (arabic) pad + 36f + deltaW else w - pad - 36f - deltaW - vp.measureText(value), base, vp)
+        deltaText?.let { c.drawText(it, if (arabic) pad + 36f else w - pad - 36f - dp.measureText(it), base, dp) }
         y += rowH + 16f
     }
 
@@ -288,16 +291,16 @@ internal fun renderStoryCard(
     val milestones = keyMilestones(story, focus)
     if (milestones.isNotEmpty() && y < h - 340f) {
         y += 40f
-        c.drawText(tr("MILESTONES"), pad, y, paint(32f, true, BLUE_LIGHT))
+        put(tr("MILESTONES"), pad, y, paint(32f, true, BLUE_LIGHT))
         y += 20f
         val mp = paint(38f, true)
         for (m in milestones) {
             if (y + 70f > h - 190f) break
             y += 70f
-            c.drawCircle(pad + 12f, y - 12f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (m.record) GOLD else BLUE_LIGHT })
+            c.drawCircle(if (arabic) w - pad - 12f else pad + 12f, y - 12f, 11f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (m.record) GOLD else BLUE_LIGHT })
             var text = tr(m.title)
             while (mp.measureText(text) > inner - 60f && text.length > 4) text = text.dropLast(2) + "…"
-            c.drawText(text, pad + 44f, y, mp)
+            put(text, pad + 44f, y, mp)
         }
     }
 

@@ -101,12 +101,13 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
     var week by remember(road) { mutableIntStateOf(0) }
     val down = road.target < road.start
     val said = if (week == 0) "Today, ${one(road.now)}%" else "Week $week, about ${one(road.after(week))}%"
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Your road", color = Color.White, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(said, color = Pale, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
+            // The road is drawn from the left, start to goal, in every language.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             // Where a finger at x points, in weeks from today. Left of today there is nothing to pick.
             fun weekAt(x: Float, width: Float): Int {
                 val along = ((x / width - road.at) / (1f - road.at).coerceAtLeast(0.05f)).coerceIn(0f, 1f)
@@ -126,7 +127,7 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                     }
                     .semantics {
                         contentDescription = tr("Your road")
-                        stateDescription = said
+                        stateDescription = tr(said)
                         progressBarRangeInfo = ProgressBarRangeInfo(week.toFloat(), 0f..road.weeks.toFloat(), (road.weeks - 1).coerceAtLeast(0))
                         setProgress { week = it.roundToInt().coerceIn(0, road.weeks); true }
                     },
@@ -167,10 +168,10 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                 drawCircle(Brand.Blue, 7.dp.toPx(), at(here))
             }
             Row(Modifier.padding(top = 2.dp)) {
-                Text("${one(road.start)}% at the start", color = Quiet, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text("${one(road.start)}% at the start", color = Quiet, fontSize = 13.sp, textAlign = TextAlign.Left, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 Text("${one(road.target)}% by $goalDay", color = Quiet, fontSize = 13.sp)
             }
-        }
+            }
     }
 }
 
@@ -196,35 +197,33 @@ internal fun WeekVault(
     doors: Doors,
     onOpened: () -> Unit,
 ) {
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(
-            Modifier.fillMaxWidth().clip(SqueezeShape.Sheet)
-                .background(Brush.verticalGradient(listOf(Color(0xFF0E2F78), Brand.Navy)))
-                .border(1.dp, Pale.copy(alpha = 0.28f), SqueezeShape.Sheet),
-        ) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
-                Text(words.weekTitle, color = Color.White, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold)
-                Text(words.weekLine, color = SavedSoft, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
+    Column(
+        Modifier.fillMaxWidth().clip(SqueezeShape.Sheet)
+            .background(Brush.verticalGradient(listOf(Color(0xFF0E2F78), Brand.Navy)))
+            .border(1.dp, Pale.copy(alpha = 0.28f), SqueezeShape.Sheet),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
+            Text(words.weekTitle, color = Color.White, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold)
+            Text(words.weekLine, color = SavedSoft, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
+        }
+        Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().clip(SqueezeShape.Card).background(Color(0xFF071634))) {
+            // Not read out until the doors are open.
+            Box(if (open) Modifier else Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = if (doors.part.value > 0f) 1f else 0f }) {
+                DayInside(preview, day, teen, pro)
             }
-            Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().clip(SqueezeShape.Card).background(Color(0xFF071634))) {
-                // Not read out until the doors are open.
-                Box(if (open) Modifier else Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = if (doors.part.value > 0f) 1f else 0f }) {
-                    DayInside(preview, day, teen, pro)
-                }
-                if (!open) SteelDoors(words, doors)
-            }
-            if (!open) {
-                SlideToOpen(doors, onOpened)
-            } else {
-                Text(
-                    when {
-                        pro -> "Every day is planned, with the weight for each set."
-                        teen -> "Pro opens the other days and the weight for every set."
-                        else -> "This day is yours to see. Pro opens the others, the weight for every set and all your meals."
-                    },
-                    color = SavedSoft, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(16.dp),
-                )
-            }
+            if (!open) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { SteelDoors(words, doors) }
+        }
+        if (!open) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { SlideToOpen(doors, onOpened) }
+        } else {
+            Text(
+                when {
+                    pro -> "Every day is planned, with the weight for each set."
+                    teen -> "Pro opens the other days and the weight for every set."
+                    else -> "This day is yours to see. Pro opens the others, the weight for every set and all your meals."
+                },
+                color = SavedSoft, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(16.dp),
+            )
         }
     }
 }
@@ -366,7 +365,7 @@ private fun BoxScope.Door(words: SavedWords, whole: Dp, left: Boolean, doors: Do
             )
             androidx.compose.material3.Text(
                 tr(words.doorLine), color = DoorInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                style = androidx.compose.ui.text.TextStyle(shadow = shadow), modifier = Modifier.padding(top = 4.dp),
+                style = androidx.compose.ui.text.TextStyle(shadow = shadow, textDirection = androidx.compose.ui.text.style.TextDirection.Content), modifier = Modifier.padding(top = 4.dp),
             )
         }
     }

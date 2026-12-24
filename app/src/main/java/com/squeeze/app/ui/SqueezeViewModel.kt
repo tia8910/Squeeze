@@ -220,14 +220,6 @@ class SqueezeViewModel @Inject constructor(
     private val _state = MutableStateFlow(SqueezeUiState())
     val state: StateFlow<SqueezeUiState> = _state.asStateFlow()
 
-    init {
-        // Photos and videos whose delete was still waiting on Undo when the app last stopped.
-        deferred.sweep()
-        refresh()
-        // A restore from Google Drive replaces the database underneath this screen.
-        viewModelScope.launch { backup.restores.collect { if (it > 0) refresh() } }
-    }
-
     /** The AI physique analysis saved with [entry]'s scan, merged with its measurements. */
     suspend fun physiqueFor(entry: MeasurementEntity): com.squeeze.core.scan.PhysiqueReport? {
         val read = coach.physiqueOn(entry.epochDay) ?: return null
@@ -407,6 +399,15 @@ class SqueezeViewModel @Inject constructor(
     /** Decrypts a stored scan photograph for the detail view. */
     suspend fun loadPhoto(photoId: String): Bitmap? =
         withContext(Dispatchers.IO) { photoStore.load(photoId) }
+
+    // Last on purpose: the reads can finish at once, and everything above must exist by then.
+    init {
+        // Photos and videos whose delete was still waiting on Undo when the app last stopped.
+        deferred.sweep()
+        refresh()
+        // A restore from Google Drive replaces the database underneath this screen.
+        viewModelScope.launch { backup.restores.collect { if (it > 0) refresh() } }
+    }
 }
 
 private fun com.squeeze.app.data.db.ProfileEntity.toDomain() = Profile(

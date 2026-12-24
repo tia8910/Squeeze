@@ -52,7 +52,7 @@ jobs:
 
       # Arabic slots must match; strings still without Arabic show as a warning.
       - name: Arabic catalog check
-        run: python3 tools/i18n/extract.py
+        run: python3 tools/i18n/extract.py --strict
 
       - name: Run core tests
         run: ./gradlew :core:jvmTest --no-daemon --stacktrace

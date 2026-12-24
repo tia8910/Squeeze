@@ -369,7 +369,7 @@ fun ThemeToggle(onToggle: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         androidx.compose.material3.Icon(
             if (dark) androidx.compose.material.icons.Icons.Rounded.LightMode else androidx.compose.material.icons.Icons.Rounded.DarkMode,
-            contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode",
+            contentDescription = com.squeeze.app.i18n.tr(if (dark) "Switch to light mode" else "Switch to dark mode"),
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.graphicsLayer { rotationZ = turn },
         )

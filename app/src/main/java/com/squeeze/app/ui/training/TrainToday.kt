@@ -292,7 +292,7 @@ internal fun SessionMoves(
 private fun Drill(item: PlannedItem, onOpen: (String) -> Unit, flush: Boolean = false) {
     val opens = item.prescription != null || com.squeeze.app.ui.components.hasDemo(item.name)
     val side = if (flush) 0.dp else 14.dp
-    Column(Modifier.then(if (opens) Modifier.clickable(onClickLabel = "Show how") { onOpen(item.name) } else Modifier)) {
+    Column(Modifier.then(if (opens) Modifier.clickable(onClickLabel = com.squeeze.app.i18n.tr("Show how")) { onOpen(item.name) } else Modifier)) {
         Hairline()
         Row(Modifier.fillMaxWidth().padding(horizontal = side, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -319,13 +319,13 @@ private fun MoveRow(item: PlannedItem, today: LiftToday?, onOpen: (String) -> Un
         Row(
             Modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = if (lift == null) "Show how" else if (open) "Close" else "Why") { if (lift == null) onOpen(item.name) else open = !open }
+                .clickable(onClickLabel = com.squeeze.app.i18n.tr(if (lift == null) "Show how" else if (open) "Close" else "Why")) { if (lift == null) onOpen(item.name) else open = !open }
                 .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             MoveThumb(
                 item.name, 72.dp,
-                Modifier.clip(SqueezeShape.Tile).clickable(role = Role.Button) { onOpen(item.name) }.semantics { contentDescription = "Show how to do ${item.name}" },
+                Modifier.clip(SqueezeShape.Tile).clickable(role = Role.Button) { onOpen(item.name) }.semantics { contentDescription = com.squeeze.app.i18n.tr("Show how to do ${item.name}") },
             )
             Column(Modifier.weight(1f).padding(horizontal = 13.dp)) {
                 Text(item.name, color = Ink.text, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -346,7 +346,7 @@ private fun MoveRow(item: PlannedItem, today: LiftToday?, onOpen: (String) -> Un
                 // Before the first log the load is the lifter's to find; on another day it is not decided yet.
                 lift != null && needsWeight(item.name) -> Text("Pick a\nweight", color = Ink.accent, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.End)
                 p.hold -> Text("Hold", color = Ink.sub, fontSize = 13.sp)
-                !needsWeight(item.name) -> Text("Body", color = Ink.sub, fontSize = 13.sp)
+                !needsWeight(item.name) -> Text("Bodyweight", color = Ink.sub, fontSize = 13.sp)
             }
         }
         if (open && today != null) {

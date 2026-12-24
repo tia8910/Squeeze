@@ -44,9 +44,35 @@ def crash(where):
         print(f"   (a program of the phone itself stopped during {where}: {log[:600]})")
         return False
     found.append(where)
+    if "Fatal signal" in log and "backtrace" not in log:
+        # A stop outside Kotlin code writes where it happened a little later, and sometimes only to a file.
+        time.sleep(6)
+        more = adb("logcat", "-d", "-v", "brief", "-b", "crash", t=30)
+        if "backtrace" not in more:
+            more = sh("su 0 sh -c 'f=$(ls -t /data/tombstones/tombstone_?? | head -1); head -70 $f'")
+        lines += [l for l in more.splitlines() if not l.startswith("-----")]
+        adb("logcat", "-b", "crash", "-c")
     plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
     print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")
+    if "Fatal signal" in log:
+        memory()
     return True
+
+
+def memory():
+    """Prints what was in memory where a stop outside Kotlin code happened. The line with ---> names the file."""
+    stone = sh("su 0 sh -c 'cat $(ls -t /data/tombstones/tombstone_?? | head -1)'")
+    lines = stone.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("memory map")), None)
+    if start is not None:
+        places = [int(a, 16) for a in re.findall(r"(?:fault addr 0x|\brip\s+)([0-9a-f]+)", stone)[:4]]
+        for i, l in enumerate(lines[start:], start):
+            m = re.match(r"[\s>-]*([0-9a-f']+)-([0-9a-f']+)", l)
+            near = m and any(int(m[1].replace("'", ""), 16) - 0x40000 <= a <= int(m[2].replace("'", ""), 16) + 0x40000 for a in places)
+            if i == start or near or "Fault address" in l:
+                print("   map:", l[:200])
+    print("   other notes:", "\n".join(l for l in lines if l.startswith(("Abort", "Cause", "Kernel")))[:600])
+    print(sh("df -h /data /dev /dev/shm /apex 2>/dev/null; head -5 /proc/meminfo; grep -i shmem /proc/meminfo"))
 
 
 def notes():
@@ -288,7 +314,8 @@ def main():
     libs = set(zipfile.ZipFile(sys.argv[1]).namelist())
     both = all(n.replace("arm64-v8a", "x86_64") in libs for n in libs if n.startswith("lib/arm64-v8a/"))
     print("   processors:", sh("getprop ro.product.cpu.abilist").strip(), "| every library for Intel:", both)
-    print(adb("install", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
+    # The whole file first, so nothing the app does waits for a part that is still on its way.
+    print(adb("install", "--no-incremental", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
     adb("logcat", "-b", "crash", "-c")
     # Everything here is drawn by the processor, so there is less of it to draw.
     sh("wm size 720x1280; wm density 280")
@@ -299,6 +326,13 @@ def main():
     crash("start")
     cameras = re.search(r"Number of camera devices: (\d+)", sh("dumpsys media.camera"))
     print("   cameras on this phone:", cameras.group(1) if cameras else "unknown")
+    # Only one thing, several times: for finding out why it stops.
+    if os.environ.get("TOUR_ONLY") == "video":
+        camera_allowed(True)
+        for i in range(int(os.environ.get("TOUR_TIMES", "4"))):
+            step(f"Video check {i + 1}", live("video", "Start recording", seconds=60))
+        print(f"\nDone. Stopped during: {found or 'nothing'}.")
+        sys.exit(1 if found else 0)
     # The camera first: it is what people use, and what the photos alone do not show.
     camera_allowed(True)
     step("Photo from the camera", camera)

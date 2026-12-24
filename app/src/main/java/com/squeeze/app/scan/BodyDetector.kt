@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
@@ -225,11 +224,7 @@ class BodyDetector @Inject constructor(
             poseLandmarker = PoseLandmarker.createFromOptions(
                 context,
                 PoseLandmarker.PoseLandmarkerOptions.builder()
-                    .setBaseOptions(
-                        BaseOptions.builder()
-                            .setModelAssetPath(POSE_MODEL_ASSET)
-                            .build(),
-                    )
+                    .setBaseOptions(ReaderFile.options(context, POSE_MODEL_ASSET))
                     .setRunningMode(RunningMode.IMAGE)
                     .setNumPoses(1)
                     .setMinPoseDetectionConfidence(MIN_POSE_CONFIDENCE)
@@ -241,11 +236,7 @@ class BodyDetector @Inject constructor(
             segmenter = ImageSegmenter.createFromOptions(
                 context,
                 ImageSegmenter.ImageSegmenterOptions.builder()
-                    .setBaseOptions(
-                        BaseOptions.builder()
-                            .setModelAssetPath(SEGMENTER_MODEL_ASSET)
-                            .build(),
-                    )
+                    .setBaseOptions(ReaderFile.options(context, SEGMENTER_MODEL_ASSET))
                     .setRunningMode(RunningMode.IMAGE)
                     .setOutputCategoryMask(true)
                     .setOutputConfidenceMasks(false)
@@ -257,11 +248,7 @@ class BodyDetector @Inject constructor(
             partSegmenter = ImageSegmenter.createFromOptions(
                 context,
                 ImageSegmenter.ImageSegmenterOptions.builder()
-                    .setBaseOptions(
-                        BaseOptions.builder()
-                            .setModelAssetPath(PART_SEGMENTER_MODEL_ASSET)
-                            .build(),
-                    )
+                    .setBaseOptions(ReaderFile.options(context, PART_SEGMENTER_MODEL_ASSET))
                     .setRunningMode(RunningMode.IMAGE)
                     .setOutputCategoryMask(true)
                     .setOutputConfidenceMasks(false)

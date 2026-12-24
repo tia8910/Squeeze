@@ -138,7 +138,7 @@ internal fun RecordOverlay(record: NewRecord?, onDismiss: () -> Unit) {
                     Text(if (r.weightKg > 0.0) "kg" else "reps", color = Color.White, fontFamily = Outfit, fontSize = 28.sp, modifier = Modifier.padding(start = 6.dp, bottom = 14.dp))
                 }
                 androidx.compose.material3.Text(
-                    r.exercise + if (r.weightKg > 0.0) " · ${r.reps} " + com.squeeze.app.i18n.tr("reps") else "",
+                    com.squeeze.app.i18n.tr(r.exercise) + if (r.weightKg > 0.0) " · ${r.reps} " + com.squeeze.app.i18n.tr("reps") else "",
                     color = Color(0xFFC9D6F0), fontSize = 15.sp, textAlign = TextAlign.Center,
                 )
             }

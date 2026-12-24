@@ -2,6 +2,8 @@ package com.squeeze.app.i18n
 
 import android.content.Context
 import android.util.LruCache
+import com.squeeze.core.text.arabicCounts
+import com.squeeze.core.workout.MoveNames
 import org.json.JSONObject
 import java.util.Locale
 
@@ -13,12 +15,12 @@ enum class AppLanguage(val label: String) {
 }
 
 /**
- * Turns the English text the app is about to show into Egyptian Arabic.
+ * Turns the English text the app is about to show into Modern Standard Arabic.
  *
  * The app and the coaching library write their text in English, in code. Rather than move nearly
  * three thousand strings into resource files and thread a context through the core library, the
  * text is translated where it is drawn: [com.squeeze.app.ui.i18n.Text] and the few places that
- * draw text outside Compose (notifications, widgets, the share card, the phone voice) pass it
+ * draw text outside Compose (notifications, widgets, the share card) pass it
  * through [tr].
  *
  * The catalog, `assets/i18n/ar.json`, maps each English string to its translation. Strings built
@@ -36,6 +38,7 @@ object Translator {
 
     private var exact: Map<String, String> = emptyMap()
     private var folded: Map<String, String> = emptyMap()
+    private var moves: Map<String, String> = emptyMap()
     private var templates: List<Pair<Regex, String>> = emptyList()
     private var pieces: List<Pair<String, String>> = emptyList()
     private val cache = LruCache<String, String>(4000)
@@ -56,11 +59,10 @@ object Translator {
     }
 
     /**
-     * Whether Arabic can be chosen at all. Off for now: the app ships in English only, on every
-     * phone, whatever its language or a choice saved before. The catalog, the Arabic voice and the
-     * right to left layout all stay in place, so turning this back on is the only step needed.
+     * Whether Arabic can be chosen at all. When this is false the app is in English on every
+     * phone, whatever its language or a choice saved before.
      */
-    const val ARABIC_AVAILABLE = false
+    const val ARABIC_AVAILABLE = true
 
     /** True when [language] means Arabic on this phone. */
     fun isArabic(context: Context, language: AppLanguage = language(context)): Boolean = ARABIC_AVAILABLE && when (language) {
@@ -97,9 +99,6 @@ object Translator {
      */
     fun formatLocale(): Locale = if (arabic) Locale.forLanguageTag("ar-EG-u-nu-latn") else Locale.ENGLISH
 
-    /** The locale for resources that come in an Arabic version, like the coach's voice clips. */
-    fun resourceLocale(): Locale = if (arabic) Locale("ar") else Locale.ENGLISH
-
     @Synchronized
     private fun load(context: Context) {
         if (loaded) return
@@ -109,6 +108,10 @@ object Translator {
         val obj = JSONObject(json)
         val all = HashMap<String, String>(obj.length() * 2)
         obj.keys().forEach { key -> all[key] = obj.getString(key) }
+        // Exercise names stay in English on screen. Their Arabic is kept aside, so they can still
+        // be searched for and asked about in Arabic.
+        moves = all.filterKeys(MoveNames::isName).entries.associate { (k, v) -> k.lowercase(Locale.ROOT) to v }
+        all.keys.removeAll(MoveNames::isName)
 
         // Pieces of sentences are stored with the spaces that join them; they are also found
         // without, once the sentence around them has been split apart.
@@ -117,6 +120,10 @@ object Translator {
                 .filter { (k, _) -> k.trim() != k && k.trim() !in fixed }
                 .associate { (k, v) -> k.trim() to v.trim() }
         }
+        // Steps kept as one text joined with "|" are shown one by one.
+        exact = exact + exact.entries.filter { (k, v) -> '|' in k && k.count { it == '|' } == v.count { it == '|' } }
+            .flatMap { (k, v) -> k.split('|').map { it.trim() }.zip(v.split('|').map { it.trim() }) }
+            .filter { (k, _) -> k !in exact }
         folded = exact.entries.associate { (k, v) -> k.lowercase(Locale.ROOT) to v }
         // Longest fixed text first, so the most specific template wins. Templates are also found
         // without the spaces or the " · " that join them to the rest of a line.
@@ -143,7 +150,8 @@ object Translator {
     fun tr(text: String): String {
         if (!arabic || text.isBlank()) return text
         cache.get(text)?.let { return it }
-        var result = translate(text, 0)
+        // "11 أيام" becomes "11 يومًا": the catalog cannot know which number fills its slot.
+        var result = HELD.replace(translate(text, 0).arabicCounts()) { "$RTL${it.groupValues[1]}$END" }
         // A percentage reads "15.4%" in both languages: kept together, left to right, so the
         // sign never jumps to the other side of the number in an Arabic line.
         if (PERCENT.matches(result)) result = "\u2066" + result.replace(" %", "%") + "\u2069"
@@ -151,9 +159,28 @@ object Translator {
         return result
     }
 
+    /** What [name] is called in Arabic, for a search or a question typed in it; null when nothing is known. */
+    fun arabicMove(name: String): String? = if (arabic) moves[name.lowercase(Locale.ROOT)] else null
+
+    /** An exercise's name as it stands. One that ends in a mark, "(light)", is held together so the mark stays at its end. */
+    private fun move(name: String): String = if (name.last().isLetterOrDigit()) name else LTR + name + END
+
     private fun translate(text: String, depth: Int): String {
+        if (MoveNames.isName(text)) return move(text)
         exact[text]?.let { return it }
         folded[text.lowercase(Locale.ROOT)]?.let { return it }
+
+        // A piece held left to right as one, "⁦175 cm⁩". Once Arabic words are in it, it reads from the right.
+        if (text.length > 2 && text.first() == LTR && text.indexOf(END) == text.lastIndex) {
+            val inside = text.substring(1, text.lastIndex)
+            return LTR + translate(inside, depth) + END
+        }
+        // The same sentence with its full stop added in code, or a list of two known things.
+        if (text.length > 1 && text.last() == '.') known(text.dropLast(1))?.let { return "$it." }
+        if (text.split(" and ").size == 2) {
+            val (a, b) = text.split(" and ").map(::known)
+            if (a != null && b != null) return "$a و$b"
+        }
 
         // Keep surrounding spaces and quotes, translate what is inside.
         val core = text.trim { it.isWhitespace() || it in WRAP }
@@ -210,6 +237,16 @@ object Translator {
         }
         return out
     }
+
+    /** The translation of exactly [text], or null. */
+    private fun known(text: String): String? = exact[text] ?: folded[text.lowercase(Locale.ROOT)]
+
+    private const val LTR = '\u2066'
+    private const val RTL = '\u2067'
+    private const val END = '\u2069'
+
+    /** Pieces held left to right that now hold Arabic words, as in "⁦3 × 6 إلى 10⁩", are held right to left instead. */
+    private val HELD = Regex("\u2066([^\u2066\u2069]*[\u0621-\u064A][^\u2066\u2069]*)\u2069")
 
     private val SLOT = Regex("""\{\d+\}""")
     private const val MAX_DEPTH = 3

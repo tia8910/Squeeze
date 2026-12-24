@@ -305,7 +305,7 @@ private fun Header(story: Story?, onClose: () -> Unit, onPlay: () -> Unit, onSha
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(44.dp).clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Back"), onClick = onClose),
+                Modifier.size(44.dp).clip(SqueezeShape.Pill).clickable(onClickLabel = com.squeeze.app.i18n.tr("Go back"), onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) { com.squeeze.app.ui.components.BackArrow(tint = Ink.text) }
             Text("Your story", style = MaterialTheme.typography.titleMedium, color = Ink.text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
@@ -601,7 +601,7 @@ private fun StatTile(stat: StoryStat, modifier: Modifier) {
             .padding(horizontal = 8.dp, vertical = 9.dp),
     ) {
         androidx.compose.material3.Text(
-            "\u2066${stat.text}\u2069",
+            if (com.squeeze.app.i18n.Translator.arabic) com.squeeze.app.i18n.tr(stat.text) else "\u2066${stat.text}\u2069",
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.ExtraBold,
             color = Ink.text,
@@ -609,7 +609,7 @@ private fun StatTile(stat: StoryStat, modifier: Modifier) {
         )
         stat.deltaText?.let { d ->
             androidx.compose.material3.Text(
-                "\u2066$d\u2069",
+                if (com.squeeze.app.i18n.Translator.arabic) com.squeeze.app.i18n.tr(d) else "\u2066$d\u2069",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (stat.improved) Ink.good else Ink.mute,

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -141,14 +144,22 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Night = Color(0xFF050B18)
-private val Card = Color(0xFF081C45)
-private val Line = Color(0xFF233457)
-private val Soft = Color(0xFFB9C7E3)
-private val Muted = Color(0xFFA9BAD9)
+/** How far the first launch is toward its light look: 0 dark, 1 light, and between them while it changes. */
+private val LocalLightness = compositionLocalOf { 0f }
+
+@Composable
+private fun shade(dark: Long, light: Long): Color = lerp(Color(dark), Color(light), LocalLightness.current)
+
+// The same names in both looks: the ground, what is written on it, and the cards that stand on it.
+private val Night: Color @Composable get() = shade(0xFF050B18, 0xFFF4F7FF)
+private val Ink: Color @Composable get() = shade(0xFFFFFFFF, 0xFF0B1B3F)
+private val Card: Color @Composable get() = shade(0xFF081C45, 0xFFDFE9FB)
+private val Line: Color @Composable get() = shade(0xFF233457, 0xFFC3D3EE)
+private val Soft: Color @Composable get() = shade(0xFFB9C7E3, 0xFF43557A)
+private val Muted: Color @Composable get() = shade(0xFFA9BAD9, 0xFF43557A)
+private val Ice: Color @Composable get() = shade(0xFF9CCBFF, 0xFF0B4FC4)
 private val Blue = Color(0xFF1768FF)
 private val Sky = Color(0xFF36A0FF)
-private val Ice = Color(0xFF9CCBFF)
 
 /** The goal's numbers, asked once in onboarding and editable later in You. */
 data class OnboardingTarget(val bodyFatPercent: Double, val weightKg: Double, val epochDay: Long)
@@ -159,7 +170,8 @@ data class OnboardingTarget(val bodyFatPercent: Double, val weightKg: Double, va
  * time.
  *
  * Height, year of birth and sex stay required: every equation in the app needs them. The rest
- * has sensible defaults, so nothing here can trap the user. Always dark, like the stage.
+ * has sensible defaults, so nothing here can trap the user. It stands in the look the user picks,
+ * dark or light, and changes with it at once.
  */
 @Composable
 fun NewOnboardingScreen(
@@ -170,7 +182,7 @@ fun NewOnboardingScreen(
     val context = LocalContext.current
     // Saved across a process death: a user who leaves midway comes back to the same step with
     // the same answers, not to the welcome.
-    var step by rememberSaveable { mutableStateOf(IntroStep.WELCOME) }
+    var step by rememberSaveable { mutableStateOf(IntroStep.entries.first()) }
     var option by rememberSaveable { mutableStateOf(GoalOption.BUILD_MUSCLE) }
     var sex by rememberSaveable { mutableStateOf<Sex?>(null) }
     var height by rememberSaveable { mutableIntStateOf(175) }
@@ -249,8 +261,11 @@ fun NewOnboardingScreen(
         onComplete(height.toDouble(), birthYear, sex ?: Sex.MALE, option.goal, days.value.size, time, aim, sports.value)
     }
 
-    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
-    BackHandler(enabled = step != IntroStep.WELCOME && !restore) { move(-1) }
+    // The look picked on the way shows here at once: the ground, the words and the light he is made of.
+    val light = themeMode == ThemeMode.LIGHT || (themeMode == ThemeMode.SYSTEM && !androidx.compose.foundation.isSystemInDarkTheme())
+    val lightness by animateFloatAsState(if (light) 1f else 0f, if (still) snap() else tween(420), label = "look")
+    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = !light)
+    BackHandler(enabled = step.ordinal > 0 && !restore) { move(-1) }
 
     // How soft each body on the stage is: 0 a little above the lean end, 1 well above it.
     fun softness(percent: Double) = ((percent - floor - 8) / 13).toFloat().coerceIn(-0.6f, 2f)
@@ -289,12 +304,12 @@ fun NewOnboardingScreen(
         if (sound) GymSounds.play(context, GymSound.SCAN_LOCK)
     }
 
-    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = ThemeMode.DARK) {
+    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = if (light) ThemeMode.LIGHT else ThemeMode.DARK) { CompositionLocalProvider(LocalLightness provides lightness) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Night)) {
             var panelTop by remember { mutableFloatStateOf(0f) }
             val density = LocalDensity.current
             val head = with(density) { WindowInsets.statusBars.getTop(this) + 62.dp.toPx() }
-            IntroStage(scene, head, { panelTop }, Modifier.fillMaxSize())
+            IntroStage(scene, head, { panelTop }, lightness, Modifier.fillMaxSize())
 
             val tallest = maxHeight * 0.62f
             Column(
@@ -325,8 +340,9 @@ fun NewOnboardingScreen(
                             .verticalScroll(rememberScrollState()),
                     ) {
                         when (step) {
+                            IntroStep.LANGUAGE -> LanguageStep()
                             IntroStep.WELCOME -> {
-                                Text("Your body, read in light.", color = Color.White, fontFamily = Outfit, fontSize = 40.sp, lineHeight = 42.sp, fontWeight = FontWeight.Medium)
+                                Text("Your body, read in light.", color = Ink, fontFamily = Outfit, fontSize = 40.sp, lineHeight = 42.sp, fontWeight = FontWeight.Medium)
                                 Note("One photo becomes your body fat, your muscles and your plan. It all stays on your phone.")
                             }
                             IntroStep.NAME -> NameStep(name, onDone = { move(1) }) {
@@ -398,7 +414,7 @@ fun NewOnboardingScreen(
                                 locked = it
                                 SecuritySettings.setLockEnabled(context, it)
                                 lockOn()
-                            }, themeMode, onThemeChange)
+                            }, onThemeChange)
                             IntroStep.PLAN -> PlanStep(
                                 name = name,
                                 days = days.value,
@@ -472,7 +488,7 @@ fun NewOnboardingScreen(
 
             // Home opens as a circle out of the button, in the ground it stands on.
             if (leaving.value > 0f) {
-                val ground = if (themeMode == ThemeMode.LIGHT) Brand.Ground else Brand.DarkGround
+                val ground = if (light) Brand.Ground else Brand.DarkGround
                 Canvas(Modifier.fillMaxSize().clickable(enabled = false) {}) {
                     val from = Offset(size.width / 2, size.height * 0.92f)
                     drawCircle(Blue, hypot(size.width / 2, from.y) * (leaving.value * 1.35f).coerceAtMost(1.05f), from)
@@ -480,7 +496,7 @@ fun NewOnboardingScreen(
                 }
             }
         }
-    }
+    } }
 }
 
 private val Glide = CubicBezierEasing(0.22f, 0.9f, 0.24f, 1f)
@@ -492,24 +508,26 @@ private fun TopBar(step: IntroStep, onBack: () -> Unit) {
         Modifier.fillMaxWidth().statusBarsPadding().height(62.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (step == IntroStep.WELCOME) {
+        if (step <= IntroStep.WELCOME) {
             Box(Modifier.padding(start = 8.dp)) { com.squeeze.app.ui.brand.SqueezeWordmark(markSize = 28.dp, fontSize = 17.sp) }
             Spacer(Modifier.weight(1f))
-            if (Translator.ARABIC_AVAILABLE) LanguageSwitch()
+            if (Translator.ARABIC_AVAILABLE && step == IntroStep.WELCOME) LanguageSwitch()
         } else {
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Back"), tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = Translator.tr("Go back"), tint = Ink)
             }
             val last = IntroStep.entries.lastIndex
             val share by animateFloatAsState(step.ordinal / last.toFloat(), tween(700, easing = Glide), label = "progress")
+            val ink = Ink
+            val tip = shade(0xFFD6EAFF, 0xFF36A0FF)
             Canvas(
                 Modifier.weight(1f).padding(start = 4.dp, end = 14.dp).height(4.dp).clip(CircleShape)
                     .semantics { progressBarRangeInfo = ProgressBarRangeInfo(step.ordinal.toFloat(), 0f..last.toFloat()) },
             ) {
-                drawRect(Color.White.copy(alpha = 0.15f))
+                drawRect(ink.copy(alpha = 0.15f))
                 val wide = size.width * share
                 drawRect(
-                    Brush.horizontalGradient(listOf(Blue, Color(0xFFD6EAFF)), startX = 0f, endX = wide.coerceAtLeast(1f)),
+                    Brush.horizontalGradient(listOf(Blue, tip), startX = 0f, endX = wide.coerceAtLeast(1f)),
                     Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - wide else 0f, 0f), Size(wide, size.height),
                 )
             }
@@ -519,7 +537,7 @@ private fun TopBar(step: IntroStep, onBack: () -> Unit) {
 
 @Composable
 private fun Title(text: String) {
-    Text(text, color = Color.White, fontFamily = Outfit, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Medium)
+    Text(text, color = Ink, fontFamily = Outfit, fontSize = 30.sp, lineHeight = 33.sp, fontWeight = FontWeight.Medium)
 }
 
 @Composable
@@ -536,13 +554,13 @@ private fun Cta(text: String, enabled: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 58.dp)
             .clip(CircleShape)
-            .background(if (enabled) Blue else Color(0xFF1C2B4A))
+            .background(if (enabled) Blue else shade(0xFF1C2B4A, 0xFFCBD8EE))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         // Disabled reads as disabled but stays legible: white at 60% on a muted navy fill.
-        Text(text, color = if (enabled) Color.White else Color.White.copy(alpha = 0.6f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(text, color = if (enabled) Color.White else Ink.copy(alpha = 0.6f), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 
@@ -580,16 +598,17 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
         change(v)
     }
     val words = Translator.tr(label)
+    val ink = Ink
     // Numbers and rulers read left to right in every language.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = Soft, fontSize = 15.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                 Nudge("\u2212", words) { set(now - 1) }
-                Row(Modifier.widthIn(min = 82.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-                    androidx.compose.material3.Text("$value", color = Color.White, fontFamily = Outfit, fontSize = 28.sp, fontWeight = FontWeight.Medium)
-                    if (unit.isNotEmpty()) androidx.compose.material3.Text(unit, color = Ice, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                }
+                com.squeeze.app.ui.i18n.NumberAndUnit { Row(Modifier.widthIn(min = 82.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    androidx.compose.material3.Text("$value", color = Ink, fontFamily = Outfit, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                    if (unit.isNotEmpty()) androidx.compose.material3.Text(Translator.tr(unit), color = Ice, fontSize = 15.sp, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+                } }
                 Nudge("+", words) { set(now + 1) }
             }
             Canvas(
@@ -598,7 +617,7 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
                     .height(40.dp)
                     .semantics {
                         contentDescription = words
-                        stateDescription = "$value $unit"
+                        stateDescription = Translator.tr("$value $unit")
                         progressBarRangeInfo = ProgressBarRangeInfo(value.toFloat(), range.first.toFloat()..range.last.toFloat(), (range.last - range.first - 1).coerceAtLeast(0))
                         setProgress { set(it.roundToInt()); true }
                     }
@@ -616,10 +635,10 @@ private fun TickDial(label: String, value: Int, unit: String, range: IntRange, o
                 val here = (size.width - line) * share
                 var x = 0f
                 while (x <= size.width - line) {
-                    drawRect(if (x <= here) Sky else Color.White.copy(alpha = 0.28f), Offset(x, size.height * 0.25f), Size(line, size.height * 0.5f))
+                    drawRect(if (x <= here) Sky else ink.copy(alpha = 0.28f), Offset(x, size.height * 0.25f), Size(line, size.height * 0.5f))
                     x += gap
                 }
-                drawRect(Color.White, Offset(here, size.height * 0.1f), Size(3.dp.toPx(), size.height * 0.8f))
+                drawRect(ink, Offset(here, size.height * 0.1f), Size(3.dp.toPx(), size.height * 0.8f))
             }
         }
     }
@@ -647,13 +666,13 @@ private fun ColumnScope.NameStep(name: String, onDone: () -> Unit, onName: (Stri
         value = name,
         onValueChange = { onName(it.take(Nickname.MAX_LENGTH)) },
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 30.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium),
+        textStyle = TextStyle(color = Ink, fontSize = 30.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium),
         cursorBrush = SolidColor(Sky),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus(); onDone() }),
         decorationBox = { inner ->
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                if (name.isEmpty()) Text("Your nickname", color = Color(0xFF8296BD), fontFamily = Outfit, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                if (name.isEmpty()) Text("Your nickname", color = shade(0xFF8296BD, 0xFF5E7096), fontFamily = Outfit, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 inner()
             }
         },
@@ -683,7 +702,7 @@ private fun ColumnScope.GoalStep(selected: GoalOption, options: List<GoalOption>
                         .selectable(selected = on, role = Role.RadioButton) { onSelect(option) }.padding(14.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(option.label, color = Color.White, fontFamily = Outfit, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                    Text(option.label, color = if (on) Color.White else Ink, fontFamily = Outfit, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                     Text(option.line(), color = if (on) Color(0xFFE2EDFF) else Soft, fontSize = 13.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -708,8 +727,8 @@ private fun ColumnScope.SportStep(selected: Set<Discipline>, onToggle: (Discipli
                     .toggleable(value = on, role = Role.Checkbox) { onToggle(d) }.padding(horizontal = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(com.squeeze.app.ui.training.SportIcons.of(d), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Text(d.short(), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 7.dp))
+                Icon(com.squeeze.app.ui.training.SportIcons.of(d), contentDescription = null, tint = if (on) Color.White else Ink, modifier = Modifier.size(18.dp))
+                Text(d.short(), color = if (on) Color.White else Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 7.dp))
             }
         }
     }
@@ -724,7 +743,7 @@ private fun PaceNote(sex: Sex, weight: Int, fat: Int, target: StartingTarget.Tar
     val rate = String.format(java.util.Locale.US, "%.1f", abs(perWeek))
     Column(Modifier.padding(top = 10.dp).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
         if (pace == StartingTarget.Pace.ALREADY_LEAN) {
-            Text(Translator.tr("{0}% is already lean.").replace("{0}", "$fat"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(Translator.tr("{0}% is already lean.").replace("{0}", "$fat"), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("Cutting from here costs muscle. Building is the better road.", color = Soft, fontSize = 15.sp, lineHeight = 20.sp)
             Text(
                 "Switch my goal to Build muscle",
@@ -738,7 +757,7 @@ private fun PaceNote(sex: Sex, weight: Int, fat: Int, target: StartingTarget.Tar
                     perWeek < 0 -> Translator.tr("{0}, about {1} kg a week down").replace("{0}", date).replace("{1}", rate)
                     else -> Translator.tr("{0}, about {1} kg a week up").replace("{0}", date).replace("{1}", rate)
                 },
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
             )
             Text(
                 when (pace) {
@@ -757,7 +776,7 @@ private fun PaceNote(sex: Sex, weight: Int, fat: Int, target: StartingTarget.Tar
 @Composable
 private fun AgeNote(title: String, body: String) {
     Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Tile).background(Card).padding(14.dp)) {
-        Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text(body, color = Soft, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -771,12 +790,12 @@ private fun ColumnScope.WeekStep(days: Set<DayOfWeek>, onDay: (DayOfWeek) -> Uni
             val on = day in days
             val lift by animateFloatAsState(if (on) -6f else 0f, tween(260, easing = CubicBezierEasing(0.3f, 1.5f, 0.5f, 1f)), label = "day")
             Box(
-                Modifier.weight(1f).height(62.dp).offset(y = lift.dp).clip(RoundedCornerShape(18.dp)).background(if (on) Color.White else Card)
+                Modifier.weight(1f).height(62.dp).offset(y = lift.dp).clip(RoundedCornerShape(18.dp)).background(if (on) shade(0xFFFFFFFF, 0xFF1768FF) else Card)
                     .toggleable(value = on, role = Role.Checkbox) { onDay(day) },
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.Text(
-                    dayShort(day.value - 1), color = if (on) Color(0xFF0B1B3F) else Color.White, fontFamily = Outfit, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                    dayShort(day.value - 1), color = if (on) shade(0xFF0B1B3F, 0xFFFFFFFF) else Ink, fontFamily = Outfit, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
                 )
             }
         }
@@ -790,7 +809,8 @@ private fun ColumnScope.WeekStep(days: Set<DayOfWeek>, onDay: (DayOfWeek) -> Uni
 
 /** The fingerprint lock, a backup to the user's own Drive, and the app's look. */
 @Composable
-private fun ColumnScope.SafetyStep(locked: Boolean, onLock: (Boolean) -> Unit, themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
+private fun ColumnScope.SafetyStep(locked: Boolean, onLock: (Boolean) -> Unit, onThemeChange: (ThemeMode) -> Unit) {
+    val light = !com.squeeze.app.ui.theme.LocalIsDarkTheme.current
     val context = LocalContext.current
     Title("Keep it safe")
     if (SecuritySettings.canLock(context)) {
@@ -799,15 +819,15 @@ private fun ColumnScope.SafetyStep(locked: Boolean, onLock: (Boolean) -> Unit, t
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f).padding(end = 14.dp)) {
-                Text("Lock with your fingerprint", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Lock with your fingerprint", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Text("Asked each time you open the app.", color = Soft, fontSize = 13.5.sp)
             }
             Switch(checked = locked, onCheckedChange = null)
         }
     }
-    Text("Back up to your Google Drive", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    Text("Back up to your Google Drive", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
     com.squeeze.app.ui.backup.GoogleBackupCard(compact = true)
-    Segments(listOf(ThemeMode.DARK to "Dark app", ThemeMode.LIGHT to "Light app"), if (themeMode == ThemeMode.LIGHT) ThemeMode.LIGHT else ThemeMode.DARK, onThemeChange)
+    Segments(listOf(ThemeMode.DARK to "Dark app", ThemeMode.LIGHT to "Light app"), if (light) ThemeMode.LIGHT else ThemeMode.DARK, onThemeChange)
 }
 
 /** The plan, a line at a time, in the numbers the app itself will use. */
@@ -832,7 +852,7 @@ private fun ColumnScope.PlanStep(
     val rows = listOfNotNull(
         Translator.tr("Training") to if (picked.size > 4) Translator.tr("{0} days a week").replace("{0}", "${picked.size}") else picked.joinToString(" ") { dayShort(it.value - 1) },
         macros?.let { Translator.tr("Each day") to String.format(java.util.Locale.US, "%,d kcal", it.calories) },
-        macros?.let { Translator.tr("Protein") to "${it.proteinG} g" },
+        macros?.let { Translator.tr("Protein") to Translator.tr("${it.proteinG} g") },
         target?.let { Translator.tr("Goal by {0}").replace("{0}", date) to "${it.weightKg.toInt()} kg" },
         Translator.tr("First up") to Translator.tr("A 30 second scan"),
     )
@@ -870,21 +890,67 @@ private fun ColumnScope.PlanStep(
         Column(Modifier.graphicsLayer { alpha = seen; translationY = (1 - seen) * 14.dp.toPx() }) {
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                 Text(label, color = Soft, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
-                Text(value, color = Color.White, fontFamily = Outfit, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+                Text(value, color = Ink, fontFamily = Outfit, fontSize = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Ice.copy(alpha = 0.17f)))
         }
     }
 }
 
-/** EN or عربي, small, in the corner: the whole app and the coach's voice switch at once. */
+/** Every word in the app changes at once; the answers given so far stay. */
+private fun switchTo(context: android.content.Context, language: AppLanguage) {
+    Translator.setLanguage(context, language)
+    var c = context
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    (c as? android.app.Activity)?.recreate()
+}
+
+/**
+ * The first step: the language the app is written in, each named in its own words so it can be
+ * found by someone who cannot read the other. The phone's language is picked to start with.
+ */
+@Composable
+private fun ColumnScope.LanguageStep() {
+    val context = LocalContext.current
+    val current = if (Translator.arabic) AppLanguage.ARABIC else AppLanguage.ENGLISH
+    Title("Choose your language")
+    Note("You can change it later in You.")
+    Spacer(Modifier.height(8.dp))
+    listOf(
+        Triple(AppLanguage.ARABIC, "العربية", "النصوص بالعربية، وصوت المدرب بالإنجليزية"),
+        Triple(AppLanguage.ENGLISH, "English", "Text and coach in English"),
+    ).forEach { (language, name, line) ->
+        val on = language == current
+        val arabic = language == AppLanguage.ARABIC
+        // Each card reads the way its own language does.
+        CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Row(
+                Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 78.dp).clip(RoundedCornerShape(22.dp)).background(if (on) Blue else Card)
+                    .selectable(selected = on, role = Role.RadioButton) { if (!on) switchTo(context, language) }.padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val face = if (arabic) com.squeeze.app.ui.theme.ArabicFont else Outfit
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    androidx.compose.material3.Text(name, color = if (on) Color.White else Ink, fontFamily = face, fontSize = 21.sp, fontWeight = FontWeight.Medium)
+                    androidx.compose.material3.Text(line, color = if (on) Color(0xFFE2EDFF) else Soft, fontFamily = if (arabic) face else null, fontSize = 13.5.sp, lineHeight = 19.sp)
+                }
+                Box(
+                    Modifier.size(26.dp).clip(CircleShape).background(if (on) Color.White else Color.Transparent).border(2.dp, if (on) Color.White else Soft, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { if (on) Box(Modifier.size(12.dp).clip(CircleShape).background(Blue)) }
+            }
+        }
+    }
+}
+
+/** EN or عربي, small, in the corner: every word in the app switches at once. The coach's voice stays as it is. */
 @Composable
 private fun LanguageSwitch() {
     val context = LocalContext.current
     val current = remember { if (Translator.arabic) AppLanguage.ARABIC else AppLanguage.ENGLISH }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
-            Modifier.clip(SqueezeShape.Pill).background(Night.copy(alpha = 0.55f)).border(1.dp, Color.White.copy(alpha = 0.18f), SqueezeShape.Pill).padding(3.dp),
+            Modifier.clip(SqueezeShape.Pill).background(Night.copy(alpha = 0.55f)).border(1.dp, Ink.copy(alpha = 0.18f), SqueezeShape.Pill).padding(3.dp),
         ) {
             listOf(AppLanguage.ENGLISH to "EN", AppLanguage.ARABIC to "عربي").forEach { (language, label) ->
                 val on = language == current
@@ -892,17 +958,12 @@ private fun LanguageSwitch() {
                     label,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.sp,
-                    color = if (on) Color(0xFF0B1B3F) else Soft,
+                    color = if (on) shade(0xFF0B1B3F, 0xFFFFFFFF) else Soft,
                     modifier = Modifier
                         .clip(SqueezeShape.Pill)
-                        .background(if (on) Color.White else Color.Transparent)
+                        .background(if (on) shade(0xFFFFFFFF, 0xFF1768FF) else Color.Transparent)
                         .clickable {
-                            if (!on) {
-                                Translator.setLanguage(context, language)
-                                var c = context
-                                while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
-                                (c as? android.app.Activity)?.recreate()
-                            }
+                            if (!on) switchTo(context, language)
                         }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                 )
@@ -927,8 +988,8 @@ private fun RestoreSheet(onDismiss: () -> Unit) {
                 .navigationBarsPadding()
                 .padding(20.dp),
         ) {
-            Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(Color(0xFF3A4B6B)))
-            Text("Restore your data", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp))
+            Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(shade(0xFF3A4B6B, 0xFFB4C4E2)))
+            Text("Restore your data", color = Ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 14.dp))
             Text(
                 "Sign in with Google to bring back your numbers and logs from your Drive. Photos are not in the backup.",
                 color = Muted,

@@ -254,7 +254,7 @@ private fun MoveStage(name: String, done: Int, planned: Int) {
 private fun SetPlates(done: Int, planned: Int, modifier: Modifier) {
     val count = maxOf(done, planned).coerceIn(1, 10)
     val slide by androidx.compose.animation.core.animateFloatAsState(done.toFloat(), androidx.compose.animation.core.tween(420), label = "plates")
-    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "$done of $planned sets done" }) {
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = com.squeeze.app.i18n.tr("$done of $planned sets done") }) {
         val mid = size.height / 2
         drawRect(Brush.verticalGradient(listOf(Color(0xFFF4F7FC), Color(0xFF5D6880)), mid - 4.dp.toPx(), mid + 4.dp.toPx()), androidx.compose.ui.geometry.Offset(0f, mid - 4.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 8.dp.toPx()))
         val w = 20.dp.toPx()

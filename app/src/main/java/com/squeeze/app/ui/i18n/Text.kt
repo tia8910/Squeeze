@@ -70,6 +70,9 @@ fun Text(
         return
     }
     val shown = remember(text) { Translator.tr(text) }
+    // Read from the right even inside a row kept left to right, such as a chart or a dial: "3
+    // مجموعات" starts with its number either way. Numbers alone keep the direction around them.
+    val direction = if (shown.any { it in '\u0621'..'\u064A' }) androidx.compose.ui.text.style.TextDirection.Rtl else style.textDirection
     androidx.compose.material3.Text(
         text = shown,
         modifier = modifier,
@@ -87,7 +90,20 @@ fun Text(
         maxLines = maxLines,
         minLines = minLines,
         onTextLayout = onTextLayout,
-        style = style.copy(fontFamily = ArabicFont, letterSpacing = TextUnit.Unspecified, lineHeight = TextUnit.Unspecified),
+        style = style.copy(textDirection = direction, fontFamily = ArabicFont, letterSpacing = TextUnit.Unspecified, lineHeight = TextUnit.Unspecified),
+    )
+}
+
+/**
+ * For a number with its unit inside a part kept left to right, such as a dial or a chart: in Arabic
+ * the number comes first from the right and the unit after it, "150 غ".
+ */
+@Composable
+fun NumberAndUnit(content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalLayoutDirection provides
+            if (LocalArabic.current) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+        content = content,
     )
 }
 

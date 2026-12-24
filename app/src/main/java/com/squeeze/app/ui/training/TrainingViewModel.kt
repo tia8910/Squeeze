@@ -124,34 +124,6 @@ class TrainingViewModel @Inject constructor(
     private val _state = MutableStateFlow(TrainingUiState())
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            val profile = profileDao.get()
-            val disciplines = coach.disciplines()
-            val time = coach.trainingTime()
-            // The equipment the week is built with, as last saved (all of it by default).
-            val equipment = runCatching { coach.savedEquipment() }.getOrNull()?.takeIf { it.isNotEmpty() }
-            val teen = runCatching { coach.isTeen() }.getOrDefault(false)
-            _state.update {
-                it.copy(
-                    teen = teen,
-                    sports = Discipline.entries.associateWith { d -> com.squeeze.core.workout.SportSetup.clean(d, coach.sportProfile(d), teen) },
-                    profileMissing = profile == null,
-                    goal = profile?.let { p -> Goal.valueOf(p.goal) } ?: Goal.HYPERTROPHY,
-                    trainingAge = profile?.let { p -> TrainingAge.valueOf(p.trainingAge) }
-                        ?: TrainingAge.INTERMEDIATE,
-                    daysPerWeek = profile?.trainingDaysPerWeek ?: it.daysPerWeek,
-                    disciplines = disciplines,
-                    trainingTime = time,
-                    equipment = equipment ?: it.equipment,
-                    split = runCatching { coach.savedSplit() }.getOrDefault(it.split),
-                    caliSplit = runCatching { coach.savedCaliSplit() }.getOrDefault(it.caliSplit),
-                )
-            }
-            refreshWeek()
-        }
-    }
-
     fun setDaysPerWeek(days: Int) {
         _state.update { it.copy(daysPerWeek = days.coerceIn(1, 7)) }
     }
@@ -478,6 +450,35 @@ class TrainingViewModel @Inject constructor(
                     profileMissing = false,
                 )
             }
+        }
+    }
+
+    // Last on purpose: the reads can finish at once, and everything above must exist by then.
+    init {
+        viewModelScope.launch {
+            val profile = profileDao.get()
+            val disciplines = coach.disciplines()
+            val time = coach.trainingTime()
+            // The equipment the week is built with, as last saved (all of it by default).
+            val equipment = runCatching { coach.savedEquipment() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            val teen = runCatching { coach.isTeen() }.getOrDefault(false)
+            _state.update {
+                it.copy(
+                    teen = teen,
+                    sports = Discipline.entries.associateWith { d -> com.squeeze.core.workout.SportSetup.clean(d, coach.sportProfile(d), teen) },
+                    profileMissing = profile == null,
+                    goal = profile?.let { p -> Goal.valueOf(p.goal) } ?: Goal.HYPERTROPHY,
+                    trainingAge = profile?.let { p -> TrainingAge.valueOf(p.trainingAge) }
+                        ?: TrainingAge.INTERMEDIATE,
+                    daysPerWeek = profile?.trainingDaysPerWeek ?: it.daysPerWeek,
+                    disciplines = disciplines,
+                    trainingTime = time,
+                    equipment = equipment ?: it.equipment,
+                    split = runCatching { coach.savedSplit() }.getOrDefault(it.split),
+                    caliSplit = runCatching { coach.savedCaliSplit() }.getOrDefault(it.caliSplit),
+                )
+            }
+            refreshWeek()
         }
     }
 }

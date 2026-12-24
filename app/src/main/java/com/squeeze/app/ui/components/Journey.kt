@@ -98,7 +98,9 @@ fun SetupJourneyCard(journey: Journey, onStep: (StepId) -> Unit, modifier: Modif
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(current.title, color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(current.detail, color = Ink.sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(current.detail, color = Ink.sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    // Arabic letters hang lower, so the title needs room under it.
+                    modifier = Modifier.padding(top = if (com.squeeze.app.ui.theme.LocalArabic.current) 4.dp else 0.dp))
             }
             Text(
                 current.action,

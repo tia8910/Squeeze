@@ -376,7 +376,7 @@ internal fun PhysiqueReportsStep(viewModel: PhysiqueCheckViewModel, onBack: () -
                 )
             }
         }
-        val backLabel = com.squeeze.app.i18n.tr("Back")
+        val backLabel = com.squeeze.app.i18n.tr("Go back")
         Box(
             Modifier
                 .statusBarsPadding()

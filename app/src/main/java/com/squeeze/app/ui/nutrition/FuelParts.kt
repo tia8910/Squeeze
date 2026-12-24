@@ -139,7 +139,7 @@ internal fun FuelHero(
             describe = tr("{0} of {1} kcal eaten").replace("{0}", "$eaten").replace("{1}", "$target"),
             modifier = Modifier.fillMaxWidth().height(252.dp),
         )
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        com.squeeze.app.ui.i18n.NumberAndUnit {
             Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = 8.dp)) {
                 com.squeeze.app.ui.motion.CountUp(eaten.toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
                     androidx.compose.material3.Text(shown, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -165,10 +165,10 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
                 tint = Color.White,
                 modifier = Modifier.size(13.dp),
             )
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            com.squeeze.app.ui.i18n.NumberAndUnit {
                 com.squeeze.app.ui.motion.CountUp(ml / 1000.0, { "%.1f".format(it) }, durationMillis = 700) { shown ->
                     androidx.compose.material3.Text(
-                        "$shown / ${"%.1f".format(goal / 1000.0)} L",
+                        "$shown / ${"%.1f".format(goal / 1000.0)} " + tr("L"),
                         color = Color.White,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -185,7 +185,7 @@ private fun WaterRow(waterLitres: Double, ml: Int, onAdd: () -> Unit) {
             modifier = Modifier
                 .pressClickable(shape = SqueezeShape.Chip, pressedScale = 0.92f, onClick = onAdd)
                 .background(Color.White)
-                .semantics { contentDescription = "Add a glass of water" }
+                .semantics { contentDescription = com.squeeze.app.i18n.tr("Add a glass of water") }
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }
@@ -211,7 +211,7 @@ internal fun MacroTriple(target: Macros, eaten: Triple<Int, Int, Int>?) {
             val (goal, got) = values
             val fill = ((got ?: goal).toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
             Column(Modifier.weight(1f)) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                com.squeeze.app.ui.i18n.NumberAndUnit {
                     Row(verticalAlignment = Alignment.Bottom) {
                         com.squeeze.app.ui.motion.CountUp((got ?: goal).toDouble(), { kotlin.math.round(it).toLong().toString() }) { shown ->
                             androidx.compose.material3.Text(shown, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
@@ -344,7 +344,7 @@ internal fun FuelMealCard(
                         maxLines = 1,
                     )
                     androidx.compose.material3.Text(
-                        (was?.items?.firstOrNull { it.food == item.food }?.grams?.takeIf { it != item.grams }?.let { tr("was {0}").replace("{0}", "$it") + "   " } ?: "") + "⁦${item.grams} ${tr("g")}⁩",
+                        (was?.items?.firstOrNull { it.food == item.food }?.grams?.takeIf { it != item.grams }?.let { tr("was {0}").replace("{0}", "$it") + "   " } ?: "") + tr("⁦${item.grams} g⁩"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                         color = fuelMuted(),
@@ -355,7 +355,7 @@ internal fun FuelMealCard(
 
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             MacroPill("⁦${meal.macros.calories}⁩ " + tr("kcal"), com.squeeze.app.ui.components.Ink.accent)
-            MacroPill("⁦${meal.macros.proteinG} ${tr("g")}⁩ " + tr("protein"), com.squeeze.app.ui.components.Ink.accent)
+            MacroPill(tr("⁦${meal.macros.proteinG} g⁩") + " " + tr("protein"), com.squeeze.app.ui.components.Ink.accent)
             if (onSkip != null && done != true) {
                 Box(Modifier.weight(1f))
                 Text(
@@ -487,8 +487,8 @@ internal fun PlanTile(value: String, label: String, modifier: Modifier, icon: an
             .padding(13.dp),
     ) {
         icon?.let { com.squeeze.app.ui.components.PremiumIcon(it, Modifier.padding(bottom = 8.dp), size = 38.dp) }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            androidx.compose.material3.Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = accent ?: MaterialTheme.colorScheme.onBackground)
+        com.squeeze.app.ui.i18n.NumberAndUnit {
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = accent ?: MaterialTheme.colorScheme.onBackground)
         }
         Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = fuelMuted())
     }

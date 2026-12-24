@@ -20,9 +20,9 @@ import java.util.Locale
  * and a new one replaces whatever is still being said, because the newest position is the one
  * that matters.
  *
- * The voice always speaks the language chosen in the app, never the phone's. Lines with a
- * recorded coach clip (see [VoiceClips]) play the recording in that language; anything without
- * one is read by the phone's own voice in that language. When the phone has no voice for it, the
+ * The coach speaks English in both languages of the app, with every line on the screen in the
+ * language chosen. Lines with a recorded coach clip (see [VoiceClips]) play the recording;
+ * anything without one is read by the phone's own English voice. When the phone has none, the
  * line stays silent rather than switch language: the cue is on the screen either way.
  *
  * It plays through whatever the phone is using for sound: earbuds, a Bluetooth headset, a car's
@@ -38,13 +38,8 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
 
     private val app = context.applicationContext
 
-    /** Resources in the app's language, which may differ from the phone's, for the clips. */
+    /** English resources, whatever the phone's language: `raw-ar` holds a few clips in another voice. */
     private val voiceContext: Context = app.createConfigurationContext(
-        android.content.res.Configuration(app.resources.configuration).apply {
-            setLocale(com.squeeze.app.i18n.Translator.resourceLocale())
-        },
-    )
-    private val englishContext: Context = app.createConfigurationContext(
         android.content.res.Configuration(app.resources.configuration).apply { setLocale(Locale.ENGLISH) },
     )
     private val tts = TextToSpeech(app, this)
@@ -63,16 +58,13 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
     /** The clips of the line being said, chained so each starts as the one before ends. */
     private var players: List<MediaPlayer> = emptyList()
     private val clipIds = mutableMapOf<String, Int>()
-    private var speaksArabic = false
     private var ttsMatches = true
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
-        val wanted = if (com.squeeze.app.i18n.Translator.arabic) Locale("ar", "EG") else Locale.ENGLISH
-        val result = tts.setLanguage(wanted)
-        speaksArabic = com.squeeze.app.i18n.Translator.arabic
+        val result = tts.setLanguage(Locale.ENGLISH)
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            // No voice on this phone for the chosen language: stay silent for unrecorded lines
+            // No English voice on this phone: stay silent for unrecorded lines
             // rather than speak the other language.
             ttsMatches = false
         }
@@ -116,32 +108,21 @@ class VoiceGuide(context: Context) : TextToSpeech.OnInitListener {
         if (clips != null) {
             play(clips)
         } else {
-            tts.speak(if (speaksArabic) com.squeeze.app.i18n.tr(text) else words, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
+            tts.speak(words, TextToSpeech.QUEUE_FLUSH, null, "guide${count++}")
         }
     }
 
     private fun speaking() = players.isNotEmpty() || (ready && tts.isSpeaking)
 
     /**
-     * The raw resource for a clip id, or 0 when that clip has not been recorded in the chosen
-     * language. A clip recorded in only one language must not play in the other: an Arabic line
-     * counts only when the Arabic file differs from the English one, and an English line only
-     * when an English file exists. Files are told apart by where they sit in the package, which
-     * holds even when a release build shortens their names.
+     * The raw resource for a clip id, or 0 when that clip has not been recorded in English. An id
+     * can exist with only an Arabic file, which then cannot be opened from English resources.
      */
     private fun clip(id: String): Int = clipIds.getOrPut(id) {
         @Suppress("DiscouragedApi")
         val res = voiceContext.resources.getIdentifier("vo_$id", "raw", app.packageName)
-        if (res == 0) return@getOrPut 0
-        val english = offset(englishContext, res)
-        if (!com.squeeze.app.i18n.Translator.arabic) return@getOrPut if (english != null) res else 0
-        val arabic = offset(voiceContext, res) ?: return@getOrPut 0
-        if (arabic != english) res else 0
+        if (res != 0 && runCatching { voiceContext.resources.openRawResourceFd(res).close() }.isSuccess) res else 0
     }
-
-    private fun offset(context: Context, res: Int): Long? = runCatching {
-        context.resources.openRawResourceFd(res).use { it.startOffset }
-    }.getOrNull()
 
     /**
      * Plays the clips one after another, then gives the audio focus back. Every clip is made

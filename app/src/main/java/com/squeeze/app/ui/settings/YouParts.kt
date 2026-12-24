@@ -163,7 +163,7 @@ private fun PassportStat(label: String, value: String, onClick: () -> Unit, modi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(label, color = Soft, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
-        androidx.compose.material3.Text(value, color = Color.White, fontSize = 20.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, maxLines = 1)
+        androidx.compose.material3.Text(com.squeeze.app.i18n.tr(value), color = Color.White, fontSize = 20.sp, fontFamily = com.squeeze.app.ui.theme.Outfit, fontWeight = FontWeight.Light, maxLines = 1)
     }
 }
 
@@ -185,7 +185,7 @@ internal fun NumberSheet(title: String, start: Int, range: IntRange, suffix: Str
                             val v = value + d
                             val shown = v in range
                             androidx.compose.material3.Text(
-                                if (shown) (if (d == 0) "$v$suffix" else "$v") else " ",
+                                if (shown) (if (d == 0) com.squeeze.app.i18n.tr("\u2066$v$suffix\u2069") else "$v") else " ",
                                 color = when (kotlin.math.abs(d)) { 0 -> ink; 1 -> mute; else -> mute.copy(alpha = 0.75f) },
                                 fontSize = when (kotlin.math.abs(d)) { 0 -> 40.sp; 1 -> 22.sp; else -> 16.sp },
                                 fontFamily = com.squeeze.app.ui.theme.Outfit,
@@ -248,7 +248,7 @@ internal fun SexSheet(current: Sex?, onPick: (Sex) -> Unit, onDismiss: () -> Uni
 private fun SheetRound(symbol: String, onClick: () -> Unit) {
     val sunk = if (LocalIsDarkTheme.current) Brand.DarkSunken else Brand.Sunken
     val line = if (LocalIsDarkTheme.current) Brand.DarkLine else Brand.Line
-    Box(Modifier.size(48.dp).clip(CircleShape).background(sunk).border(1.dp, line, CircleShape).clickable(onClickLabel = if (symbol == "+") "More" else "Less", onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(sunk).border(1.dp, line, CircleShape).clickable(onClickLabel = com.squeeze.app.i18n.tr(if (symbol == "+") "More" else "Less"), onClick = onClick), contentAlignment = Alignment.Center) {
         androidx.compose.material3.Text(symbol, color = com.squeeze.app.ui.components.Ink.text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
     }
 }

@@ -465,7 +465,7 @@ private fun StrengthCard(input: InsightInput) {
                     drawPath(path, if (up) BlueLight else Gold, style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    androidx.compose.material3.Text(
+                    Text(
                         if (up) "+%.1f kg".format(l.changeKg) else if (l.changeKg <= -0.5) "%.1f kg".format(l.changeKg).replace("-", "−") else "=",
                         color = if (up) Green else Gold, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold,
                         textAlign = TextAlign.End, modifier = Modifier.width(72.dp),

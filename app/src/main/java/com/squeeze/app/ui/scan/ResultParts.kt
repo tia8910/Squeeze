@@ -223,7 +223,7 @@ internal fun FineTune(summary: String?, openAtStart: Boolean, content: @Composab
             }
             Icon(
                 if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (open) "Hide" else "Show",
+                contentDescription = com.squeeze.app.i18n.tr(if (open) "Hide" else "Show"),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

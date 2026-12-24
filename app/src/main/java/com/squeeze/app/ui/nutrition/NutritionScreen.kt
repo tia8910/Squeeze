@@ -354,7 +354,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) {
-                androidx.compose.material3.Text(
+                Text(
                     com.squeeze.core.nutrition.FuelDay.waterLine(filled, litres),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
@@ -457,7 +457,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                         androidx.compose.runtime.CompositionLocalProvider(
                             androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
                         ) {
-                            androidx.compose.material3.Text(amountLabel(item.grams), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(amountLabel(item.grams), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -467,7 +467,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                 onClick = {
                     val body = list.entries.joinToString("\n\n") { (group, foods) ->
                         com.squeeze.app.i18n.tr(group?.label ?: "Other") + "\n" +
-                            foods.joinToString("\n") { "• " + com.squeeze.app.i18n.tr(it.food) + "  " + amountLabel(it.grams) }
+                            foods.joinToString("\n") { "• " + com.squeeze.app.i18n.tr(it.food) + "  " + com.squeeze.app.i18n.tr(amountLabel(it.grams)) }
                     }
                     runCatching {
                         share.startActivity(

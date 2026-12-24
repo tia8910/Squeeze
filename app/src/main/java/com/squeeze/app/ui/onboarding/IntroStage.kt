@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** The steps of the first launch, in order. */
-internal enum class IntroStep { WELCOME, NAME, GOAL, SPORTS, BODY, TARGET, WEEK, SAFETY, PLAN }
+internal enum class IntroStep { LANGUAGE, WELCOME, NAME, GOAL, SPORTS, BODY, TARGET, WEEK, SAFETY, PLAN }
 
 /**
  * What the light on the stage shows: the step, and every answer that changes him.
@@ -114,6 +114,13 @@ private val BodyInk = intArrayOf(
     0xFF0F2F73.toInt(), 0xFF1450C8.toInt(), 0xFF1768FF.toInt(), 0xFF2A86FF.toInt(), 0xFF36A0FF.toInt(),
     0xFF64B6FF.toInt(), 0xFF9CCBFF.toInt(), 0xFFCFE6FF.toInt(), Color.White.toArgb(),
 )
+/** The same light on a light ground, where the brightest point is the deepest blue. */
+private val BodyInkOnLight = intArrayOf(
+    0xFFC4D8FA.toInt(), 0xFF9CC0F9.toInt(), 0xFF74A6F8.toInt(), 0xFF4A8BF7.toInt(), 0xFF2A76FB.toInt(),
+    0xFF1768FF.toInt(), 0xFF1254D6.toInt(), 0xFF0D3C9C.toInt(), 0xFF081C45.toInt(),
+)
+private val SunInkOnLight = intArrayOf(0xFFF5B04A.toInt(), 0xFFEE952A.toInt(), 0xFFDF7A12.toInt(), 0xFFB85B06.toInt())
+private val MoonInkOnLight = intArrayOf(0xFFA3B8E6.toInt(), 0xFF7891D2.toInt(), 0xFF4C69B4.toInt(), 0xFF263F82.toInt())
 private val SunInk = intArrayOf(0xFFE98A1C.toInt(), 0xFFFFB52E.toInt(), 0xFFFFD75E.toInt(), 0xFFFFF3C4.toInt())
 private val MoonInk = intArrayOf(0xFF7F9FE0.toInt(), 0xFFB4CAF7.toInt(), 0xFFDFE9FF.toInt(), Color.White.toArgb())
 
@@ -135,9 +142,10 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
  *
  * @param room the bottom of the space he has, in pixels: the top of the panel over the stage
  * @param head the top of it, under the bar
+ * @param lightness 0 on the dark ground, 1 on the light one, and between them while the look changes
  */
 @Composable
-internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, modifier: Modifier = Modifier) {
+internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, lightness: Float, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val body = rememberCoachHologram()
     val photo = ImageBitmap.imageResource(R.drawable.coach_cut)
@@ -179,7 +187,7 @@ internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, modif
             }
             .clearAndSetSemantics {},
     ) {
-        painter.draw(this, body ?: return@Canvas, photo, scene, shape, head, room(), seconds(), turned, still)
+        painter.draw(this, body ?: return@Canvas, photo, scene, shape, head, room(), seconds(), turned, still, lightness)
     }
 }
 
@@ -245,6 +253,8 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     private val words = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face; fontVariationSettings = "'wght' 500" }
     private val path = Path()
 
+    private var paper = 0f
+    private var ink = Color.White
     private var last = -1f
     private var began = -1f
     private var entered = 0f
@@ -271,18 +281,22 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     fun enter(step: IntroStep, now: Float) {
         entered = now
         // Going on ends the laser, so he is whole on every later step.
-        if (step != IntroStep.WELCOME) began = min(if (began < 0) now else began, now - LASER_FROM - LASER_SECONDS)
+        if (step > IntroStep.WELCOME) began = min(if (began < 0) now else began, now - LASER_FROM - LASER_SECONDS)
     }
 
-    fun draw(scope: DrawScope, body: HoloBody, photo: ImageBitmap, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float, t: Float, turned: Float, still: Boolean) = with(scope) {
+    fun draw(scope: DrawScope, body: HoloBody, photo: ImageBitmap, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float, t: Float, turned: Float, still: Boolean, lightness: Float) = with(scope) {
+        paper = lightness
+        val ground = lerp(MotionColors.Night, LightGround, paper)
+        ink = lerp(Color.White, DeepInk, paper)
         // Before the panel is laid out there is nowhere to stand him.
         if (floor <= head) {
-            drawRect(MotionColors.Night)
+            drawRect(ground)
             return@with
         }
         val dt = if (last < 0) 0f else (t - last).coerceIn(0f, 0.05f)
         last = t
-        if (began < 0) began = t
+        // While the language is chosen he is still the photo; the laser waits for the welcome.
+        if (began < 0 || scene.step == IntroStep.LANGUAGE) began = t
         val e = if (still || top < 0) 1f else 1 - exp(-6f * dt)
         val step = scene.step
         fun ease(from: Float, to: Float) = from + (to - from) * e
@@ -320,13 +334,13 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         val foot = top + stage * 0.965f
         val crown = foot - tall * 0.985f
 
-        drawRect(MotionColors.Night)
+        drawRect(ground)
         val glow = Offset(cx, foot - stage * 0.55f)
-        drawRect(Brush.radialGradient(listOf(MotionColors.Blue.copy(alpha = 0.42f), Color.Transparent), glow, size.width * 0.72f))
+        drawRect(Brush.radialGradient(listOf(MotionColors.Blue.copy(alpha = mix(0.42f, 0.2f, paper)), Color.Transparent), glow, size.width * 0.72f))
         if (bar > 0.02f) sky(t, still)
         if (look.form < 0.6f) plinth(Offset(cx, foot), stage * 0.95f, if (still) null else t)
 
-        val laser = if (still) 1f else StageFrame.ease((t - began - LASER_FROM) / LASER_SECONDS)
+        val laser = if (still && step != IntroStep.LANGUAGE) 1f else StageFrame.ease((t - began - LASER_FROM) / LASER_SECONDS)
         val cut = laser * 1040f - 20f
         val cutY = crown + cut * tall / 1000f
         if (laser < 1f) {
@@ -371,9 +385,9 @@ private class StagePainter(private val density: Float, face: Typeface?) {
             words.textSize = dp(14f)
             words.textAlign = Paint.Align.CENTER
             val shown = ((pair - 0.6f) * 2.5f).coerceIn(0f, 1f)
-            words.color = Color(0xFFB9C7E3).copy(alpha = shown).toArgb()
+            words.color = lerp(Color(0xFFB9C7E3), Color(0xFF43557A), paper).copy(alpha = shown).toArgb()
             drawContext.canvas.nativeCanvas.drawText(com.squeeze.app.i18n.tr("Today"), cx - apart, foot - share - dp(6f), words)
-            words.color = Color.White.copy(alpha = shown).toArgb()
+            words.color = ink.copy(alpha = shown).toArgb()
             drawContext.canvas.nativeCanvas.drawText(com.squeeze.app.i18n.tr("Your goal"), cx + apart, foot - share - dp(6f), words)
         }
         if (laser > 0f && laser < 1f) beam(cutY, -80f)
@@ -389,10 +403,12 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         frame.project(body, look, cx, top, tall, size.width, t)
         dots.strokeWidth = dp(if (tall > dp(470f)) 1.9f else 1.6f)
         val canvas = drawContext.canvas.nativeCanvas
-        val glint = if (moon > 0.5f) MoonInk else SunInk
+        val onLight = paper > 0.5f
+        val points = if (onLight) BodyInkOnLight else BodyInk
+        val glint = if (moon > 0.5f) (if (onLight) MoonInkOnLight else MoonInk) else if (onLight) SunInkOnLight else SunInk
         for (l in frame.points.indices) {
             if (frame.count[l] == 0) continue
-            dots.color = if (l < StageFrame.LEVELS) BodyInk[l] else glint[l - StageFrame.LEVELS]
+            dots.color = if (l < StageFrame.LEVELS) points[l] else glint[l - StageFrame.LEVELS]
             canvas.drawPoints(frame.points[l], 0, frame.count[l], dots)
         }
     }
@@ -404,7 +420,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
             Brush.verticalGradient(listOf(Color.Transparent, MotionColors.BlueLight.copy(alpha = 0.42f)), startY = end, endY = y),
             Offset(0f, min(y, end)), Size(size.width, kotlin.math.abs(end - y)),
         )
-        drawRect(Color.White, Offset(0f, y - dp(1f)), Size(size.width, dp(2.5f)))
+        drawRect(lerp(Color.White, MotionColors.Blue, paper), Offset(0f, y - dp(1f)), Size(size.width, dp(2.5f)))
     }
 
     /** The sun or the moon, its glow across the sky, and the stars when it is the moon. */
@@ -426,7 +442,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
                 val twinkle = if (still) 0.7f else 0.5f + 0.5f * sin(t / 0.7f + i * 2.4f)
                 val d = dp(if (i % 6 == 0) 2.6f else 1.6f)
                 drawRect(
-                    Color.White.copy(alpha = (bar * moon * twinkle * 0.85f).coerceIn(0f, 1f)),
+                    lerp(Color.White, Color(0xFF7891D2), paper).copy(alpha = (bar * moon * twinkle * 0.85f).coerceIn(0f, 1f)),
                     Offset((dp(i * 97.3f + 23f)) % size.width, top - dp(20f) + dp(i * 61.7f) % (stage * 0.62f)), Size(d, d),
                 )
             }
@@ -462,7 +478,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
             path.addOval(Rect(Offset(at.x + r * 0.62f, at.y - r * 0.3f), r * 0.92f))
             clipPath(path) {
                 drawCircle(
-                    Brush.radialGradient(listOf(Color.White, Color(0xFFA9C2F3)), Offset(at.x - r * 0.5f, at.y + r * 0.2f), r * 1.3f),
+                    Brush.radialGradient(listOf(lerp(Color.White, Color(0xFFD5E1FA), paper), lerp(Color(0xFFA9C2F3), Color(0xFF7891D2), paper)), Offset(at.x - r * 0.5f, at.y + r * 0.2f), r * 1.3f),
                     r * 1.12f, at, alpha = night,
                 )
                 for (c in Craters) drawCircle(Color(0xFF8FABE4), c[2] * r, Offset(at.x + c[0] * r, at.y + c[1] * r), alpha = night * 0.55f)
@@ -474,18 +490,18 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     /** The height, on a line across the top of his head and a scale at the side. */
     private fun DrawScope.measure(cm: Int, crown: Float, foot: Float, cx: Float) {
         val right = size.width - dp(34f)
-        val scale = Color(0xFF9CCBFF).copy(alpha = ruler)
+        val scale = lerp(Color(0xFF9CCBFF), Color(0xFF0B4FC4), paper).copy(alpha = ruler)
         for (i in 0..22) {
             val long = dp(if (i % 5 == 0) 16f else 8f)
             drawRect(scale, Offset(right - long, foot - i * stage * 0.044f), Size(long, dp(1.5f)))
         }
         words.textSize = dp(25f)
         words.textAlign = Paint.Align.LEFT
-        words.color = Color.White.copy(alpha = ruler).toArgb()
-        val text = "$cm cm"
+        words.color = ink.copy(alpha = ruler).toArgb()
+        val text = com.squeeze.app.i18n.tr("$cm cm")
         drawContext.canvas.nativeCanvas.drawText(text, dp(22f), crown + dp(9f), words)
         val from = dp(32f) + words.measureText(text)
-        drawRect(Color.White.copy(alpha = ruler), Offset(from, crown), Size(right - from, dp(2f)))
+        drawRect(ink.copy(alpha = ruler), Offset(from, crown), Size(right - from, dp(2f)))
     }
 
     /** The bar in his hands, one pair of plates for each day picked. */
@@ -493,8 +509,8 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         val s = tall / 1000f
         val y = at + if (still) 0f else sin(t / 1.5f) * dp(2f)
         val half = min(size.width * 0.5f - dp(10f), 228f * s + dp(110f))
-        drawRect(Color(0xFFDFEAFF).copy(alpha = bar), Offset(cx - half, y - dp(3f)), Size(half * 2, dp(6f)))
-        drawRect(Color(0xFF8FA6D3).copy(alpha = bar), Offset(cx - half, y + dp(1f)), Size(half * 2, dp(2f)))
+        drawRect(lerp(Color(0xFFDFEAFF), Color(0xFF8E9DB8), paper).copy(alpha = bar), Offset(cx - half, y - dp(3f)), Size(half * 2, dp(6f)))
+        drawRect(lerp(Color(0xFF8FA6D3), Color(0xFF5E6E8C), paper).copy(alpha = bar), Offset(cx - half, y + dp(1f)), Size(half * 2, dp(2f)))
         // The end nearest the light takes its colour.
         val lit = listOf(sun.copy(alpha = 0.9f * bar), sun.copy(alpha = 0f))
         if (sunX < 0.5f) {
@@ -506,7 +522,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         var x = cx + 228f * s
         for (side in 0..1) {
             val collar = if (side == 0) x - dp(7f) else 2 * cx - x + dp(1f)
-            drawRect(Color.White.copy(alpha = bar), Offset(collar, y - dp(11f)), Size(dp(6f), dp(22f)))
+            drawRect(lerp(Color.White, Color(0xFF5E6E8C), paper).copy(alpha = bar), Offset(collar, y - dp(11f)), Size(dp(6f), dp(22f)))
         }
         for (i in plates.indices) {
             plates[i] += ((if (days.getOrElse(i) { false }) 1f else 0f) - plates[i]) * (if (still) 1f else 1 - (1 - e) * (1 - e))
@@ -527,6 +543,9 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     }
 
     private companion object {
+        val LightGround = Color(0xFFF4F7FF)
+        val DeepInk = Color(0xFF0B1B3F)
+
         /** Across, down and size, in the moon's own radius. */
         val Craters = listOf(
             floatArrayOf(-0.72f, -0.1f, 0.13f), floatArrayOf(-0.5f, 0.42f, 0.17f),

@@ -12,6 +12,9 @@ object ExerciseGuides {
 
     private fun g(how: String, mistakes: String) = ExerciseHowTo(how.split("|"), mistakes.split("|"))
 
+    /** Every exercise that has a guide of its own. */
+    val names: Set<String> get() = byName.keys
+
     private val byName: Map<String, ExerciseHowTo> = mapOf(
         // ── Chest ──
         "Barbell Bench Press" to g(

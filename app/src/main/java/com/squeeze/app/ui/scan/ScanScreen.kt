@@ -326,7 +326,7 @@ private fun WeightStep(
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     RoundStep("−") { nudge(-0.1) }
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+                    Box(Modifier.weight(1f)) { com.squeeze.app.ui.i18n.NumberAndUnit { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
                         androidx.compose.foundation.text.BasicTextField(
                             value = weight,
                             onValueChange = { t -> touched = true; weight = t.filter { it.isDigit() || it == '.' || it == ',' || it == '٫' }.take(5) },
@@ -349,8 +349,8 @@ private fun WeightStep(
                             },
                             modifier = Modifier.width(180.dp),
                         )
-                        androidx.compose.material3.Text("kg", fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
-                    }
+                        androidx.compose.material3.Text(com.squeeze.app.i18n.tr("kg"), fontSize = 17.sp, color = ink.accent, modifier = Modifier.padding(bottom = 14.dp))
+                    } } }
                     RoundStep("+") { nudge(0.1) }
                 }
                 // The ruler slides under the needle as the weight moves by tenths.
@@ -906,7 +906,7 @@ private fun CaptureStep(
             ) {
                 Icon(
                     imageVector = if (guideExpanded) Icons.Default.Close else Icons.Default.HelpOutline,
-                    contentDescription = if (guideExpanded) "Hide the guide" else "How to stand",
+                    contentDescription = com.squeeze.app.i18n.tr(if (guideExpanded) "Hide the guide" else "How to stand"),
                 )
             }
         }
@@ -1206,7 +1206,7 @@ private fun PoseHeader(
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, "Back", onClose)
+            GlassRound(Icons.AutoMirrored.Rounded.ArrowBack, "Go back", onClose)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { i ->
                     Box(

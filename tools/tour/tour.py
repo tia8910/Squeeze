@@ -6,8 +6,12 @@ text drawn over other text or squeezed into a column of letters, and crashes. Ev
 as text to the log; the screenshots are kept beside it.
 
     python3 tools/tour/tour.py app.apk out/
+
+With TOUR_LANG=arabic the same walk is made in Arabic: the buttons are found by their Arabic words,
+and any English left on a screen is reported too.
 """
 import io
+import json
 import os
 import base64
 import re
@@ -28,10 +32,30 @@ CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "sto
 TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
 OUT = sys.argv[2]
+ARABIC = os.environ.get("TOUR_LANG") == "arabic"
+WORDS = json.load(open("app/src/main/assets/i18n/ar.json", encoding="utf8")) if ARABIC else {}
+TRAIN_DAYS = r"تدرّب .*أسبوعيًا" if ARABIC else r"Train \d day"
+# Names and marks that stay in Latin letters in an Arabic screen.
+LATIN = re.compile(r"squeeze(\.?fit)?|google|play|pro|health|connect|bmi|rir|rpe|emom|amrap|tabata|pdf|json|csv|gps|dexa|xp|pr|https?|www|fit|en|drive", re.I)
+def move_words():
+    """The words of the exercise names, which stay in English in every language (MoveNames.kt)."""
+    root = "core/src/commonMain/kotlin/com/squeeze/core/"
+    said = " ".join(re.sub(r"[^A-Za-z ]", " ", v) for v in WORDS.values() if re.search(r"[A-Za-z]{3}", v))
+    for f in ("workout/MoveNames.kt", "workout/ExerciseGuides.kt", "workout/Calisthenics.kt", "workout/PowerTraining.kt", "workout/Flexibility.kt",
+              "workout/Equipment.kt", "program/ExerciseLibrary.kt", "form/FormLibrary.kt"):
+        for name in re.findall(r'"([A-Z][^"|.]{2,48})"', open(root + f, encoding="utf8").read()):
+            said += " " + re.sub(r"[^A-Za-z ]", " ", name)
+    words = {w.lower() for w in said.split()}
+    return words | {w + "s" for w in words}
+
+
+MOVES = move_words() if ARABIC else set()
 # What the phone's cameras see: a test pattern, or a video fed in from this computer.
 CAMERA = os.environ.get("TOUR_CAMERA", "emulated")
 crashes = 0
+stucks = 0
 unread = []
+asked = []
 deaths = 0
 # How the phone draws. Software drawing can take the whole phone down, so each restart tries the next way.
 GPUS = [os.environ["TOUR_GPU"]] if os.environ.get("TOUR_GPU") else ["swiftshader_indirect", "swangle_indirect", "guest"]
@@ -143,6 +167,11 @@ def shot(name):
         return None
 
 
+def T(words):
+    """The words as the screen shows them."""
+    return WORDS.get(words, words)
+
+
 def tap(n):
     x0, y0, x1, y1 = n.box
     sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
@@ -151,7 +180,7 @@ def tap(n):
 def tap_text(nodes, *want):
     for w in want:
         for n in nodes:
-            if n.enabled and (n.text == w or n.desc == w):
+            if n.enabled and (n.text in (w, T(w)) or n.desc in (w, T(w))):
                 tap(n)
                 return w
     return None
@@ -197,6 +226,10 @@ def judge(name, nodes, im, density):
                 said.append(f"NO NAME   {n.cls} {w:.0f}x{h:.0f}dp at {n.box}")
             if min(w, h) < 40:
                 said.append(f"SMALL     {w:.0f}x{h:.0f}dp '{n.words()[:50]}'")
+        if ARABIC and n.text and on:
+            left = [x for x in re.findall(r"[A-Za-z]{2,}", n.text) if not LATIN.fullmatch(x) and x.lower() not in MOVES]
+            if left:
+                said.append(f"ENGLISH   '{n.text[:90]}'")
         if n.text and on:
             if w < 34 and h > 60 and len(n.text) > 4:
                 said.append(f"SQUEEZED  {w:.0f}x{h:.0f}dp '{n.text[:50]}'")
@@ -224,6 +257,9 @@ def ours(log):
     status bar just after a restart. A log that names nobody counts as ours."""
     # A program of the phone is named by its path, "/vendor/bin/hw/…"; a second process of an app by ":name".
     names = [(a or b).split(":")[0] for a, b in re.findall(r"Process: ([^\s,]+)|>>> (\S+)", log)]
+    # The tool this script reads the screen with sometimes stops itself, and its log has no names.
+    if not names and "com.android.commands.uiautomator" in log and PKG not in log:
+        return False
     return not names or PKG in names
 
 
@@ -240,10 +276,28 @@ def crashed(where):
         adb("logcat", "-b", "crash", "-c")
 
 
+def stuck():
+    """What the app was doing when it stopped answering: its main and drawing threads, for the first two times."""
+    global stucks
+    stucks += 1
+    if stucks > 2:
+        return
+    log = sh("su 0 sh -c 'cat $(ls -t /data/anr/* | head -1)'")
+    for block in log.split("\n\n"):
+        if re.match(r'\s*"(main|RenderThread|scan-line)"', block):
+            print("\n".join("      " + l[:170] for l in block.strip().splitlines()[:26]))
+
+
 def see(name, density, pages=6, link=None):
     """Reads a screen from top to bottom. If the phone stops on the way, starts it and reads once more."""
     if read(name, density, pages):
         return
+    # The phone's own question about notifications can come up over a screen. It was answered just now.
+    if asked:
+        asked.clear()
+        time.sleep(2)
+        if read(name, density, pages):
+            return
     if revive(name) and link:
         open_link(link, 9)
         if read(name + " again", density, pages):
@@ -264,7 +318,10 @@ def read(name, density, pages):
             return False
         if not any(n.pkg == PKG for n in nodes):
             print("   not in the app:", nodes[0].pkg, " | ".join(n.text for n in nodes if n.text)[:200])
-            tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app")
+            if any("responding" in n.text for n in nodes):
+                stuck()
+            if tap_text(nodes, "Don’t allow", "Don't allow", "Wait", "Close app") and "permissioncontroller" in nodes[0].pkg:
+                asked.append(name)
             crashed(name)
             return False
         texts = judge(name, nodes, im, density)
@@ -308,13 +365,22 @@ def onboard(density):
             tap_text(nodes, "Don’t allow", "Don't allow")
             time.sleep(1)
             continue
-        if "Man" in words:
+        if T("Light app") in words:
+            # The look changes under the finger: seen in light, then back to the dark the tour starts from.
+            tap_text(nodes, "Light app")
+            time.sleep(2)
+            nodes = dump()
+            judge("start light", nodes, shot("start_light"), density)
+            tap_text(nodes, "Dark app")
+            time.sleep(1)
+            nodes = dump()
+        if T("Man") in words:
             tap_text(nodes, "Man")
             time.sleep(1)
             nodes = dump()
         hit = tap_text(nodes, *NEXT)
         if not hit:
-            t = next((n for n in nodes if re.match(r"Train \d day", n.text)), None)
+            t = next((n for n in nodes if re.match(TRAIN_DAYS, n.text)), None)
             if t:
                 tap(t)
                 hit = t.text
@@ -325,6 +391,10 @@ def onboard(density):
         time.sleep(3.5 if hit != "Show me my plan" else 6)
     crashed("start")
     return done
+
+
+def at_the_start():
+    return any(n.text in (T("Get started"), T("Let's begin"), T("Choose your language")) for n in dump())
 
 
 def act_free(on):
@@ -353,7 +423,7 @@ def record(density, kg, waist, neck, name="celebration"):
         return False
     # "Enter measurements" is a choice low on the page, then the button that starts it, under the same words.
     for _ in range(6):
-        if any(n.text == "Enter measurements" for n in nodes):
+        if any(n.text == T("Enter measurements") for n in nodes):
             break
         up()
         time.sleep(1)
@@ -362,7 +432,7 @@ def record(density, kg, waist, neck, name="celebration"):
         time.sleep(1)
         up()
         time.sleep(1)
-        again = [n for n in dump() if n.text == "Enter measurements"]
+        again = [n for n in dump() if n.text == T("Enter measurements")]
         if again:
             tap(max(again, key=lambda n: n.box[1]))
         time.sleep(1)
@@ -409,16 +479,31 @@ def record(density, kg, waist, neck, name="celebration"):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    print(adb("install", "--no-incremental", "-r", "-g", sys.argv[1], t=300))
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
     # Permissions are asked for the way a user meets them.
     sh(f"pm revoke {PKG} android.permission.POST_NOTIFICATIONS")
     adb("logcat", "-b", "crash", "-c")
     d = density_now()
+    if ARABIC:
+        sh(f"run-as {PKG} sh -c \"mkdir -p shared_prefs; echo '<map><string name=\\\"language\\\">ARABIC</string></map>' > shared_prefs/squeeze_ui.xml\"")
+        print("   language:", sh(f"run-as {PKG} cat shared_prefs/squeeze_ui.xml"))
     onboard(d)
     sh("sync")
-    see("home, first time", d, link="body")
+    # The phone can stop just as the first answers are saved and forget them. Every screen after
+    # that would be the first one, so the questions are answered again.
+    for _ in range(3):
+        see("home, first time", d, link="body")
+        open_link("body", 6)
+        if not at_the_start():
+            break
+        print("   ! back at the start: answering again")
+        onboard(d)
+        sh("sync")
+        time.sleep(3)
+    else:
+        sys.exit("The app never got past its first questions")
     # The saved screen as a free user meets it, doors closed; test builds are Pro otherwise.
     act_free(True)
     for again in range(4):
@@ -428,6 +513,7 @@ def main():
         if revive("the measurement"):
             open_link("body", 12)
     act_free(False)
+    home_line()
     for l in LINKS:
         open_link(l)
         see("dark " + l, d, link=l)
@@ -436,7 +522,7 @@ def main():
             sh(f"am force-stop {PKG}")
             open_link(l, 8)
             for _ in range(6):
-                if any(n.text == tab for n in dump()):
+                if any(n.text == T(tab) for n in dump()):
                     break
                 sh("input swipe 540 900 540 1900 200")
                 time.sleep(.6)
@@ -446,6 +532,11 @@ def main():
             else:
                 shot(f"no_tab_{l}")
                 print(f"   ! no tab called {tab} in {l}. There is: " + " | ".join(n.text for n in dump() if n.text)[:400])
+    if ARABIC:
+        # The look does not change with the language, so the small phone is what is left to see.
+        small_phone()
+        finish()
+        return
     print("\n\n##### light")
     sh(f"am force-stop {PKG}")
     # Nothing is stored until the look has been changed once, so it is written, not only edited.
@@ -454,6 +545,26 @@ def main():
     for l in CORE:
         open_link(l, 7 if l == CORE[0] else 3.5)
         see("light " + l, d, link=l)
+    small_phone()
+    finish()
+
+
+def home_line():
+    """The line of light on the home runs only with animation on, so it is filmed on its own."""
+    print("\n\n##### the line of light on the home")
+    sh("settings put global animator_duration_scale 1")
+    sh(f"am force-stop {PKG}")
+    # A cold start takes this phone about ten seconds, so it is filmed for long enough to see it.
+    open_link("body", 5)
+    for i in range(16):
+        shot(f"line_{i:02d}")
+        time.sleep(.6)
+    sh("settings put global animator_duration_scale 0")
+    sh(f"am force-stop {PKG}")
+    crashed("home line")
+
+
+def small_phone():
     print("\n\n##### small phone, large text")
     sh("wm size 720x1280; wm density 320; settings put system font_scale 1.3")
     time.sleep(3)
@@ -462,6 +573,9 @@ def main():
         see("small " + l, 320, 5, link=l)
     if not record(320, "81.4", "86", "39", "small celebration"):
         print("   ! no second measurement")
+
+
+def finish():
     print(f"\nDone. Crashes: {crashes}. Phone stops: {deaths}. Screens not read: {len(unread)} {unread}")
     if crashes or unread:
         sys.exit(1)

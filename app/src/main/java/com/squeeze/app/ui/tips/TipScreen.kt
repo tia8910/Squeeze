@@ -71,7 +71,7 @@ fun TipScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             Box(
                 Modifier.padding(top = 8.dp).size(48.dp).clip(CircleShape).background(Color(0xFF16223A))
                     .clickable(onClick = onBack)
-                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Back") },
+                    .semantics { contentDescription = com.squeeze.app.i18n.tr("Go back") },
                 contentAlignment = Alignment.Center,
             ) { BackArrow(Color.White) }
 
