@@ -145,7 +145,7 @@ data class PoseAnchors(
  *    shortcut of taking a fixed proportion between two joints, which lands on the ribs for
  *    a long-torsoed person and on the hips for a short one.
  *  - **Hip** — widest torso row in the upper part of the hip-to-knee span.
- *  - **Chest** — widest torso row between shoulders and waist.
+ *  - **Chest** — the band a tape crosses, below the armpits, where no shoulder is in the width.
  *  - **Thigh** — widest *single-leg* row, below the hip band so the two cannot collide.
  */
 object AnatomicalLevelFinder {
@@ -211,6 +211,28 @@ object AnatomicalLevelFinder {
     private const val MAX_NAVEL_TO_NARROWEST = 1.25
 
     /**
+     * The row that stands for the chest: the middle width of the band from just below the armpits
+     * to the foot of the breastbone.
+     *
+     * It used to be the widest row between shoulders and waist. That row is always at the top, where
+     * the outline is both shoulders and not a chest: a 75 kg man at 11% body fat read 124 cm. Rows
+     * far wider than the narrowest of the band still have an arm in them and are left out.
+     */
+    fun chestRow(profile: WidthProfile, anchors: PoseAnchors, waistRow: Int): Int? {
+        val trunk = anchors.hipRow - anchors.shoulderRow
+        val from = maxOf(anchors.shoulderRow + (trunk * CHEST_BAND_START).toInt(), profile.topRow)
+        val to = minOf(anchors.shoulderRow + (trunk * CHEST_BAND_END).toInt(), waistRow - 1, profile.bottomRow)
+        val rows = (from..to).filter { !profile.wasClippedAt(it) && profile.torsoWidthAt(it) > 0.0 }
+        val narrowest = rows.minOfOrNull { profile.torsoWidthAt(it) } ?: return null
+        val clear = rows.filter { profile.torsoWidthAt(it) <= narrowest * MAX_CHEST_SPREAD }.sortedBy { profile.torsoWidthAt(it) }
+        return clear[clear.size / 2]
+    }
+
+    private const val CHEST_BAND_START = 0.26
+    private const val CHEST_BAND_END = 0.42
+    private const val MAX_CHEST_SPREAD = 1.15
+
+    /**
      * Finds every site the silhouette supports.
      *
      * @return rows keyed by site. A site is absent when its search band is degenerate or
@@ -264,8 +286,7 @@ object AnatomicalLevelFinder {
 
         // Chest sits above the waist, so it can only be searched once the waist is known.
         sites[ScanSite.WAIST]?.let { waistRow ->
-            widestBetween(profile, anchors.shoulderRow, waistRow)
-                ?.let { sites[ScanSite.CHEST] = it }
+            chestRow(profile, anchors, waistRow)?.let { sites[ScanSite.CHEST] = it }
         }
 
         if (hipsInFrame) {

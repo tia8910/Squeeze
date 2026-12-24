@@ -134,4 +134,19 @@ class GoalRoadTest {
         val done = GoalRoad.plan(input().copy(week = RoadWeek(4, 4, 5, true))).missions
         assertTrue(done.all { it.complete && !it.key })
     }
+
+    @Test
+    fun aTargetSetWhileStandingOnItStartsAgainOnceTheBodyMovedOff() {
+        val fat = RoadUnit.BODY_FAT
+        assertTrue(GoalRoad.outgrown(fat, origin = 8.9, target = 9.0, current = 11.1))
+        assertTrue(GoalRoad.outgrown(fat, origin = 8.0, target = 9.0, current = 11.1))
+        assertTrue(GoalRoad.outgrown(RoadUnit.WEIGHT, origin = 75.0, target = 75.0, current = 78.0))
+        // There, on the way, or past it from the side the user came from: the same road.
+        assertTrue(!GoalRoad.outgrown(fat, origin = 8.9, target = 9.0, current = 9.2))
+        assertTrue(!GoalRoad.outgrown(fat, origin = 20.0, target = 14.0, current = 18.0))
+        assertTrue(!GoalRoad.outgrown(fat, origin = 20.0, target = 14.0, current = 12.0))
+        assertTrue(!GoalRoad.outgrown(RoadUnit.WEIGHT, origin = 70.0, target = 75.0, current = 77.0))
+        val again = GoalRoad.plan(input(current = 11.1).copy(originValue = 11.1, anchorValue = 11.1, anchorDay = today, target = 9.0, healthyTarget = 9.0, deadline = today + 84))
+        assertTrue(again.status != RoadStatus.ARRIVED)
+    }
 }
