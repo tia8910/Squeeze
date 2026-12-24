@@ -45,7 +45,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -71,6 +73,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.squeeze.app.R
 import com.squeeze.app.i18n.tr
+import com.squeeze.app.scan.SelfLook
 import com.squeeze.app.ui.components.LocalFemaleCoach
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.motion.rememberReducedMotion
@@ -121,6 +124,23 @@ private class ScanCoach(
     /** How far his arms reach to each side. */
     val from: Float,
     val to: Float,
+    /** The user's own photo in place of the clip. */
+    val self: SelfLook? = null,
+)
+
+/** The home's button for the user's own photo, and the photo once there is one. */
+internal class SelfControl(
+    val look: SelfLook?,
+    val pro: Boolean,
+    /** The photo is being read: nobody stands there until it is. */
+    val waiting: Boolean,
+    val onOpen: () -> Unit,
+    /** Opens the first scan beside today; null when there is nothing to compare. */
+    val onCompare: (() -> Unit)?,
+)
+
+private fun own(look: SelfLook) = ScanCoach(
+    0, 0, 0, 0.5f, 1.0f, 1.0f, -0.015f, look.cut.fadeFrom, look.cut.fadeTo, look.cut.from.coerceAtLeast(0.04f), look.cut.to.coerceAtMost(0.96f), look,
 )
 
 private val ManCoach = ScanCoach(
@@ -138,10 +158,18 @@ private const val SWEPT = 1.12f
 private const val SWEEP_MS = 3_200
 private const val AGAIN_AFTER_MS = 15 * 60_000L
 
+/** So the line runs again, for someone new on the stage. */
+internal fun sweepAgain() = LastSweep.forget()
+
 /** When the line last ran and for which reading, so changing tabs does not run it again. */
 private object LastSweep {
     var at = 0L
     var reading: Any? = null
+    fun forget() {
+        at = 0L
+        reading = null
+    }
+
     fun fresh() = at != 0L && android.os.SystemClock.elapsedRealtime() - at < AGAIN_AFTER_MS
 }
 
@@ -159,14 +187,19 @@ private fun eased(x: Float): Float {
  * them is left out, and its colour with it.
  */
 @Composable
-internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, side: Dp, modifier: Modifier = Modifier) {
-    val coach = if (LocalFemaleCoach.current) WomanCoach else ManCoach
+internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, side: Dp, modifier: Modifier = Modifier, self: SelfControl? = null) {
+    val hired = if (LocalFemaleCoach.current) WomanCoach else ManCoach
+    val coach = remember(self?.look, hired) { self?.look?.let(::own) ?: hired }
+    // The user's own body is on the screen, so no screenshot or recording of it is made.
+    if (coach.self != null) com.squeeze.app.ui.components.SecureScreen()
     val still = rememberReducedMotion()
     val sweep = remember { Animatable(if (still || LastSweep.fresh()) SWEPT else 0f) }
     var ready by remember(coach) { mutableStateOf(false) }
     var failed by remember(coach) { mutableStateOf(false) }
     // A phone that cannot play the clip gets the still picture instead of an empty stage.
-    LaunchedEffect(coach) {
+    val waiting = self?.waiting == true
+    LaunchedEffect(coach, waiting) {
+        if (waiting) return@LaunchedEffect
         delay(2_500)
         if (!ready) failed = true
     }
@@ -207,9 +240,10 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 )
             },
         )
-        if (failed && !ready) {
+        if (failed && !ready && !waiting) {
+            val picture = coach.self?.let { own -> remember(own) { androidx.compose.ui.graphics.painter.BitmapPainter(own.figure.asImageBitmap()) } } ?: painterResource(coach.still)
             Image(
-                painterResource(coach.still), contentDescription = null, contentScale = ContentScale.FillBounds,
+                picture, contentDescription = null, contentScale = ContentScale.FillBounds,
                 // Taller than the hero, so it is measured on its own terms.
                 modifier = Modifier.layout { measurable, _ ->
                     val placed = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(across.roundToPx(), tall.roundToPx()))
@@ -222,24 +256,25 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 ScanLineFrame(left.toPx(), top.toPx(), across.toPx(), tall.toPx(), coach.fadeFrom, coach.fadeTo)
             }
         }
+        // Just him until the user taps to show the muscles in colour with their names. Kept on the phone.
+        val prefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE) } }
         // Which names have room above the words at the foot. What to build keeps its place first.
-        val listTop = 62.dp
+        var coloured by remember { mutableStateOf(prefs.getBoolean(COLOURED, false)) }
+        val chips = (if (self != null) 1 else 0) + (if (points.strong.isNotEmpty() || points.build.isNotEmpty()) 1 else 0)
+        val listTop = 14.dp + CHIP * chips
         val rows = with(density) { ((clearBelow.toDp() - listTop - 8.dp - (HEAD.toDp() + 14.dp) * 2) / ROW.toDp()).toInt() }.coerceAtLeast(0)
         val build = points.build.take(rows)
         val strong = points.strong.take(rows - build.size)
         val any = strong.isNotEmpty() || build.isNotEmpty()
-        // Just him until the user taps to show the muscles in colour with their names. Kept on the phone.
-        val prefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE) } }
-        var coloured by remember { mutableStateOf(prefs.getBoolean(COLOURED, false)) }
         // The muscles take their colour where the line has passed; a scan that loads late fades in.
         val bright = animateFloatAsState(if (any && coloured) 1f else 0f, tween(if (still) 0 else 420), label = "zones")
         val passed by remember { androidx.compose.runtime.derivedStateOf { eased(sweep.value) > 0.45f } }
         val named = animateFloatAsState(if (any && coloured && passed) 1f else 0f, tween(if (still) 0 else 420), label = "names")
         val light = remember(strong, build) { { b: Float -> ZoneLight(lights(strong, b), lights(build, b)) } }
-        key(coach) {
-            StageClip(coach.clip, coach.zones, frame, sweep.asState(), bright, light, onReady = { ready = true }, onFailed = { failed = true })
+        if (!waiting) key(coach) {
+            StageClip(coach.clip, coach.zones, coach.self, frame, sweep.asState(), bright, light, onReady = { ready = true }, onFailed = { failed = true })
         }
-        if (any) {
+        if (any || self != null) {
             // Between his arm and the page's edge, or beside him on a wide screen.
             val from: Dp
             val to: Dp
@@ -250,10 +285,22 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 to = left + across * coach.from - 10.dp
                 from = if (wide) (to - 190.dp).coerceAtLeast(side) else side
             }
+            val chip = Modifier.width((to - from).coerceAtLeast(96.dp))
+            if (self != null) {
+                val has = self.look != null
+                HeroChip(
+                    com.squeeze.app.ui.components.LineIcons.Person, if (has) "Change" else "My photo", if (has) "Change your photo" else "My photo",
+                    Modifier.absoluteOffset(from, 10.dp).then(chip), pro = !self.pro, onTap = self.onOpen,
+                )
+                if (!coloured || !any) self.onCompare?.let {
+                    HeroChip(com.squeeze.app.ui.components.LineIcons.Compare, "Then and now", "Then and now", Modifier.absoluteOffset(from, 10.dp + CHIP * chips).then(chip), onTap = it)
+                }
+            }
             val show = { on: Boolean ->
                 coloured = on
                 prefs.edit().putBoolean(COLOURED, on).apply()
             }
+            if (any) {
             // A tap on him does the same as the button, which is the one a screen reader finds.
             Box(
                 Modifier.absoluteOffset(left + across * coach.from, 0.dp)
@@ -261,7 +308,7 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                     .height(with(density) { clearBelow.toDp() })
                     .pointerInput(Unit) { detectTapGestures { show(!coloured) } },
             )
-            ShowSwitch(coloured, Modifier.absoluteOffset(from, 10.dp).width((to - from).coerceAtLeast(96.dp)), show)
+            ShowSwitch(coloured, Modifier.absoluteOffset(from, 10.dp + CHIP * (chips - 1)).then(chip), show)
             Column(
                 Modifier.absoluteOffset(from, listTop).width((to - from).coerceAtLeast(96.dp)).graphicsLayer {
                     alpha = named.value
@@ -272,24 +319,36 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 PointList("Strengths", strong, StrongGreen)
                 PointList("To develop", build, BuildCoral)
             }
+            }
         }
     }
 }
 
+/** How much room one button over the stage takes. */
+private val CHIP = 48.dp
 private const val COLOURED = "home_muscles_coloured"
 
 /** Shows or hides the coloured muscles and their names. */
 @Composable
 private fun ShowSwitch(on: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
-    val says = tr(if (on) "Hide muscles" else "Show muscles")
-    Box(modifier.height(48.dp), contentAlignment = Alignment.CenterStart) {
+    HeroChip(
+        if (on) Icons.Default.VisibilityOff else Icons.Default.Visibility, if (on) "Hide" else "Tap to show",
+        if (on) "Hide muscles" else "Show muscles", modifier,
+    ) { onChange(!on) }
+}
+
+/** A small button over the stage. [says] is its full name for a screen reader; [pro] adds the gold crown. */
+@Composable
+private fun HeroChip(icon: ImageVector, text: String, says: String, modifier: Modifier, pro: Boolean = false, onTap: () -> Unit) {
+    val name = if (pro) listOf(tr(says), "Pro").joinToString() else tr(says)
+    Box(modifier.height(CHIP), contentAlignment = Alignment.CenterStart) {
         Row(
-            Modifier.height(48.dp).clickable(
-                interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button,
-            ) { onChange(!on) }.clearAndSetSemantics {
-                contentDescription = says
+            Modifier.height(CHIP).clickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onTap,
+            ).clearAndSetSemantics {
+                contentDescription = name
                 role = Role.Button
-                onClick { onChange(!on); true }
+                onClick { onTap(); true }
             },
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -297,8 +356,9 @@ private fun ShowSwitch(on: Boolean, modifier: Modifier, onChange: (Boolean) -> U
                 Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp)).padding(horizontal = 11.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (on) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, Modifier.size(16.dp), tint = Color.White)
-                Text(if (on) "Hide" else "Tap to show", color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                Icon(icon, null, Modifier.size(16.dp), tint = Color.White)
+                Text(text, color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                if (pro) Icon(com.squeeze.app.ui.components.LineIcons.Crown, null, Modifier.padding(start = 6.dp).size(15.dp), tint = com.squeeze.app.ui.theme.Brand.Gold)
             }
         }
     }
@@ -327,6 +387,7 @@ private fun PointList(title: String, groups: List<MuscleGroup>, colour: Color) {
 private fun StageClip(
     clip: Int,
     zones: Int,
+    self: SelfLook?,
     frame: ScanLineFrame,
     sweep: androidx.compose.runtime.State<Float>,
     bright: androidx.compose.runtime.State<Float>,
@@ -337,7 +398,7 @@ private fun StageClip(
     val context = LocalContext.current
     val ready by rememberUpdatedState(onReady)
     val lost by rememberUpdatedState(onFailed)
-    val renderer = remember { ScanLineRenderer(context, clip, zones, { ready() }, { lost() }) }
+    val renderer = remember { ScanLineRenderer(context, clip, zones, { ready() }, { lost() }, self?.sheet, self?.zones) }
     var visible by remember { mutableStateOf(true) }
     var resumed by remember { mutableStateOf(true) }
     LaunchedEffect(visible, resumed) { renderer.play(visible && resumed) }

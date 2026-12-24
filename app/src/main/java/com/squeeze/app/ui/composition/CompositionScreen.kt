@@ -132,6 +132,13 @@ fun CompositionScreen(
 
         Greeting(pro, actions.onAccount)
 
+        // The user's own photo where the coach stands, for Pro. Not for teens: the app shows them no
+        // read of their body.
+        val self = if (latest == null || teen || profile == null) null else rememberSelfControl(
+            measurements = measurements, female = profile.sex == com.squeeze.core.model.Sex.FEMALE, pro = pro,
+            level = latest.level, levelOf = { m -> trend.lastOrNull { it.epochDay <= m.epochDay }?.level }, onOpenPro = onOpenPro,
+        )
+
         // The living hero first: the number in its ring, the coach, and the one thing worth
         // doing now. Before the first reading the ring waits empty and the button starts it.
         LivingHero(
@@ -152,6 +159,7 @@ fun CompositionScreen(
             // The coach drifts slower than the list. Read in the layer only, so scrolling never
             // recomposes it.
             scrolled = { scroll.value },
+            self = self,
         )
 
         // The shortcuts this user opens most, then the road to their target.

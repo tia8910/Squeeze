@@ -105,6 +105,26 @@ object PartMaskReader {
         return BooleanArray(labels.size) { labels[it].toInt() != 0 }
     }
 
+    /**
+     * How sure the reader is of the person at each pixel, from its masks of background, hair, skin,
+     * face, clothes and the rest: everything that is not background. Null when there are no masks.
+     */
+    fun confidence(masks: List<MPImage>): FloatArray? {
+        val size = masks.firstOrNull()?.let { it.width * it.height } ?: return null
+        fun floats(mask: MPImage): java.nio.FloatBuffer? =
+            ByteBufferExtractor.extract(mask).duplicate().order(java.nio.ByteOrder.nativeOrder()).apply { rewind() }.asFloatBuffer().takeIf { it.limit() >= size }
+        val all = masks.map { floats(it) ?: return null }
+        val shares = (0 until size step 97).all { k -> all[0].get(k) in -0.001f..1.001f }
+        if (shares) return FloatArray(size) { 1f - all[0].get(it) }
+        // Raw scores: turned into shares of the whole first.
+        return FloatArray(size) { k ->
+            val top = all.maxOf { it.get(k) }
+            var sum = 0f
+            for (m in all) sum += kotlin.math.exp(m.get(k) - top)
+            1f - kotlin.math.exp(all[0].get(k) - top) / sum
+        }
+    }
+
     private fun copyLabels(mask: MPImage, width: Int, height: Int): ByteArray? {
         val buffer = ByteBufferExtractor.extract(mask)
         val pixels = width * height

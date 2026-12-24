@@ -9,6 +9,7 @@ import com.google.mediapipe.tasks.vision.imagesegmenter.ImageSegmenter
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
 import com.squeeze.core.scan.FrontPoseGeometry
+import com.squeeze.core.scan.SelfPicture
 import com.squeeze.core.scan.FrontalityCheck
 import com.squeeze.core.scan.LandmarkStature
 import com.squeeze.core.scan.NeckOutcome
@@ -387,6 +388,74 @@ class BodyDetector @Inject constructor(
                 if (small !== bitmap) small.recycle()
             }
         }.getOrNull()
+    }
+
+    /**
+     * The person in a photo without what is behind them, standing where the coach stands on the
+     * home. Made on the phone. Null when nobody is found or they are not facing the camera.
+     */
+    suspend fun cutOut(bitmap: Bitmap): SelfCut? = lock.withLock {
+        runCatching {
+            ensureLoaded()
+            val turned = rotate(bitmap, quarterTurnsFor(bitmap))
+            try {
+                val pose = geometryOf(turned) ?: return@runCatching null
+                val small = downscaleForParts(turned)
+                val extent = try {
+                    partSegmenter?.segment(BitmapImageBuilder(small).build())?.categoryMask()?.orElse(null)
+                        ?.let { mask -> PartMaskReader.person(mask)?.let { SelfPicture.extent(it, mask.width, mask.height) } }
+                } finally {
+                    if (small !== turned) small.recycle()
+                } ?: return@runCatching null
+                val place = SelfPicture.place(pose, extent, turned.width, turned.height) ?: return@runCatching null
+                val stage = Bitmap.createBitmap(SelfPicture.WIDE, SelfPicture.TALL, Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(stage).apply {
+                    drawColor(android.graphics.Color.GRAY)
+                    val to = Matrix().apply { setScale(place.scale, place.scale); postTranslate(place.dx, place.dy) }
+                    drawBitmap(turned, to, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                }
+                val rough = roughOutline(stage) ?: return@runCatching null
+                SelfCut.of(stage, rough, SelfPicture.moved(pose, place, turned.width, turned.height), place, turned.width, turned.height)
+            } finally {
+                if (turned !== bitmap) turned.recycle()
+            }
+        }.getOrElse {
+            com.squeeze.app.data.CrashNote.write(context, "Cutting out the photo failed", it)
+            null
+        }
+    }
+
+    /** How sure the part reader is of the person, at the size of [stage]. Its own reader, closed after. */
+    private fun roughOutline(stage: Bitmap): FloatArray? {
+        val half = Bitmap.createScaledBitmap(stage, stage.width / 2, stage.height / 2, true)
+        val reader = ImageSegmenter.createFromOptions(
+            context,
+            ImageSegmenter.ImageSegmenterOptions.builder()
+                .setBaseOptions(ReaderFile.options(context, PART_SEGMENTER_MODEL_ASSET))
+                .setRunningMode(RunningMode.IMAGE)
+                .setOutputCategoryMask(false)
+                .setOutputConfidenceMasks(true)
+                .build(),
+        )
+        try {
+            val masks = reader.segment(BitmapImageBuilder(half).build()).confidenceMasks().orElse(null) ?: return null
+            val w = masks.firstOrNull()?.width ?: return null
+            val h = masks.first().height
+            val sure = PartMaskReader.confidence(masks) ?: return null
+            // Back to the picture's size, smoothly.
+            return FloatArray(stage.width * stage.height) { k ->
+                val fx = ((k % stage.width + 0.5f) * w / stage.width - 0.5f).coerceIn(0f, w - 1f)
+                val fy = ((k / stage.width + 0.5f) * h / stage.height - 0.5f).coerceIn(0f, h - 1f)
+                val x = fx.toInt().coerceAtMost(w - 2)
+                val y = fy.toInt().coerceAtMost(h - 2)
+                val a = sure[y * w + x] + (sure[y * w + x + 1] - sure[y * w + x]) * (fx - x)
+                val b = sure[(y + 1) * w + x] + (sure[(y + 1) * w + x + 1] - sure[(y + 1) * w + x]) * (fx - x)
+                a + (b - a) * (fy - y)
+            }
+        } finally {
+            reader.close()
+            half.recycle()
+        }
     }
 
     /** Pose geometry for one frame, or null when no usable body is in it. */
