@@ -132,11 +132,11 @@ fun CompositionScreen(
 
         Greeting(pro, actions.onAccount)
 
-        // The user's own photo where the coach stands, for Pro. Not for teens: the app shows them no
+        // The user's own photo where the coach stands. Not for teens: the app shows them no
         // read of their body.
         val self = if (latest == null || teen || profile == null) null else rememberSelfControl(
-            measurements = measurements, female = profile.sex == com.squeeze.core.model.Sex.FEMALE, pro = pro,
-            level = latest.level, levelOf = { m -> trend.lastOrNull { it.epochDay <= m.epochDay }?.level }, onOpenPro = onOpenPro,
+            measurements = measurements, female = profile.sex == com.squeeze.core.model.Sex.FEMALE,
+            level = latest.level, levelOf = { m -> trend.lastOrNull { it.epochDay <= m.epochDay }?.level },
         )
 
         // The living hero first: the number in its ring, the coach, and the one thing worth
