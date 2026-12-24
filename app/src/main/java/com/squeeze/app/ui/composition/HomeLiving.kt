@@ -101,8 +101,8 @@ internal fun LivingHero(
     emptyLine: String? = null,
     /** What today's call is decided from; without it the action follows the time of day. */
     facts: com.squeeze.core.brain.BrainFacts? = null,
-    /** The newest chest, waist and hips, written beside the coach. */
-    lines: BodyLines = BodyLines(),
+    /** The last scan's strong muscles and the ones to build, coloured on the coach. */
+    points: BodyPoints = BodyPoints(),
     /** How far the list has scrolled, read while drawing: the coach drifts slower than the page. */
     scrolled: () -> Int = { 0 },
 ) {
@@ -126,7 +126,7 @@ internal fun LivingHero(
     }
     val (tapped, markTapped) = rememberNextActionTapped()
     val shape = RoundedCornerShape(32.dp)
-    // Where the number's words begin, so no measure is written over them.
+    // Where the number's words begin, so no name is written over them.
     var wordsTop by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     Column(
         modifier
@@ -139,7 +139,7 @@ internal fun LivingHero(
             // The coach, read by a line of light when the home opens, drifting slower than the page
             // as it scrolls.
             ScanLineCoach(
-                lines = if (teen) BodyLines() else lines,
+                points = if (teen) BodyPoints() else points,
                 reading = latest?.let { it.epochDay to it.level },
                 clearBelow = wordsTop,
                 side = PAGE_SIDE,

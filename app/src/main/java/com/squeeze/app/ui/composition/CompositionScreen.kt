@@ -148,14 +148,7 @@ fun CompositionScreen(
             onStartScan = onStartScan,
             emptyLine = if (latest == null) emptyHeroLine(measurements) else null,
             facts = summary?.facts,
-            lines = remember(measurements) {
-                val newest = measurements.sortedByDescending { it.epochDay }
-                BodyLines(
-                    chestCm = newest.firstNotNullOfOrNull { it.chestCm },
-                    waistCm = newest.firstNotNullOfOrNull { it.waistCm },
-                    hipCm = newest.firstNotNullOfOrNull { it.hipCm },
-                )
-            },
+            points = remember(summary) { BodyPoints.of(summary?.strengths.orEmpty(), summary?.weakPoints.orEmpty()) },
             // The coach drifts slower than the list. Read in the layer only, so scrolling never
             // recomposes it.
             scrolled = { scroll.value },

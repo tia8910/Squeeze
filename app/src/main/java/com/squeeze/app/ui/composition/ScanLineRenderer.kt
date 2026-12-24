@@ -1,6 +1,7 @@
 package com.squeeze.app.ui.composition
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
 import android.opengl.EGL14
@@ -10,10 +11,12 @@ import android.opengl.EGLDisplay
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES20
+import android.opengl.GLUtils
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
 import android.view.TextureView
+import androidx.annotation.DrawableRes
 import androidx.annotation.RawRes
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -27,13 +30,17 @@ internal class ScanLineFrame(
     /** Where the coach fades out at the foot, as fractions of the clip's height. */
     val fadeFrom: Float,
     val fadeTo: Float,
-    /** Left, right and height of the chest, waist and hip bands, as fractions of the clip. */
-    val bands: FloatArray,
 )
 
 /**
+ * How brightly each muscle group is coloured, 0 to 1: shoulders, chest, arms, abs, back width, legs,
+ * the order they are in the zones picture (see design/coach/zones.py).
+ */
+internal class ZoneLight(val strong: FloatArray = FloatArray(6), val build: FloatArray = FloatArray(6))
+
+/**
  * Plays a coach clip through a small shader: a hologram below the line of light, the coach himself
- * above it, and nothing at all around him.
+ * above it, his strong and developing muscles in their colours, and nothing at all around him.
  *
  * The clip holds the picture on its left, then the coach's outline, then a small blurred outline,
  * because phone video has no transparency of its own. The player, its callbacks and the drawing all live
@@ -42,6 +49,7 @@ internal class ScanLineFrame(
 internal class ScanLineRenderer(
     context: Context,
     @param:RawRes private val clip: Int,
+    @param:DrawableRes private val zones: Int,
     private val onFirstFrame: () -> Unit,
     private val onFailed: () -> Unit,
 ) : TextureView.SurfaceTextureListener {
@@ -84,14 +92,14 @@ internal class ScanLineRenderer(
     @Volatile private var frame: ScanLineFrame? = null
     @Volatile private var line = 0f
     @Volatile private var glow = 0f
-    @Volatile private var lit = FloatArray(3)
+    @Volatile private var light = ZoneLight()
 
     /** Moves the line of light: [line] down the clip from 0 to 1, [glow] its brightness. */
-    fun show(frame: ScanLineFrame, line: Float, glow: Float, lit: FloatArray) {
+    fun show(frame: ScanLineFrame, line: Float, glow: Float, light: ZoneLight) {
         this.frame = frame
         this.line = line
         this.glow = glow
-        this.lit = lit
+        this.light = light
         gl.removeCallbacks(redraw)
         gl.post(redraw)
     }
@@ -195,6 +203,7 @@ internal class ScanLineRenderer(
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
         GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        setUpZones()
         val video = SurfaceTexture(names[0])
         input = video
         video.setOnFrameAvailableListener({
@@ -229,6 +238,24 @@ internal class ScanLineRenderer(
         media.prepareAsync()
     }
 
+    /** Where his muscles are, on the second texture. The clip stays on the first, which is left active. */
+    private fun setUpZones() {
+        val picture = checkNotNull(BitmapFactory.decodeResource(app.resources, zones, BitmapFactory.Options().apply { inScaled = false })) { "zones" }
+        val names = IntArray(1)
+        GLES20.glGenTextures(1, names, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, names[0])
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, picture, 0)
+        picture.recycle()
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+        GLES20.glUniform1i(at("v"), 0)
+        GLES20.glUniform1i(at("zones"), 1)
+    }
+
     private fun compile(kind: Int, source: String): Int {
         val shader = GLES20.glCreateShader(kind)
         GLES20.glShaderSource(shader, source)
@@ -253,8 +280,9 @@ internal class ScanLineRenderer(
         GLES20.glUniform2f(at("fade"), f.fadeFrom, f.fadeTo)
         GLES20.glUniform1f(at("sy"), line)
         GLES20.glUniform1f(at("glow"), glow)
-        GLES20.glUniform3fv(at("band"), 3, f.bands, 0)
-        GLES20.glUniform1fv(at("lit"), 3, lit, 0)
+        val lit = light
+        GLES20.glUniform3fv(at("strong"), 2, lit.strong, 0)
+        GLES20.glUniform3fv(at("build"), 2, lit.build, 0)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
         if (!EGL14.eglSwapBuffers(display, window)) return
         waiting = true
@@ -300,13 +328,19 @@ internal class ScanLineRenderer(
             uniform float tall, sy, glow;
             uniform vec2 fade;
             uniform vec4 box;
-            uniform vec3 band[3];
-            uniform float lit[3];
+            uniform sampler2D zones;
+            uniform vec3 strong[2];
+            uniform vec3 build[2];
             vec3 clip(float x, float y) { return texture2D(v, (m * vec4(x, 1.0 - y, 0.0, 1.0)).xy).rgb; }
             float outline(vec2 p) {
               if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 0.0;
               return clip((720.0 + clamp(p.x, 0.004, 0.996) * 720.0) / 1632.0, p.y).r;
             }
+            // A muscle in its colour: his own light and shade stay, with a brighter edge round it.
+            vec3 tint(vec3 o, vec3 colour, float amount, float l) {
+              return o * (1.0 - 0.72 * amount) + colour * ((0.24 + l * 0.95) * 0.72 * amount + amount * (1.0 - amount) * 0.64);
+            }
+            float most(vec3 a, vec3 b) { vec3 m = max(a, b); return max(m.x, max(m.y, m.z)); }
             void main() {
               vec2 p = (vec2(gl_FragCoord.x, tall - gl_FragCoord.y) - box.xy) / box.zw;
               float cut = 1.0 - smoothstep(fade.x, fade.y, p.y);
@@ -328,18 +362,15 @@ internal class ScanLineRenderer(
               float ring = smoothstep(0.62, 1.0, sin((p.y + bend * 0.9 - l * 0.012) * 640.0));
               vec3 holo = vec3(0.010, 0.035, 0.12) + vec3(0.06, 0.26, 0.95) * pow(max(l, 0.0001), 0.75) * 0.75
                 + vec3(0.10, 0.40, 1.0) * ring * 0.20 + vec3(0.2, 0.6, 1.0) * rim * 0.75;
+              vec2 z = vec2(clamp(p.x, 0.004, 0.996) * 0.5, clamp(p.y, 0.002, 0.998));
+              vec3 upper = texture2D(zones, z).rgb;
+              vec3 lower = texture2D(zones, z + vec2(0.5, 0.0)).rgb;
+              real = tint(real, vec3(0.16, 0.92, 0.52), most(upper * strong[0], lower * strong[1]), l);
+              real = tint(real, vec3(1.0, 0.30, 0.20), most(upper * build[0], lower * build[1]), l);
               vec3 o = mix(holo, real, done);
               float h = d / 0.0032;
               o += vec3(0.55, 0.85, 1.0) * exp(-h * h) * 1.35 * glow
                 + vec3(0.08, 0.36, 1.0) * exp(-abs(d) * 26.0) * 0.75 * glow * (0.45 + l);
-              for (int i = 0; i < 3; i++) {
-                vec3 b = band[i];
-                float w = smoothstep(b.x, b.x + 0.05, p.x) * (1.0 - smoothstep(b.y - 0.05, b.y, p.x));
-                float u = (p.x - (b.x + b.y) * 0.5) / (b.y - b.x) * 2.0;
-                float y = p.y - b.z - 0.010 * (1.0 - u * u);
-                float t = y / 0.0017;
-                o += (vec3(0.5, 0.82, 1.0) * exp(-t * t) * 0.95 + vec3(0.08, 0.35, 1.0) * exp(-abs(y) * 90.0) * 0.45) * w * lit[i];
-              }
               // The line runs on past the body, thin and fading.
               float ty = (p.y - sy) / 0.0022;
               float tx = (p.x - 0.5) / 0.42;
