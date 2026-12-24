@@ -75,7 +75,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.squeeze.app.data.CoachRepository
@@ -1074,7 +1073,7 @@ internal class LivePose(context: Context, accurate: Boolean = false) {
                 PoseLandmarker.createFromOptions(
                     context,
                     PoseLandmarker.PoseLandmarkerOptions.builder()
-                        .setBaseOptions(BaseOptions.builder().setModelAssetPath(model).build())
+                        .setBaseOptions(com.squeeze.app.scan.ReaderFile.options(context, model))
                         .setRunningMode(RunningMode.VIDEO)
                         .setNumPoses(1)
                         .setMinPoseDetectionConfidence(MIN_CONFIDENCE)

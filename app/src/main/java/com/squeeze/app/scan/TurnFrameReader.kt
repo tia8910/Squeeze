@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.ByteBufferExtractor
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.squeeze.core.form.Joint
@@ -29,7 +28,7 @@ class TurnFrameReader(context: Context) : Closeable {
         PoseLandmarker.createFromOptions(
             context,
             PoseLandmarker.PoseLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("pose_landmarker_full.task").build())
+                .setBaseOptions(ReaderFile.options(context, "pose_landmarker_full.task"))
                 .setRunningMode(RunningMode.VIDEO)
                 .setNumPoses(1)
                 .setOutputSegmentationMasks(true)

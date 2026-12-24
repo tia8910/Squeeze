@@ -155,6 +155,7 @@ jobs:
         env:
           TOUR_PKG: fit.squeeze.app
           TOUR_ONLY: video
+          TOUR_TIMES: "8"
         run: |
           cp latest/tools/tour/scan.py tools/tour/scan.py
           python3 -m pip install --quiet --only-binary=:all: pillow==11.0.0

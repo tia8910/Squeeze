@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import com.google.mediapipe.framework.image.BitmapImageBuilder
-import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import com.squeeze.app.BuildConfig
@@ -118,7 +117,7 @@ object PoseTargets {
         PoseLandmarker.createFromOptions(
             context,
             PoseLandmarker.PoseLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).build())
+                .setBaseOptions(com.squeeze.app.scan.ReaderFile.options(context, MODEL))
                 .setRunningMode(RunningMode.IMAGE)
                 .setNumPoses(1)
                 .build(),
