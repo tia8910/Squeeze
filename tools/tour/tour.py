@@ -256,6 +256,9 @@ def ours(log):
     status bar just after a restart. A log that names nobody counts as ours."""
     # A program of the phone is named by its path, "/vendor/bin/hw/…"; a second process of an app by ":name".
     names = [(a or b).split(":")[0] for a, b in re.findall(r"Process: ([^\s,]+)|>>> (\S+)", log)]
+    # The tool this script reads the screen with sometimes stops itself, and its log has no names.
+    if not names and "com.android.commands.uiautomator" in log and PKG not in log:
+        return False
     return not names or PKG in names
 
 

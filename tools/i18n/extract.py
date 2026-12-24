@@ -217,6 +217,8 @@ SHORT_WORDS = (
     # Joined in code: what a food brings (PickGuide.kt), and what a stretch goes with (Flexibility.kt).
     "{0} g of protein in 100 g, with {1}.", "Protein, with {0}.", "Keeps you full, with {0}.", "Energy for training, with {0}.", "Healthy fat, with {0}.",
     "lifting", "yoga", "run", "ride", "swim", "game", "climb", "match", "boxing or martial arts",
+    # Who a deep stretch is for (Flexibility.kt).
+    "lifters", "yogis", "runners", "riders", "swimmers", "fighters", "players", "climbers",
 )
 
 

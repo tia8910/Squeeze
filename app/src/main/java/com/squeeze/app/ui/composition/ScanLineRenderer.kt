@@ -145,12 +145,15 @@ internal class ScanLineRenderer(
         return !queued
     }
 
-    // The view has taken the last picture, so there is room for the next one.
+    // Called while the view is being drawn, just before the last picture is taken from the queue.
+    // One more turn of the main thread and it has been, so there is room for the next.
     override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
-        gl.post {
-            waiting = false
-            if (late) draw()
-        }
+        main.post { gl.post(shown) }
+    }
+
+    private val shown = Runnable {
+        waiting = false
+        if (late) draw()
     }
 
     private val redraw = Runnable { draw() }
@@ -171,7 +174,6 @@ internal class ScanLineRenderer(
         window = EGL14.eglCreateWindowSurface(display, configs[0], texture, intArrayOf(EGL14.EGL_NONE), 0)
         check(window != EGL14.EGL_NO_SURFACE) { "eglCreateWindowSurface" }
         check(EGL14.eglMakeCurrent(display, window, window, eglContext)) { "eglMakeCurrent" }
-        EGL14.eglSwapInterval(display, 0)
 
         program = GLES20.glCreateProgram()
         GLES20.glAttachShader(program, compile(GLES20.GL_VERTEX_SHADER, VERTEX))

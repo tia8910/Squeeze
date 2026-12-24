@@ -7552,5 +7552,13 @@
  "Strict press": "الضغط الصارم فوق الرأس",
  "Choose your language": "اختر لغتك",
  "You can change it later in You.": "يمكنك تغييرها لاحقًا من «أنت».",
- "Text and coach in English": "النص والمدرب بالإنجليزية"
+ "Text and coach in English": "النص والمدرب بالإنجليزية",
+ "lifters": "رافعي الأثقال",
+ "yogis": "ممارسي اليوغا",
+ "runners": "العدّائين",
+ "riders": "راكبي الدراجات",
+ "swimmers": "السباحين",
+ "fighters": "المقاتلين",
+ "players": "اللاعبين",
+ "climbers": "المتسلقين"
 }
