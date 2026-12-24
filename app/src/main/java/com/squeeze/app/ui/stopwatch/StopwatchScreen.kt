@@ -730,6 +730,17 @@ private fun RoundCounter(phase: IntervalPhase, plan: IntervalPlan, color: Color,
     }
 }
 
+/** The word on a round button: centred, clear of the edge, on two lines when it has two words. */
+@Composable
+private fun CircleWord(text: String, color: Color, size: Int, weight: FontWeight) {
+    // The circle does not grow with the phone's text size, so past a point the word does not either.
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
+    Text(
+        text, Modifier.padding(horizontal = 7.dp), color = color, fontSize = (size * minOf(1f, 1.1f / scale)).sp, fontWeight = weight,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = (size * 1.25f * minOf(1f, 1.1f / scale)).sp, maxLines = 2,
+    )
+}
+
 @Composable
 private fun BigTime(main: String, small: String, beat: Float) {
     // A clock reads left to right in every language.
@@ -789,7 +800,7 @@ private fun Controls(
                 .clickable(enabled = secondOn, onClick = onSecond),
             contentAlignment = Alignment.Center,
         ) {
-            Text(secondLabel, color = if (secondOn) Ink.text else Ink.mute, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            CircleWord(secondLabel, if (secondOn) Ink.text else Ink.mute, 14, FontWeight.SemiBold)
         }
         Box(
             Modifier
@@ -799,23 +810,21 @@ private fun Controls(
                 .clickable(onClick = onMain),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
+            CircleWord(
                 when {
                     running -> "Pause"
                     finished -> "Again"
                     started -> "Resume"
                     else -> "Start"
                 },
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                Color.White, 16, FontWeight.Bold,
             )
         }
         if (onSkip != null) {
             Box(
                 Modifier.size(68.dp).clip(CircleShape).border(1.dp, Ink.text.copy(alpha = 0.5f), CircleShape).clickable(onClick = onSkip),
                 contentAlignment = Alignment.Center,
-            ) { Text("Skip", color = Ink.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            ) { CircleWord("Skip", Ink.text, 14, FontWeight.SemiBold) }
         } else {
             // Keeps the main button centred.
             Spacer(Modifier.size(68.dp))

@@ -21,6 +21,9 @@ class StageLook {
 
     /** Muscle, 0 for the coach as he is, 1 for clearly bigger. Shows at the shoulders and arms. */
     var build = 0f
+
+    /** How far fat covers the lines of the muscles, 0 to 1: the light on the middle evens out. */
+    var cover = 0f
     var dim = 1f
 
     /** How far the picked muscles take over from the plain picture, and how lit each group is. */
@@ -36,8 +39,8 @@ class StageLook {
     var burst = 0f
     var band: Float? = null
 
-    /** Nothing below this is drawn, for the laser drawing him in. */
-    var cut = 1001f
+    /** The light has turned him into himself down to here, so only his lit muscles keep their points above it. */
+    var cut = -1000f
 
     /** The sun or the moon: where it is on the screen and how strongly it lights him. */
     var lightX = 0f
@@ -58,41 +61,40 @@ class StageFrame {
         val scale = height / 1000f
         val c = cos(look.angle)
         val s = sin(look.angle)
-        val arms = MuscleGroup.ARMS.ordinal
-        val legs = MuscleGroup.LEGS.ordinal
+        val abs = MuscleGroup.ABS.ordinal
+        val chest = MuscleGroup.CHEST.ordinal
         val shape = look.shape?.takeIf { it.size >= 2 && look.form > 0.001f }
         val places = (shape?.size ?: 0) / 2
         val reach = width / 1.25f
         val drop = height / 1.1f
         for (i in 0 until body.size) {
             val y = body.y[i]
-            if (y > look.cut) continue
+            val shown = y < look.cut
             var x = body.x[i]
             var z = body.z[i] * 1.05f
             val part = body.part[i].toInt()
             val waist = exp(-((y - 470f) / 105f).let { it * it })
             val hips = exp(-((y - 600f) / 120f).let { it * it })
-            val shoulders = exp(-((y - 290f) / 85f).let { it * it })
             val soft = look.softness * (0.13f * waist + 0.09f * hips + 0.035f)
-            val grown = look.build * (0.11f * shoulders + if (part == legs) 0.05f else 0f)
-            if (part == arms) {
-                // An arm moves out with the body it hangs beside, then thickens about itself.
-                val side = if (x < 0) -1f else 1f
-                x += side * (look.softness * 8f + look.build * 15f)
-                x += (x - side * 165f) * look.build * 0.2f
-            } else {
-                x *= 1f + soft + grown
-            }
-            z *= 1f + soft * 1.7f + grown * 1.3f
+            x = across(x, y, look.softness, look.build)
+            z *= 1f + soft * 1.7f + look.build * 0.07f
             val far = i % 5 == 0
             if (far) z *= -0.7f
             var px = centreX + (x * c + z * s) * scale
             var py = top + y * scale
-            var level = body.light[i] * 0.72f + 1f + (z * c - x * s) / 60f
+            var lines = body.light[i].toFloat()
+            if (part == abs) lines += (5f - lines) * look.cover else if (part == chest) lines += (5f - lines) * look.cover * 0.5f
+            var level = lines * 0.72f + 1f + (z * c - x * s) / 60f
             if (far) level -= 3f
             if (look.litShare > 0f) {
                 val v = look.lit.getOrElse(part) { 0f }
                 level += (level * (0.45f + 0.25f * v) + v * 4.6f - level) * look.litShare
+            }
+            if (shown) {
+                // Over the coach himself, only the muscles picked.
+                val v = look.lit.getOrElse(part) { 0f } * look.litShare
+                if (far || v < 0.05f) continue
+                level = v * (2.5f + body.light[i] * 0.6f)
             }
             level *= look.dim
             look.band?.let { level += (1f - abs(y - it) / 45f).coerceAtLeast(0f) * 3f }
@@ -135,6 +137,23 @@ class StageFrame {
 
         /** After them, the colours of the light that falls on him, darkest first. */
         const val GLINTS = 4
+
+        /**
+         * Where a place on the body moves to when he is softer or more built, in thousandths of his
+         * height. The points and the coach's own picture both go by this, so one lies on the other.
+         */
+        fun across(x: Float, y: Float, softness: Float, build: Float): Float {
+            val waist = exp(-((y - 470f) / 105f).let { it * it })
+            val hips = exp(-((y - 600f) / 120f).let { it * it })
+            val shoulders = exp(-((y - 280f) / 85f).let { it * it })
+            val trunk = softness * (0.13f * waist + 0.09f * hips + 0.035f) + build * (0.11f * shoulders + 0.05f * ease((y - 600f) / 100f))
+            val side = if (x < 0) -1f else 1f
+            val out = abs(x)
+            // An arm moves out with the body it hangs beside, then thickens about itself.
+            val arm = ease((out - 118f) / 45f) * ease((y - 230f) / 80f)
+            val moved = softness * 20f + build * 15f + (out - 165f) * build * 0.2f
+            return side * (out + out * trunk * (1f - arm) + moved * arm)
+        }
 
         fun ease(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 

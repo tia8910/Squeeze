@@ -63,7 +63,23 @@ class HoloStageTest {
     }
 
     @Test
-    fun theLaserDrawsHimFromTheTop() {
-        assertTrue(frame { cut = 400f }.all().all { it.second <= 401f })
+    fun aboveTheLineOnlyPickedMusclesKeepTheirPoints() {
+        val below = frame { cut = 400f }.all()
+        assertTrue(below.isNotEmpty() && below.all { it.second >= 399f })
+        val picked = frame { cut = 400f; litShare = 1f; lit[MuscleGroup.ARMS.ordinal] = 1f }.all().filter { it.second < 399f }
+        assertTrue(picked.isNotEmpty() && picked.all { abs(it.first - 500) > 140 })
+    }
+
+    @Test
+    fun hisPictureNeverFoldsOverItself() {
+        for (softness in listOf(-0.9f, 0f, 1f, 2f)) for (build in listOf(-1f, -0.4f, 0f, 1f, 1.4f)) for (y in 0..1000 step 20) {
+            var last = -1f
+            for (x in 0..300 step 5) {
+                val to = StageFrame.across(x.toFloat(), y.toFloat(), softness, build)
+                assertTrue(to > last, "folds at $x, $y for $softness, $build")
+                last = to
+            }
+        }
+        assertEquals(120f, StageFrame.across(120f, 500f, 0f, 0f))
     }
 }

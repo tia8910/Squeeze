@@ -3,29 +3,38 @@ package com.squeeze.app.ui.onboarding
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -35,11 +44,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.squeeze.app.R
+import com.squeeze.app.ui.composition.ClipShape
+import com.squeeze.app.ui.composition.SWEPT
+import com.squeeze.app.ui.composition.ScanLineFrame
+import com.squeeze.app.ui.composition.StageClip
+import com.squeeze.app.ui.composition.ZoneLight
 import com.squeeze.app.ui.motion.MotionColors
 import com.squeeze.app.ui.motion.plinth
 import com.squeeze.app.ui.motion.rememberCoachHologram
@@ -47,6 +60,7 @@ import com.squeeze.app.ui.motion.rememberReducedMotion
 import com.squeeze.app.ui.motion.rememberSeconds
 import com.squeeze.core.coach.TrainingTime
 import com.squeeze.core.motion.HoloBody
+import com.squeeze.core.motion.StageBody
 import com.squeeze.core.motion.StageFrame
 import com.squeeze.core.motion.StageLook
 import com.squeeze.core.scan.MuscleGroup
@@ -67,8 +81,7 @@ internal enum class IntroStep { LANGUAGE, WELCOME, NAME, GOAL, SPORTS, BODY, TAR
 /**
  * What the light on the stage shows: the step, and every answer that changes him.
  *
- * @param softness and [build] the body today, [goalSoftness] and [goalBuild] the one aimed for;
- *   see [StageLook]
+ * @param today the body as the numbers have it now, and [goal] the one aimed for
  * @param pulse goes up when an answer is worth a blink of light
  */
 internal data class IntroScene(
@@ -76,14 +89,13 @@ internal data class IntroScene(
     val name: String = "",
     val sports: Set<Discipline> = emptySet(),
     val heightCm: Int = 175,
-    val softness: Float = 0f,
-    val build: Float = 0f,
-    val goalSoftness: Float = 0f,
-    val goalBuild: Float = 0f,
+    val today: StageBody = StageBody.COACH,
+    val goal: StageBody = StageBody.COACH,
     val days: List<Boolean> = List(7) { false },
     val time: TrainingTime? = null,
     val locked: Boolean = false,
     val pulse: Int = 0,
+    val female: Boolean = false,
 )
 
 /** The muscles a sport works most, for lighting them up. */
@@ -124,21 +136,52 @@ private val MoonInkOnLight = intArrayOf(0xFFA3B8E6.toInt(), 0xFF7891D2.toInt(), 
 private val SunInk = intArrayOf(0xFFE98A1C.toInt(), 0xFFFFB52E.toInt(), 0xFFFFD75E.toInt(), 0xFFFFF3C4.toInt())
 private val MoonInk = intArrayOf(0xFF7F9FE0.toInt(), 0xFFB4CAF7.toInt(), 0xFFDFE9FF.toInt(), Color.White.toArgb())
 
-/** The coach's cut out photo, and where the body stands on it, as the light was made from it. */
-private const val PHOTO_TOP = 0.05785f
-private const val PHOTO_TALL = 0.94112f
-private const val PHOTO_MIDDLE = 0.51589f
-private const val PHOTO_SHAPE = 0.55785f
+/**
+ * One coach: the cut out picture, the same body as points, the clip that moves, and where the body
+ * stands on them in the clip's pixels. Made together by design/coach/stage.py, so one lies on the other.
+ */
+private class StageCoach(
+    val photo: Int,
+    /** The same picture with the muscles' lines covered; null where clothes do that already. */
+    val soft: Int?,
+    val points: Int, val clip: Int, val zones: Int,
+    val crown: Float, val tall: Float, val middle: Float, val fadeFrom: Float, val fadeTo: Float,
+    /** Where the bar lies: in his hands, or on a rack in front of her. */
+    val bar: Float,
+)
 
-private const val LASER_FROM = 0.5f
-private const val LASER_SECONDS = 2.3f
+private val ManStage = StageCoach(
+    R.drawable.coach_stage, R.drawable.coach_stage_soft, R.raw.holo_stage, R.raw.coach_scan_line, R.drawable.coach_zones, 71f, 1242f, 369f, 0.90f, 0.985f, 0.655f,
+)
+private val WomanStage = StageCoach(
+    R.drawable.coach_f_stage, null, R.raw.holo_stage_f, R.raw.coach_f_scan_line, R.drawable.coach_f_zones, 40f, 1160f, 367f, 0.78f, 0.90f, 0.87f,
+)
+private const val CLIP_WIDE = 720f
+private const val CLIP_TALL = 1280f
+
+/** Points for a moment, then a line of light comes down him and leaves the coach himself above it. */
+private const val POINTS_FADE = 0.35f
+private const val LASER_FROM = 0.6f
+private const val LASER_SECONDS = 1.9f
+
+/** The picture is laid over a grid this fine, so it can follow the answers. */
+private const val MESH_X = 20
+private const val MESH_Y = 32
+
+/** The middle of the space over the panel, how much of it he gets, and from where. */
+private class Room(floor: Float, head: Float, width: Float, density: Float) {
+    private val space = (floor + 26f * density - head).coerceAtLeast(80f * density)
+    val stage = min(space, width * 1.32f)
+    val top = head + (space - stage) / 2
+}
 
 private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 /**
- * The stage behind the first launch: one body of light that stays from the first screen to the
- * plan while the answers change him. Drag sideways to turn him. With reduced motion every change
- * shows at once and nothing moves by itself.
+ * The stage behind the first launch: the coach, from the first screen to the plan, while the answers
+ * change him. Every step and every answer that matters shows him as points of light first, then a line
+ * of light comes down and he is himself again. Dragging sideways turns the points. With reduced motion
+ * every change shows at once and nothing moves by itself.
  *
  * @param room the bottom of the space he has, in pixels: the top of the panel over the stage
  * @param head the top of it, under the bar
@@ -147,8 +190,10 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 @Composable
 internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, lightness: Float, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val body = rememberCoachHologram()
-    val photo = ImageBitmap.imageResource(R.drawable.coach_cut)
+    val coach = if (scene.female) WomanStage else ManStage
+    val body = rememberCoachHologram(coach.points)
+    val photo = ImageBitmap.imageResource(coach.photo)
+    val covered = coach.soft?.let { ImageBitmap.imageResource(it) }
     val still = rememberReducedMotion()
     val seconds = rememberSeconds(running = !still)
     val density = LocalDensity.current.density
@@ -169,27 +214,77 @@ internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, light
                 ?.let { StageFrame.scatter(it, n) }
         }
     }
-    LaunchedEffect(scene.pulse) { if (scene.pulse > 0) painter.look.flash = 1f }
+    LaunchedEffect(scene.pulse) {
+        if (scene.pulse > 0) {
+            painter.look.flash = 1f
+            // A new shape, or the other coach, comes out of the light. The rest only blinks.
+            if (scene.step == IntroStep.GOAL || scene.step == IntroStep.BODY || scene.step == IntroStep.TARGET) painter.again(seconds())
+        }
+    }
     LaunchedEffect(scene.step) {
-        painter.enter(scene.step, seconds())
+        painter.again(seconds())
         if (scene.step == IntroStep.PLAN && !still) painter.look.burst = 1f
     }
 
     var turned by remember { mutableFloatStateOf(0f) }
-    Canvas(
+    var held by remember { mutableStateOf(false) }
+    // On the week he moves: the clip takes over from the picture once it is running.
+    val moving = scene.step == IntroStep.WEEK && !still
+    var running by remember(moving, coach) { mutableStateOf(false) }
+    val clipShown = animateFloatAsState(if (running) 1f else 0f, tween(if (running) 260 else 0), label = "clip")
+    Box(
         modifier
             .onSizeChanged { size = it }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, by ->
+                detectHorizontalDragGestures(
+                    onDragStart = { held = true },
+                    onDragEnd = { held = false; turned = 0f },
+                    onDragCancel = { held = false; turned = 0f },
+                ) { change, by ->
                     change.consume()
                     turned += by / density * 0.012f
                 }
             }
             .clearAndSetSemantics {},
     ) {
-        painter.draw(this, body ?: return@Canvas, photo, scene, shape, head, room(), seconds(), turned, still, lightness)
+        Canvas(Modifier.fillMaxSize()) {
+            painter.draw(this, body ?: return@Canvas, coach, photo, covered, scene, shape, head, room(), seconds(), turned, held, still, lightness, clipShown.value)
+        }
+        if (moving && size.width > 0 && roomNow > head) {
+            val frame = remember(size, roomNow, head, coach) {
+                val r = Room(roomNow.toFloat(), head, size.width.toFloat(), density)
+                val k = r.stage * FIGURE / coach.tall
+                val crown = r.top + r.stage * FOOT - r.stage * FIGURE * CROWN
+                ScanLineFrame(size.width / 2f - coach.middle * k, crown - coach.crown * k, CLIP_WIDE * k, CLIP_TALL * k, coach.fadeFrom, coach.fadeTo)
+            }
+            val whole = remember { mutableFloatStateOf(SWEPT) }
+            val plain = remember { mutableFloatStateOf(0f) }
+            // The clip wears the same body as the picture it takes over from.
+            val shape = remember(scene.today, coach) {
+                ClipShape(scene.today.softness, scene.today.build, scene.today.cover, coach.crown, coach.tall, coach.middle, coach.soft)
+            }
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = clipShown.value }
+                    .drawWithContent {
+                        seconds()
+                        clipRect(bottom = painter.lineAt.coerceIn(0f, this.size.height)) { this@drawWithContent.drawContent() }
+                    },
+            ) {
+                key(coach) { StageClip(coach.clip, coach.zones, frame, whole, plain, { ZoneLight() }, shape, onReady = { running = true }, onFailed = {}) }
+            }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            seconds()
+            painter.front(this, scene, body != null, room() > head)
+        }
     }
 }
+
+/** How tall he is on the stage, where his feet are on it, and the share of him above them. */
+private const val FIGURE = 0.95f
+private const val FOOT = 0.965f
+private const val CROWN = 0.985f
 
 /** Outfit at a readable weight, for what is written on the stage. */
 private fun outfit(context: android.content.Context): Typeface? =
@@ -256,13 +351,33 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     private var paper = 0f
     private var ink = Color.White
     private var last = -1f
+    /** When the points began to show, and when the line was last sent for. */
+    private var faded = -10f
     private var began = -1f
-    private var entered = 0f
+    private var wasWhole = false
+    private var wasHeld = false
+    private var shownCoach: StageCoach? = null
+    private var laser = 0f
+    private var turn = 0f
+    private val mesh = FloatArray((MESH_X + 1) * (MESH_Y + 1) * 2)
+    private val print = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    private var soft = 0f
-    private var muscle = 0f
-    private var goalSoft = 0f
-    private var goalMuscle = 0f
+    // Where things are in this frame, for what is drawn in front of him.
+    private var now = 0f
+    private var share = 1f
+    private var middle = 0f
+    private var crownAt = 0f
+    private var barAt = 0f
+    private var easing = 1f
+    private var stillNow = false
+
+    /** Where the line of light is on the screen; below everything once it has passed. */
+    var lineAt = 0f
+        private set
+
+    /** Softness, build and cover, as they are drawn now. */
+    val shapeNow = FloatArray(3)
+    private val shapeGoal = FloatArray(3)
     private var tallness = 1f
     private var dim = 1f
     private var ruler = 0f
@@ -278,13 +393,20 @@ private class StagePainter(private val density: Float, face: Typeface?) {
 
     private fun dp(v: Float) = v * density
 
-    fun enter(step: IntroStep, now: Float) {
-        entered = now
-        // Going on ends the laser, so he is whole on every later step.
-        if (step > IntroStep.WELCOME) began = min(if (began < 0) now else began, now - LASER_FROM - LASER_SECONDS)
+    /** Back to points, and the line down him again. */
+    fun again(t: Float) {
+        // A second answer while the points still fade in goes on from there.
+        if (t - faded > POINTS_FADE) {
+            wasWhole = laser > 0.5f && look.form < 0.5f
+            faded = t
+        }
+        began = t
     }
 
-    fun draw(scope: DrawScope, body: HoloBody, photo: ImageBitmap, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float, t: Float, turned: Float, still: Boolean, lightness: Float) = with(scope) {
+    fun draw(
+        scope: DrawScope, body: HoloBody, coach: StageCoach, photo: ImageBitmap, covered: ImageBitmap?, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float,
+        t: Float, turned: Float, held: Boolean, still: Boolean, lightness: Float, clip: Float,
+    ) = with(scope) {
         paper = lightness
         val ground = lerp(MotionColors.Night, LightGround, paper)
         ink = lerp(Color.White, DeepInk, paper)
@@ -295,17 +417,35 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         }
         val dt = if (last < 0) 0f else (t - last).coerceIn(0f, 0.05f)
         last = t
-        // While the language is chosen he is still the photo; the laser waits for the welcome.
-        if (began < 0 || scene.step == IntroStep.LANGUAGE) began = t
+        now = t
+        stillNow = still
+        if (began < 0) began = t
+        // The other coach comes out of the light, not out of a fading picture.
+        if (coach !== shownCoach) {
+            shownCoach = coach
+            wasWhole = false
+            faded = t
+            began = t
+        }
+        // While a finger turns him he is points, and the line comes when it lets go.
+        if (held) {
+            if (!wasHeld) again(t)
+            began = t
+        }
+        wasHeld = held
+        turn = if (still || held) turned else turn + (turned - turn) * (1 - exp(-11f * dt))
         val e = if (still || top < 0) 1f else 1 - exp(-6f * dt)
         val step = scene.step
         fun ease(from: Float, to: Float) = from + (to - from) * e
 
         // What this step asks for.
-        soft = ease(soft, scene.softness)
-        muscle = ease(muscle, scene.build)
-        goalSoft = ease(goalSoft, scene.goalSoftness)
-        goalMuscle = ease(goalMuscle, scene.goalBuild)
+        fun FloatArray.follow(b: StageBody) {
+            this[0] = ease(this[0], b.softness)
+            this[1] = ease(this[1], b.build)
+            this[2] = ease(this[2], b.cover)
+        }
+        shapeNow.follow(scene.today)
+        shapeGoal.follow(scene.goal)
         tallness = ease(tallness, if (step == IntroStep.BODY) mix(0.8f, 1.06f, (scene.heightCm - 120) / 110f) else 1f)
         dim = ease(dim, when (step) { IntroStep.SPORTS -> 0.6f; IntroStep.WEEK -> 0.85f; else -> 1f })
         ruler = ease(ruler, if (step == IntroStep.BODY) 1f else 0f)
@@ -324,15 +464,15 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         look.burst = if (still) 0f else look.burst * exp(-4.4f * dt)
         look.shape = shape
 
+        easing = e
+
         // His space: from the bar down to the panel.
-        val space = (floor + dp(26f) - head).coerceAtLeast(dp(80f))
-        val wanted = min(space, size.width * 1.32f)
-        stage = ease(stage, wanted)
-        top = if (top < 0) head + (space - wanted) / 2 else ease(top, head + (space - wanted) / 2)
+        val room = Room(floor, head, size.width, density)
+        stage = ease(stage, room.stage)
+        top = if (top < 0) room.top else ease(top, room.top)
         val cx = size.width / 2
-        val tall = stage * 0.95f * tallness
-        val foot = top + stage * 0.965f
-        val crown = foot - tall * 0.985f
+        val tall = stage * FIGURE * tallness
+        val foot = top + stage * FOOT
 
         drawRect(ground)
         val glow = Offset(cx, foot - stage * 0.55f)
@@ -340,46 +480,46 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         if (bar > 0.02f) sky(t, still)
         if (look.form < 0.6f) plinth(Offset(cx, foot), stage * 0.95f, if (still) null else t)
 
-        val laser = if (still && step != IntroStep.LANGUAGE) 1f else StageFrame.ease((t - began - LASER_FROM) / LASER_SECONDS)
+        laser = when {
+            still -> if (held) 0f else 1f
+            else -> StageFrame.ease((t - began - LASER_FROM) / LASER_SECONDS)
+        }
         val cut = laser * 1040f - 20f
-        val cutY = crown + cut * tall / 1000f
-        if (laser < 1f) {
-            val ph = tall / PHOTO_TALL
-            val pw = ph * PHOTO_SHAPE
-            clipRect(top = cutY.coerceIn(0f, size.height)) {
-                drawImage(
-                    photo,
-                    dstOffset = IntOffset((cx - pw * PHOTO_MIDDLE).roundToInt(), (crown - ph * PHOTO_TOP).roundToInt()),
-                    dstSize = IntSize(pw.roundToInt(), ph.roundToInt()),
-                )
-            }
-        }
-
-        val sway = when {
-            still -> 0f
-            step == IntroStep.WEEK -> 0.06f
-            step == IntroStep.BODY -> 0.2f
-            else -> 0.34f
-        }
-        val angle = turned + sin(t / 1.5f) * sway * (1 - look.form)
-        look.band = if (still) null else t * 170f % 1500f
-        look.cut = if (laser < 1f) cut else 1001f
+        val apart = pair * size.width * 0.235f
+        share = tall * (1 - pair * 0.12f)
+        middle = cx
+        crownAt = foot - share * CROWN
+        barAt = crownAt + coach.bar * share
+        lineAt = if (laser >= 1f) size.height else crownAt + cut * share / 1000f
+        // How much of the picture is left under the line while the points take over.
+        val leaving = if (wasWhole && !still) (1 - (t - faded) / POINTS_FADE).coerceIn(0f, 1f) else 0f
+        // Letters and the padlock are made of the points, so he gives way to them.
+        val himself = (1 - look.form * 2.5f).coerceIn(0f, 1f)
+        val goal = pair > 0.02f
+        look.band = if (still || laser >= 1f) null else t * 170f % 1500f
+        look.cut = if (look.form > 0.001f || look.burst > 0.05f) -1000f else cut
         look.light = bar
         look.lightX = size.width * sunX
         look.lightY = top + stage * sunY
-        val apart = pair * size.width * 0.235f
-        val share = tall * (1 - pair * 0.12f)
-        look.angle = angle
-        look.softness = soft
-        look.build = muscle
-        look.dim = dim * (1 - pair * 0.45f)
-        light(body, cx - apart, foot - share * 0.985f, share, t)
-        if (pair > 0.02f) {
-            look.angle = -angle
-            look.softness = goalSoft
-            look.build = goalMuscle
-            look.dim = pair * 1.1f
-            light(body, cx + apart, foot - share * 0.985f, share, t)
+        // The points come in turned a little and straighten before the line reaches them.
+        val age = t - began
+        val settle = if (still || wasWhole || held) 0f else 0.5f * (1 - StageFrame.ease(age / LASER_FROM))
+        look.angle = (turn + settle) * (1 - look.form)
+        val alpha = himself * mix(1f, dim, 0.6f)
+        val points = dim * (1 - leaving)
+        val whole = laser >= 1f && !held && look.form <= 0.001f && look.burst <= 0.05f && look.litShare < 0.02f
+
+        wear(shapeNow)
+        // The clip is the same coach; the picture under it would show as a second edge.
+        figure(photo, covered, coach, cx - apart, shapeNow, alpha * (1 - pair * 0.2f) * (1 - clip), leaving)
+        look.dim = points * (1 - pair * 0.45f)
+        if (!whole) light(body, cx - apart, crownAt, share, t)
+        if (goal) {
+            look.angle = -look.angle
+            wear(shapeGoal)
+            look.dim = pair * 1.1f * (1 - leaving)
+            figure(photo, covered, coach, cx + apart, shapeGoal, alpha * pair, leaving)
+            if (!whole) light(body, cx + apart, crownAt, share, t)
         }
         if (pair > 0.6f) {
             words.textSize = dp(14f)
@@ -390,13 +530,52 @@ private class StagePainter(private val density: Float, face: Typeface?) {
             words.color = ink.copy(alpha = shown).toArgb()
             drawContext.canvas.nativeCanvas.drawText(com.squeeze.app.i18n.tr("Your goal"), cx + apart, foot - share - dp(6f), words)
         }
-        if (laser > 0f && laser < 1f) beam(cutY, -80f)
-        if (step == IntroStep.PLAN && !still) {
-            val k = (t - entered) / 1.7f
-            if (k < 1f) beam(mix(foot, top, StageFrame.ease(k)), 46f)
+    }
+
+    /** What stands in front of him: the bar, the scale, the line of light, and the sun's warmth on him. */
+    fun front(scope: DrawScope, scene: IntroScene, ready: Boolean, laidOut: Boolean) = with(scope) {
+        if (!ready || !laidOut || top < 0) return@with
+        if (bar > 0.02f) {
+            val at = Offset(size.width * sunX, top + stage * sunY)
+            drawRect(Brush.radialGradient(listOf(sun.copy(alpha = 0.26f * bar), sun.copy(alpha = 0f)), at, size.width * 0.8f), blendMode = BlendMode.Softlight)
         }
-        if (ruler > 0.02f) measure(scene.heightCm, crown, foot, cx)
-        if (bar > 0.02f) barbell(scene.days, crown + 0.648f * tall, tall, cx, t, still, e)
+        if (laser > 0f && laser < 1f && look.form < 0.5f) beam(lineAt, -80f)
+        if (ruler > 0.02f) measure(scene.heightCm, crownAt, top + stage * FOOT, middle)
+        if (bar > 0.02f) barbell(scene.days, barAt, share, middle, now, stillNow, easing)
+    }
+
+    private fun wear(shape: FloatArray) {
+        look.softness = shape[0]
+        look.build = shape[1]
+        look.cover = shape[2]
+    }
+
+    /**
+     * The coach's own picture above the line of light, and [leaving] of it below, bent by the same
+     * rule as the points.
+     */
+    private fun DrawScope.figure(photo: ImageBitmap, covered: ImageBitmap?, coach: StageCoach, cx: Float, shape: FloatArray, alpha: Float, leaving: Float) {
+        if (alpha < 0.01f) return
+        var k = 0
+        for (j in 0..MESH_Y) {
+            val y = (j * CLIP_TALL / MESH_Y - coach.crown) / coach.tall * 1000f
+            for (i in 0..MESH_X) {
+                val x = (i * CLIP_WIDE / MESH_X - coach.middle) / coach.tall * 1000f
+                mesh[k++] = cx + StageFrame.across(x, y, shape[0], shape[1]) * share / 1000f
+                mesh[k++] = crownAt + y * share / 1000f
+            }
+        }
+        val line = lineAt.coerceIn(0f, size.height)
+        fun lay(a: Float) {
+            print.alpha = (a * 255).roundToInt().coerceIn(0, 255)
+            if (print.alpha > 0) drawContext.canvas.nativeCanvas.drawBitmapMesh(photo.asAndroidBitmap(), MESH_X, MESH_Y, mesh, 0, null, 0, print)
+            if (covered == null || shape[2] < 0.01f) return
+            // Over the first, as strong as the fat that covers the lines.
+            print.alpha = (a * shape[2] * 255).roundToInt().coerceIn(0, 255)
+            drawContext.canvas.nativeCanvas.drawBitmapMesh(covered.asAndroidBitmap(), MESH_X, MESH_Y, mesh, 0, null, 0, print)
+        }
+        if (line > 0f) clipRect(bottom = line) { lay(alpha) }
+        if (leaving > 0.01f && line < size.height) clipRect(top = line) { lay(alpha * leaving) }
     }
 
     private fun DrawScope.light(body: HoloBody, cx: Float, top: Float, tall: Float, t: Float) {
