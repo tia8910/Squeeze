@@ -917,23 +917,20 @@ private fun ColumnScope.LanguageStep() {
     Note("You can change it later in You.")
     Spacer(Modifier.height(8.dp))
     listOf(
-        Triple(AppLanguage.ARABIC, "العربية", "النصوص بالعربية، وصوت المدرب بالإنجليزية"),
-        Triple(AppLanguage.ENGLISH, "English", "Text and coach in English"),
-    ).forEach { (language, name, line) ->
+        AppLanguage.ARABIC to "العربية",
+        AppLanguage.ENGLISH to "English",
+    ).forEach { (language, name) ->
         val on = language == current
         val arabic = language == AppLanguage.ARABIC
         // Each card reads the way its own language does.
         CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
             Row(
-                Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 78.dp).clip(RoundedCornerShape(22.dp)).background(if (on) Blue else Card)
+                Modifier.padding(top = 10.dp).fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(22.dp)).background(if (on) Blue else Card)
                     .selectable(selected = on, role = Role.RadioButton) { if (!on) switchTo(context, language) }.padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val face = if (arabic) com.squeeze.app.ui.theme.ArabicFont else Outfit
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    androidx.compose.material3.Text(name, color = if (on) Color.White else Ink, fontFamily = face, fontSize = 21.sp, fontWeight = FontWeight.Medium)
-                    androidx.compose.material3.Text(line, color = if (on) Color(0xFFE2EDFF) else Soft, fontFamily = if (arabic) face else null, fontSize = 13.5.sp, lineHeight = 19.sp)
-                }
+                androidx.compose.material3.Text(name, color = if (on) Color.White else Ink, fontFamily = face, fontSize = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 12.dp))
                 Box(
                     Modifier.size(26.dp).clip(CircleShape).background(if (on) Color.White else Color.Transparent).border(2.dp, if (on) Color.White else Soft, CircleShape),
                     contentAlignment = Alignment.Center,
