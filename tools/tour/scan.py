@@ -23,6 +23,8 @@ from tour import PKG, adb, dump, open_link, sh, shot, tap, tap_text
 MAPPING = sys.argv[3] if len(sys.argv) > 3 else ""
 found = []
 noted = []
+# Stops inside the emulator's own graphics memory, which no real phone has.
+emulated = []
 
 
 def named(stack):
@@ -43,7 +45,6 @@ def crash(where):
     if not tour.ours(log):
         print(f"   (a program of the phone itself stopped during {where}: {log[:600]})")
         return False
-    found.append(where)
     if "Fatal signal" in log and "backtrace" not in log:
         # A stop outside Kotlin code writes where it happened a little later, and sometimes only to a file.
         time.sleep(6)
@@ -54,27 +55,37 @@ def crash(where):
         adb("logcat", "-b", "crash", "-c")
     plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
     print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")
-    if "Fatal signal" in log:
-        memory(log)
+    if "Fatal signal" in log and memory():
+        print("   the address is in the emulator's own graphics memory: not the app's, so this is done again")
+        emulated.append(where)
+    else:
+        found.append(where)
     return True
 
 
-def memory(log):
-    """What was in memory where a stop outside Kotlin code happened, and whether the phone had run out."""
+def memory():
+    """
+    Prints what was in memory where a stop outside Kotlin code happened.
+
+    True only when the phone itself says that the address lies in /dev/goldfish_address_space. That is
+    where the emulator puts pictures shared with the computer it runs on, and it can take one back
+    while the app still reads it. The video check, with preview, recording and frames at once, meets
+    it about once in eight times, in old builds and new ones alike.
+    """
     stone = sh("su 0 sh -c 'cat $(ls -t /data/tombstones/tombstone_?? | head -1)'")
     lines = stone.splitlines()
     start = next((i for i, l in enumerate(lines) if l.startswith("memory map")), None)
+    at = next((l for l in lines if l.startswith("--->")), "")
     if start is not None:
         places = [int(a, 16) for a in re.findall(r"(?:fault addr 0x|\brip\s+)([0-9a-f]+)", stone)[:4]]
         for i, l in enumerate(lines[start:], start):
-            m = re.match(r"\s*([0-9a-f']+)-([0-9a-f']+)", l)
-            near = m and any(int(m[1].replace("'", ""), 16) - 0x200000 <= a <= int(m[2].replace("'", ""), 16) + 0x200000 for a in places)
+            m = re.match(r"[\s>-]*([0-9a-f']+)-([0-9a-f']+)", l)
+            near = m and any(int(m[1].replace("'", ""), 16) - 0x40000 <= a <= int(m[2].replace("'", ""), 16) + 0x40000 for a in places)
             if i == start or near or "Fault address" in l:
                 print("   map:", l[:200])
     print("   other notes:", "\n".join(l for l in lines if l.startswith(("Abort", "Cause", "Kernel")))[:600])
     print(sh("df -h /data /dev /dev/shm /apex 2>/dev/null; head -5 /proc/meminfo; grep -i shmem /proc/meminfo"))
-    print(sh("su 0 dmesg | grep -iE 'oom|memory|bus error|I/O error|tmpfs|fit.squeeze' | tail -15"))
-    print(adb("logcat", "-d", "-v", "brief", "-b", "main,system", t=30)[-3500:])
+    return "signal 7 (SIGBUS)" in stone and "/dev/goldfish_address_space" in at
 
 
 def notes():
@@ -193,14 +204,20 @@ def watch(what, seconds):
 
 
 def step(name, run):
-    print(f"\n##### {name}")
-    try:
-        run()
-    except Exception as e:
-        print("   the test itself failed:", repr(e))
-    crash(name)
-    notes()
-    tour.revive(name)
+    for again in range(3):
+        before = len(emulated)
+        print(f"\n##### {name}" + (", again" if again else ""))
+        try:
+            run()
+        except Exception as e:
+            print("   the test itself failed:", repr(e))
+        crash(name)
+        notes()
+        tour.revive(name)
+        if len(emulated) == before:
+            return
+    # The emulator's fault or not, a step that was not seen to its end has not passed.
+    found.append(name + ", not once to its end")
 
 
 PICTURES = "app/src/main/res/drawable-nodpi/"
@@ -333,7 +350,7 @@ def main():
         camera_allowed(True)
         for i in range(int(os.environ.get("TOUR_TIMES", "4"))):
             step(f"Video check {i + 1}", live("video", "Start recording", seconds=60))
-        print(f"\nDone. Stopped during: {found or 'nothing'}.")
+        print(f"\nDone. Stopped during: {found or 'nothing'}. Emulator's own stops: {emulated or 'none'}.")
         sys.exit(1 if found else 0)
     # The camera first: it is what people use, and what the photos alone do not show.
     camera_allowed(True)
@@ -355,7 +372,7 @@ def main():
     step("Video check", live("video", "Start recording", seconds=60))
     step("Meal scan", live("meal", seconds=20))
     step("Form coach", live("form", seconds=15))
-    print(f"\nDone. Stopped during: {found or 'nothing'}. Errors survived: {noted or 'none'}. Reports made: {reports}")
+    print(f"\nDone. Stopped during: {found or 'nothing'}. Emulator's own stops: {emulated or 'none'}. Errors survived: {noted or 'none'}. Reports made: {reports}")
     print(adb("shell", "dumpsys", "meminfo", PKG)[:900])
     # A run in which no photo was ever read proves nothing.
     if found or noted or not reports:

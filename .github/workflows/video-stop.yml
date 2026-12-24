@@ -21,11 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [before, now]
-        n: [1, 2]
+        name: [now]
+        n: [1, 2, 3, 4]
         include:
-          - name: before
-            ref: bff99e13210158cb9076f9f8475fdcc9337ab1fb
           - name: now
             ref: ""
     steps:
