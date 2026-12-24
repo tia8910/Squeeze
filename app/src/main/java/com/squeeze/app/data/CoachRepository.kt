@@ -300,7 +300,7 @@ class CoachRepository @Inject constructor(
         } else {
             maxOf(target, kotlin.math.ceil(NutritionPlanner.minSafeWeightKg(profile.heightCm)))
         }
-        val anchor = RoadStore.anchor(context, unit.name, target, deadline, latest.level, today)
+        val anchor = RoadStore.anchor(context, unit, target, deadline, latest.level, today)
         // Pace from readings of the last three months, and only while they are recent.
         val recent = trend.filter { it.epochDay >= today - 90 }
         val pace = latest.takeIf { recent.size >= 2 && today - it.epochDay <= 21 }?.let {

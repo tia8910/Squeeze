@@ -827,8 +827,13 @@ class ScanViewModel @Inject constructor(
             com.squeeze.core.scan.ShotAverage.median(listOf(measured.circumferences) + burstGirths)
         }
 
+        val weightNow = _state.value.enteredWeightKg ?: measurementDao.latestWeightKg()
         val girthCheck = PhotoGirthCheck.check(
-            averaged,
+            averaged.copy(
+                chestCm = averaged.chestCm?.let {
+                    com.squeeze.core.scan.ChestGirth.fromPhoto(it, profile.heightCm, weightNow, female = !isMale)
+                },
+            ),
             front.geometry,
             front.visibility,
             profile.heightCm,
@@ -881,7 +886,7 @@ class ScanViewModel @Inject constructor(
         // Fetched here so the headline has a build to fall back on before the user types
         // anything. Without it a plateau reading has nothing to resolve against and prints
         // the method's own constant, which is where 11.6% came from.
-        val knownWeight = _state.value.enteredWeightKg ?: measurementDao.latestWeightKg()
+        val knownWeight = weightNow
 
         val lighting = frontBitmap?.let { AbdomenCrop.lighting(it, front.geometry) }
 

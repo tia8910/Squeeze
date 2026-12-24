@@ -267,37 +267,33 @@ fun NewOnboardingScreen(
     com.squeeze.app.ui.theme.SystemBarIcons(darkGround = !light)
     BackHandler(enabled = step.ordinal > 0 && !restore) { move(-1) }
 
-    // How soft each body on the stage is: 0 a little above the lean end, 1 well above it.
-    fun softness(percent: Double) = ((percent - floor - 8) / 13).toFloat().coerceIn(-0.6f, 2f)
-    val measured = step >= IntroStep.BODY
-    val leanGain = target.weightKg * (100 - target.bodyFatPercent) / 100 - weight * (100 - fat) / 100.0
+    // The body on the stage follows the numbers: weight, height and body fat together. A teen's stays
+    // the coach's own, as nothing here is about their fat.
+    val measured = step >= IntroStep.BODY && !teen && !tooYoung
+    fun shaped(kg: Double, percent: Double) = com.squeeze.core.motion.StageBody.of(body, kg, height.toDouble(), percent)
+    val coach = com.squeeze.core.motion.StageBody.coach(body)
+    val today = when {
+        measured -> shaped(weight.toDouble(), fat.toDouble())
+        step != IntroStep.GOAL -> coach
+        else -> when (option) {
+            GoalOption.LOSE_FAT -> coach
+            GoalOption.BUILD_MUSCLE -> coach.copy(fatPercent = coach.fatPercent + 2, build = 1f)
+            GoalOption.RECOMP -> coach.copy(build = 0.5f)
+            GoalOption.REACH_WEIGHT -> coach.copy(fatPercent = coach.fatPercent + 4, build = 0.2f)
+        }
+    }
     val scene = IntroScene(
         step = step,
         name = name,
         sports = sports.value,
         heightCm = height,
-        softness = when {
-            step == IntroStep.GOAL -> when (option) {
-                GoalOption.LOSE_FAT -> -0.55f
-                GoalOption.BUILD_MUSCLE -> 0.1f
-                GoalOption.RECOMP -> -0.4f
-                GoalOption.REACH_WEIGHT -> -0.2f
-            }
-            measured -> softness(fat.toDouble())
-            else -> 0f
-        },
-        build = if (step != IntroStep.GOAL) 0f else when (option) {
-            GoalOption.LOSE_FAT -> 0.1f
-            GoalOption.BUILD_MUSCLE -> 1f
-            GoalOption.RECOMP -> 0.5f
-            GoalOption.REACH_WEIGHT -> 0.2f
-        },
-        goalSoftness = (softness(fat.toDouble()) + ((target.bodyFatPercent - fat) / 11).toFloat()).coerceIn(-0.9f, 2f),
-        goalBuild = (leanGain / 6).toFloat().coerceIn(-0.4f, 1.4f),
+        today = today,
+        goal = if (measured) shaped(target.weightKg, target.bodyFatPercent) else today,
         days = DayOfWeek.entries.map { it in days.value },
         time = time,
         locked = locked,
         pulse = pulse,
+        female = sex == Sex.FEMALE,
     )
     fun lockOn(sound: Boolean = true) {
         pulse++

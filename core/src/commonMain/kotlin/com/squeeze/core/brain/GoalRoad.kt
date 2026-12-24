@@ -132,6 +132,17 @@ object GoalRoad {
     /** The share of the fastest healthy pace a new route is planned at: one a person can keep. */
     private const val STEADY = 0.7
 
+    /**
+     * Whether the user stands off the target on a side their journey never came from. A target of 9%
+     * set at 8.9% was reached that day; at 11% later, being past it from below is no arrival.
+     */
+    fun outgrown(unit: RoadUnit, origin: Double, target: Double, current: Double): Boolean = when {
+        abs(current - target) <= unit.tolerance -> false
+        abs(origin - target) <= unit.tolerance -> true
+        // Going over a body fat target is the way back from it, whichever way it was set.
+        else -> unit == RoadUnit.BODY_FAT && origin < target && current > target
+    }
+
     fun plan(i: RoadInput): RoadPlan {
         val gap = i.target - i.current
         val direction = if (i.target >= i.originValue) 1 else -1

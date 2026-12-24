@@ -203,16 +203,15 @@ object Translator {
         }
 
         if (depth < MAX_DEPTH) {
-            for ((regex, value) in templates) {
-                val m = regex.matchEntire(text) ?: continue
-                // A slot never swallows a line break or a " · ": those join separate pieces,
-                // which are translated one by one below.
-                if (m.groupValues.drop(1).any { g -> "\n" in g || " · " in g }) continue
-                var out = value
-                m.groupValues.drop(1).forEachIndexed { i, part ->
-                    out = out.replace("{$i}", translate(part, depth + 1))
-                }
-                return out
+            // Two sentences side by side are two sentences: "{0} left {1}" must not take the end of
+            // one and all of the next for a slot. Only when a sentence is unknown on its own may a
+            // slot run over a full stop, for the few templates that carry a whole text inside them.
+            val sentences = text.split(SENTENCE)
+            fromTemplate(text, depth, acrossSentences = false)?.let { return it }
+            if (sentences.size > 1) {
+                val done = sentences.map { translate(it, depth + 1) }
+                if (done.indices.all { done[it] != sentences[it] }) return done.joinToString(" ")
+                fromTemplate(text, depth, acrossSentences = true)?.let { return it }
             }
             // Text joined from separate pieces: translate each piece. A list joined with commas
             // takes the Arabic comma.
@@ -224,7 +223,6 @@ object Translator {
                 }
             }
             // Sentences written one after another: translate each sentence.
-            val sentences = text.split(SENTENCE)
             if (sentences.size > 1) {
                 val done = sentences.map { translate(it, depth + 1) }
                 if (done != sentences) return done.joinToString(" ")
@@ -236,6 +234,22 @@ object Translator {
             if (out.contains(en)) out = replaceWhole(out, en, ar)
         }
         return out
+    }
+
+    /** [text] through the most specific template that fits it, or null. */
+    private fun fromTemplate(text: String, depth: Int, acrossSentences: Boolean): String? {
+        for ((regex, value) in templates) {
+            val m = regex.matchEntire(text) ?: continue
+            val parts = m.groupValues.drop(1)
+            // A slot never swallows a line break or a " · ": those join separate pieces,
+            // which are translated one by one.
+            if (parts.any { g -> "\n" in g || " · " in g }) continue
+            if (!acrossSentences && parts.any(SENTENCE::containsMatchIn)) continue
+            var out = value
+            parts.forEachIndexed { i, part -> out = out.replace("{$i}", translate(part, depth + 1)) }
+            return out
+        }
+        return null
     }
 
     /** The translation of exactly [text], or null. */

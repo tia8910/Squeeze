@@ -67,19 +67,19 @@ class HoloPainter {
 }
 
 private object CoachHolo {
-    @Volatile
-    private var body: HoloBody? = null
+    private val bodies = java.util.concurrent.ConcurrentHashMap<Int, HoloBody>()
 
-    fun load(context: Context): HoloBody? = body ?: runCatching {
-        context.resources.openRawResource(R.raw.holo_coach).use { HoloBody.decode(it.readBytes()) }
-    }.getOrNull()?.also { body = it }
+    fun load(context: Context, raw: Int, heavier: Int?): HoloBody? = bodies[raw] ?: runCatching {
+        fun read(id: Int) = context.resources.openRawResource(id).use { it.readBytes() }
+        HoloBody.decode(read(raw), heavier?.let(::read))
+    }.getOrNull()?.also { bodies[raw] = it }
 }
 
 /** The coach's body in light, read once off the main thread; null until then. */
 @Composable
-fun rememberCoachHologram(): HoloBody? {
+fun rememberCoachHologram(@androidx.annotation.RawRes raw: Int = R.raw.holo_coach, @androidx.annotation.RawRes heavier: Int? = null): HoloBody? {
     val app = LocalContext.current.applicationContext
-    return produceState<HoloBody?>(null, app) { value = withContext(Dispatchers.IO) { CoachHolo.load(app) } }.value
+    return produceState<HoloBody?>(null, app, raw) { value = withContext(Dispatchers.IO) { CoachHolo.load(app, raw, heavier) } }.value
 }
 
 /** Seconds since this came on screen, a frame at a time, and only while [running]. Read it in draw. */

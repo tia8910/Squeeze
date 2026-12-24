@@ -95,12 +95,21 @@ class AnatomicalLevelFinderTest {
     }
 
     @Test
-    fun `chest is the widest point above the waist`() {
+    fun `chest is read below the armpits and never at the shoulders`() {
         val sites = AnatomicalLevelFinder.detectSites(humanFigure(), anchors())
 
         val chest = sites[ScanSite.CHEST]
         assertNotNull(chest)
-        assertTrue(chest in 35..49, "expected chest in the shoulder band, got row $chest")
+        assertTrue(chest in 51..62, "expected chest below the shoulders, got row $chest")
+    }
+
+    @Test
+    fun `an arm resting on the upper ribs is not chest`() {
+        val widths = humanFigure().torsoWidths.copyOf()
+        for (row in 35..56) widths[row] = 0.36
+        val chest = AnatomicalLevelFinder.detectSites(WidthProfile.torsoOnly(widths, 0, 199), anchors())[ScanSite.CHEST]
+        assertNotNull(chest)
+        assertTrue(widths[chest] < 0.27, "row $chest still has the arm in it")
     }
 
     @Test

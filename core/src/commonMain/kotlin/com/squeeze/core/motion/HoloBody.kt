@@ -27,7 +27,22 @@ class HoloBody(
     val frameTop: Float = 0f,
     val frameHeight: Float = 1f,
     val frameMiddle: Float = 0.5f,
+    /** The same points on a body with more and more fat, in thousandths and light, or null; see [fat]. */
+    private val heavier: ByteArray? = null,
 ) {
+    private val bodies = (heavier?.size ?: 0) / (x.size * 3).coerceAtLeast(1)
+
+    /** What point [i] gains [along] the way from the leanest body to the heaviest: 0 across, 1 down, 2 its light. */
+    internal fun fat(i: Int, along: Float, what: Int): Float {
+        val all = heavier ?: return if (what == 2) light[i].toFloat() else 0f
+        if (bodies < 2) return if (what == 2) light[i].toFloat() else 0f
+        val at = along.coerceIn(0f, 1f) * (bodies - 1)
+        val n = at.toInt().coerceAtMost(bodies - 2)
+        val a = all[(n * x.size + i) * 3 + what]
+        val b = all[((n + 1) * x.size + i) * 3 + what]
+        return a + (b - a) * (at - n)
+    }
+
     val size: Int get() = x.size
 
     /** The body's width over its height, arms included. */
@@ -39,7 +54,7 @@ class HoloBody(
         private const val BYTES = 7
 
         /** The coach's body, as packed by the design tools: x, y (16 bit), depth, part, light. */
-        fun decode(bytes: ByteArray): HoloBody {
+        fun decode(bytes: ByteArray, heavier: ByteArray? = null): HoloBody {
             val n = bytes.size / BYTES
             fun u(i: Int) = bytes[i].toInt() and 0xFF
             fun s(i: Int) = ((u(i) shl 8) or u(i + 1)).let { if (it >= 0x8000) it - 0x10000 else it }.toFloat()
@@ -49,6 +64,7 @@ class HoloBody(
                 FloatArray(n) { u(it * BYTES + 4).toFloat() },
                 ByteArray(n) { bytes[it * BYTES + 5] },
                 ByteArray(n) { bytes[it * BYTES + 6] },
+                heavier = heavier?.takeIf { n > 0 && it.size % (n * 3) == 0 },
             )
         }
 
