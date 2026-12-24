@@ -471,7 +471,7 @@ def record(density, kg, waist, neck, name="celebration"):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    print(adb("install", "-r", "-g", sys.argv[1], t=300))
+    print(adb("install", "--no-incremental", "-r", "-g", sys.argv[1], t=300))
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
     # Permissions are asked for the way a user meets them.

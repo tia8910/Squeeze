@@ -296,7 +296,9 @@ def main():
     libs = set(zipfile.ZipFile(sys.argv[1]).namelist())
     both = all(n.replace("arm64-v8a", "x86_64") in libs for n in libs if n.startswith("lib/arm64-v8a/"))
     print("   processors:", sh("getprop ro.product.cpu.abilist").strip(), "| every library for Intel:", both)
-    print(adb("install", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
+    # The whole file first. adb otherwise starts the app while the file is still on its way, and code that
+    # reads a part of its own library that has not come yet is stopped by the phone (SIGBUS).
+    print(adb("install", "--no-incremental", "-r", "-g", *([] if both else ["--abi", "arm64-v8a"]), sys.argv[1], t=300))
     adb("logcat", "-b", "crash", "-c")
     # Everything here is drawn by the processor, so there is less of it to draw.
     sh("wm size 720x1280; wm density 280")
