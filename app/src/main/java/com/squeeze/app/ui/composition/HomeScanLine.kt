@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -226,9 +228,9 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
         val build = points.build.take(rows)
         val strong = points.strong.take(rows - build.size)
         val any = strong.isNotEmpty() || build.isNotEmpty()
-        // The user's own choice, kept on the phone: his muscles in colour with their names, or just him.
+        // Just him until the user taps to show the muscles in colour with their names. Kept on the phone.
         val prefs = LocalContext.current.let { c -> remember { c.getSharedPreferences("squeeze_ui", android.content.Context.MODE_PRIVATE) } }
-        var coloured by remember { mutableStateOf(prefs.getBoolean(COLOURED, true)) }
+        var coloured by remember { mutableStateOf(prefs.getBoolean(COLOURED, false)) }
         // The muscles take their colour where the line has passed; a scan that loads late fades in.
         val bright = animateFloatAsState(if (any && coloured) 1f else 0f, tween(if (still) 0 else 420), label = "zones")
         val passed by remember { androidx.compose.runtime.derivedStateOf { eased(sweep.value) > 0.45f } }
@@ -248,10 +250,18 @@ internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, s
                 to = left + across * coach.from - 10.dp
                 from = if (wide) (to - 190.dp).coerceAtLeast(side) else side
             }
-            ShowSwitch(coloured, Modifier.absoluteOffset(from, 10.dp).width((to - from).coerceAtLeast(96.dp))) {
-                coloured = it
-                prefs.edit().putBoolean(COLOURED, it).apply()
+            val show = { on: Boolean ->
+                coloured = on
+                prefs.edit().putBoolean(COLOURED, on).apply()
             }
+            // A tap on him does the same as the button, which is the one a screen reader finds.
+            Box(
+                Modifier.absoluteOffset(left + across * coach.from, 0.dp)
+                    .width(across * (coach.to - coach.from))
+                    .height(with(density) { clearBelow.toDp() })
+                    .pointerInput(Unit) { detectTapGestures { show(!coloured) } },
+            )
+            ShowSwitch(coloured, Modifier.absoluteOffset(from, 10.dp).width((to - from).coerceAtLeast(96.dp)), show)
             Column(
                 Modifier.absoluteOffset(from, listTop).width((to - from).coerceAtLeast(96.dp)).graphicsLayer {
                     alpha = named.value
@@ -288,7 +298,7 @@ private fun ShowSwitch(on: Boolean, modifier: Modifier, onChange: (Boolean) -> U
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(if (on) Icons.Default.VisibilityOff else Icons.Default.Visibility, null, Modifier.size(16.dp), tint = Color.White)
-                Text(if (on) "Hide" else "Show", color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                Text(if (on) "Hide" else "Tap to show", color = Color.White, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
         }
     }
