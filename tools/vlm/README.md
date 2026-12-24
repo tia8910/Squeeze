@@ -105,6 +105,25 @@ pip install open_clip_torch
 python tools/vlm/embed_prompts.py  # after any change to prompts.py
 ```
 
+## A soft waist under trained shoulders
+
+The five bodies above are lean trained men and untrained soft ones, so a muscular man with a soft
+waist read as lean. Now the abs crop decides first: where a six pack shows, the reading stands;
+where none does, it is settled from descriptions of the waist alone (60%), the outline's waist over
+hips (30%, slope from 250 men weighed underwater) and the first read without its six pack bodies
+(10%). See `SoftRead` in `:core`.
+
+| made picture of one body | first read | settled, plain | range over wall colour, half light, low contrast, half size, further away |
+|---|---|---|---|
+| 10% | 9.0 | 9.0 | 8.8 to 9.6 |
+| 18% | 9.8 | 17.2 | 15.8 to 18.1 |
+| 24% | 12.7 | 20.8 | 18.6 to 21.4 |
+| 36% | 26.7 | 28.0 | 25.7 to 30.2 |
+
+These are made pictures of one person, the waist wording was picked on them, and the percentages
+are what they were drawn to look like, not lab results. A real photograph with a known figure is
+still what this needs most.
+
 ## Muscle groups
 
 The same image encoder also judges six muscle groups one at a time (`PhysiqueRegions` crops

@@ -45,6 +45,7 @@ class ClipAppearance @Inject constructor(
 ) {
     private var session: OrtSession? = null
     private var prompts: List<PromptSet>? = null
+    private var waistPrompts: PromptSet? = null
     private var musclePrompts: Map<MuscleGroup, List<MusclePromptPair>>? = null
     private var unavailable = false
 
@@ -61,7 +62,15 @@ class ClipAppearance @Inject constructor(
      *   region: one look each, so a breath or a shadow in one photo cannot set the figure
      */
     @Synchronized
-    fun read(photo: Bitmap, region: CropRegion? = null, extras: List<Pair<Bitmap, CropRegion?>> = emptyList()): AppearanceReading? {
+    fun read(
+        photo: Bitmap,
+        region: CropRegion? = null,
+        extras: List<Pair<Bitmap, CropRegion?>> = emptyList(),
+        /** Where the abdomen is, so a soft waist under big shoulders is not read as lean. See SoftRead. */
+        belly: List<CropRegion>? = null,
+        /** The outline's waist over its hips, when it was measured. */
+        waistToHip: Double? = null,
+    ): AppearanceReading? {
         if (unavailable) return null
         return runCatching {
             val loaded = session ?: load() ?: return null
@@ -88,7 +97,10 @@ class ClipAppearance @Inject constructor(
                     if (input !== other) input.recycle()
                 }
             }
-            AppearanceEstimator.readSteady(looks + others, sets)
+            val first = AppearanceEstimator.readSteady(looks + others, sets) ?: return null
+            val waist = waistPrompts?.let { AppearanceEstimator.readSteady(looks + others, listOf(it))?.percent }
+            val abs = belly?.let { readMuscles(photo, mapOf(MuscleGroup.ABS to it))[MuscleGroup.ABS] }
+            if (waist == null || abs == null) first else com.squeeze.core.scan.SoftRead.settle(first, abs, waist, waistToHip)
         }.getOrNull()
     }
 
@@ -233,19 +245,22 @@ class ClipAppearance @Inject constructor(
 
     private fun readPrompts(): List<PromptSet> {
         val json = context.assets.open(PROMPTS_ASSET).bufferedReader().use { it.readText() }
-        val sets = JSONObject(json).getJSONArray("sets")
-        return (0 until sets.length()).map { s ->
-            val set = sets.getJSONObject(s)
-            val anchors = set.getJSONArray("anchors")
-            val embeddings = set.getJSONArray("embeddings")
-            PromptSet(
-                anchors = DoubleArray(anchors.length()) { anchors.getDouble(it) },
-                embeddings = (0 until embeddings.length()).map { row ->
-                    val values = embeddings.getJSONArray(row)
-                    DoubleArray(values.length()) { values.getDouble(it) }
-                },
-            )
-        }
+        val root = JSONObject(json)
+        waistPrompts = root.optJSONObject("waist")?.let(::promptSet)
+        val sets = root.getJSONArray("sets")
+        return (0 until sets.length()).map { s -> promptSet(sets.getJSONObject(s)) }
+    }
+
+    private fun promptSet(set: JSONObject): PromptSet {
+        val anchors = set.getJSONArray("anchors")
+        val embeddings = set.getJSONArray("embeddings")
+        return PromptSet(
+            anchors = DoubleArray(anchors.length()) { anchors.getDouble(it) },
+            embeddings = (0 until embeddings.length()).map { row ->
+                val values = embeddings.getJSONArray(row)
+                DoubleArray(values.length()) { values.getDouble(it) }
+            },
+        )
     }
 
     private fun embed(session: OrtSession, photo: Bitmap): DoubleArray? {

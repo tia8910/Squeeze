@@ -340,8 +340,10 @@ class TurnScanViewModel @Inject constructor(
             // reference bodies the model compares against are men's.
             val photo = synchronized(frameLock) { bestFront }
             val visual = if (p.sex == Sex.MALE && photo != null) {
-                val region = LiveRead.geometry(bestFrontJoints)?.let(AppearanceEstimator::region)
-                withContext(Dispatchers.Default) { clip.read(photo, region) }?.percent
+                val joints = LiveRead.geometry(bestFrontJoints)
+                val region = joints?.let(AppearanceEstimator::region)
+                val belly = joints?.let { com.squeeze.core.scan.PhysiqueRegions.regions(it, photo.width.toDouble() / photo.height)[com.squeeze.core.scan.MuscleGroup.ABS] }
+                withContext(Dispatchers.Default) { clip.read(photo, region, belly = belly) }?.percent
             } else {
                 null
             }

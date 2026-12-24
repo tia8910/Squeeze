@@ -217,12 +217,16 @@ internal fun renderStoryCard(
         focus != null -> focus.big?.let { bigText(it, focus) } ?: tr(focus.title)
         story.startBodyFat != null && story.nowBodyFat != null && story.checkIns >= 2 ->
             "\u2066${fixed1(story.startBodyFat!!)}% → ${fixed1(story.nowBodyFat!!)}%\u2069"
+        // Day one: the starting figure, not a count of nothing.
+        story.workouts == 0 -> story.startBodyFat?.let { "\u2066${fixed1(it)}%\u2069" } ?: tr("Day one")
         else -> tr(if (story.workouts == 1) "1 workout" else "${story.workouts} workouts")
     }
     val headPaint = paint(if (headline.length > 14) 96f else 120f, true)
     while (headPaint.measureText(headline) > inner && headPaint.textSize > 48f) headPaint.textSize -= 4f
     y += headPaint.textSize
     put(headline, pad, y, headPaint)
+    // Arabic letters hang lower than Latin ones.
+    y += (headPaint.descent() - headPaint.textSize * 0.22f).coerceAtLeast(0f)
     val sub = if (focus != null) tr(focus.caption) else tr(story.subtitle)
     val subPaint = paint(40f, false, alpha = 215)
     wrap(sub, subPaint, inner).take(2).forEach { line ->
@@ -240,7 +244,7 @@ internal fun renderStoryCard(
                 if (a == null || b == null) return
                 val d = b - a
                 val stat = StoryStat(label, b, unit, 1, d, good)
-                add(Triple(tr(label), if (arabic && unit.isNotBlank() && unit != "%") "\u2066${fixed1(a)} → ${fixed1(b)}\u2069 ${tr(unit.trim())}" else "\u2066${fixed1(a)}$unit → ${fixed1(b)}$unit\u2069", ((if (story.checkIns >= 2) stat.deltaText?.let(tr) else null) to stat.improved)))
+                add(Triple(tr(label), if (story.checkIns < 2) "\u2066${fixed1(b)}\u2069".let { v -> if (unit == "%") "\u2066${fixed1(b)}%\u2069" else if (arabic) "$v ${tr(unit.trim())}" else "\u2066${fixed1(b)}$unit\u2069" } else if (arabic && unit.isNotBlank() && unit != "%") "\u2066${fixed1(a)} → ${fixed1(b)}\u2069 ${tr(unit.trim())}" else "\u2066${fixed1(a)}$unit → ${fixed1(b)}$unit\u2069", ((if (story.checkIns >= 2) stat.deltaText?.let(tr) else null) to stat.improved)))
             }
             row("Body fat", story.startBodyFat, story.nowBodyFat, "%", -1)
             row("Weight", story.startWeight, story.nowWeight, " kg", 0)

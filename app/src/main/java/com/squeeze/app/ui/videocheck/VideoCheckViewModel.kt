@@ -526,7 +526,8 @@ class VideoCheckViewModel @Inject constructor(
         for ((i, shot) in shots.withIndex()) {
             val geometry = LiveRead.geometry(shot.joints)
             if (!waiting || !VideoCheck.percentsAgree(percents)) {
-                clip.read(shot.photo, geometry?.let(AppearanceEstimator::region))?.percent?.let { percents += it }
+                val belly = geometry?.let { PhysiqueRegions.regions(it, shot.photo.width.toDouble() / shot.photo.height)[MuscleGroup.ABS] }
+                clip.read(shot.photo, geometry?.let(AppearanceEstimator::region), belly = belly)?.percent?.let { percents += it }
             }
             val enough = waiting && (MuscleFusion.agree(muscles) || muscles.size >= MUSCLE_FRAMES)
             if (geometry == null || enough || i >= MOST_MUSCLE_FRAMES) continue
