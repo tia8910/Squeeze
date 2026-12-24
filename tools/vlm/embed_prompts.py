@@ -19,7 +19,7 @@ import onnxruntime as ort
 import open_clip
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from prompts import PROMPT_SETS  # noqa: E402
+from prompts import PROMPT_SETS, WAIST_PROMPTS  # noqa: E402
 from muscle_prompts import MUSCLE_CALIBRATION, MUSCLE_PROMPTS  # noqa: E402
 from equipment_prompts import EQUIPMENT_PROMPTS  # noqa: E402
 
@@ -74,6 +74,11 @@ def main():
         "model": "OpenCLIP ViT-B/32 trained on LAION-2B (MIT), ONNX export from Jina clip-as-service",
         "logitScale": 100.0,
         "sets": sets,
+        "waist": {
+            "anchors": [float(v) for v, _ in WAIST_PROMPTS],
+            "prompts": [p for _, p in WAIST_PROMPTS],
+            "embeddings": embed(session, tokenizer, [p for _, p in WAIST_PROMPTS]),
+        },
     }
     write("clip_prompts.json", doc)
 

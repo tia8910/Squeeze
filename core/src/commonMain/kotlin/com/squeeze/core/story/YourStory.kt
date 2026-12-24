@@ -457,14 +457,18 @@ object YourStory {
         )
     }
 
-    /** "From 24.1% to 19.8% body fat, 32 workouts, 6 records." */
+    /** "From 24.1% to 19.8% body fat, 32 workouts, 6 records". What has not happened yet is left out. */
     fun subtitle(teen: Boolean, fat0: Double?, fatNow: Double?, checkIns: Int, workouts: Int, records: Int): String {
-        val counts = "${count(workouts, "workout", "workouts")}, ${count(records, "record", "records")}."
-        return when {
-            teen || fat0 == null || fatNow == null -> "${count(checkIns, "check-in", "check-ins")}, $counts"
-            checkIns < 2 -> "Starting at ${Decimals.fixed(fat0, 1)}% body fat, $counts"
-            else -> "From ${Decimals.fixed(fat0, 1)}% to ${Decimals.fixed(fatNow, 1)}% body fat, $counts"
+        val start = when {
+            teen || fat0 == null || fatNow == null -> count(checkIns, "check-in", "check-ins")
+            checkIns < 2 -> "Starting at ${Decimals.fixed(fat0, 1)}% body fat"
+            else -> "From ${Decimals.fixed(fat0, 1)}% to ${Decimals.fixed(fatNow, 1)}% body fat"
         }
+        return listOfNotNull(
+            start,
+            count(workouts, "workout", "workouts").takeIf { workouts > 0 },
+            count(records, "record", "records").takeIf { records > 0 },
+        ).joinToString(", ")
     }
 
     /** A change with its sign, using a true minus sign. */

@@ -104,8 +104,9 @@ class YourStoryTest {
 
     @Test
     fun `the subtitle is built from the numbers`() {
-        assertEquals("From 24.0% to 21.9% body fat, 12 workouts, 2 records.", YourStory.build(input()).subtitle)
-        assertEquals("Starting at 20.0% body fat, 1 workout, 0 records.", YourStory.subtitle(false, 20.0, 20.0, 1, 1, 0))
+        assertEquals("From 24.0% to 21.9% body fat, 12 workouts, 2 records", YourStory.build(input()).subtitle)
+        assertEquals("Starting at 20.0% body fat, 1 workout", YourStory.subtitle(false, 20.0, 20.0, 1, 1, 0))
+        assertEquals("Starting at 20.0% body fat", YourStory.subtitle(false, 20.0, 20.0, 1, 0, 0))
     }
 
     @Test
@@ -118,7 +119,7 @@ class YourStoryTest {
         assertTrue(story.chapters.all { ch -> ch.stats.none { it.label == "Body fat" || it.label == "Weight" } })
         assertNull(story.nowBodyFat)
         assertTrue(story.projection.isEmpty())
-        assertEquals("5 check-ins, 12 workouts, 2 records.", story.subtitle)
+        assertEquals("5 check-ins, 12 workouts, 2 records", story.subtitle)
     }
 
     @Test

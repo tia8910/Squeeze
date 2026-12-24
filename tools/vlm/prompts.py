@@ -45,3 +45,14 @@ PROMPT_SETS = [
         (30, "an overweight man"),
     ],
 ]
+
+# The waist alone, with nothing said of muscle, for a man whose abs do not show. The sets above
+# took a trained chest for leanness: pictures of one body at 18, 24 and 36% read 9.8, 12.7 and
+# 26.7, and 19.7, 23.7 and 30.5 against these. Chosen from four wordings on made pictures of one
+# body, so it never decides alone: see SoftRead in the core module.
+WAIST_PROMPTS = [
+    (14, "a slim waist and a flat stomach"),
+    (20, "a slightly soft waist"),
+    (26, "a thick waist with fat spilling over the waistband"),
+    (34, "a huge round belly"),
+]

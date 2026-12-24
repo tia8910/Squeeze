@@ -948,6 +948,8 @@ class ScanViewModel @Inject constructor(
                         extras = burst.mapNotNull { extra ->
                             extra.body.geometry?.let(AppearanceEstimator::region)?.let { extra.photo to it }
                         },
+                        belly = front.geometry?.let { PhysiqueRegions.regions(it, bitmap.width.toDouble() / bitmap.height)[MuscleGroup.ABS] },
+                        waistToHip = shapeIndices?.waistToHip,
                     )
                 }
             }
