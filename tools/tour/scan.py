@@ -44,6 +44,14 @@ def crash(where):
         print(f"   (a program of the phone itself stopped during {where}: {log[:600]})")
         return False
     found.append(where)
+    if "Fatal signal" in log and "backtrace" not in log:
+        # A stop outside Kotlin code writes where it happened a little later, and sometimes only to a file.
+        time.sleep(6)
+        more = adb("logcat", "-d", "-v", "brief", "-b", "crash", t=30)
+        if "backtrace" not in more:
+            more = sh("su 0 sh -c 'f=$(ls -t /data/tombstones/tombstone_?? | head -1); head -70 $f'")
+        lines += [l for l in more.splitlines() if not l.startswith("-----")]
+        adb("logcat", "-b", "crash", "-c")
     plain = "\n".join(l.split("): ", 1)[-1] for l in lines[:90])
     print(f"\n!!! STOPPED during: {where}\n{named(plain)}\n")
     return True
