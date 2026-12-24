@@ -16,14 +16,15 @@ class StageLook {
     /** The turn, in radians. */
     var angle = 0f
 
-    /** Fat, 0 for fit, 1 for clearly heavier, below 0 for leaner. Shows at the waist and hips. */
-    var softness = 0f
+    /** How far he is from the leanest body to the heaviest, 0 to 1; see [HoloBody.fat]. */
+    var fat = 0f
 
     /** Muscle, 0 for the coach as he is, 1 for clearly bigger. Shows at the shoulders and arms. */
     var build = 0f
 
-    /** How far fat covers the lines of the muscles, 0 to 1: the light on the middle evens out. */
-    var cover = 0f
+    /** Breathing in, from -1 to 1, and which way his weight leans. */
+    var breath = 0f
+    var sway = 0f
     var dim = 1f
 
     /** How far the picked muscles take over from the plain picture, and how lit each group is. */
@@ -61,29 +62,24 @@ class StageFrame {
         val scale = height / 1000f
         val c = cos(look.angle)
         val s = sin(look.angle)
-        val abs = MuscleGroup.ABS.ordinal
-        val chest = MuscleGroup.CHEST.ordinal
         val shape = look.shape?.takeIf { it.size >= 2 && look.form > 0.001f }
         val places = (shape?.size ?: 0) / 2
         val reach = width / 1.25f
         val drop = height / 1.1f
         for (i in 0 until body.size) {
-            val y = body.y[i]
+            val wasY = body.y[i] + body.fat(i, look.fat, 1)
+            val wasX = body.x[i] + body.fat(i, look.fat, 0)
+            val x = across(wasX, wasY, look.build, look.breath, look.sway)
+            val y = down(wasY, look.breath)
             val shown = y < look.cut
-            var x = body.x[i]
-            var z = body.z[i] * 1.05f
             val part = body.part[i].toInt()
-            val waist = exp(-((y - 470f) / 105f).let { it * it })
-            val hips = exp(-((y - 600f) / 120f).let { it * it })
-            val soft = look.softness * (0.13f * waist + 0.09f * hips + 0.035f)
-            x = across(x, y, look.softness, look.build)
-            z *= 1f + soft * 1.7f + look.build * 0.07f
+            // More of him stands out in front where he grew.
+            var z = body.z[i] * 1.05f * (1f + look.fat * 0.35f + look.build * 0.07f)
             val far = i % 5 == 0
             if (far) z *= -0.7f
             var px = centreX + (x * c + z * s) * scale
             var py = top + y * scale
-            var lines = body.light[i].toFloat()
-            if (part == abs) lines += (5f - lines) * look.cover else if (part == chest) lines += (5f - lines) * look.cover * 0.5f
+            val lines = body.fat(i, look.fat, 2)
             var level = lines * 0.72f + 1f + (z * c - x * s) / 60f
             if (far) level -= 3f
             if (look.litShare > 0f) {
@@ -94,7 +90,7 @@ class StageFrame {
                 // Over the coach himself, only the muscles picked.
                 val v = look.lit.getOrElse(part) { 0f } * look.litShare
                 if (far || v < 0.05f) continue
-                level = v * (2.5f + body.light[i] * 0.6f)
+                level = v * (2.5f + lines * 0.6f)
             }
             level *= look.dim
             look.band?.let { level += (1f - abs(y - it) / 45f).coerceAtLeast(0f) * 3f }
@@ -139,21 +135,23 @@ class StageFrame {
         const val GLINTS = 4
 
         /**
-         * Where a place on the body moves to when he is softer or more built, in thousandths of his
-         * height. The points and the coach's own picture both go by this, so one lies on the other.
+         * Where a place on the body moves to when he is more built, breathes or leans, in thousandths
+         * of his height. The points and his picture both go by this, so one lies on the other.
          */
-        fun across(x: Float, y: Float, softness: Float, build: Float): Float {
-            val waist = exp(-((y - 470f) / 105f).let { it * it })
-            val hips = exp(-((y - 600f) / 120f).let { it * it })
+        fun across(x: Float, y: Float, build: Float, breath: Float = 0f, sway: Float = 0f): Float {
             val shoulders = exp(-((y - 280f) / 85f).let { it * it })
-            val trunk = softness * (0.13f * waist + 0.09f * hips + 0.035f) + build * (0.11f * shoulders + 0.05f * ease((y - 600f) / 100f))
+            val ribs = exp(-((y - 340f) / 110f).let { it * it })
+            val trunk = build * (0.11f * shoulders + 0.05f * ease((y - 600f) / 100f)) + breath * 0.008f * ribs
             val side = if (x < 0) -1f else 1f
             val out = abs(x)
             // An arm moves out with the body it hangs beside, then thickens about itself.
             val arm = ease((out - 118f) / 45f) * ease((y - 230f) / 80f)
-            val moved = softness * 20f + build * 15f + (out - 165f) * build * 0.2f
-            return side * (out + out * trunk * (1f - arm) + moved * arm)
+            val moved = build * 15f + (out - 165f) * build * 0.2f + breath * 1.2f * ribs
+            return side * (out + out * trunk * (1f - arm) + moved * arm) + sway * 4f * ease((950f - y) / 900f)
         }
+
+        /** The same for down: his shoulders and head rise with a breath. */
+        fun down(y: Float, breath: Float): Float = y - breath * 2.2f * ease((470f - y) / 220f)
 
         fun ease(t: Float): Float = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 

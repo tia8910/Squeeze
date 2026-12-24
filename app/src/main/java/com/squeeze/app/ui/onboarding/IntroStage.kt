@@ -1,10 +1,9 @@
 package com.squeeze.app.ui.onboarding
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -12,13 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -26,15 +26,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -42,17 +39,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.squeeze.app.R
-import com.squeeze.app.ui.composition.ClipShape
-import com.squeeze.app.ui.composition.SWEPT
-import com.squeeze.app.ui.composition.ScanLineFrame
-import com.squeeze.app.ui.composition.StageClip
-import com.squeeze.app.ui.composition.ZoneLight
 import com.squeeze.app.ui.motion.MotionColors
 import com.squeeze.app.ui.motion.plinth
 import com.squeeze.app.ui.motion.rememberCoachHologram
@@ -61,6 +52,7 @@ import com.squeeze.app.ui.motion.rememberSeconds
 import com.squeeze.core.coach.TrainingTime
 import com.squeeze.core.motion.HoloBody
 import com.squeeze.core.motion.StageBody
+import com.squeeze.core.motion.BodyPack
 import com.squeeze.core.motion.StageFrame
 import com.squeeze.core.motion.StageLook
 import com.squeeze.core.scan.MuscleGroup
@@ -73,6 +65,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The steps of the first launch, in order. */
@@ -89,8 +83,8 @@ internal data class IntroScene(
     val name: String = "",
     val sports: Set<Discipline> = emptySet(),
     val heightCm: Int = 175,
-    val today: StageBody = StageBody.COACH,
-    val goal: StageBody = StageBody.COACH,
+    val today: StageBody,
+    val goal: StageBody,
     val days: List<Boolean> = List(7) { false },
     val time: TrainingTime? = null,
     val locked: Boolean = false,
@@ -137,34 +131,59 @@ private val SunInk = intArrayOf(0xFFE98A1C.toInt(), 0xFFFFB52E.toInt(), 0xFFFFD7
 private val MoonInk = intArrayOf(0xFF7F9FE0.toInt(), 0xFFB4CAF7.toInt(), 0xFFDFE9FF.toInt(), Color.White.toArgb())
 
 /**
- * One coach: the cut out picture, the same body as points, the clip that moves, and where the body
- * stands on them in the clip's pixels. Made together by design/coach/stage.py, so one lies on the other.
+ * One coach: the pictures at every body fat, the same bodies as points, and where the body stands on
+ * them in their pixels. Made together by design/coach/bodies.py, so one lies on the other.
  */
 private class StageCoach(
-    val photo: Int,
-    /** The same picture with the muscles' lines covered; null where clothes do that already. */
-    val soft: Int?,
-    val points: Int, val clip: Int, val zones: Int,
-    val crown: Float, val tall: Float, val middle: Float, val fadeFrom: Float, val fadeTo: Float,
+    val pictures: Int, val points: Int, val heavier: Int,
+    val crown: Float, val tall: Float, val middle: Float,
     /** Where the bar lies: in his hands, or on a rack in front of her. */
     val bar: Float,
 )
 
-private val ManStage = StageCoach(
-    R.drawable.coach_stage, R.drawable.coach_stage_soft, R.raw.holo_stage, R.raw.coach_scan_line, R.drawable.coach_zones, 71f, 1242f, 369f, 0.90f, 0.985f, 0.655f,
-)
-private val WomanStage = StageCoach(
-    R.drawable.coach_f_stage, null, R.raw.holo_stage_f, R.raw.coach_f_scan_line, R.drawable.coach_f_zones, 40f, 1160f, 367f, 0.78f, 0.90f, 0.87f,
-)
-private const val CLIP_WIDE = 720f
-private const val CLIP_TALL = 1280f
+private val ManStage = StageCoach(R.raw.stage_man, R.raw.holo_stage, R.raw.holo_stage_fat, 47f, 1290f, 361f, 0.67f)
+private val WomanStage = StageCoach(R.raw.stage_woman, R.raw.holo_stage_f, R.raw.holo_stage_f_fat, 38f, 1270f, 352f, 0.87f)
+private const val PHOTO_WIDE = 720f
+private const val PHOTO_TALL = 1280f
+
+/** One coach's pictures, read once and opened as they are asked for. */
+private class Pictures(private val bytes: ByteArray) {
+    val pack = BodyPack(bytes)
+    private val open = android.util.LruCache<Int, Bitmap>(5)
+
+    fun at(i: Int): Bitmap? = open.get(i) ?: pack.place(i).let { (from, long) ->
+        BitmapFactory.decodeByteArray(bytes, from, long)
+    }?.also { open.put(i, it) }
+}
+
+/** The picture a body has on, and the one before it while the new one fades in. */
+private class Wardrobe {
+    var on by mutableStateOf<Bitmap?>(null)
+        private set
+    var before: Bitmap? = null
+        private set
+    var since = 0f
+        private set
+
+    fun wear(picture: Bitmap, t: Float) {
+        if (picture === on) return
+        before = on
+        since = t
+        on = picture
+    }
+
+    fun clear() {
+        before = null
+        on = null
+    }
+}
 
 /** Points for a moment, then a line of light comes down him and leaves the coach himself above it. */
 private const val POINTS_FADE = 0.35f
 private const val LASER_FROM = 0.6f
 private const val LASER_SECONDS = 1.9f
 
-/** The picture is laid over a grid this fine, so it can follow the answers. */
+/** The picture is laid over a grid this fine, so it can breathe and grow. */
 private const val MESH_X = 20
 private const val MESH_Y = 32
 
@@ -191,14 +210,36 @@ private fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t
 internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, lightness: Float, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val coach = if (scene.female) WomanStage else ManStage
-    val body = rememberCoachHologram(coach.points)
-    val photo = ImageBitmap.imageResource(coach.photo)
-    val covered = coach.soft?.let { ImageBitmap.imageResource(it) }
+    val body = rememberCoachHologram(coach.points, coach.heavier)
     val still = rememberReducedMotion()
     val seconds = rememberSeconds(running = !still)
     val density = LocalDensity.current.density
     val painter = remember { StagePainter(density, outfit(context)) }
     var size by remember { mutableStateOf(IntSize.Zero) }
+
+    // The picture for each body's own fat. A dial moves faster than a picture opens, so the ones it
+    // has already passed are left out.
+    val app = context.applicationContext
+    val pictures by produceState<Pictures?>(null, coach) {
+        value = null
+        painter.today.clear()
+        painter.goal.clear()
+        value = withContext(Dispatchers.IO) {
+            runCatching { Pictures(app.resources.openRawResource(coach.pictures).use { it.readBytes() }).takeIf { it.pack.whole } }.getOrNull()
+        }
+    }
+    val now by rememberUpdatedState(scene)
+    LaunchedEffect(pictures) {
+        val all = pictures ?: return@LaunchedEffect
+        launch {
+            snapshotFlow { all.pack.nearest(now.today.fatPercent) }.conflate().collect { i ->
+                withContext(Dispatchers.Default) { all.at(i) }?.let { painter.today.wear(it, seconds()) }
+            }
+        }
+        snapshotFlow { if (now.step >= IntroStep.BODY) all.pack.nearest(now.goal.fatPercent) else null }.conflate().collect { i ->
+            if (i != null) withContext(Dispatchers.Default) { all.at(i) }?.let { painter.goal.wear(it, seconds()) }
+        }
+    }
 
     // The word or the padlock, as places for the points, made off the main thread.
     var shape by remember { mutableStateOf<FloatArray?>(null) }
@@ -228,10 +269,6 @@ internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, light
 
     var turned by remember { mutableFloatStateOf(0f) }
     var held by remember { mutableStateOf(false) }
-    // On the week he moves: the clip takes over from the picture once it is running.
-    val moving = scene.step == IntroStep.WEEK && !still
-    var running by remember(moving, coach) { mutableStateOf(false) }
-    val clipShown = animateFloatAsState(if (running) 1f else 0f, tween(if (running) 260 else 0), label = "clip")
     Box(
         modifier
             .onSizeChanged { size = it }
@@ -248,31 +285,7 @@ internal fun IntroStage(scene: IntroScene, head: Float, room: () -> Float, light
             .clearAndSetSemantics {},
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            painter.draw(this, body ?: return@Canvas, coach, photo, covered, scene, shape, head, room(), seconds(), turned, held, still, lightness, clipShown.value)
-        }
-        if (moving && size.width > 0 && roomNow > head) {
-            val frame = remember(size, roomNow, head, coach) {
-                val r = Room(roomNow.toFloat(), head, size.width.toFloat(), density)
-                val k = r.stage * FIGURE / coach.tall
-                val crown = r.top + r.stage * FOOT - r.stage * FIGURE * CROWN
-                ScanLineFrame(size.width / 2f - coach.middle * k, crown - coach.crown * k, CLIP_WIDE * k, CLIP_TALL * k, coach.fadeFrom, coach.fadeTo)
-            }
-            val whole = remember { mutableFloatStateOf(SWEPT) }
-            val plain = remember { mutableFloatStateOf(0f) }
-            // The clip wears the same body as the picture it takes over from.
-            val shape = remember(scene.today, coach) {
-                ClipShape(scene.today.softness, scene.today.build, scene.today.cover, coach.crown, coach.tall, coach.middle, coach.soft)
-            }
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer { alpha = clipShown.value }
-                    .drawWithContent {
-                        seconds()
-                        clipRect(bottom = painter.lineAt.coerceIn(0f, this.size.height)) { this@drawWithContent.drawContent() }
-                    },
-            ) {
-                key(coach) { StageClip(coach.clip, coach.zones, frame, whole, plain, { ZoneLight() }, shape, onReady = { running = true }, onFailed = {}) }
-            }
+            painter.draw(this, body ?: return@Canvas, coach, pictures?.pack, scene, shape, head, room(), seconds(), turned, held, still, lightness)
         }
         Canvas(Modifier.fillMaxSize()) {
             seconds()
@@ -375,9 +388,12 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     var lineAt = 0f
         private set
 
-    /** Softness, build and cover, as they are drawn now. */
-    val shapeNow = FloatArray(3)
-    private val shapeGoal = FloatArray(3)
+    val today = Wardrobe()
+    val goal = Wardrobe()
+
+    /** How far along the pictures, and the build, as they are drawn now. */
+    private val shapeNow = FloatArray(2)
+    private val shapeGoal = FloatArray(2)
     private var tallness = 1f
     private var dim = 1f
     private var ruler = 0f
@@ -404,8 +420,8 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     }
 
     fun draw(
-        scope: DrawScope, body: HoloBody, coach: StageCoach, photo: ImageBitmap, covered: ImageBitmap?, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float,
-        t: Float, turned: Float, held: Boolean, still: Boolean, lightness: Float, clip: Float,
+        scope: DrawScope, body: HoloBody, coach: StageCoach, pack: BodyPack?, scene: IntroScene, shape: FloatArray?, head: Float, floor: Float,
+        t: Float, turned: Float, held: Boolean, still: Boolean, lightness: Float,
     ) = with(scope) {
         paper = lightness
         val ground = lerp(MotionColors.Night, LightGround, paper)
@@ -440,14 +456,13 @@ private class StagePainter(private val density: Float, face: Typeface?) {
 
         // What this step asks for.
         fun FloatArray.follow(b: StageBody) {
-            this[0] = ease(this[0], b.softness)
+            this[0] = ease(this[0], pack?.along(b.fatPercent) ?: 0f)
             this[1] = ease(this[1], b.build)
-            this[2] = ease(this[2], b.cover)
         }
         shapeNow.follow(scene.today)
         shapeGoal.follow(scene.goal)
         tallness = ease(tallness, if (step == IntroStep.BODY) mix(0.8f, 1.06f, (scene.heightCm - 120) / 110f) else 1f)
-        dim = ease(dim, when (step) { IntroStep.SPORTS -> 0.6f; IntroStep.WEEK -> 0.85f; else -> 1f })
+        dim = ease(dim, when (step) { IntroStep.SPORTS -> 0.6f; else -> 1f })
         ruler = ease(ruler, if (step == IntroStep.BODY) 1f else 0f)
         pair = ease(pair, if (step == IntroStep.TARGET) 1f else 0f)
         bar = ease(bar, if (step == IntroStep.WEEK) 1f else 0f)
@@ -495,7 +510,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         val leaving = if (wasWhole && !still) (1 - (t - faded) / POINTS_FADE).coerceIn(0f, 1f) else 0f
         // Letters and the padlock are made of the points, so he gives way to them.
         val himself = (1 - look.form * 2.5f).coerceIn(0f, 1f)
-        val goal = pair > 0.02f
+        val both = pair > 0.02f
         look.band = if (still || laser >= 1f) null else t * 170f % 1500f
         look.cut = if (look.form > 0.001f || look.burst > 0.05f) -1000f else cut
         look.light = bar
@@ -509,16 +524,18 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         val points = dim * (1 - leaving)
         val whole = laser >= 1f && !held && look.form <= 0.001f && look.burst <= 0.05f && look.litShare < 0.02f
 
+        // He breathes and shifts his weight, a little.
+        look.breath = if (still) 0f else sin(t * 1.55f)
+        look.sway = if (still) 0f else sin(t * 0.62f) * (1 - pair * 0.6f)
         wear(shapeNow)
-        // The clip is the same coach; the picture under it would show as a second edge.
-        figure(photo, covered, coach, cx - apart, shapeNow, alpha * (1 - pair * 0.2f) * (1 - clip), leaving)
+        figure(this@StagePainter.today, coach, cx - apart, alpha * (1 - pair * 0.2f), leaving)
         look.dim = points * (1 - pair * 0.45f)
         if (!whole) light(body, cx - apart, crownAt, share, t)
-        if (goal) {
+        if (both) {
             look.angle = -look.angle
             wear(shapeGoal)
             look.dim = pair * 1.1f * (1 - leaving)
-            figure(photo, covered, coach, cx + apart, shapeGoal, alpha * pair, leaving)
+            figure(this@StagePainter.goal, coach, cx + apart, alpha * pair, leaving)
             if (!whole) light(body, cx + apart, crownAt, share, t)
         }
         if (pair > 0.6f) {
@@ -545,34 +562,36 @@ private class StagePainter(private val density: Float, face: Typeface?) {
     }
 
     private fun wear(shape: FloatArray) {
-        look.softness = shape[0]
+        look.fat = shape[0]
         look.build = shape[1]
-        look.cover = shape[2]
     }
 
     /**
      * The coach's own picture above the line of light, and [leaving] of it below, bent by the same
      * rule as the points.
      */
-    private fun DrawScope.figure(photo: ImageBitmap, covered: ImageBitmap?, coach: StageCoach, cx: Float, shape: FloatArray, alpha: Float, leaving: Float) {
+    private fun DrawScope.figure(worn: Wardrobe, coach: StageCoach, cx: Float, alpha: Float, leaving: Float) {
+        val picture = worn.on ?: return
         if (alpha < 0.01f) return
         var k = 0
         for (j in 0..MESH_Y) {
-            val y = (j * CLIP_TALL / MESH_Y - coach.crown) / coach.tall * 1000f
+            val y = (j * PHOTO_TALL / MESH_Y - coach.crown) / coach.tall * 1000f
             for (i in 0..MESH_X) {
-                val x = (i * CLIP_WIDE / MESH_X - coach.middle) / coach.tall * 1000f
-                mesh[k++] = cx + StageFrame.across(x, y, shape[0], shape[1]) * share / 1000f
-                mesh[k++] = crownAt + y * share / 1000f
+                val x = (i * PHOTO_WIDE / MESH_X - coach.middle) / coach.tall * 1000f
+                mesh[k++] = cx + StageFrame.across(x, y, look.build, look.breath, look.sway) * share / 1000f
+                mesh[k++] = crownAt + StageFrame.down(y, look.breath) * share / 1000f
             }
         }
         val line = lineAt.coerceIn(0f, size.height)
-        fun lay(a: Float) {
+        // The new picture comes in over the last, a percent or two apart, so the body flows.
+        val fresh = if (stillNow || worn.before == null) 1f else ((now - worn.since) / 0.16f).coerceIn(0f, 1f)
+        fun put(b: Bitmap, a: Float) {
             print.alpha = (a * 255).roundToInt().coerceIn(0, 255)
-            if (print.alpha > 0) drawContext.canvas.nativeCanvas.drawBitmapMesh(photo.asAndroidBitmap(), MESH_X, MESH_Y, mesh, 0, null, 0, print)
-            if (covered == null || shape[2] < 0.01f) return
-            // Over the first, as strong as the fat that covers the lines.
-            print.alpha = (a * shape[2] * 255).roundToInt().coerceIn(0, 255)
-            drawContext.canvas.nativeCanvas.drawBitmapMesh(covered.asAndroidBitmap(), MESH_X, MESH_Y, mesh, 0, null, 0, print)
+            drawContext.canvas.nativeCanvas.drawBitmapMesh(b, MESH_X, MESH_Y, mesh, 0, null, 0, print)
+        }
+        fun lay(a: Float) {
+            if (fresh < 1f) worn.before?.let { put(it, a) }
+            put(picture, a * fresh)
         }
         if (line > 0f) clipRect(bottom = line) { lay(alpha) }
         if (leaving > 0.01f && line < size.height) clipRect(top = line) { lay(alpha * leaving) }

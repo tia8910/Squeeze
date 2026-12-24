@@ -134,7 +134,7 @@ private val WomanCoach = ScanCoach(
 )
 
 /** The line has read the whole coach at 1 and has faded away by [SWEPT]. */
-internal const val SWEPT = 1.12f
+private const val SWEPT = 1.12f
 private const val SWEEP_MS = 3_200
 private const val AGAIN_AFTER_MS = 15 * 60_000L
 
@@ -324,27 +324,26 @@ private fun PointList(title: String, groups: List<MuscleGroup>, colour: Color) {
 
 /** The clip itself, playing only while the app is in front and the coach is on screen. */
 @Composable
-internal fun StageClip(
+private fun StageClip(
     clip: Int,
     zones: Int,
     frame: ScanLineFrame,
     sweep: androidx.compose.runtime.State<Float>,
     bright: androidx.compose.runtime.State<Float>,
     light: (Float) -> ZoneLight,
-    shape: ClipShape? = null,
     onReady: () -> Unit,
     onFailed: () -> Unit,
 ) {
     val context = LocalContext.current
     val ready by rememberUpdatedState(onReady)
     val lost by rememberUpdatedState(onFailed)
-    val renderer = remember { ScanLineRenderer(context, clip, zones, shape?.covered, { ready() }, { lost() }) }
+    val renderer = remember { ScanLineRenderer(context, clip, zones, { ready() }, { lost() }) }
     var visible by remember { mutableStateOf(true) }
     var resumed by remember { mutableStateOf(true) }
     LaunchedEffect(visible, resumed) { renderer.play(visible && resumed) }
-    LaunchedEffect(frame, light, shape) {
+    LaunchedEffect(frame, light) {
         snapshotFlow { sweep.value to bright.value }.collect { (s, b) ->
-            renderer.show(frame, eased(s) * 0.98f, ((SWEPT - s) / (SWEPT - 1f)).coerceIn(0f, 1f), light(b), shape)
+            renderer.show(frame, eased(s) * 0.98f, ((SWEPT - s) / (SWEPT - 1f)).coerceIn(0f, 1f), light(b))
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

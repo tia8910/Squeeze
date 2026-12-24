@@ -271,14 +271,15 @@ fun NewOnboardingScreen(
     // the coach's own, as nothing here is about their fat.
     val measured = step >= IntroStep.BODY && !teen && !tooYoung
     fun shaped(kg: Double, percent: Double) = com.squeeze.core.motion.StageBody.of(body, kg, height.toDouble(), percent)
+    val coach = com.squeeze.core.motion.StageBody.coach(body)
     val today = when {
         measured -> shaped(weight.toDouble(), fat.toDouble())
-        step != IntroStep.GOAL -> com.squeeze.core.motion.StageBody.COACH
+        step != IntroStep.GOAL -> coach
         else -> when (option) {
-            GoalOption.LOSE_FAT -> com.squeeze.core.motion.StageBody(-0.5f, 0.1f, 0f)
-            GoalOption.BUILD_MUSCLE -> com.squeeze.core.motion.StageBody(0.1f, 1f, 0f)
-            GoalOption.RECOMP -> com.squeeze.core.motion.StageBody(-0.35f, 0.5f, 0f)
-            GoalOption.REACH_WEIGHT -> com.squeeze.core.motion.StageBody(-0.2f, 0.2f, 0f)
+            GoalOption.LOSE_FAT -> coach
+            GoalOption.BUILD_MUSCLE -> coach.copy(fatPercent = coach.fatPercent + 2, build = 1f)
+            GoalOption.RECOMP -> coach.copy(build = 0.5f)
+            GoalOption.REACH_WEIGHT -> coach.copy(fatPercent = coach.fatPercent + 4, build = 0.2f)
         }
     }
     val scene = IntroScene(

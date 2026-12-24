@@ -28,11 +28,24 @@ class HoloStageTest {
     private fun StageFrame.width() = all().map { it.first }.let { it.max() - it.min() }
 
     @Test
-    fun musclesAndFatWidenHimAndLeaningNarrowsHim() {
+    fun musclesWidenHim() {
         val plain = frame().width()
         assertTrue(frame { build = 1f }.width() > plain + 20)
-        assertTrue(frame { softness = 1f }.width() > plain)
-        assertTrue(frame { softness = -0.6f }.width() < plain)
+        assertTrue(frame { build = -1f }.width() < plain)
+    }
+
+    @Test
+    fun fatMovesThePointsToTheHeavierBody() {
+        val two = HoloBody.decode(
+            byteArrayOf(0, 100, 1, 0, 40, 9, 9),
+            byteArrayOf(0, 0, 9, 50, -10, 1),
+        )
+        // The only point is the first, which is on the far side, and still goes the whole way across.
+        val lean = StageFrame().apply { project(two, StageLook().apply { flash = 3f }, 500f, 0f, 1000f, 1000f, 0f) }.all().single()
+        val heavy = StageFrame().apply { project(two, StageLook().apply { flash = 3f; fat = 1f }, 500f, 0f, 1000f, 1000f, 0f) }.all().single()
+        val half = StageFrame().apply { project(two, StageLook().apply { flash = 3f; fat = 0.5f }, 500f, 0f, 1000f, 1000f, 0f) }.all().single()
+        assertTrue(heavy.first > lean.first + 40 && heavy.second < lean.second - 5)
+        assertTrue(abs(half.first - (lean.first + heavy.first) / 2) < 2f)
     }
 
     @Test
@@ -72,14 +85,14 @@ class HoloStageTest {
 
     @Test
     fun hisPictureNeverFoldsOverItself() {
-        for (softness in listOf(-0.9f, 0f, 1f, 2f)) for (build in listOf(-1f, -0.4f, 0f, 1f, 1.4f)) for (y in 0..1000 step 20) {
+        for (build in listOf(-1f, 0f, 1f, 1.3f)) for (breath in listOf(-1f, 1f)) for (y in 0..1000 step 20) {
             var last = -1f
-            for (x in 0..300 step 5) {
-                val to = StageFrame.across(x.toFloat(), y.toFloat(), softness, build)
-                assertTrue(to > last, "folds at $x, $y for $softness, $build")
+            for (x in 5..300 step 5) {
+                val to = StageFrame.across(x.toFloat(), y.toFloat(), build, breath)
+                assertTrue(to > last, "folds at $x, $y for $build, $breath")
                 last = to
             }
         }
-        assertEquals(120f, StageFrame.across(120f, 500f, 0f, 0f))
+        assertEquals(120f, StageFrame.across(120f, 500f, 0f))
     }
 }

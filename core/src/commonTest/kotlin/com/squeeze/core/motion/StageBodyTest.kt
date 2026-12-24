@@ -10,32 +10,30 @@ class StageBodyTest {
     private fun man(kg: Double, fat: Double) = StageBody.of(Sex.MALE, kg, 178.0, fat)
 
     @Test
-    fun aLeanMuscularManIsTheCoach() {
-        val b = man(76.5, 11.0)
-        assertTrue(abs(b.softness) < 0.15f && abs(b.build) < 0.15f)
-        assertEquals(0f, b.cover)
-    }
-
-    @Test
-    fun fatCoversTheAbsStepByStep() {
-        val steps = listOf(10.0, 13.0, 16.0, 19.0, 22.0, 30.0).map { man(80.0, it).cover }
-        assertEquals(steps.sorted(), steps)
-        assertTrue(steps[1] < 0.2f && steps[2] in 0.4f..0.6f && steps[4] == 1f)
-    }
-
-    @Test
-    fun theSameWeightLooksSofterWithMoreFatAndBiggerWithLess() {
-        val soft = man(90.0, 30.0)
-        val lean = man(90.0, 12.0)
-        assertTrue(soft.softness > lean.softness + 0.8f)
-        assertTrue(lean.build > soft.build + 1f)
+    fun theSameWeightIsBiggerWithLessFat() {
+        assertEquals(30f, man(90.0, 30.0).fatPercent)
+        assertTrue(man(90.0, 12.0).build > man(90.0, 30.0).build + 0.8f)
     }
 
     @Test
     fun losingFatAloneKeepsTheMuscle() {
-        val before = man(85.0, 25.0)
-        val after = man(85.0 * 0.75 / 0.85, 15.0)
-        assertTrue(abs(before.build - after.build) < 0.02f)
-        assertTrue(after.softness < before.softness - 0.4f)
+        assertTrue(abs(man(85.0, 25.0).build - man(85.0 * 0.75 / 0.85, 15.0).build) < 0.02f)
+    }
+
+    @Test
+    fun badNumbersGiveTheCoach() {
+        assertEquals(StageBody.coach(Sex.FEMALE), StageBody.of(Sex.FEMALE, 0.0, 165.0, 25.0))
+        assertTrue(man(200.0, 5.0).build <= 1.3f && man(35.0, 40.0).build >= -1f)
+    }
+
+    @Test
+    fun thePackFindsThePictureForAPercent() {
+        val pack = BodyPack(byteArrayOf(3, 10, 2, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 3) + ByteArray(6))
+        assertTrue(pack.whole)
+        assertEquals(listOf(0, 0, 1, 2, 2), listOf(5f, 10.9f, 12f, 13.1f, 40f).map(pack::nearest))
+        assertEquals(17 to 1, pack.place(1))
+        assertEquals(18 to 3, pack.place(2))
+        assertEquals(0.5f, pack.along(12f))
+        assertTrue(!BodyPack(byteArrayOf(2, 10, 2, 0, 0, 0, 2, 0, 0, 0, 1, 7)).whole)
     }
 }
