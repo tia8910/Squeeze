@@ -248,7 +248,7 @@ object HybridPlanner {
             val (lifting, other) = sessions.partition { it.role.kind == DisciplineKind.STRENGTH }
             strengthSessions += lifting
             otherSessions += other
-            if (discipline.whole && n > 1) notes += HybridAthlete.note(discipline, sessions)
+            if (discipline.whole && n > 1 && sessions.none { it.day != null }) notes += HybridAthlete.note(discipline, sessions)
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
             notes += "Your scan's weak points, ${weakGroups.joinToString { it.name.lowercase() }}, come " +
@@ -274,8 +274,8 @@ object HybridPlanner {
             // On the way down to a race the volume shrinks, so the note would be wrong.
             val easing = chosen.any { (it.kind == DisciplineKind.ENDURANCE || it.whole) && sports.phase(it, weekInBlock) >= ProgramPhase.TAPER && sports.weeksLeft(it) != null }
             if (endurance && !easing) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
-            if (strengthSessions.isNotEmpty()) {
-                val more = volumeGrowth(goal, cali) > 1.0
+            if (strengthSessions.isNotEmpty() && !(easing && chosen.none { it.kind == DisciplineKind.STRENGTH })) {
+                val more = volumeGrowth(goal, cali) > 1.0 && chosen.any { it.kind == DisciplineKind.STRENGTH }
                 when {
                     more && late -> notes += "Strength this week: a few more sets than week 1, and 1 fewer rep in the tank."
                     more -> notes += "Strength this week: a few more sets than week 1, same reps in the tank."
@@ -459,7 +459,7 @@ object HybridPlanner {
     }
 
     /** [item] with [p], its card text following the numbers. */
-    private fun withPrescription(item: PlannedItem, p: Prescription): PlannedItem {
+    internal fun withPrescription(item: PlannedItem, p: Prescription): PlannedItem {
         val old = item.prescription ?: return item
         val detail = when (item.detail) {
             old.summary -> p.summary

@@ -62,6 +62,8 @@ internal object WeekScheduler {
         if (hard(a) && hard(b)) p += 3
         // The day before a match or a race stays light: no legs, nothing hard.
         if (b.day != null) p += (if (legDay(a)) 20 else 0) + (if (hard(a)) 12 else 0) + if (a.intensity == Intensity.MODERATE) 1 else 0
+        // The day after a HYROX race is for an easy run, not for lifting.
+        if (a.day != null && a.role == Discipline.HYROX && b.role.kind == DisciplineKind.STRENGTH) p += 6
         if (groups(a).intersect(groups(b)).isNotEmpty()) p += 4
         // Fingers, elbows and back need a day between hard climbing and heavy pulling.
         if (climbing(a) && MuscleGroup.BACK in groups(b) || climbing(b) && MuscleGroup.BACK in groups(a)) p += 4

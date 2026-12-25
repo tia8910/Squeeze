@@ -183,8 +183,8 @@ object SportSetup {
             SportQuestion(
                 "need", "What costs you most time?",
                 listOf(
-                    o("RUN", "The running", "One more run each week."),
-                    o("STATIONS", "The stations", "Stations come up twice a week."),
+                    o("RUN", "The running", "Running takes the extra days."),
+                    o("STATIONS", "The stations", "From four days a week, stations come up twice."),
                     o("LEGS", "Running after the stations", "Leg stations first, then straight into a run."),
                 ),
             ),

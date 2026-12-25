@@ -51,6 +51,19 @@ class HybridAthleteTest {
     }
 
     @Test
+    fun `a lifting day leaves room for the endurance work`() {
+        for (d in listOf(Discipline.HYBRID, Discipline.HYROX)) for (n in 2..6) for (age in TrainingAge.entries) for (w in listOf(1, 3, 6, 10)) {
+            all(plan(d, n, a("goal" to if (d == Discipline.HYROX) "FIT" else "BOTH"), age, w)).filter { it.role == Discipline.GYM }.forEach { s ->
+                assertTrue(s.items.filter { it.group != null && it.prescription != null }.sumOf { it.prescription!!.sets } <= 15 + 6, "$d $n $age $w")
+                assertTrue(s.minutes <= 80, "$d $n $age $w ${s.minutes}")
+            }
+        }
+        val race = plan(Discipline.HYROX, 5, a("goal" to "FIRST").copy(targetDay = monday + 5))
+        assertEquals(1, all(race).count { it.role == Discipline.GYM })
+        assertTrue(race.days[6].sessions.none { it.role == Discipline.GYM })
+    }
+
+    @Test
     fun `lifting is logged as lifting and runs as runs`() {
         val week = all(plan(Discipline.HYBRID, 5, a("goal" to "BOTH")))
         assertTrue(week.filter { it.role == Discipline.GYM }.all { s -> s.sport == Sport.STRENGTH && s.items.count { it.prescription != null && it.group != null } >= 4 })

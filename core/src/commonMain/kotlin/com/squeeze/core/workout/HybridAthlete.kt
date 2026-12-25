@@ -40,8 +40,7 @@ internal object HybridAthlete {
     private fun order(d: Discipline, p: SportProfile?): String {
         if (d == Discipline.HYROX) return when (p?.get("need")) {
             "RUN" -> "SXEEES"
-            "STATIONS" -> "SXESXE"
-            "LEGS" -> "SXEXSE"
+            "STATIONS", "LEGS" -> "SXEXES"
             else -> "SXEESE"
         }
         val base = when (p?.get("goal")) {
@@ -83,8 +82,11 @@ internal object HybridAthlete {
         val shape = shape(d, n, p, chosen)
         val phase = if (c.sports.weeksLeft(d) == null) ProgramPhase.entries[c.sports.step(d, c.weekInBlock) / 3 % 3] else c.sports.phase(d, c.weekInBlock)
         val hardMixed = minOf(shape.mixed, hardAllowed)
-        val lifting = strength(d, shape.strength, goal, age, weak, equipment, c, p, phase)
-        val endurance = endurance(d, shape.engine, age, c, p, phase, hardAllowed - hardMixed)
+        // The week of the race keeps one short lifting day; easy runs take the place of the rest.
+        val racing = c.sports.eventDay(d) != null
+        val lifts = if (racing) minOf(shape.strength, 1) else shape.strength
+        val lifting = strength(d, lifts, goal, age, weak, equipment, c, p, phase)
+        val endurance = endurance(d, shape.engine + shape.strength - lifts, age, c, p, phase, hardAllowed - hardMixed)
         val mixed = (0 until shape.mixed).map { i ->
             if (d == Discipline.HYROX) stations(i, p, age, c, phase, i < hardMixed) else together(i, p, age, c, phase, i < hardMixed)
         }
@@ -117,14 +119,14 @@ internal object HybridAthlete {
         val aim = when {
             goal == Goal.CUT || goal == Goal.MAKE_WEIGHT -> goal
             leads -> Goal.STRENGTH
-            phase == ProgramPhase.BASE -> goal
+            phase == ProgramPhase.BASE || age == TrainingAge.NOVICE -> goal
             else -> Goal.STRENGTH
         }
         val fresh = phase >= ProgramPhase.TAPER
         val growth = if (leads) HybridPlanner.volumeGrowth(goal, c) else 1.0
         val weekly = GymSessions.weeklyTargets(aim, age, weak, days = n, teen = c.teen, ageYears = c.ageYears, growth = growth, answers = c.answers)
         return split.mapIndexed { i, day ->
-            val lifts = GymSessions.session(split, i, weekly, aim, age, weak, equipment, c.teen, c.ageYears)
+            val lifts = trim(GymSessions.session(split, i, weekly, aim, age, weak, equipment, c.teen, c.ageYears), if (leads) 7 else 6, if (leads) 20 else 15)
                 .map { if (c.deload || fresh) Deload.item(it) else HybridPlanner.ramped(it, c, age) }
             val carry = PlannedItem("Farmer carry", "4 × 40 m, tall and fast, 90 s rest").takeIf { d == Discipline.HYROX && !c.deload && !fresh }
             PlannedSession(
@@ -142,6 +144,24 @@ internal object HybridAthlete {
         }
     }
 
+    /**
+     * A gym day fills its hour and a half with one muscle after another. Here the legs have running
+     * to do as well: every muscle keeps its first lift, second lifts join while there is room, and
+     * the sets come down to [sets].
+     */
+    private fun trim(items: List<PlannedItem>, moves: Int, sets: Int): List<PlannedItem> {
+        val order = items.sortedBy { x -> items.filter { it.group == x.group }.indexOf(x) }
+        val kept = items.filter { it in order.take(moves) }.toMutableList()
+        while (kept.sumOf { it.prescription?.sets ?: 0 } > sets) {
+            // Off the biggest dose, and the last of those in the session.
+            val most = kept.maxOf { it.prescription?.sets ?: 0 }
+            if (most <= 2) break
+            val at = kept.indexOfLast { it.prescription?.sets == most }
+            kept[at] = HybridPlanner.withPrescription(kept[at], kept[at].prescription!!.copy(sets = most - 1))
+        }
+        return kept
+    }
+
     // ── Endurance ────────────────────────────────────────────────────────────────────────
 
     private fun endurance(d: Discipline, n: Int, age: TrainingAge, c: HybridPlanner.CaliInput, p: SportProfile?, phase: ProgramPhase, hard: Int): List<PlannedSession> {
@@ -151,8 +171,8 @@ internal object HybridAthlete {
             return List(n) {
                 PlannedSession(
                     d, "Easy run, race week", 25, Intensity.EASY,
-                    listOf(PlannedItem("Easy run", "20 min at a pace you can talk in full sentences"), PlannedItem("Wake up the legs", "3 × 1 min at race effort, 1 min easy between")),
-                    "Just enough to feel sharp. The work is done.", plain = true, role = e,
+                    listOf(PlannedItem("Easy run", "20 min at a pace you can talk in full sentences"), PlannedItem("Wake up the legs", "Before the race only: 3 × 1 min at race effort, 1 min easy between")),
+                    "Before the race it keeps you sharp. After it, it shakes the legs out.", plain = true, role = e,
                 )
             }
         }
@@ -190,7 +210,7 @@ internal object HybridAthlete {
         val metres = when (phase) { ProgramPhase.BASE -> 400; ProgramPhase.BUILD -> 600; else -> 800 }
         val (bout, minutes) = engineBout(engineOf(Discipline.HYBRID, p), metres)
         val steady = !hard || c.deload
-        val rounds = if (c.deload) 2 else (3 + minOf(level(age), 1) + (if (c.late) 1 else 0) - (if (c.band > 0) 1 else 0) - (if (steady) 1 else 0)).coerceIn(2, 5)
+        val rounds = if (c.deload) 2 else (3 + minOf(level(age), 1) + (if (c.late) 1 else 0) - (if (c.band > 0) 1 else 0) - (if (steady) 1 else 0)).coerceIn(2, 3 + level(age))
         val moves = CIRCUITS[(step + i).mod(CIRCUITS.size)].moves
         return PlannedSession(
             Discipline.HYBRID, if (steady) "Strength and engine, steady" else "Strength on tired legs", ((15 + rounds * (minutes + 6)) / 5.0).roundToInt() * 5,
