@@ -81,6 +81,7 @@ private val Soft = Color(0xFFE1E8F7)
 internal fun Passport(
     level: Int,
     levelName: String,
+    sessions: Int,
     levelLine: String,
     fraction: Float,
     streakWeeks: Int,
@@ -121,7 +122,7 @@ internal fun Passport(
                         when {
                             streakWeeks == 1 -> com.squeeze.app.i18n.tr("1 week in a row")
                             streakWeeks > 1 -> com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streakWeeks⁩")
-                            else -> com.squeeze.app.i18n.tr(levelName)
+                            else -> com.squeeze.app.i18n.tr("Sessions logged here: {0}").replace("{0}", "⁦$sessions⁩")
                         },
                         color = Color.White,
                         style = MaterialTheme.typography.titleLarge,

@@ -3385,7 +3385,7 @@
  "Moved": "نُقلت",
  "Movement": "الحركة",
  "Movement only. Long holds right before training take a little strength away.": "حركة فقط. الثبات الطويل قبل التدريب مباشرة يقلل القوة قليلًا.",
- "Moving": "نشيط",
+ "Rolling": "انطلاقة",
  "Moving at the right pace": "تسير بالوتيرة الصحيحة",
  "Moving away from goal": "يبتعد عن الهدف",
  "Moving warm up gets your joints ready": "الإحماء بالحركة يجهّز مفاصلك",
@@ -5080,7 +5080,7 @@
  "Start your video check": "ابدأ فحص الفيديو",
  "Start {0}": "ابدأ {0}",
  "Start {0} days free": "ابدأ {0} أيام مجانًا",
- "Starter": "مبتدئ",
+ "First plate": "أول قرص",
  "Starting at {0}% body fat, {1}": "البداية عند {0}% دهون، {1}",
  "Starting too fast": "البدء بسرعة زائدة",
  "Starting too fast.|Skipping the cool down.": "البدء بسرعة زائدة.|تخطي التهدئة.",
@@ -7813,5 +7813,6 @@
  "One athlete, both engines.": "رياضي واحد بقوة وتحمل.",
  "Run. Station. Repeat.": "اجرِ. محطة. كرّر.",
  "Eight runs, eight stations.": "ثمانية مقاطع جري وثماني محطات.",
- "Play again": "أعد التشغيل"
+ "Play again": "أعد التشغيل",
+ "Sessions logged here: {0}": "حصصك المسجلة هنا: {0}"
 }

@@ -152,6 +152,7 @@ fun SettingsScreen(
             Passport(
                 level = level.number,
                 levelName = level.name,
+                sessions = sessions,
                 levelLine = levelLine,
                 fraction = fraction,
                 streakWeeks = streak,
@@ -447,7 +448,9 @@ private fun ExpandRow(icon: ImageVector, title: String, summary: String, content
 /** A level earned by showing up: sessions logged, never body numbers. */
 private data class YouLevel(val number: Int, val name: String, val from: Int, val next: Int?, val nextName: String?)
 
-private val LEVELS = listOf(0 to "Starter", 5 to "Moving", 15 to "Regular", 30 to "Committed", 60 to "Iron", 100 to "Steel", 160 to "Elite", 250 to "Legend")
+// Named for what was logged here, not for how experienced someone is: a first day in the app says
+// nothing about years in the gym.
+private val LEVELS = listOf(0 to "First plate", 5 to "Rolling", 15 to "Regular", 30 to "Committed", 60 to "Iron", 100 to "Steel", 160 to "Elite", 250 to "Legend")
 
 private fun levelFor(sessions: Int): YouLevel {
     val i = LEVELS.indexOfLast { sessions >= it.first }.coerceAtLeast(0)
