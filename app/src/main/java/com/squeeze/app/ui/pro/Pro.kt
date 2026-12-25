@@ -438,7 +438,7 @@ private fun PaywallContent(
                 )
             }
             LegalLinks()
-            HaveACode(viewModel::redeem)
+            HaveACode(viewModel::redeem, if (selected != null && activity != null) ({ viewModel.subscribe(activity, selected) }) else null)
             }
         }
       }
@@ -465,14 +465,18 @@ private fun PricesPending(timedOut: Boolean, onRetry: () -> Unit) {
 
 /**
  * "Have a code?": a link that opens a field and an Apply button. The access code unlocks Pro on
- * this phone at once; any other code is a Google Play promo code, so Play opens to apply it.
+ * this phone at once. A custom code, such as WELCOME, only works inside the purchase itself: Play's
+ * own redeem page refuses it, so the steps are shown and [onSubscribe] opens the purchase, for the
+ * plan that is picked. The random codes, each good for one person, open Play's redeem page.
  */
 @Composable
-internal fun HaveACode(onRedeem: (String) -> Boolean) {
+internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf<String?>(null) }
+    var steps by rememberSaveable { mutableStateOf(false) }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     if (!open) {
         Text(
             "Have a code?",
@@ -492,7 +496,7 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.text.BasicTextField(
                 value = code,
-                onValueChange = { code = it.uppercase().take(32); note = null },
+                onValueChange = { code = it.uppercase().take(32); note = null; steps = false },
                 singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF36A0FF)),
@@ -510,8 +514,16 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
                             note = "Pro unlocked on this phone"
                         } else if (!looksLikePromoCode(code)) {
                             note = "That code didn't work. Check it and try again."
+                        } else if (code.count(Char::isLetterOrDigit) <= CUSTOM_CODE_MAX) {
+                            // Ready to paste on Play's page.
+                            runCatching {
+                                context.getSystemService(android.content.ClipboardManager::class.java)
+                                    ?.setPrimaryClip(android.content.ClipData.newPlainText("code", code.trim()))
+                            }
+                            // The keyboard goes, to leave room for the steps.
+                            focus.clearFocus()
+                            steps = true
                         } else {
-                            // Any other code is a Play promo code: Play applies it to the purchase.
                             note = "Opening Google Play to apply your code"
                             runCatching {
                                 context.startActivity(
@@ -527,8 +539,29 @@ internal fun HaveACode(onRedeem: (String) -> Boolean) {
             )
         }
         note?.let { Text(it, color = if (it == "That code didn't work. Check it and try again.") Color(0xFFFCA5A5) else Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+        if (steps) {
+            Text("Your code is copied. Google Play applies it while you subscribe:", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+            listOf(
+                "1. Tap your payment method on the Google Play page",
+                "2. Tap Redeem code and paste it",
+                "3. Check that the free time shows before you confirm",
+            ).forEach { Text(it, color = Color(0xFFA9BAD9), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+            Text("A code is for new subscribers and works on one plan. If it is refused, pick the other plan.", color = TermsGrey, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+            Text(
+                if (onSubscribe != null) "Open Google Play" else "Connecting to Google Play…",
+                color = Color(0xFF050B18),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Chip).background(Color.White)
+                    .clickable(enabled = onSubscribe != null, role = Role.Button) { onSubscribe?.invoke() }.padding(vertical = 14.dp),
+            )
+        }
     }
 }
+
+/** The longest custom code Play Console takes. The random codes are longer. */
+private const val CUSTOM_CODE_MAX = 16
 
 /**
  * Play promo codes: either the random kind (about 20 letters and digits) or a custom code made
@@ -940,7 +973,7 @@ private fun PlanOfferContent(
                     }
                 }
                 if (offer != null && trialDays > 0) TrialTimeline(trialDays, Modifier.padding(top = 16.dp))
-                HaveACode(viewModel::redeem)
+                HaveACode(viewModel::redeem, if (offer != null && activity != null) ({ viewModel.subscribe(activity, offer) }) else null)
                 Text(
                     "Restore purchase",
                     color = TermsGrey,
