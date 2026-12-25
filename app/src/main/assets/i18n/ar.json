@@ -8149,5 +8149,11 @@
  "{0} right plates in a row": "أطباق صحيحة متتالية: {0}",
  "{0} · A rested muscle pays double": "{0} · عضلة مرتاحة، نقاط مضاعفة",
  "{0} · Tired muscle, let it rest for two moves": "{0} · عضلة متعبة، أرحها حركتين",
- "{0} · Week {1}": "{0} · الأسبوع {1}"
+ "{0} · Week {1}": "{0} · الأسبوع {1}",
+ "1. Tap your payment method on the Google Play page": "1. اضغط على طريقة الدفع في صفحة Google Play",
+ "2. Tap Redeem code and paste it": "2. اضغط على استرداد الرمز والصق الكود",
+ "3. Check that the free time shows before you confirm": "3. تأكد من ظهور المدة المجانية قبل التأكيد",
+ "A code is for new subscribers and works on one plan. If it is refused, pick the other plan.": "الكود للمشتركين الجدد ويعمل على باقة واحدة. إذا رُفض، فاختر الباقة الأخرى.",
+ "Open Google Play": "افتح Google Play",
+ "Your code is copied. Google Play applies it while you subscribe:": "نُسخ الكود. يطبّقه Google Play أثناء الاشتراك:"
 }
