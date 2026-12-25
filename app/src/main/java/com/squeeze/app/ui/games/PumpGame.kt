@@ -193,9 +193,10 @@ internal fun PumpGame(table: GameTable, onExit: () -> Unit) {
     GameFrame(table, onExit, controls = {}) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val top = 176.dp
+            val wide = maxWidth
             val side = minOf(maxWidth, maxHeight - top - 12.dp, 520.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.width(maxOf(side, minOf(maxWidth, 320.dp))).height(top), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.width(maxOf(side, minOf(wide, 320.dp))).height(top), verticalAlignment = Alignment.CenterVertically) {
                     // Read here, so every move redraws him.
                     val rests = remember(turn) { List(PumpBoard.MUSCLES) { board.rested(it) } }
                     Worked(rests, Modifier.fillMaxHeight().aspectRatio(.6f))
