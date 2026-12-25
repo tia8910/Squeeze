@@ -27,7 +27,7 @@ ACT = PKG + "/com.squeeze.app.MainActivity"
 LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "physique", "morning", "alarm", "story", "journey",
          "pro", "stopwatch", "ask", "road", "tip", "progress", "machine", "compare", "awards", "share", "video", "guide/back-squat", "flex", "meal"]
 # Screens that change with the setup enough to be worth seeing in every one.
-CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal"]
+CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal", "games"]
 # Pages inside a page, by the words on their tab.
 TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
 NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
@@ -532,6 +532,7 @@ def main():
             else:
                 shot(f"no_tab_{l}")
                 print(f"   ! no tab called {tab} in {l}. There is: " + " | ".join(n.text for n in dump() if n.text)[:400])
+    play_games()
     if ARABIC:
         # The look does not change with the language, so the small phone is what is left to see.
         small_phone()
@@ -547,6 +548,44 @@ def main():
         see("light " + l, d, link=l)
     small_phone()
     finish()
+
+
+def play_games():
+    """Opens each game and makes a move or two, for the pictures and to know that none of them stops."""
+    print("\n\n##### the games")
+    games = {
+        "Squeeze the plates": lambda: [sh(f"input swipe {x} 1200 {x} 1210 120") or time.sleep(.8) for x in (300, 540, 800, 540, 540)],
+        "Pump chain": lambda: [sh(f"input swipe 200 {y} 900 {y} 500") or time.sleep(.6) for y in (1200, 1500, 1700)],
+        "Week after week": lambda: tap_last(),
+        "Champion's plate": lambda: tap_last(),
+        "Play with your body": lambda: tap_last(),
+    }
+    for title, move in games.items():
+        open_link("games", 4)
+        for _ in range(5):
+            if tap_text(dump(), title):
+                break
+            sh("input swipe 540 1700 540 900 300")
+            time.sleep(1)
+        else:
+            print(f"   ! no game called {title}")
+            continue
+        time.sleep(4)
+        name = "game " + title.lower().replace("'", "")
+        shot(f"{name}_0")
+        move()
+        time.sleep(2)
+        shot(f"{name}_1")
+        crashed(name)
+        sh("input keyevent 4")
+        time.sleep(1)
+
+
+def tap_last():
+    """The lowest thing on the page that can be tapped: a game's button."""
+    found = [n for n in dump() if n.text and n.box[3] > 1400]
+    if found:
+        tap(max(found, key=lambda n: n.box[1]))
 
 
 def home_line():

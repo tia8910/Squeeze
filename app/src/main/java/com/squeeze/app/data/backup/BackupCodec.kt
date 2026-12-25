@@ -179,6 +179,10 @@ class BackupCodec @Inject constructor(
             "squeeze_training_days",
             // Flexibility days, and where the user is tight.
             "squeeze_flex",
+            // The morning's sleep answers and the two week trials of Insights.
+            com.squeeze.app.data.HabitStore.FILE,
+            // Game records and the daily challenge.
+            com.squeeze.app.data.GamesStore.FILE,
             // What the meal scan learnt from the user's corrections: names and numbers, no photos.
             "squeeze_meals",
             // The 360° scan's own readings, which the next scan is compared with.

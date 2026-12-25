@@ -40,7 +40,7 @@ import com.squeeze.core.insights.WeekOdds
 internal class Analysis(val discoveries: List<Discovery>, val odds: WeekOdds?, val changes: List<Change>)
 
 @Composable
-private fun Panel(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val dark = LocalIsDarkTheme.current
     Column(
         Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(if (dark) Brand.DarkCard else Brand.Card)

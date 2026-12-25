@@ -361,6 +361,7 @@ class CoachRepository @Inject constructor(
             safePerWeek = safe, unitsPerKg = perKg,
             kcalPerSession = sessions.takeIf { it.isNotEmpty() }?.map { it.netKcal(weight) }?.average()?.toInt()
                 ?: ActivityCalories.netKcal(Sport.STRENGTH, Intensity.MODERATE, 45, weight),
+            mealKcal = nutrition?.plan?.intendedKgPerWeek?.let { kotlin.math.abs(it) * KCAL_PER_KG_DAY }?.toInt()?.coerceAtMost(800) ?: 0,
         )
     }
 
@@ -914,6 +915,9 @@ class CoachRepository @Inject constructor(
             balance = balance,
             setsByDay = sets.groupingBy { it.epochDay }.eachCount(),
             planSince = planSince(),
+            sleepByDay = HabitStore(context).sleep(),
+            waterByDay = runCatching { WaterStore.history(context) }.getOrDefault(emptyMap()),
+            flexDays = FlexStore(context).days(),
         )
     }
 
@@ -1598,6 +1602,9 @@ class CoachRepository @Inject constructor(
         const val TEEN_MIN_AGE = 13
         const val TEEN_ADULT_AGE = 18
         const val KEY_SKILL = "skill"
+
+        /** Calories a day for each kilogram a week: 7700 over seven days. */
+        const val KCAL_PER_KG_DAY = 1100
         const val FOODS_PREFS = "squeeze_foods"
         const val KEY_CUSTOM_FOODS = "custom_foods"
         const val DEFAULT_TRAINING_DAYS = 4
@@ -1728,6 +1735,10 @@ data class InsightLog(
     val setsByDay: Map<Long, Int> = emptyMap(),
     /** The first day with a week to train. */
     val planSince: Long? = null,
+    /** How the night before each day was, water by day in ml, and days with flexibility done. */
+    val sleepByDay: Map<Long, com.squeeze.core.insights.Sleep> = emptyMap(),
+    val waterByDay: Map<Long, Int> = emptyMap(),
+    val flexDays: Set<Long> = emptySet(),
 )
 
 /** A saved AI physique read: scores for the groups it could see, and the ones it could not. */

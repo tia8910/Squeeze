@@ -116,6 +116,7 @@ private const val ROUTE_FLEX = "flexibility"
 private const val ROUTE_MEAL = "meal_scan"
 private const val ROUTE_ALARM = "coach_alarm"
 private const val ROUTE_STOPWATCH = "stopwatch"
+private const val ROUTE_GAMES = "games"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
 private const val ROUTE_ASK = "ask_coach"
@@ -289,6 +290,7 @@ fun SqueezeApp(
             "pro" -> ROUTE_PRO
             "scan" -> ROUTE_SCAN
             "stopwatch" -> ROUTE_STOPWATCH
+            "games" -> ROUTE_GAMES
             "ask" -> ROUTE_ASK
             "road" -> ROUTE_ROAD
             "log" -> ROUTE_LOG
@@ -472,11 +474,13 @@ fun SqueezeApp(
         containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_CELEBRATION) {
             // Always dark pages: their ground runs under the status bar too, in either look.
             Color(0xFF07101F)
+        } else if (currentRoute == ROUTE_GAMES) {
+            Color(0xFF081C45)
         } else if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             // Screens with their own header (camera screens, the paywalls, the story) draw it.
-            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.COMPOSITION.route || currentRoute == Destination.SETTINGS.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_YOUR_STORY || currentRoute == ROUTE_TIP || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
+            if (currentRoute == ROUTE_SCAN || currentRoute == Destination.COMPOSITION.route || currentRoute == Destination.SETTINGS.route || currentRoute == ROUTE_STORY || currentRoute == ROUTE_YOUR_STORY || currentRoute == ROUTE_TIP || currentRoute == ROUTE_GAMES || currentRoute == ROUTE_CELEBRATION || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_PRO || currentRoute == ROUTE_PHYSIQUE || currentRoute == ROUTE_TURN_SCAN || currentRoute == ROUTE_VIDEO_CHECK || currentRoute == ROUTE_VIDEO_RECORDS) return@Scaffold
 
             val title = when {
                 currentRoute == ROUTE_ADD_MEASUREMENT -> "New measurement"
@@ -491,6 +495,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_ASK -> "Ask your coach"
                 currentRoute == ROUTE_ROAD -> "Your road"
                 currentRoute == ROUTE_STOPWATCH -> "Stopwatch"
+                currentRoute == ROUTE_GAMES -> "Games"
                 currentRoute == ROUTE_SHARE -> "Share progress"
                 currentRoute == ROUTE_COMPARE -> "Compare photos"
                 currentRoute == ROUTE_ACHIEVEMENTS -> "Awards"
@@ -764,6 +769,7 @@ fun SqueezeApp(
                         onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
                         onMorningRoutine = { go(ROUTE_MORNING) },
                         onStopwatch = { go(ROUTE_STOPWATCH) },
+                        onGames = { go(ROUTE_GAMES) },
                         onFlex = { sport, kind -> flexFor = "${sport.name},${kind.name}"; go(ROUTE_FLEX) },
                         onOpenYou = { goToTab(Destination.SETTINGS) },
                     )
@@ -854,6 +860,10 @@ fun SqueezeApp(
                             }
                         },
                     )
+                }
+
+                composable(ROUTE_GAMES) {
+                    com.squeeze.app.ui.games.GamesScreen(teen = teenProfile, onBack = { navController.popBackStack() })
                 }
 
                 composable(ROUTE_STOPWATCH) {

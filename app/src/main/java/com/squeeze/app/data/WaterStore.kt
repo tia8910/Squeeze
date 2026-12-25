@@ -23,6 +23,12 @@ object WaterStore {
         return maxOf(glasses, legacy)
     }
 
+    /** Water on every day any was logged. */
+    fun history(context: Context): Map<Long, Int> = prefs(context).all.mapNotNull { (key, ml) ->
+        val day = key.removePrefix("water_ml_").toLongOrNull()
+        if (day != null && ml is Int && ml > 0) day to ml else null
+    }.toMap()
+
     fun set(context: Context, ml: Int) {
         prefs(context).edit().putInt("water_ml_${LocalDate.now().toEpochDay()}", ml.coerceIn(0, MAX_ML)).apply()
     }

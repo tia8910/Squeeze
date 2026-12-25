@@ -125,7 +125,36 @@ fun InsightsScreen(
         lifts = log?.lifts.orEmpty(),
         climbs = log?.climbs.orEmpty(),
         setsByDay = log?.setsByDay.orEmpty(),
+        sleepByDay = log?.sleepByDay.orEmpty(),
+        waterByDay = log?.waterByDay.orEmpty(),
+        flexDays = log?.flexDays.orEmpty(),
+        usualDays = log?.usualDays.orEmpty(),
     )
+    val trial by viewModel.trial.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
+    val whatIf by viewModel.whatIf.collectAsStateWithLifecycle()
+    val strength by androidx.compose.runtime.produceState<Strength?>(null, input, trial, loaded) {
+        if (loaded) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { strength(input, trial) }.getOrNull() }
+    }
+    val notice = com.squeeze.app.ui.components.LocalNotice.current
+    // Why the user gets stronger, what to try next, and the answers that feed both.
+    val smart: @Composable () -> Unit = {
+        strength?.let { s ->
+            StrengthMapCard(
+                s.causes, trial?.kind, kept,
+                onTry = {
+                    viewModel.startTrial(it)
+                    notice.show("Your two weeks start today")
+                },
+                onOpen = onOpen,
+            )
+            TrialCard(trial, s.trial, onKeep = viewModel::keepTrial, onEnd = viewModel::endTrial)
+            IdeaCard(s.ideas, onOpen)
+            SleepCard(input.sleepByDay[today], s.causes.firstOrNull { it.kind == com.squeeze.core.insights.CauseKind.SLEEP }, viewModel::slept)
+            if (!teen) whatIf?.let { WhatIfWeekCard(it, input) }
+            if (s.thenNow.isNotEmpty()) ThenNowCard(s.thenNow)
+        }
+    }
     // Shuffling the log a few thousand times takes a moment, so it is done off the screen.
     val analysis by androidx.compose.runtime.produceState<Analysis?>(null, input) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -139,6 +168,11 @@ fun InsightsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // A new user has nothing to read yet: show the three things that fill this screen in.
+        // Not before the log is read, or every returning user would see it flash first.
+        val fresh = input.trainedDays.isEmpty() && input.proteinByDay.isEmpty() && bodyFat.size < 2
+        if (loaded && !fresh) smart()
+
         // Week, month, all time.
         Row(
             Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Card).border(1.dp, Line, SqueezeShape.Tile).padding(4.dp),
@@ -160,9 +194,6 @@ fun InsightsScreen(
             }
         }
 
-        // A new user has nothing to read yet: show the three things that fill this screen in.
-        // Not before the log is read, or every returning user would see it flash first.
-        val fresh = input.trainedDays.isEmpty() && input.proteinByDay.isEmpty() && bodyFat.size < 2
         if (!loaded) {
             Box(Modifier.fillMaxWidth().padding(vertical = 72.dp), contentAlignment = Alignment.Center) {
                 com.squeeze.app.ui.components.OrbitLoader()
@@ -176,6 +207,7 @@ fun InsightsScreen(
                 onFuel = onOpenFuel,
                 modifier = Modifier.entrance(0),
             )
+            smart()
         } else {
             ScoreCard(report, span, teen, Modifier.entrance(0))
         }
@@ -189,6 +221,18 @@ fun InsightsScreen(
         StrengthCard(input)
         ConsistencyCard(input)
         BalanceCard(log?.balance.orEmpty(), progress, pro, onOpenPro, onScan)
+
+        Row(
+            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable { onOpen("games") }.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PremiumIcon(com.squeeze.app.ui.training.SportIcons.Ball, size = 36.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Games", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Know your body better between sets", color = Soft, fontSize = 12.sp)
+            }
+            com.squeeze.app.ui.components.Chevron(Soft)
+        }
 
         if (onOpenStory != null) {
             Row(
