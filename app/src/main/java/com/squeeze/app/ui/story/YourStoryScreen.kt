@@ -192,7 +192,7 @@ fun YourStoryScreen(
     viewModel: YourStoryViewModel = hiltViewModel(),
 ) {
     // Chapters can show body photos.
-    com.squeeze.app.ui.components.SecureScreen()
+    com.squeeze.app.ui.components.PhotoScreen()
     LaunchedEffect(bodyFat, weight, lean, targetBodyFat, targetEpochDay) {
         viewModel.load(bodyFat, weight, lean, targetBodyFat, targetEpochDay)
     }

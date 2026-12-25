@@ -581,7 +581,7 @@ private enum class Stage { INTRO, LIVE, DONE, REPORTS }
  */
 @Composable
 fun PhysiqueCheckScreen(onDone: () -> Unit = {}, viewModel: PhysiqueCheckViewModel = hiltViewModel()) {
-    com.squeeze.app.ui.components.SecureScreen()
+    com.squeeze.app.ui.components.PhotoScreen()
     var stage by remember { mutableStateOf(Stage.INTRO) }
     // Where the saved reports go back to.
     var reportsFrom by remember { mutableStateOf(Stage.INTRO) }

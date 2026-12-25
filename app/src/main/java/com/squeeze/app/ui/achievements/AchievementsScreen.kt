@@ -259,7 +259,7 @@ private fun Badge(a: Achievement, modifier: Modifier) {
 }
 
 /** What each award is stamped with. */
-private fun iconOf(a: Achievement): androidx.compose.ui.graphics.vector.ImageVector {
+internal fun iconOf(a: Achievement): androidx.compose.ui.graphics.vector.ImageVector {
     val icons = com.squeeze.app.ui.components.LineIcons
     return when (a.id) {
         "first_scan" -> icons.Camera
@@ -280,7 +280,7 @@ private fun iconOf(a: Achievement): androidx.compose.ui.graphics.vector.ImageVec
 }
 
 /** Gold metal is for records and a reached goal, as everywhere else in the app. */
-private fun isGold(a: Achievement) = a.id == "first_record" || a.id == "goal"
+internal fun isGold(a: Achievement) = a.id == "first_record" || a.id == "goal"
 
 private fun day(epochDay: Long): String =
     LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern(if (com.squeeze.app.i18n.Translator.arabic) "d MMM" else "MMM d", com.squeeze.app.i18n.Translator.formatLocale()))

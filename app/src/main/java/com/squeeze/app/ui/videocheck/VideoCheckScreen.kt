@@ -161,8 +161,8 @@ fun VideoCheckScreen(
             CheckStage.RECORDING -> Recording(state, viewModel)
             CheckStage.ANALYSING -> Analysing(state)
             CheckStage.REPORT -> {
-                // Pose photos on screen: kept out of screenshots and the recents preview.
-                com.squeeze.app.ui.components.SecureScreen()
+                // Pose photos on screen: kept out of the recents preview.
+                com.squeeze.app.ui.components.PhotoScreen()
                 Report(state, onSave = viewModel::save)
             }
             CheckStage.FAILED -> Failed(state.failure.orEmpty(), viewModel::again)

@@ -403,7 +403,7 @@ internal fun rememberSelfControl(
 private fun Full(onClose: () -> Unit, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false, securePolicy = SecureFlagPolicy.SecureOn),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false, securePolicy = SecureFlagPolicy.Inherit),
     ) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A2154), Night)))) { content() }
     }

@@ -74,8 +74,7 @@ class SecuritySettings @Inject constructor(context: Context) {
          * setting keeps the protection available to anyone who wants it without imposing a
          * restriction most users would experience as the app being broken.
          *
-         * Screens that display captured photos should apply `FLAG_SECURE` unconditionally
-         * regardless of this setting; see MainActivity's documentation.
+         * This covers screens with body photos too. Those only keep the recents preview blank.
          */
         private const val DEFAULT_BLOCK_SCREENSHOTS = false
     }

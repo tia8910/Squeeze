@@ -189,8 +189,8 @@ private fun eased(x: Float): Float {
 internal fun ScanLineCoach(points: BodyPoints, reading: Any?, clearBelow: Int, side: Dp, modifier: Modifier = Modifier, self: SelfControl? = null) {
     val hired = if (LocalFemaleCoach.current) WomanCoach else ManCoach
     val coach = remember(self?.look, hired) { self?.look?.let(::own) ?: hired }
-    // The user's own body is on the screen, so no screenshot or recording of it is made.
-    if (coach.self != null) com.squeeze.app.ui.components.SecureScreen()
+    // The user's own body is on the screen, so the recents preview stays blank.
+    if (coach.self != null) com.squeeze.app.ui.components.PhotoScreen()
     val still = rememberReducedMotion()
     val sweep = remember { Animatable(if (still || LastSweep.fresh()) SWEPT else 0f) }
     var ready by remember(coach) { mutableStateOf(false) }

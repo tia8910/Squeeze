@@ -1416,7 +1416,7 @@ private fun ResultStep(
     onSave: (Circumferences, Double?, Double?, Double?) -> Unit,
     onRetake: () -> Unit,
 ) {
-    com.squeeze.app.ui.components.SecureScreen()
+    com.squeeze.app.ui.components.PhotoScreen()
     val result = state.result ?: return
     // The reading is in: one strong heartbeat, once per result.
     val beatContext = androidx.compose.ui.platform.LocalContext.current

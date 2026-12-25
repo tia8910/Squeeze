@@ -171,7 +171,7 @@ class VideoRecordsViewModel @Inject constructor(
  */
 @Composable
 fun VideoRecordsScreen(onClose: () -> Unit, onNew: () -> Unit, viewModel: VideoRecordsViewModel = hiltViewModel()) {
-    com.squeeze.app.ui.components.SecureScreen()
+    com.squeeze.app.ui.components.PhotoScreen()
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.load() }
 
