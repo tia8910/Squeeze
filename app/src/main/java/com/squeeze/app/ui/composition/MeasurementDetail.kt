@@ -98,11 +98,10 @@ fun MeasurementDetailDialog(
 
     Dialog(
         onDismissRequest = onDismiss,
-        // The dialog is its own window, so it carries the secure flag itself: the decrypted
-        // photo stays out of the recents preview.
+        // The dialog is its own window: it follows the app's, so screenshots work unless turned off.
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.Inherit,
         ),
     ) {
         com.squeeze.app.ui.components.PhotoScreen()
