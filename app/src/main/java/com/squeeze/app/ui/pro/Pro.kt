@@ -875,7 +875,10 @@ private fun PlanOfferContent(
     val gold = Color(0xFFF5C55E)
 
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1F4A), Color(0xFF050B18), Color(0xFF050B18))))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 260.dp)) {
+        // The page scrolls above the offer, not under it, so nothing is ever cut in half by the button.
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(bottom = 36.dp)) {
             CrownOrbit(Modifier.padding(top = 16.dp).fillMaxWidth().height(250.dp))
             Column(Modifier.padding(horizontal = 22.dp)) {
                 Text(
@@ -898,7 +901,7 @@ private fun PlanOfferContent(
                 Text(goalLine, color = soft, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                 Column(Modifier.padding(top = 18.dp)) {
                     // This user's three best reasons, then the rest of it in a line.
-                    (pitch?.let { p -> p.reasons.map { it.feature.title + ". " + it.why } + "Form coach, physique check, machine scan and the rest of Pro" } ?: listOf(
+                    (pitch?.let { p -> p.reasons.map { com.squeeze.app.i18n.tr(it.feature.title) + ". " + com.squeeze.app.i18n.tr(it.why) } + "Form coach, physique check, machine scan and the rest of Pro" } ?: listOf(
                         "Live form coach that counts every rep",
                         "Physique and video checks, with a judges' card",
                         "Your training week and meals from foods you like",
@@ -937,14 +940,26 @@ private fun PlanOfferContent(
                     }
                 }
                 if (offer != null && trialDays > 0) TrialTimeline(trialDays, Modifier.padding(top = 16.dp))
+                HaveACode(viewModel::redeem)
+                Text(
+                    "Restore purchase",
+                    color = TermsGrey,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = viewModel::restore).padding(vertical = 14.dp),
+                )
+                LegalLinks()
             }
+        }
+        // The page fades into the offer below it: there is more to scroll.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(Brush.verticalGradient(listOf(Color(0x00050B18), Color(0xFF050B18)))))
         }
 
         // The offer and the free path, always in reach at the bottom.
         Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.16f to Color(0xFF050B18), 1f to Color(0xFF050B18)))
-                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 12.dp),
+            Modifier.fillMaxWidth().background(Color(0xFF050B18))
+                .navigationBarsPadding().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
             message?.let { BillingNote(it, Color(0xFF8DB3FF), Modifier.padding(bottom = 8.dp)) }
             if (offer == null && timedOut) {
@@ -989,7 +1004,6 @@ private fun PlanOfferContent(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 )
             }
-            LegalLinks()
             Text(
                 "Keep using the free scan",
                 color = soft,
@@ -999,16 +1013,7 @@ private fun PlanOfferContent(
                 // 48dp tall: the free path is as easy to tap as the offer.
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onFreeScan).padding(vertical = 14.dp),
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Restore purchase",
-                    color = TermsGrey,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable(role = Role.Button, onClick = viewModel::restore).padding(horizontal = 12.dp, vertical = 14.dp),
-                )
-            }
-            HaveACode(viewModel::redeem)
+        }
         }
     }
 }
@@ -1245,7 +1250,17 @@ private fun OfferPlan(plan: PlanOption, selected: Boolean, modifier: Modifier = 
         }
         androidx.compose.material3.Text("⁦${plan.introPrice ?: plan.price}⁩", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = if (plan.introPrice != null) 0.dp else 4.dp))
         Text(
-            monthly?.let { "⁦$it⁩ " + com.squeeze.app.i18n.tr("a month") } ?: if (plan.periodMonths == 1) "a month" else "",
+            when {
+                // How long the lower price lasts, on the card itself.
+                plan.introPrice != null -> when (plan.introMonths) {
+                    12 -> "for the first year"
+                    1 -> "for the first month"
+                    else -> com.squeeze.app.i18n.tr("for the first {0} months").replace("{0}", "⁦${plan.introMonths}⁩")
+                }
+                monthly != null -> "⁦$monthly⁩ " + com.squeeze.app.i18n.tr("a month")
+                plan.periodMonths == 1 -> "a month"
+                else -> ""
+            },
             color = Color(0xFFD3DDF2),
             style = MaterialTheme.typography.bodySmall,
         )

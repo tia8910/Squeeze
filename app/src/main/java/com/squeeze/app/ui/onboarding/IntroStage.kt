@@ -94,7 +94,7 @@ internal data class IntroScene(
 
 /** The muscles a sport works most, for lighting them up. */
 private fun Discipline.muscles(): List<MuscleGroup> = when (this) {
-    Discipline.GYM, Discipline.CROSSFIT ->
+    Discipline.GYM, Discipline.CROSSFIT, Discipline.HYBRID, Discipline.HYROX ->
         listOf(MuscleGroup.SHOULDERS, MuscleGroup.CHEST, MuscleGroup.ARMS, MuscleGroup.ABS, MuscleGroup.LEGS)
     Discipline.CALISTHENICS -> listOf(MuscleGroup.SHOULDERS, MuscleGroup.CHEST, MuscleGroup.ARMS, MuscleGroup.ABS)
     Discipline.PILATES -> listOf(MuscleGroup.ABS)

@@ -403,7 +403,7 @@ private fun DaySessions(
             smart?.let { AdjustToday(it, onFeel = viewModel::setFeel, onMinutes = viewModel::setMinutes) }
             SessionMoves(items, session.discipline, lifts, onOpen, viewModel::swap)
             // Why a sport session is in the week. A strength day says it with its moves.
-            if (session.discipline.kind != com.squeeze.core.workout.DisciplineKind.STRENGTH && session.why.isNotBlank()) {
+            if (session.role.kind != com.squeeze.core.workout.DisciplineKind.STRENGTH && session.why.isNotBlank()) {
                 Text(session.why, style = MaterialTheme.typography.bodyMedium, color = com.squeeze.app.ui.components.Ink.sub)
             }
             session.timer?.let { plan ->

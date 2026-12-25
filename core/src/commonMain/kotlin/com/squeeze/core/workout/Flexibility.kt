@@ -172,6 +172,14 @@ object Flexibility {
             "CrossFit", "CrossFit", "Overhead squats and cleans ask for ankles, hips, wrists and shoulders all at once.",
             "squat_reach lunge_twist arm_circle walk_out", "squat_hold puppy hip_flexor wrist ham_lying", "knee_wall triceps pigeon open_book",
         ),
+        Discipline.HYBRID to Need(
+            "session", "hybrid athletes", "Lifting and endurance both tighten the hips. Free them and your squat and your stride both gain.",
+            "leg_swing squat_reach lunge_twist cat_cow", "hip_flexor ham_lying calf_wall chest_door figure_four", "squat_hold pigeon open_book quad_stand",
+        ),
+        Discipline.HYROX to Need(
+            "HYROX session", "HYROX athletes", "Sleds, lunges and running all load the calves and hips. Loose ones keep you moving late in the race.",
+            "march squat_reach lunge_twist ankle_bounce", "calf_wall hip_flexor quad_stand figure_four puppy", "squat_hold ham_lying calf_bent open_book",
+        ),
         Discipline.MARTIAL_ARTS to Need(
             "boxing or martial arts", "fighters", "High kicks come from the hips and inner thighs, and loose shoulders keep your punches quick.",
             "leg_swing trunk_turn arm_circle hip_circle", "butterfly hip_flexor cross_body ham_lying figure_four", "wide_fold neck pigeon chest_door",

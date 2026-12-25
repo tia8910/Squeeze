@@ -42,7 +42,7 @@ object SportReads {
         val step = ctx.step(d, weekInBlock)
         val racing = SportSetup.hasTarget(d, p.answers)
         // Without a day, only the endurance sports run through phases of their own.
-        val phase = if (racing && (d.kind == DisciplineKind.ENDURANCE || (left ?: -1L) >= 0)) ctx.phase(d, weekInBlock) else null
+        val phase = if (d.whole && left == null) ProgramPhase.entries[step / 3 % 3] else if (racing && (d.kind == DisciplineKind.ENDURANCE || (left ?: -1L) >= 0)) ctx.phase(d, weekInBlock) else null
         val ladder = when {
             d == Discipline.RUNNING && goal == "START" -> 10
             d == Discipline.SWIMMING && goal == "DISTANCE" -> 10
@@ -58,6 +58,11 @@ object SportReads {
             left == 0L -> "Today is the day."
             left != null && phase != null -> "${weeks(left)} to go. ${phase.blurb}"
             ladder != null -> "Step ${rung + 1} of $ladder. One step each building week."
+            d.whole && phase != null -> when (phase) {
+                ProgramPhase.BASE -> "This phase: easy distance and solid lifting. The base for both."
+                ProgramPhase.BUILD -> "This phase: heavier lifts and harder intervals, on separate days."
+                else -> "This phase: both together. Strength on tired legs, at your best pace."
+            }
             phase != null -> phase.blurb
             d == Discipline.MARTIAL_ARTS -> SkillPrograms.theme(p["style"] ?: "BOXING", step, age).let { "This week: ${it.first.lowercase()}." }
             p.matchDay != null -> "Built around your match on ${DAYS[p.matchDay]}."
@@ -71,7 +76,11 @@ object SportReads {
         }
         return SportRead(
             d, listOfNotNull(main, second).joinToString(", "), phase.takeIf { left == null || left >= 0 }, line, progress,
-            paces(d, fit, goal, age),
+            SportSetup.engine(d, p.answers).let { e ->
+                paces(e ?: d, fit, goal, age) + listOfNotNull(
+                    fit?.threshold?.takeIf { d == Discipline.HYROX }?.let { "Race" to "${Pace.of(Discipline.RUNNING, it * HybridAthlete.raceShare(age))} /km" },
+                )
+            },
             notes(d, p, fit, age, ageYears, left),
         )
     }
@@ -107,13 +116,15 @@ object SportReads {
         "K10" -> listOf(10, 8, 6)
         "HALF" -> listOf(14, 10, 8)
         "MARATHON" -> listOf(20, 16, 12)
-        "TRAIL", "LONG" -> listOf(12, 8, 6)
+        "TRAIL", "LONG", "FIRST" -> listOf(12, 8, 6)
+        "FASTER" -> listOf(12, 10, 8)
         else -> null
     }?.get(age.ordinal)
 
     private fun notes(d: Discipline, p: SportProfile, fit: EnduranceFit?, age: TrainingAge, ageYears: Int?, left: Long?): List<String> = buildList {
         val goal = p["goal"]
-        val endurance = d.kind == DisciplineKind.ENDURANCE
+        val e = SportSetup.engine(d, p.answers)
+        val endurance = e != null
         val km = EndurancePrograms.raceKm(goal).takeIf { d == Discipline.RUNNING }
         val need = needed(goal, age)
         if (left != null && left >= 0 && need != null && left / 7 < need && (fit == null || fit.weekly < 120)) {
@@ -127,16 +138,21 @@ object SportReads {
         if (endurance && fit != null && fit.sessions >= 4 && fit.hardShare > 0.4) {
             add("${(fit.hardShare * 100).roundToInt()}% of your last month was hard. Slow the easy days down: about 80% easy is what makes the hard ones count.")
         }
-        val noPace = if (d == Discipline.CYCLING) fit?.watts == null else fit?.threshold == null
+        if (d == Discipline.HYROX) fit?.threshold?.let { t ->
+            val today = HybridAthlete.raceMinutes(t, age)
+            add("Raced today, about ${clock((today * 0.95 / 5).roundToInt() * 300)} to ${clock((today * 1.05 / 5).roundToInt() * 300)}. Your own pace for the runs, and the usual station times for your level.")
+        }
+        if (d == Discipline.HYBRID) add("Lifting and endurance on the same day? Lift first, and leave a few hours between them if you can.")
+        val noPace = if (e == Discipline.CYCLING) fit?.watts == null else fit?.threshold == null
         if (endurance && goal != "START" && noPace) {
             add(
-                when (d) {
+                when (e) {
                     Discipline.RUNNING -> "Log a run with its distance, or set your 5 km time, and every session gets your own pace."
                     Discipline.SWIMMING -> "Log a swim with its distance, or set your 400 m time, and every set gets your own pace."
                     else -> "If your bike shows power, set what you can hold for an hour and every ride gets your own numbers."
                 },
             )
-            Pace.easyHeart(ageYears)?.takeIf { d != Discipline.SWIMMING }?.let { add("Until then, easy means you can talk, with a heart rate under about $it.") }
+            Pace.easyHeart(ageYears)?.takeIf { e != Discipline.SWIMMING }?.let { add("Until then, easy means you can talk, with a heart rate under about $it.") }
         }
         if (d == Discipline.CLIMBING && ageYears != null && ageYears < 18) add("Fingers are still growing: no hangboard, and climbing trains them well.")
     }

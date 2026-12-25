@@ -32,13 +32,16 @@ object MoveNames {
     private val VARIATIONS = listOf(
         "Assisted parallel-bar dip", "Australian chin-up row", "Bent-over row", "Belt / pendulum squat", "Chin-up (slow eccentric)",
         "Close-grip push-ups", "Dumbbell curl to press", "Dumbbell deadlift", "Dumbbell reverse lunge", "Dumbbell shoulder press",
-        "Dumbbell split squat", "Dumbbell thruster", "Elevated pike push-up", "Farmer carry", "Floor press", "Handstand push-up negative",
-        "Jump squats", "Kettlebell deadlifts", "Leg curl", "Medicine Ball Slam", "Negative chin-up", "Nordic curl (band)", "Nordic curl negative",
+        "Dumbbell split squat", "Dumbbell thruster", "Dumbbell high pulls", "Dumbbell swings", "Elevated pike push-up", "Farmer carry", "Floor press", "Handstand push-up negative",
+        "Jump squats", "Kettlebell deadlifts", "Leg curl", "Kettlebell swings", "Medicine Ball Slam", "Negative chin-up", "Nordic curl (band)", "Nordic curl negative",
         "Plank shoulder taps", "Plank to push-up", "Power clean", "Renegade row", "Reverse lunges", "Ring dip",
         "Single-leg calf raise (deficit)", "Single-leg calf raise (weighted)", "Skater jumps", "Split squat jumps", "Squat jumps", "Step-ups",
         "Strict press", "Suitcase carry", "T-bar / chest-supported row", "Wall handstand hold", "Wall push-ups", "Weighted chin-up",
         "Weighted dip", "Weighted pull-up",
     )
+
+    /** The eight stations of a HYROX race. "Rowing" is a sport too, so it is left to the sport. */
+    private val STATIONS = listOf("SkiErg", "Sled push", "Sled pull", "Burpee broad jumps", "Sandbag lunges", "Wall balls")
 
     val ALL: Set<String> by lazy {
         val sports = Discipline.entries.map { it.label.lowercase() }.toSet()
@@ -53,6 +56,7 @@ object MoveNames {
             EquipmentCatalog.ALL.filter { !it.cardio }.forEach { machine -> EquipmentCatalog.workouts(machine).forEach { add(it.name) } }
             addAll(INSIDE_SESSIONS)
             addAll(VARIATIONS)
+            addAll(STATIONS)
         }.filterTo(LinkedHashSet()) { it.lowercase() !in sports }
     }
 

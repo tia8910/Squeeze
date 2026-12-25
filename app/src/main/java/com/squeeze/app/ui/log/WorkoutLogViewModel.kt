@@ -278,7 +278,7 @@ class WorkoutLogViewModel @Inject constructor(
         val today = java.time.LocalDate.now().dayOfWeek.value - 1
         val picks = week.days.flatMap { d ->
             d.sessions
-                .filter { it.discipline.kind == com.squeeze.core.workout.DisciplineKind.STRENGTH && it.items.any { i -> i.prescription != null } }
+                .filter { it.role.kind == com.squeeze.core.workout.DisciplineKind.STRENGTH && it.items.any { i -> i.prescription != null } }
                 .map { session ->
                     // Today's is the one Train shows: fitted to the time, with the swaps made there.
                     val fitted = if (d.index == today) coach.forToday(session).let { f -> session.copy(items = f.items, minutes = f.minutes) } else session

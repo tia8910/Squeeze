@@ -1,15 +1,19 @@
 package com.squeeze.app.ui.training
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +28,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,9 +36,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squeeze.app.ui.components.Eyebrow
@@ -88,7 +100,7 @@ internal fun SportQuestions(d: Discipline, profile: SportProfile, teen: Boolean,
         }
         if (profile.set && SportSetup.hasTarget(d, profile.answers)) TargetDay(profile, onChange)
         if (profile.set && SportSetup.hasMatch(d)) MatchDay(profile, onChange)
-        if (profile.set) SportSetup.mark(d)?.let { Mark(it, profile, onChange) }
+        if (profile.set) SportSetup.mark(d, profile.answers)?.let { Mark(it, profile, onChange) }
     }
 }
 
@@ -198,6 +210,38 @@ internal fun SportPrograms(state: TrainingUiState, onChange: (Discipline, SportP
     }
 }
 
+/**
+ * The coach doing the sport, beside a line about it. It plays once and rests; a tap plays it again.
+ * Always dark, whatever the theme, because it is film. People who turn animations off keep the still.
+ */
+@Composable
+private fun SportFilm(clip: Int, still: Int, title: String, line: String) {
+    val night = Color(0xFF050B18)
+    val context = LocalContext.current
+    val calm = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    var take by remember { mutableIntStateOf(0) }
+    Box(
+        Modifier.fillMaxWidth().height(232.dp).clip(SqueezeShape.Panel).background(night)
+            .clickable(onClickLabel = com.squeeze.app.i18n.tr("Play again")) { take++ },
+    ) {
+        Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().aspectRatio(9f / 16f, matchHeightConstraintsFirst = true)) {
+            if (calm) {
+                Image(painterResource(still), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                androidx.compose.runtime.key(take) { com.squeeze.app.ui.components.CoachClip(clip, Modifier.fillMaxSize(), poster = still, loop = false) }
+            }
+            // Out of the dark beside the words.
+            val shade = listOf(night, night.copy(alpha = 0f))
+            Box(Modifier.fillMaxHeight().fillMaxWidth(0.4f).background(Brush.horizontalGradient(if (rtl) shade.reversed() else shade)))
+        }
+        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.56f).padding(start = 16.dp)) {
+            Text(title, color = Color.White, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, fontFamily = com.squeeze.app.ui.theme.Outfit)
+            Text(line, color = Color(0xFFB9C9E8), fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgramCard(d: Discipline, read: SportRead?, profile: SportProfile, teen: Boolean, onChange: (SportProfile) -> Unit) {
@@ -213,6 +257,11 @@ private fun ProgramCard(d: Discipline, read: SportRead?, profile: SportProfile, 
             .animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        when (d) {
+            Discipline.HYBRID -> SportFilm(com.squeeze.app.R.raw.sport_hybrid, com.squeeze.app.R.drawable.sport_hybrid_still, "Lift. Then run.", "One athlete, both engines.")
+            Discipline.HYROX -> SportFilm(com.squeeze.app.R.raw.sport_hyrox, com.squeeze.app.R.drawable.sport_hyrox_still, "Run. Station. Repeat.", "Eight runs, eight stations.")
+            else -> Unit
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             PremiumIcon(d.icon(), size = 36.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

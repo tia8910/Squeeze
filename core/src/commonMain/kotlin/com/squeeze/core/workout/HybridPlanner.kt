@@ -27,6 +27,12 @@ enum class Discipline(val label: String, val kind: DisciplineKind, val sport: Sp
     TEAM_SPORTS("Football / team sports", DisciplineKind.SKILL, Sport.FOOTBALL),
     CLIMBING("Climbing", DisciplineKind.SKILL, Sport.CLIMBING),
     RACKET("Tennis / padel", DisciplineKind.SKILL, Sport.TENNIS),
+    HYBRID("Hybrid training", DisciplineKind.CONDITIONING, Sport.HYBRID),
+    HYROX("HYROX", DisciplineKind.CONDITIONING, Sport.HYROX),
+    ;
+
+    /** A sport with lifting, endurance and mixed sessions of its own, see [HybridAthlete]. */
+    val whole: Boolean get() = this == HYBRID || this == HYROX
 }
 
 /**
@@ -65,8 +71,16 @@ data class PlannedSession(
     val timer: com.squeeze.core.timer.IntervalPlan? = null,
     /** Carries no power block: a calm or careful session, a first running program, a test. */
     val plain: Boolean = false,
+    /**
+     * What the session really is. Hybrid training and HYROX hold lifting days and runs of their own:
+     * those are planned, spaced and logged as lifting and running.
+     */
+    val role: Discipline = discipline,
 ) {
-    fun netKcal(weightKg: Double): Int = ActivityCalories.netKcal(discipline.sport, intensity, minutes, weightKg)
+    /** The sport the log files it under. */
+    val sport: Sport get() = role.sport
+
+    fun netKcal(weightKg: Double): Int = ActivityCalories.netKcal(sport, intensity, minutes, weightKg)
 }
 
 data class PlannedDay(val index: Int, val name: String, val sessions: List<PlannedSession>) {
@@ -181,7 +195,7 @@ object HybridPlanner {
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
-        val endurance = disciplines.any { it.kind == DisciplineKind.ENDURANCE }
+        val endurance = disciplines.any { it.kind == DisciplineKind.ENDURANCE || it.whole }
         val deload = Deload.isDeloadWeek(weekInBlock, trainingAge, endurance, stalled)
         val interval = Deload.interval(trainingAge, endurance)
         val pos = weekInBlock?.let { Deload.position(it, interval) } ?: 1
@@ -218,7 +232,7 @@ object HybridPlanner {
         // ── The hard day budget ──────────────────────────────────────────────────────────
         val budget = hardBudget(trainingAge, band)
         val wants = counts.mapValues { (d, n) ->
-            when (d.kind) {
+            if (d.whole) HybridAthlete.hardWanted(d, n, sports.of(d), trainingAge, chosen) else when (d.kind) {
                 DisciplineKind.CONDITIONING -> n
                 DisciplineKind.ENDURANCE -> SportSessions.qualityWanted(n, trainingAge)
                 else -> 0
@@ -231,7 +245,10 @@ object HybridPlanner {
         val otherSessions = mutableListOf<PlannedSession>()
         counts.forEach { (discipline, n) ->
             val sessions = sessionsFor(discipline, n, goal, trainingAge, weakGroups, equipment, cali, chosen, allowed[discipline] ?: 0)
-            if (discipline.kind == DisciplineKind.STRENGTH) strengthSessions += sessions else otherSessions += sessions
+            val (lifting, other) = sessions.partition { it.role.kind == DisciplineKind.STRENGTH }
+            strengthSessions += lifting
+            otherSessions += other
+            if (discipline.whole && n > 1 && sessions.none { it.day != null }) notes += HybridAthlete.note(discipline, sessions)
         }
         if (weakGroups.isNotEmpty() && strengthSessions.isNotEmpty()) {
             notes += "Your scan's weak points, ${weakGroups.joinToString { it.name.lowercase() }}, come " +
@@ -255,10 +272,10 @@ object HybridPlanner {
         } else if (weekInBlock != null) {
             notes += "Week $pos of $interval in this block. Week $interval is a lighter week."
             // On the way down to a race the volume shrinks, so the note would be wrong.
-            val easing = chosen.any { it.kind == DisciplineKind.ENDURANCE && sports.phase(it, weekInBlock) >= ProgramPhase.TAPER && sports.weeksLeft(it) != null }
+            val easing = chosen.any { (it.kind == DisciplineKind.ENDURANCE || it.whole) && sports.phase(it, weekInBlock) >= ProgramPhase.TAPER && sports.weeksLeft(it) != null }
             if (endurance && !easing) notes += "Endurance volume grows about 10% a week, and your long session grows with it."
-            if (strengthSessions.isNotEmpty()) {
-                val more = volumeGrowth(goal, cali) > 1.0
+            if (strengthSessions.isNotEmpty() && !(easing && chosen.none { it.kind == DisciplineKind.STRENGTH })) {
+                val more = volumeGrowth(goal, cali) > 1.0 && chosen.any { it.kind == DisciplineKind.STRENGTH }
                 when {
                     more && late -> notes += "Strength this week: a few more sets than week 1, and 1 fewer rep in the tank."
                     more -> notes += "Strength this week: a few more sets than week 1, same reps in the tank."
@@ -267,7 +284,7 @@ object HybridPlanner {
             }
         }
         if (!deload && endurance) {
-            val hardEndurance = otherSessions.count { it.discipline.kind == DisciplineKind.ENDURANCE && it.intensity == Intensity.HARD }
+            val hardEndurance = otherSessions.count { it.role.kind == DisciplineKind.ENDURANCE && it.intensity == Intensity.HARD }
             notes += if (hardEndurance == 0) {
                 "Every endurance session this week is easy."
             } else {
@@ -336,8 +353,8 @@ object HybridPlanner {
         notes += powerNotes
 
         val ordered = interleave(
-            powered.filter { it.discipline.kind == DisciplineKind.STRENGTH },
-            powered.filter { it.discipline.kind != DisciplineKind.STRENGTH },
+            powered.filter { it.role.kind == DisciplineKind.STRENGTH },
+            powered.filter { it.role.kind != DisciplineKind.STRENGTH },
         )
 
         val byDay = mutableMapOf<Int, MutableList<PlannedSession>>()
@@ -419,7 +436,7 @@ object HybridPlanner {
      * week when building muscle, to 30% at most. Teens, older adults, cuts and strength blocks
      * hold their volume and progress by load.
      */
-    private fun volumeGrowth(goal: Goal, c: CaliInput): Double =
+    internal fun volumeGrowth(goal: Goal, c: CaliInput): Double =
         if (c.deload || c.teen || c.band > 0 || (goal != Goal.HYPERTROPHY && goal != Goal.RECOMP)) 1.0
         else (1.0 + 0.08 * (c.pos - 1)).coerceAtMost(1.3)
 
@@ -427,7 +444,7 @@ object HybridPlanner {
      * One rep closer to failure in the second half of a block, never under the floor: two for
      * teens, novices and from 65, one for everyone else. Holds stay as they are.
      */
-    private fun ramped(item: PlannedItem, c: CaliInput, age: TrainingAge, extraSet: Boolean = false): PlannedItem {
+    internal fun ramped(item: PlannedItem, c: CaliInput, age: TrainingAge, extraSet: Boolean = false): PlannedItem {
         val p = item.prescription ?: return item
         if (!c.late || p.hold) return item
         val floor = when {
@@ -442,7 +459,7 @@ object HybridPlanner {
     }
 
     /** [item] with [p], its card text following the numbers. */
-    private fun withPrescription(item: PlannedItem, p: Prescription): PlannedItem {
+    internal fun withPrescription(item: PlannedItem, p: Prescription): PlannedItem {
         val old = item.prescription ?: return item
         val detail = when (item.detail) {
             old.summary -> p.summary
@@ -471,7 +488,10 @@ object HybridPlanner {
         DisciplineKind.SKILL -> 1.5
     }
 
-    private fun cap(d: Discipline): Int = when (d.kind) {
+    /** A sport that is a whole week by itself takes about as many days as lifting. */
+    private const val WHOLE = 2.5
+
+    private fun cap(d: Discipline): Int = if (d.whole) 6 else when (d.kind) {
         DisciplineKind.STRENGTH -> if (d == Discipline.GYM) 6 else 5
         DisciplineKind.ENDURANCE -> 5
         DisciplineKind.CONDITIONING -> 3
@@ -490,7 +510,7 @@ object HybridPlanner {
         while (remaining > 0) {
             val next = chosen
                 .filter { counts.getValue(it) < cap(it) }
-                .maxByOrNull { weight(it.kind, goal) / (counts.getValue(it) + 1) } ?: break
+                .maxByOrNull { (if (it.whole) WHOLE else weight(it.kind, goal)) / (counts.getValue(it) + 1) } ?: break
             counts[next] = counts.getValue(next) + 1
             remaining--
         }
@@ -541,11 +561,12 @@ object HybridPlanner {
         Discipline.YOGA -> cali.sports.of(d).let { p -> (0 until n).map { if (p != null) StudioPrograms.yoga(it, p, age, cali, SportSessions.focus(chosen)) else SportSessions.yoga(it, chosen) } }
         Discipline.RUNNING, Discipline.CYCLING, Discipline.SWIMMING -> endurance(d, n, age, cali, hardAllowed)
         Discipline.HIIT, Discipline.CROSSFIT -> (0 until n).map { conditioning(d, it, age, cali, hard = it < hardAllowed) }
+        Discipline.HYBRID, Discipline.HYROX -> HybridAthlete.week(d, n, goal, age, weak, equipment, cali, chosen, hardAllowed)
         Discipline.MARTIAL_ARTS, Discipline.TEAM_SPORTS, Discipline.CLIMBING, Discipline.RACKET ->
             cali.sports.of(d)?.let { SkillPrograms.week(d, n, it, age, cali) } ?: (0 until n).map { SportSessions.skill(d, it, age, cali) }
     }
 
-    private fun endurance(d: Discipline, n: Int, age: TrainingAge, cali: CaliInput, hardAllowed: Int): List<PlannedSession> {
+    internal fun endurance(d: Discipline, n: Int, age: TrainingAge, cali: CaliInput, hardAllowed: Int): List<PlannedSession> {
         val base = SportSessions.endurance(d, n, age, cali, hardAllowed)
         val fit = cali.sports.fitness[d]
         // An event week is kept whatever the log says: the day is the day.
@@ -694,7 +715,7 @@ object HybridPlanner {
     }
 
     /** The note on every strength session of a deload week. */
-    private const val DELOAD_NOTE = "Lighter week: about half the sets and 2 more reps in the tank. Keep your usual weights."
+    internal const val DELOAD_NOTE = "Lighter week: about half the sets and 2 more reps in the tank. Keep your usual weights."
 
     private fun calisthenics(n: Int, goal: Goal, age: TrainingAge, weak: List<MuscleGroup>, cali: CaliInput): List<PlannedSession> {
         // Older adults stay off the hardest ladder steps (pistols, archers, pseudo-planche).

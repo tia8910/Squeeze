@@ -284,6 +284,8 @@ object ArabicQuestion {
         yoga = يوغا، يوجا
         pilates = بيلاتس
         calisthenics = كاليسثنكس
+        hybrid = هايبرد، هجين، الهجين
+        hyrox = هايروكس، هيروكس
         football = كرة
         tennis = تنس، بادل
         boxing = ملاكمة

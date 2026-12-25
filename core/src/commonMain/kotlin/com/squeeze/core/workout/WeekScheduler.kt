@@ -28,28 +28,28 @@ internal object WeekScheduler {
 
     /** A strength session that loads the legs. */
     fun legDay(s: PlannedSession): Boolean =
-        s.discipline.kind == DisciplineKind.STRENGTH && s.items.any { it.prescription != null && it.group in LEG }
+        s.role.kind == DisciplineKind.STRENGTH && s.items.any { it.prescription != null && it.group in LEG }
 
-    private fun long(s: PlannedSession) = s.discipline.kind == DisciplineKind.ENDURANCE && s.title.startsWith("Long")
+    private fun long(s: PlannedSession) = s.role.kind == DisciplineKind.ENDURANCE && s.title.startsWith("Long")
 
     /** How much a session suffers from tired legs the day after leg training. */
     fun legLoad(s: PlannedSession): Int {
         val hard = s.intensity == Intensity.HARD
-        return when (s.discipline) {
+        return when (s.role) {
             Discipline.RUNNING, Discipline.CYCLING -> if (hard || long(s)) 10 else 0
             Discipline.SWIMMING -> if (hard || long(s)) 3 else 0
-            Discipline.HIIT, Discipline.CROSSFIT, Discipline.TEAM_SPORTS, Discipline.RACKET -> if (hard) 6 else 0
+            Discipline.HIIT, Discipline.CROSSFIT, Discipline.HYBRID, Discipline.HYROX, Discipline.TEAM_SPORTS, Discipline.RACKET -> if (hard) 6 else 0
             else -> 0
         }
     }
 
-    private fun climbing(s: PlannedSession) = s.discipline == Discipline.CLIMBING && s.intensity == Intensity.HARD
+    private fun climbing(s: PlannedSession) = s.role == Discipline.CLIMBING && s.intensity == Intensity.HARD
 
     /** Hard, or an easy session made hard by high-intensity jumps. */
     private fun hard(s: PlannedSession) = s.intensity == Intensity.HARD || long(s) || (s.intensity == Intensity.EASY && PowerTraining.heavy(s))
 
     private fun groups(s: PlannedSession): Set<MuscleGroup> =
-        if (s.discipline.kind != DisciplineKind.STRENGTH) emptySet()
+        if (s.role.kind != DisciplineKind.STRENGTH) emptySet()
         else s.items.filter { it.prescription != null }.mapNotNull { it.group }.filter { it in BIG }.toSet()
 
     /** The cost of [a] on one day and [b] the next. */
@@ -62,6 +62,8 @@ internal object WeekScheduler {
         if (hard(a) && hard(b)) p += 3
         // The day before a match or a race stays light: no legs, nothing hard.
         if (b.day != null) p += (if (legDay(a)) 20 else 0) + (if (hard(a)) 12 else 0) + if (a.intensity == Intensity.MODERATE) 1 else 0
+        // The day after a HYROX race is for an easy run, not for lifting.
+        if (a.day != null && a.role == Discipline.HYROX && b.role.kind == DisciplineKind.STRENGTH) p += 6
         if (groups(a).intersect(groups(b)).isNotEmpty()) p += 4
         // Fingers, elbows and back need a day between hard climbing and heavy pulling.
         if (climbing(a) && MuscleGroup.BACK in groups(b) || climbing(b) && MuscleGroup.BACK in groups(a)) p += 4
@@ -106,15 +108,15 @@ internal object WeekScheduler {
             }
             val s = sessions[i]
             // Strength days keep their order (Full body A before B); other sessions move freely.
-            val after = if (s.discipline.kind == DisciplineKind.STRENGTH) lastSlot[s.discipline] ?: -1 else -1
+            val after = if (s.role.kind == DisciplineKind.STRENGTH) lastSlot[s.role] ?: -1 else -1
             for (d in days) {
                 if (d in current || d <= after || (s.day != null && s.day != d)) continue
                 if (s.day == null && d in fixed) continue
                 current[d] = s
-                val before = lastSlot[s.discipline]
-                lastSlot[s.discipline] = d
+                val before = lastSlot[s.role]
+                lastSlot[s.role] = d
                 place(i + 1)
-                if (before == null) lastSlot.remove(s.discipline) else lastSlot[s.discipline] = before
+                if (before == null) lastSlot.remove(s.role) else lastSlot[s.role] = before
                 current.remove(d)
             }
         }

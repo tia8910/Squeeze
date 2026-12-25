@@ -54,17 +54,17 @@ private fun femaleClip(@RawRes clip: Int): Int? = when (clip) {
 }
 
 @Composable
-fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null) {
+fun CoachClip(@RawRes clip: Int, modifier: Modifier = Modifier, @DrawableRes poster: Int? = null, loop: Boolean = true) {
     val swapped = if (LocalFemaleCoach.current) femaleClip(clip) else null
     if (swapped != null) {
-        CoachClipFor(swapped, modifier, R.drawable.coachf_front)
+        CoachClipFor(swapped, modifier, R.drawable.coachf_front, loop)
     } else {
-        CoachClipFor(clip, modifier, poster)
+        CoachClipFor(clip, modifier, poster, loop)
     }
 }
 
 @Composable
-private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes poster: Int?) {
+private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes poster: Int?, loop: Boolean) {
     key(clip) {
         var visible by remember { mutableStateOf(true) }
         Box(
@@ -76,7 +76,7 @@ private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes pos
             },
         ) {
             var playing by remember { mutableStateOf(false) }
-            ClipPlayer(clip, Modifier.fillMaxSize(), visible) { playing = true }
+            ClipPlayer(clip, Modifier.fillMaxSize(), visible, loop) { playing = true }
             if (!playing && poster != null) {
                 Image(painterResource(poster), contentDescription = null, contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -0.76f), modifier = Modifier.fillMaxSize())
             }
@@ -85,18 +85,20 @@ private fun CoachClipFor(@RawRes clip: Int, modifier: Modifier, @DrawableRes pos
 }
 
 @Composable
-private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, onFirstFrame: () -> Unit) {
+private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, loop: Boolean, onFirstFrame: () -> Unit) {
     val context = LocalContext.current
     val player = remember {
         runCatching {
             MediaPlayer().apply {
                 context.resources.openRawResourceFd(clip).use { fd -> setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
-                isLooping = true
+                isLooping = loop
                 setVolume(0f, 0f)
             }
         }.getOrNull()
     }
     var prepared by remember { mutableStateOf(false) }
+    // A clip that plays once rests on its last frame, and does not start again on its own.
+    var ended by remember { mutableStateOf(false) }
     var resumed by remember { mutableStateOf(true) }
     // The one Surface the player draws on, replaced (and the old one released) whenever the
     // view is attached again, and the player prepared only once across those re-attaches.
@@ -108,7 +110,7 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
         if (!prepared || player == null) return@LaunchedEffect
         runCatching {
             if (visible && resumed) {
-                if (!player.isPlaying) player.start()
+                if (!player.isPlaying && !ended) player.start()
             } else if (player.isPlaying) {
                 player.pause()
             }
@@ -156,6 +158,7 @@ private fun ClipPlayer(@RawRes clip: Int, modifier: Modifier, visible: Boolean, 
                                 cover(this@apply, it.videoWidth, it.videoHeight)
                                 it.start()
                             }
+                            player.setOnCompletionListener { ended = !loop }
                             player.setOnInfoListener { _, what, _ ->
                                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) onFirstFrame()
                                 false
