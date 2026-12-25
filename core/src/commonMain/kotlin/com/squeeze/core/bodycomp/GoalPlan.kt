@@ -316,6 +316,20 @@ object GoalPlanner {
     }
 
     /**
+     * Whole weeks from [current] to [target] body fat at a pace that can be kept: half a point a
+     * week at most on the way down, less for someone already lean, and slower still on the way up.
+     */
+    fun steadyWeeks(current: Double, target: Double, sex: Sex): Int {
+        val rate = if (target < current) {
+            // A little under the fastest safe loss at the lean end, where it is slowest.
+            minOf(0.5, 0.9 * safeLossFraction(target, sex) * (100.0 - current))
+        } else {
+            0.25
+        }
+        return kotlin.math.ceil(abs(target - current) / rate - 1e-6).toInt().coerceAtLeast(1)
+    }
+
+    /**
      * Kilograms of fat that move body fat by one percentage point at [bodyFat] percent:
      * losing x kg of pure fat moves it by about x × (100 − bf) / weight points.
      */

@@ -9,6 +9,19 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StartingTargetTest {
+
+    @Test
+    fun `a steady date never asks for more than half a point a week`() {
+        for (sex in com.squeeze.core.model.Sex.entries) for (now in 9..40) for (goal in 8..40) {
+            val weeks = GoalPlanner.steadyWeeks(now.toDouble(), goal.toDouble(), sex)
+            assertTrue(weeks >= 1)
+            assertTrue(kotlin.math.abs(goal - now) / weeks.toDouble() <= 0.5 + 1e-6, "$sex $now $goal $weeks")
+            if (goal < now) {
+                val lost = (now - goal) / weeks.toDouble() / (100 - now)
+                assertTrue(lost <= GoalPlanner.safeLossFraction(goal.toDouble(), sex), "$sex $now $goal $weeks")
+            }
+        }
+    }
     private fun man(goal: Goal, fat: Double, weeks: Int = 12) = StartingTarget.suggest(goal, Sex.MALE, 178.0, 78.0, fat, weeks)
 
     @Test

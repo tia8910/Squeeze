@@ -143,69 +143,72 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .padding(bottom = 100.dp),
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        NicknameRow { sheet = "nick" }
-        Box(Modifier.entrance(0)) {
-            Passport(
-                level = level.number,
-                levelName = level.name,
-                sessions = sessions,
-                levelLine = levelLine,
-                fraction = fraction,
-                streakWeeks = streak,
-                heightCm = heightCm,
-                birthYear = birthYear,
-                sex = sex,
-                onHeight = { sheet = "height" },
-                onBirthYear = { sheet = "year" },
-                onSex = { sheet = "sex" },
-                saved = saved,
-            )
-        }
-
+        // The goal first: the coach on the road to it, with the date and the way there.
+        YouStage(
+            goal = goal,
+            target = targetBodyFatPercent,
+            current = currentBodyFatPercent,
+            targetEpochDay = targetEpochDay,
+            sex = sex ?: Sex.MALE,
+            teen = teen,
+            lowest = lowestFat,
+            onName = { sheet = "nick" },
+            onGoal = { onGoalChange(it, targetBodyFatPercent, targetWeightKg, targetEpochDay) },
+            // The plate sets body fat alone, so an older target weight cannot outvote it.
+            onTarget = { fat, day -> onGoalChange(goal, fat, null, day) },
+            onMore = { sheet = "goal" },
+            modifier = Modifier.bleed(16.dp),
+        )
         Box(Modifier.entrance(1)) {
-            GoalTrack(
-                goal = goal,
-                target = targetBodyFatPercent,
-                current = currentBodyFatPercent,
-                targetEpochDay = targetEpochDay,
-                onGoal = { onGoalChange(it, targetBodyFatPercent, targetWeightKg, targetEpochDay) },
-                // The slider sets body fat alone, so an older target weight cannot outvote it,
-                // and a target with no date yet gets twelve weeks so it is kept.
-                onTarget = {
-                    onGoalChange(goal, it, null, targetEpochDay ?: java.time.LocalDate.now().plusWeeks(12).toEpochDay())
+            LoadedBar(
+                title = com.squeeze.app.i18n.tr("Level {0}").replace("{0}", "⁦${level.number}⁩") + " · " + com.squeeze.app.i18n.tr(level.name),
+                line = levelLine,
+                foot = when {
+                    streak == 1 -> com.squeeze.app.i18n.tr("1 week in a row")
+                    streak > 1 -> com.squeeze.app.i18n.tr("{0} weeks in a row").replace("{0}", "⁦$streak⁩")
+                    else -> com.squeeze.app.i18n.tr("Sessions logged here: {0}").replace("{0}", "⁦$sessions⁩")
                 },
-                onMore = { sheet = "goal" },
-                teen = teen,
-                lowest = lowestFat,
+                fraction = fraction,
+            )
+        }
+        Box(Modifier.entrance(2)) {
+            SteelPlate(
+                heightCm = heightCm, birthYear = birthYear, sex = sex, saved = saved,
+                onHeight = { sheet = "height" }, onBirthYear = { sheet = "year" }, onSex = { sheet = "sex" },
             )
         }
 
-        // Four shortcuts in one card: a steel icon and one word each, so nothing is cut short.
-        GroupCard {
-            Row(Modifier.fillMaxWidth().entrance(2).padding(vertical = 6.dp)) {
-                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", onOpenCompare, Modifier.weight(1f))
-                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Award, "Awards", onOpenAchievements, Modifier.weight(1f))
-                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Film, "Videos", onOpenVideos, Modifier.weight(1f))
-                ShortcutCell(com.squeeze.app.ui.components.LineIcons.Share, "Share", onOpenShare, Modifier.weight(1f))
+        // The shelf of awards, with the ways back to the photos and videos under it.
+        Box(Modifier.entrance(3)) {
+            GroupCard {
+                Column {
+                    AwardShelf(onOpenAchievements)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                        ShortcutCell(com.squeeze.app.ui.components.LineIcons.Compare, "Compare", onOpenCompare, Modifier.weight(1f))
+                        ShortcutCell(com.squeeze.app.ui.components.LineIcons.Film, "Videos", onOpenVideos, Modifier.weight(1f))
+                        ShortcutCell(com.squeeze.app.ui.components.LineIcons.Share, "Share", onOpenShare, Modifier.weight(1f))
+                    }
+                }
             }
         }
 
-        Box(Modifier.entrance(3)) {
-            StoryCard(onOpenStory)
-        }
-
-        Box(Modifier.entrance(3)) {
-            ProCard(
-                line = when {
+        Column(Modifier.entrance(3), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            WideCard(
+                com.squeeze.app.ui.components.LineIcons.Steps, "Your story", "From day one to today",
+                Brush.linearGradient(listOf(Color(0xFF1768FF), Color(0xFF0B3FB5))), Color.White, false, onOpenStory,
+            )
+            WideCard(
+                com.squeeze.app.ui.components.LineIcons.Crown, "Squeeze Pro",
+                when {
                     pro.pro && !pro.debugUnlocked && pro.trialDaysLeft == null -> com.squeeze.app.i18n.tr("Member")
                     pro.trialDaysLeft != null -> trialLine(pro.trialDaysLeft!!)
                     else -> com.squeeze.app.i18n.tr("See what Pro adds")
                 },
-                onClick = onOpenPro,
+                Brush.linearGradient(listOf(Color(0xFFFFE6A3), Color(0xFFF5C55E))), Color(0xFF2B1C00), true, onOpenPro,
             )
         }
 
@@ -561,52 +564,6 @@ private fun ShortcutCell(icon: ImageVector, title: String, onClick: () -> Unit, 
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 8.dp),
         )
-    }
-}
-
-/** Your story: the road from day one to today, one tap away. */
-@Composable
-private fun StoryCard(onClick: () -> Unit) {
-    GroupCard {
-        SettingRow(
-            { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 36.dp) },
-            "Your story",
-            "From day one to today",
-            onClick,
-        )
-    }
-}
-
-/**
- * Squeeze Pro as a deep navy card with a gold hairline: the one place on this screen where
- * gold appears, as it is kept for Pro. White text, so it reads on the dark ground.
- */
-@Composable
-private fun ProCard(line: String, onClick: () -> Unit) {
-    val gold = Color(0xFFF5C55E)
-    val shape = SqueezeShape.Panel
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    0f to Color(0xFF0E2A63),
-                    0.55f to Color(0xFF081C45),
-                    1f to Color(0xFF050B18),
-                ),
-            )
-            .border(1.dp, Brush.linearGradient(listOf(gold.copy(alpha = 0.85f), gold.copy(alpha = 0.2f), gold.copy(alpha = 0.6f))), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Crown, size = 46.dp, gold = true)
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("SQUEEZE PRO", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = gold)
-            Text(line, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
-        }
-        com.squeeze.app.ui.components.Chevron(Color.White.copy(alpha = 0.7f))
     }
 }
 
@@ -994,25 +951,6 @@ private fun LanguageChoice() {
             }
         },
     )
-}
-
-/** "Hi, Sam" with a way to change what the coach calls you. */
-@Composable
-private fun NicknameRow(onEdit: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val nick by com.squeeze.app.data.settings.Nickname.flow(context).collectAsStateWithLifecycle()
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onEdit).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            nick?.let { com.squeeze.app.i18n.tr("Hi") + ", " + it } ?: com.squeeze.app.i18n.tr("What should I call you?"),
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
-        Text(if (nick == null) "Add" else "Edit", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-    }
 }
 
 @Composable

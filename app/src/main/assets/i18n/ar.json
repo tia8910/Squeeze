@@ -7814,5 +7814,13 @@
  "Run. Station. Repeat.": "اجرِ. محطة. كرّر.",
  "Eight runs, eight stations.": "ثمانية مقاطع جري وثماني محطات.",
  "Play again": "أعد التشغيل",
- "Sessions logged here: {0}": "حصصك المسجلة هنا: {0}"
+ "Sessions logged here: {0}": "حصصك المسجلة هنا: {0}",
+ "Weeks to go: {0}": "الأسابيع المتبقية: {0}",
+ "Date and weight": "التاريخ والوزن",
+ "Drag the plate to set a new date": "اسحب القرص لتحديد تاريخ جديد",
+ "Your target body fat": "هدف دهون الجسم",
+ "Your awards": "جوائزك",
+ "Hold {0}%": "حافظ على {0}%",
+ "Grow strong": "ابنِ قوتك",
+ "Age": "العمر"
 }
