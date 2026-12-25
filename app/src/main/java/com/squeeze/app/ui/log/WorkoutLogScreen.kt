@@ -233,6 +233,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
                 notice.show("Set removed", "Undo", onAction = { viewModel.restoreSet(set) })
             },
             onSwap = { to -> viewModel.swapExercise(exercise, to) },
+            onHoldStart = viewModel::skipRest,
         )
     }
 

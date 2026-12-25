@@ -261,6 +261,8 @@ internal fun ExerciseGuide(name: String, onDismiss: () -> Unit) {
                         Fact(if (step.hold) "Hold" else "Reps", "${step.reps.first} " + com.squeeze.app.i18n.tr("to") + " ${step.reps.last}" + if (step.hold) " s" else "", Modifier.weight(1f))
                         Fact("Climb at", goalOf(step), Modifier.weight(1f))
                     }
+                    // Try the hold while its guide is open; nothing is logged from here.
+                    if (step.hold) Box(Modifier.padding(top = 12.dp)) { com.squeeze.app.ui.log.HoldTimer(current, current, step.reps) {} }
                     Text("HOW TO", color = Ice, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, modifier = Modifier.padding(top = 16.dp))
                     step.how.forEachIndexed { i, line ->
                         Text("${i + 1}. " + com.squeeze.app.i18n.tr(line), color = Color.White, fontSize = 13.5.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp))
