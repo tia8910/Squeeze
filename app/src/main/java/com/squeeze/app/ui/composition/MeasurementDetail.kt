@@ -99,13 +99,13 @@ fun MeasurementDetailDialog(
     Dialog(
         onDismissRequest = onDismiss,
         // The dialog is its own window, so it carries the secure flag itself: the decrypted
-        // photo stays out of screenshots and the recents preview.
+        // photo stays out of the recents preview.
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn,
         ),
     ) {
-        com.squeeze.app.ui.components.SecureScreen()
+        com.squeeze.app.ui.components.PhotoScreen()
         Column(
             Modifier
                 .fillMaxSize()

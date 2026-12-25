@@ -55,8 +55,8 @@ import com.squeeze.core.corpus.RegionScore
  */
 @Composable
 fun LabelScreen(viewModel: LabelViewModel = hiltViewModel()) {
-    // Scan photographs on screen: kept out of screenshots and the recents preview.
-    com.squeeze.app.ui.components.SecureScreen()
+    // Scan photographs on screen: kept out of the recents preview.
+    com.squeeze.app.ui.components.PhotoScreen()
     val state by viewModel.state.collectAsState()
     val muted = if (LocalIsDarkTheme.current) Brand.DarkMuted else Brand.Muted
 

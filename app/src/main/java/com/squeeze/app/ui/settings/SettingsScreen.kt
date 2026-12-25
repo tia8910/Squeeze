@@ -337,10 +337,10 @@ fun SettingsScreen(
                 }
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Shield,
-                    title = "Block screenshots",
-                    detail = "Also hides Squeeze in recent apps.",
-                    checked = blockScreenshots,
-                    onCheckedChange = onBlockScreenshotsChange,
+                    title = "Allow screenshots",
+                    detail = "When off, Squeeze is also hidden in recent apps.",
+                    checked = !blockScreenshots,
+                    onCheckedChange = { onBlockScreenshotsChange(!it) },
                 )
                 var stats by remember { androidx.compose.runtime.mutableStateOf(com.squeeze.app.data.settings.UsageStats.enabled(context)) }
                 ToggleRow(

@@ -52,10 +52,9 @@ import javax.inject.Inject
  * store listing screenshots impossible to produce. It stays one tap away in Settings for
  * anyone who wants it.
  *
- * A screen that renders a captured body photo should set `FLAG_SECURE` on itself regardless
- * of this preference. The user opting into screenshots of their charts is not the same as
- * opting into screenshots of their body, and the recents thumbnail — which they never chose
- * to create — is the disclosure that actually matters.
+ * That holds for screens with a body photo too: a screenshot is the user's own choice. The
+ * recents thumbnail is not, so those screens blank it with
+ * [com.squeeze.app.ui.components.PhotoScreen].
  *
  * Extends [FragmentActivity] because BiometricPrompt requires a fragment host.
  */
@@ -188,7 +187,7 @@ class MainActivity : FragmentActivity() {
         val lockOn = biometricsAvailable()
         // With the lock on, the recents thumbnail stays blank: the cover drawn in onStop
         // comes after Android has taken it.
-        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!lockOn)
+        com.squeeze.app.ui.components.RecentsPreview.lock(this, lockOn)
         if (savedInstanceState == null) {
             unlocked = !lockOn
             everUnlocked = unlocked
@@ -463,7 +462,7 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         // Follows the lock setting as it is now, not as it was when the activity was created.
-        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!biometricsAvailable())
+        com.squeeze.app.ui.components.RecentsPreview.lock(this, biometricsAvailable())
         // Picks up promo codes redeemed in the Play Store, pending purchases that settled, and
         // subscriptions that lapsed or were refunded while the app was away.
         billing.start()
