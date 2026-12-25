@@ -40,6 +40,8 @@ enum class Sport(
     MARTIAL_ARTS("Boxing / martial arts", 5.5, 7.8, 10.3),
     HIIT("HIIT / circuits", 6.0, 8.0, 10.0),
     CROSSFIT("CrossFit", 5.5, 8.0, 10.0),
+    HYBRID("Hybrid training", 5.5, 8.0, 10.0),
+    HYROX("HYROX", 6.0, 8.5, 10.5),
     YOGA("Yoga / Pilates", 2.5, 3.0, 4.0),
     CLIMBING("Climbing", 5.8, 7.5, 8.0),
     DANCE("Dance", 4.5, 5.5, 7.8),

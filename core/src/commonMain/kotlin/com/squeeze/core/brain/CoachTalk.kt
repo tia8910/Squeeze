@@ -95,6 +95,8 @@ object CoachTalk {
         of(Discipline.SWIMMING, "swim swimming")
         of(Discipline.HIIT, "hiit")
         of(Discipline.CROSSFIT, "crossfit")
+        of(Discipline.HYBRID, "hybrid")
+        of(Discipline.HYROX, "hyrox hirox")
         of(Discipline.MARTIAL_ARTS, "boxing mma karate judo kickboxing")
         of(Discipline.TEAM_SPORTS, "football soccer basketball")
         of(Discipline.CLIMBING, "climbing bouldering")

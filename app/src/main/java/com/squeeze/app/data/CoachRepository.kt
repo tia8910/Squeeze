@@ -167,7 +167,7 @@ class CoachRepository @Inject constructor(
         val session = todaysSessions(week()).firstOrNull() ?: return
         val today = forToday(session)
         pendingLog = PendingLog(
-            sport = session.discipline.sport,
+            sport = session.sport,
             title = session.title,
             minutes = today.minutes,
             intensity = session.intensity,
@@ -186,7 +186,7 @@ class CoachRepository @Inject constructor(
             days.getOrNull(i)?.sessions?.firstOrNull { s -> s.items.count { it.prescription != null } >= 2 }
         } ?: return false
         pendingLog = PendingLog(
-            sport = session.discipline.sport,
+            sport = session.sport,
             title = "Comeback: " + session.title,
             minutes = COMEBACK_MINUTES,
             intensity = Intensity.MODERATE,
@@ -752,10 +752,10 @@ class CoachRepository @Inject constructor(
         val teen = isTeen()
         val profiles = chosen.associateWith { com.squeeze.core.workout.SportSetup.clean(it, sportProfile(it), teen) }
         val rows = activityDao.since(monday - com.squeeze.core.workout.EnduranceFit.LOOKBACK_DAYS)
-        val fitness = chosen.filter { it.kind == com.squeeze.core.workout.DisciplineKind.ENDURANCE }.associateWith { d ->
+        val fitness = chosen.mapNotNull { d -> com.squeeze.core.workout.SportSetup.engine(d, profiles[d]?.answers.orEmpty())?.let { d to it } }.toMap().mapValues { (d, engine) ->
             com.squeeze.core.workout.EnduranceFit.of(
-                d,
-                rows.filter { it.sport == d.sport.name }.map {
+                engine,
+                rows.filter { it.sport == engine.sport.name }.map {
                     com.squeeze.core.workout.SportEntry(it.epochDay, it.minutes, it.distanceKm, runCatching { Intensity.valueOf(it.intensity) }.getOrDefault(Intensity.MODERATE))
                 },
                 monday,

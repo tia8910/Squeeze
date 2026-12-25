@@ -83,6 +83,7 @@ internal fun Discipline.short(): String = when (this) {
     Discipline.MARTIAL_ARTS -> "Boxing"
     Discipline.TEAM_SPORTS -> "Football"
     Discipline.RACKET -> "Padel"
+    Discipline.HYBRID -> "Hybrid"
     else -> label
 }
 

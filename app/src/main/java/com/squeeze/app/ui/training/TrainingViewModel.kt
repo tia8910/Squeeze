@@ -355,7 +355,7 @@ class TrainingViewModel @Inject constructor(
         val today = _state.value.week?.days?.getOrNull(java.time.LocalDate.now().dayOfWeek.value - 1)?.sessions.orEmpty()
         val fitted = if (session in today) coach.forToday(session) else com.squeeze.core.workout.FittedSession(session.items, session.minutes)
         coach.pendingLog = PendingLog(
-            sport = session.discipline.sport,
+            sport = session.sport,
             title = session.title,
             minutes = fitted.minutes,
             intensity = session.intensity,

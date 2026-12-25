@@ -44,6 +44,10 @@ object SportIcons {
     val Ball = icon("ball", circle(12f, 12f, 8.5f), "M12 7.5l3.5 2.5-1.3 4h-4.4L8.5 10z", "M12 3.5v4M15.5 10l4.5-1.5M14.2 14l2.8 4.5M9.8 14 7 18.5M8.5 10 4 8.5")
     val Climb = icon("climb", "M3 20.5 9.5 9l3.5 5 2.5-3.5 5.5 10z", "M9.5 9l2-3.5 1.5 2")
     val Racket = icon("racket", circle(14.5f, 9.5f, 6f), "M10.3 13.7 4 20", circle(5f, 7f, 1.5f))
+    /** A runner carrying a barbell overhead. */
+    val Hybrid = icon("hybrid", "M4 4v5M7 3v7M17 3v7M20 4v5M7 6.5h10", circle(12f, 11f, 1.7f), "M9 6.5v3.5l3 4 3-4V6.5", "M12 14v2.5l-3.5 4.5M12 16.5l3 1.5v3")
+    /** A loaded sled on its runners. */
+    val Sled = icon("sled", "M3 20h15a3 3 0 0 0 3-3", "M6 20v-3.5h10V20", "M8 16.5v-5h6v5M9 11.5v-4h4v4", "M6 16.5V6.5L3.5 4.5")
     val Sunrise = icon("sunrise", "M6 16.5a6 6 0 0 1 12 0", "M3 19.5h18M12 3.5v3M4.5 9l2 1.5M19.5 9l-2 1.5")
     val Sunset = icon("sunset", "M6 16.5a6 6 0 0 1 12 0", "M3 19.5h18M12 3.5v4l-2-2M12 7.5l2-2")
     val Gallery = icon("gallery", "M4 5.5h16v13H4z", "M4 16l5-5 4 4 2.5-2.5L20 16", circle(15.5f, 9f, 1.5f))
@@ -63,6 +67,8 @@ object SportIcons {
         Discipline.TEAM_SPORTS -> Ball
         Discipline.CLIMBING -> Climb
         Discipline.RACKET -> Racket
+        Discipline.HYBRID -> Hybrid
+        Discipline.HYROX -> Sled
     }
 
     /** The glyph for a time of day. */

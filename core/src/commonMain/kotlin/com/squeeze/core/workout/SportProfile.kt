@@ -148,6 +148,55 @@ object SportSetup {
             ),
             SportQuestion("kit", "What do you have?", listOf(o("BOX", "A full box"), o("HOME", "Dumbbells at home"))),
         )
+        Discipline.HYBRID -> listOf(
+            SportQuestion(
+                "goal", "What kind of hybrid athlete?",
+                listOf(
+                    o("BOTH", "Strong and fit", "Lifting and endurance share the week. Neither one waits for the other."),
+                    o("STRONG", "Stronger, keep my engine", "Lifting leads. Just enough endurance to hold what you have."),
+                    o("FAST", "Faster, keep my muscle", "Endurance leads. Heavy lifting in small doses keeps your strength."),
+                ),
+            ),
+            SportQuestion("engine", "Your endurance sport", listOf(o("RUN", "Running"), o("BIKE", "Cycling"), o("SWIM", "Swimming"))),
+            SportQuestion(
+                "need", "What holds you back?",
+                listOf(
+                    o("STRENGTH", "Not strong enough", "A second lifting day comes in sooner."),
+                    o("ENGINE", "I run out of breath", "More easy endurance, the part most lifters skip."),
+                    o("LEGS", "My legs die when I do both", "Strength on tired legs, every week."),
+                ),
+            ),
+        )
+        Discipline.HYROX -> listOfNotNull(
+            SportQuestion(
+                "goal", "What are you training for?",
+                listOf(
+                    o("FIRST", "Finish my first race", "Learn every station, then run between them."),
+                    o("FASTER", "Beat my time", "Race pace running and stations at race weight."),
+                    o("FIT", "Train like it, no race", "The same mix of running and strength, all year."),
+                ),
+            ),
+            SportQuestion(
+                "weights", "Your race weights",
+                listOf(o("WO", "Women, Open"), o("MO", "Men, Open or Women, Pro"), o("MP", "Men, Pro")),
+            ).takeIf { !teen },
+            SportQuestion(
+                "need", "What costs you most time?",
+                listOf(
+                    o("RUN", "The running", "One more run each week."),
+                    o("STATIONS", "The stations", "Stations come up twice a week."),
+                    o("LEGS", "Running after the stations", "Leg stations first, then straight into a run."),
+                ),
+            ),
+            SportQuestion(
+                "kit", "What do you have?",
+                listOf(
+                    o("RACE", "Sleds, SkiErg and rower"),
+                    o("GYM", "A normal gym", "Each station gets the closest move your gym has."),
+                    o("HOME", "Dumbbells at home", "Each station gets a dumbbell or bodyweight version."),
+                ),
+            ),
+        )
         Discipline.MARTIAL_ARTS -> listOf(
             SportQuestion(
                 "style", "Your style",
@@ -215,7 +264,7 @@ object SportSetup {
             answers = answers,
             targetDay = p.targetDay.takeIf { hasTarget(d, answers) },
             matchDay = p.matchDay.takeIf { hasMatch(d) },
-            mark = p.mark?.takeIf { m -> mark(d)?.let { m in it.range } == true },
+            mark = p.mark?.takeIf { m -> mark(d, answers)?.let { m in it.range } == true },
         )
     }
 
@@ -224,6 +273,7 @@ object SportSetup {
 
     /** Sports that work toward a day: a race, an event, a competition. */
     fun hasTarget(d: Discipline, answers: Map<String, String>): Boolean = when (d) {
+        Discipline.HYROX -> answers["goal"] == "FIRST" || answers["goal"] == "FASTER"
         Discipline.RUNNING -> answers["goal"] in setOf("K5", "K10", "HALF", "MARATHON", "TRAIL")
         Discipline.CYCLING -> answers["goal"] in setOf("LONG", "CLIMB", "FAST")
         Discipline.SWIMMING -> answers["goal"] in setOf("FAST", "OPEN")
@@ -234,7 +284,15 @@ object SportSetup {
     /** Sports with a match every week. */
     fun hasMatch(d: Discipline): Boolean = d == Discipline.TEAM_SPORTS || d == Discipline.RACKET
 
-    fun mark(d: Discipline): MarkKind? = when (d) {
+    /** The endurance sport inside a sport: itself, or the engine a hybrid athlete trains. */
+    fun engine(d: Discipline, answers: Map<String, String> = emptyMap()): Discipline? = when {
+        d.kind == DisciplineKind.ENDURANCE -> d
+        d == Discipline.HYROX -> Discipline.RUNNING
+        d == Discipline.HYBRID -> when (answers["engine"]) { "BIKE" -> Discipline.CYCLING; "SWIM" -> Discipline.SWIMMING; else -> Discipline.RUNNING }
+        else -> null
+    }
+
+    fun mark(d: Discipline, answers: Map<String, String> = emptyMap()): MarkKind? = when (engine(d, answers)) {
         Discipline.RUNNING -> MarkKind.RUN_5K
         Discipline.SWIMMING -> MarkKind.SWIM_400
         Discipline.CYCLING -> MarkKind.CYCLE_WATTS

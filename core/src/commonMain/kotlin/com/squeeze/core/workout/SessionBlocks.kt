@@ -13,7 +13,7 @@ enum class MoveBlock(val title: String, val hint: String) {
 /** Which part of a [discipline] session [item] belongs to. */
 fun blockOf(item: PlannedItem, discipline: Discipline): MoveBlock = when {
     PowerTraining.isPower(item) -> MoveBlock.FAST
-    discipline.kind != DisciplineKind.STRENGTH || item.prescription == null -> MoveBlock.SESSION
+    (discipline.kind != DisciplineKind.STRENGTH && !discipline.whole) || item.prescription == null -> MoveBlock.SESSION
     Calisthenics.skills.any { item.name.startsWith(it.name + ": ") } -> MoveBlock.SKILL
     discipline == Discipline.CALISTHENICS -> MoveBlock.CALISTHENICS
     // The gym's own list writes its names in capitals: a match by letter is a calisthenics step.

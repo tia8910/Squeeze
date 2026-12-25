@@ -88,7 +88,7 @@ internal fun SportQuestions(d: Discipline, profile: SportProfile, teen: Boolean,
         }
         if (profile.set && SportSetup.hasTarget(d, profile.answers)) TargetDay(profile, onChange)
         if (profile.set && SportSetup.hasMatch(d)) MatchDay(profile, onChange)
-        if (profile.set) SportSetup.mark(d)?.let { Mark(it, profile, onChange) }
+        if (profile.set) SportSetup.mark(d, profile.answers)?.let { Mark(it, profile, onChange) }
     }
 }
 

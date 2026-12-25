@@ -292,17 +292,17 @@ internal object PowerTraining {
     enum class Kind { LOWER, UPPER, SHORT, GENTLE, MINI }
 
     private fun longOrQuality(s: PlannedSession) =
-        s.discipline.kind == DisciplineKind.ENDURANCE && (s.intensity == Intensity.HARD || s.title.startsWith("Long"))
+        s.role.kind == DisciplineKind.ENDURANCE && (s.intensity == Intensity.HARD || s.title.startsWith("Long"))
 
     /** Which sessions suit a power block best: leg days, then upper days, then easier sport days. */
     private fun rank(s: PlannedSession): Int = when {
         WeekScheduler.legDay(s) -> 100
-        s.discipline.kind == DisciplineKind.STRENGTH -> 80
-        s.discipline.kind == DisciplineKind.SKILL && s.intensity != Intensity.HARD -> 70
-        s.discipline.kind == DisciplineKind.ENDURANCE && !longOrQuality(s) -> 65
-        s.discipline.kind == DisciplineKind.SKILL -> 60
-        s.discipline.kind == DisciplineKind.CONDITIONING -> if (s.intensity == Intensity.HARD) 40 else 50
-        s.discipline.kind == DisciplineKind.MOBILITY -> 30
+        s.role.kind == DisciplineKind.STRENGTH -> 80
+        s.role.kind == DisciplineKind.SKILL && s.intensity != Intensity.HARD -> 70
+        s.role.kind == DisciplineKind.ENDURANCE && !longOrQuality(s) -> 65
+        s.role.kind == DisciplineKind.SKILL -> 60
+        s.role.kind == DisciplineKind.CONDITIONING -> if (s.intensity == Intensity.HARD) 40 else 50
+        s.role.kind == DisciplineKind.MOBILITY -> 30
         else -> 10
     }
 
@@ -333,9 +333,9 @@ internal object PowerTraining {
         picks.forEachIndexed { k, idx ->
             val s = sessions[idx]
             val kind = when {
-                s.discipline.kind == DisciplineKind.STRENGTH ->
+                s.role.kind == DisciplineKind.STRENGTH ->
                     if (WeekScheduler.legDay(s) && lowerBlocks < 2) Kind.LOWER.also { lowerBlocks++ } else Kind.UPPER
-                s.discipline.kind == DisciplineKind.MOBILITY -> Kind.GENTLE
+                s.role.kind == DisciplineKind.MOBILITY -> Kind.GENTLE
                 longOrQuality(s) -> Kind.MINI
                 else -> Kind.SHORT
             }
@@ -369,7 +369,7 @@ internal object PowerTraining {
     /** The block's items for [s]. */
     fun block(s: PlannedSession, kind: Kind, i: Int, c: Ctx): List<PlannedItem> {
         val full = fullTarget(c)
-        val d = s.discipline
+        val d = s.role
         val planned: List<Pair<Drill, Pair<Int, Int>>> = when {
             c.tier == Tier.SENIOR -> {
                 val move = if (i % 2 == 0) SIT_STAND else STEP_UP
@@ -453,8 +453,8 @@ internal object PowerTraining {
         val warm = items.indexOfFirst { it.name == "Warm-up" }
         val newItems = when {
             warm >= 0 -> items.take(warm + 1) + block + items.drop(warm + 1)
-            s.discipline.kind == DisciplineKind.MOBILITY -> items.take(1) + block + items.drop(1)
-            s.discipline.kind == DisciplineKind.STRENGTH -> block + items
+            s.role.kind == DisciplineKind.MOBILITY -> items.take(1) + block + items.drop(1)
+            s.role.kind == DisciplineKind.STRENGTH -> block + items
             else -> listOf(PlannedItem("Warm-up", "10 min easy")) + block + items
         }
         return s.copy(items = newItems, minutes = s.minutes + minutes(kind))
