@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.squeeze.app.data.BodyCompositionRepository
 import com.squeeze.app.data.CoachRepository
 import com.squeeze.app.data.PendingLog
+import com.squeeze.core.workout.cardioMinutes
 import com.squeeze.app.data.VolumeRow
 import com.squeeze.core.workout.Discipline
 import com.squeeze.core.workout.HybridWeek
@@ -43,6 +44,8 @@ data class TrainingUiState(
     val split: com.squeeze.core.program.SplitStyle = com.squeeze.core.program.SplitStyle.AUTO,
     /** How calisthenics sits in the week. */
     val caliSplit: com.squeeze.core.workout.CaliSplit = com.squeeze.core.workout.CaliSplit.AUTO,
+    /** Cardio for the goal, at the end of strength sessions. */
+    val goalCardio: Boolean = true,
     val mesocycle: Mesocycle? = null,
     /** Why the composition trend changed the prescription, if it did. */
     val adjustmentRationale: String? = null,
@@ -134,6 +137,13 @@ class TrainingViewModel @Inject constructor(
 
     fun setCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
         _state.update { it.copy(caliSplit = split) }
+    }
+
+    /** Turns the goal's cardio on or off and lays the week out again. */
+    fun setGoalCardio(on: Boolean) {
+        _state.update { it.copy(goalCardio = on) }
+        coach.saveGoalCardio(on)
+        refreshWeek()
     }
 
     /** Chosen on the plan itself: saved and the week laid out again at once. */
@@ -302,7 +312,7 @@ class TrainingViewModel @Inject constructor(
         val log = book ?: return null
         val choices = coach.dayChoices()
         val fitted = coach.forToday(session)
-        val whole = session.items.filter { it.prescription != null }
+        val whole = session.items.filter { it.prescription != null || it.minutes > 0 }
         return SmartToday(
             session = session,
             fitted = fitted,
@@ -357,7 +367,7 @@ class TrainingViewModel @Inject constructor(
         coach.pendingLog = PendingLog(
             sport = session.sport,
             title = session.title,
-            minutes = fitted.minutes,
+            minutes = fitted.minutes - fitted.items.cardioMinutes,
             intensity = session.intensity,
             exercises = fitted.items.filter { it.prescription != null },
         )
@@ -476,6 +486,7 @@ class TrainingViewModel @Inject constructor(
                     equipment = equipment ?: it.equipment,
                     split = runCatching { coach.savedSplit() }.getOrDefault(it.split),
                     caliSplit = runCatching { coach.savedCaliSplit() }.getOrDefault(it.caliSplit),
+                    goalCardio = coach.goalCardio(),
                 )
             }
             refreshWeek()

@@ -52,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -450,6 +451,7 @@ private fun PlanPart(
                         state.disciplines, state.daysPerWeek, state.goal, state.trainingAge,
                         equipment = state.equipment, teen = state.teen, split = state.split, caliSplit = style,
                         trainingWeekdays = week.days.filter { !it.rest }.map { it.index },
+                        cardio = state.goalCardio,
                     )
                 }
             }
@@ -477,6 +479,29 @@ private fun PlanPart(
                     }
                 }
             }
+        }
+    }
+    if (com.squeeze.core.workout.GoalCardio.fits(state.disciplines)) {
+        val ink = com.squeeze.app.ui.components.Ink
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(SqueezeShape.Card)
+                .background(if (LocalIsDarkTheme.current) Brand.DarkCard else Brand.Card)
+                .border(1.dp, ink.line, SqueezeShape.Card)
+                .toggleable(state.goalCardio, role = androidx.compose.ui.semantics.Role.Switch) { haptics.tick(); viewModel.setGoalCardio(it) }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 44.dp)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text("Cardio for your goal", color = ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    if (state.goalCardio) "The coach adds easy cardio after your weights, as much as your goal needs." else "Off. Your week is weights only.",
+                    color = ink.sub, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            androidx.compose.material3.Switch(checked = state.goalCardio, onCheckedChange = null)
         }
     }
     state.weekView?.let { view -> WeekRepairCard(view, todayIndex, state.doneDays, onMove = viewModel::moveMissed, onEdit = viewModel::editWeek) }

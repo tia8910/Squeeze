@@ -237,6 +237,15 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         )
     }
 
+    // The cardio the goal adds to this session, logged with one tap.
+    if (state.exercises.isNotEmpty()) {
+        state.plan.firstOrNull { it.session.title == state.title }?.session?.items?.firstOrNull { it.minutes > 0 }?.let { cardio ->
+            val today = java.time.LocalDate.now().toEpochDay()
+            val done = state.recent.any { it.epochDay == today && it.title == cardio.name }
+            CardioFinish(cardio, done, enabled = !state.cardioSaving) { viewModel.logCardio(cardio) }
+        }
+    }
+
     // Folded away once the session has exercises: the list is long, and mid-workout the
     // sets are what matter.
     var adding by remember { mutableStateOf(false) }
@@ -247,6 +256,31 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     if (showAdd) AddExercise(state, viewModel, onScanMachine)
     if (state.plan.isNotEmpty() && state.exercises.isNotEmpty()) PlanPicker(state, viewModel)
 
+}
+
+/** The easy cardio that ends the session: what, how long, and a tap when it is done. */
+@Composable
+private fun CardioFinish(item: com.squeeze.core.workout.PlannedItem, done: Boolean, enabled: Boolean, onDone: () -> Unit) {
+    val ink = com.squeeze.app.ui.components.Ink
+    val haptics = com.squeeze.app.ui.components.rememberHaptics()
+    Column(
+        Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Card).background(ink.chip).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 44.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text("Cardio for your goal", color = ink.sub, style = MaterialTheme.typography.labelMedium)
+                Text(item.name, color = ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                Text(item.detail, color = ink.sub, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (done) {
+            Text("Cardio done", color = ink.good, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        } else {
+            com.squeeze.app.ui.components.SecondaryButton("I did it", { if (enabled) { haptics.confirm(); onDone() } }, Modifier.fillMaxWidth())
+        }
+    }
 }
 
 /**

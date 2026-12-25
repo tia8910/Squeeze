@@ -6,6 +6,7 @@ enum class MoveBlock(val title: String, val hint: String) {
     SKILL("Skill practice", "Clean reps, long rests"),
     CALISTHENICS("Calisthenics", "Bodyweight at your level"),
     WEIGHTS("Weights", "The heavy lifts first"),
+    CARDIO("Cardio for your goal", "After the weights, so your lifts stay strong"),
     /** Every other sport: its warm up, main set and cool down. */
     SESSION("The session", "In this order"),
 }
@@ -13,6 +14,7 @@ enum class MoveBlock(val title: String, val hint: String) {
 /** Which part of a [discipline] session [item] belongs to. */
 fun blockOf(item: PlannedItem, discipline: Discipline): MoveBlock = when {
     PowerTraining.isPower(item) -> MoveBlock.FAST
+    item.minutes > 0 -> MoveBlock.CARDIO
     (discipline.kind != DisciplineKind.STRENGTH && !discipline.whole) || item.prescription == null -> MoveBlock.SESSION
     Calisthenics.skills.any { item.name.startsWith(it.name + ": ") } -> MoveBlock.SKILL
     discipline == Discipline.CALISTHENICS -> MoveBlock.CALISTHENICS

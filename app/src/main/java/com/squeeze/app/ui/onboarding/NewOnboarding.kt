@@ -858,6 +858,7 @@ private fun ColumnScope.PlanStep(
                 val week = HybridPlanner.plan(
                     sports, days.size, inputs.goal, inputs.trainingAge, teen = teen, ageYears = inputs.ageYears,
                     trainingWeekdays = days.map { it.value - 1 },
+                    cardio = true,
                 )
                 NutritionPlanner.plan(inputs.copy(plannedExerciseKcalPerDay = week.netKcalPerDay(inputs.weightKg)), teen).average
             }.getOrNull()

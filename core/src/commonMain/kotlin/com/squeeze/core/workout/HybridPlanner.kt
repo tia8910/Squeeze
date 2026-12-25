@@ -48,6 +48,8 @@ data class PlannedItem(
     val compound: Boolean = false,
     val prescription: Prescription? = null,
     val weakPoint: Boolean = false,
+    /** How long it takes, for the cardio that ends a strength session; 0 for the rest. */
+    val minutes: Int = 0,
 ) {
     /** A hold: the prescription's numbers are seconds. Train and the log say "s", not reps. */
     val hold: Boolean get() = prescription?.hold == true
@@ -192,6 +194,8 @@ object HybridPlanner {
         sports: SportContext = SportContext(),
         /** How the user likes calisthenics in the week; the coach chooses by default. */
         caliSplit: CaliSplit = CaliSplit.AUTO,
+        /** Adds the goal's cardio to a week of lifting only; see [GoalCardio]. */
+        cardio: Boolean = false,
     ): HybridWeek {
         val goal = if (teen) Teen.safeGoal(goal) else goal
         val band = if (teen) 0 else OlderAdult.band(ageYears)
@@ -390,9 +394,20 @@ object HybridPlanner {
             }
         }
 
+        // ── Cardio the goal needs, for someone who only lifts ────────────────────────────
+        val (placed, cardioNotes) = if (cardio && GoalCardio.fits(chosen)) {
+            GoalCardio.apply(
+                byDay, goal, trainingAge, teen, deload, late,
+                machines = Discipline.GYM in chosen && com.squeeze.core.program.Equipment.MACHINE in equipment,
+            )
+        } else {
+            byDay to emptyList()
+        }
+        notes.addAll(minOf(1, notes.size), cardioNotes)
+
         return HybridWeek(
             disciplines = chosen,
-            days = DAY_NAMES.mapIndexed { i, name -> PlannedDay(i, name, byDay[i].orEmpty()) },
+            days = DAY_NAMES.mapIndexed { i, name -> PlannedDay(i, name, placed[i].orEmpty()) },
             notes = notes,
         )
     }
