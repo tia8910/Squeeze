@@ -147,6 +147,8 @@ data class WorkoutLogUiState(
     val unsavedSets: Int = 0,
     /** The teen program: no sets to failure, at least [com.squeeze.core.model.Teen.MIN_RIR] in the tank. */
     val teen: Boolean = false,
+    /** The cardio is being logged; more taps are ignored. */
+    val cardioSaving: Boolean = false,
     /** A record set just now, until its moment on screen is over. */
     val record: NewRecord? = null,
 ) {
@@ -300,7 +302,7 @@ class WorkoutLogViewModel @Inject constructor(
         val fresh = _state.value.todaysSets.isEmpty()
         _state.update {
             if (fresh) {
-                it.copy(strength = true, title = session.title, minutes = session.minutes, exercises = it.exercises.filter { e -> e.name in items.map { i -> i.name } })
+                it.copy(strength = true, title = session.title, minutes = session.minutes - session.items.sumOf { i -> i.minutes }, exercises = it.exercises.filter { e -> e.name in items.map { i -> i.name } })
             } else {
                 it.copy(strength = true)
             }
@@ -709,6 +711,21 @@ class WorkoutLogViewModel @Inject constructor(
             }
             refresh()
             appReview.goodMoment()
+        }
+    }
+
+    /** Logs the cardio that ends today's session, by itself: Finish counts only the sets. */
+    fun logCardio(item: com.squeeze.core.workout.PlannedItem) {
+        if (_state.value.cardioSaving) return
+        _state.update { it.copy(cardioSaving = true) }
+        viewModelScope.launch {
+            try {
+                val (sport, intensity) = com.squeeze.core.workout.GoalCardio.logAs(item)
+                coach.logSession(sport, item.name, item.minutes, intensity, null, workoutDay())
+                refresh()
+            } finally {
+                _state.update { it.copy(cardioSaving = false) }
+            }
         }
     }
 

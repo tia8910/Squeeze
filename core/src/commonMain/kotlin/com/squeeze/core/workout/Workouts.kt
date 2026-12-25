@@ -421,8 +421,14 @@ object Coaching {
     const val EPLEY_MAX_REPS = 12
 
     /** True for a move held for time, whose "reps" are seconds: a plank, an L-sit, a hang. */
-    fun isHold(exercise: String): Boolean =
-        Calisthenics.find(exercise)?.hold == true || exercise.contains("hold", ignoreCase = true)
+    fun isHold(exercise: String): Boolean {
+        // A skill is planned with its step after it: "Front lever: Tuck front lever".
+        val move = exercise.substringAfter(": ")
+        return Calisthenics.find(move)?.hold == true || HOLD_WORD.containsMatchIn(move)
+    }
+
+    /** Moves held for time that no calisthenics ladder has. "Threshold" is not one. */
+    private val HOLD_WORD = Regex("\\bhold\\b|^(copenhagen plank|wall sit|dead hang)$", RegexOption.IGNORE_CASE)
 
     /**
      * The strength a set shows, for records and strength lines: the estimated one-rep max of

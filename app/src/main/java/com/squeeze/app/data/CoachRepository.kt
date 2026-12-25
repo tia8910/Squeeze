@@ -169,7 +169,7 @@ class CoachRepository @Inject constructor(
         pendingLog = PendingLog(
             sport = session.sport,
             title = session.title,
-            minutes = today.minutes,
+            minutes = today.minutes - today.items.sumOf { it.minutes },
             intensity = session.intensity,
             exercises = today.items.filter { it.prescription != null },
         )
@@ -719,6 +719,7 @@ class CoachRepository @Inject constructor(
             trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
             split = savedSplit(),
             caliSplit = savedCaliSplit(),
+            cardio = goalCardio(),
             // Sets follow how each muscle has answered so far.
             answers = runCatching { muscleAnswers() }.getOrDefault(emptyMap()).mapValues { it.value.answer },
             // Each sport's own program, with paces and progress read from the log.
@@ -856,6 +857,13 @@ class CoachRepository @Inject constructor(
         trainingPrefs.getString(KEY_CALI_SPLIT, null)
             ?.let { runCatching { com.squeeze.core.workout.CaliSplit.valueOf(it) }.getOrNull() }
             ?: com.squeeze.core.workout.CaliSplit.AUTO
+
+    /** Whether the plan adds the goal's cardio to a week of lifting only. On until turned off. */
+    fun goalCardio(): Boolean = trainingPrefs.getBoolean(KEY_GOAL_CARDIO, true)
+
+    fun saveGoalCardio(on: Boolean) {
+        trainingPrefs.edit().putBoolean(KEY_GOAL_CARDIO, on).apply()
+    }
 
     fun saveCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
         trainingPrefs.edit().putString(KEY_CALI_SPLIT, split.name).apply()
@@ -1581,6 +1589,7 @@ class CoachRepository @Inject constructor(
         const val KEY_EQUIPMENT = "equipment"
         const val KEY_SPLIT = "split"
         const val KEY_CALI_SPLIT = "cali_split"
+        const val KEY_GOAL_CARDIO = "goal_cardio"
         const val KEY_SPORT = "sport_"
         const val KEY_WEEK_SINCE = "week_since"
         const val KEY_EDITS_WEEK = "edits_week"

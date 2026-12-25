@@ -29,7 +29,7 @@ object SessionFit {
 
     fun minutes(items: List<PlannedItem>, pairs: Set<String> = emptySet()): Int {
         val seconds = items.sumOf { i ->
-            val p = i.prescription ?: return@sumOf 60.0
+            val p = i.prescription ?: return@sumOf 60.0 * i.minutes.coerceAtLeast(1)
             p.sets * (SET_SECONDS + p.restSeconds * if (i.name in pairs) PAIRED_REST else 1.0) + p.warmupSets * 60 + if (i.compound) 75 else 25
         }
         return ((WARM_UP_SECONDS + seconds) / 60).toInt()

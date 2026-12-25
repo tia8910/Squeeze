@@ -281,7 +281,7 @@ internal fun SessionMoves(
                     }
                     if (sets > 0) Text("$sets sets", color = Ink.sub, fontSize = 13.sp)
                 }
-                moves.forEach { m -> if (block == MoveBlock.SESSION) Drill(m, onOpen, flush = true) else MoveRow(m, lifts[m.name], onOpen, onSwap) }
+                moves.forEach { m -> if (block == MoveBlock.SESSION || block == MoveBlock.CARDIO) Drill(m, onOpen, flush = true) else MoveRow(m, lifts[m.name], onOpen, onSwap) }
             }
         }
     }

@@ -292,6 +292,8 @@ internal fun ExerciseAccordion(
     onDelete: (LoggedSetEntity) -> Unit,
     /** Does another exercise instead, when the machine is taken. */
     onSwap: (String) -> Unit = {},
+    /** The stopwatch of a hold started: a rest still counting is over. */
+    onHoldStart: () -> Unit = {},
 ) {
     val dark = LocalIsDarkTheme.current
     val card = if (dark) Brand.DarkCard else Brand.Card
@@ -448,6 +450,8 @@ internal fun ExerciseAccordion(
             var reps by remember(exercise.name, todays.size) { mutableIntStateOf(if (hold) p.reps.first.coerceAtLeast(5) else if (firstTime) p.reps.last else advice.reps.coerceAtLeast(1)) }
             var rir by remember(exercise.name, todays.size, teen) { mutableIntStateOf(p.rir.coerceIn(minRir, 3)) }
             val repStep = if (hold) 5 else 1
+            // A hold is timed right here, and its seconds fill in below.
+            if (hold) HoldTimer(exercise.name, "${exercise.name} ${todays.size}", p.reps, onStart = onHoldStart) { reps = it.coerceIn(1, MOST_REPS) }
             val step = Coaching.increment(exercise.compound, exercise.lowerBody)
             // A barbell lift shows its bar, loaded with the plates to put on it.
             if (!hold && weightHint(exercise.name) == WHOLE_BAR) {

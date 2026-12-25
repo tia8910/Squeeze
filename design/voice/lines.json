@@ -3316,6 +3316,216 @@
   {
    "id": "wake_done",
    "en": "You're up. Good morning, champ!"
+  },
+  {
+   "id": "hold_plank_ready",
+   "en": "Forearms down, one straight line.",
+   "screen": "Forearms down, one straight line."
+  },
+  {
+   "id": "hold_plank_1",
+   "en": "Squeeze your glutes. Hips level.",
+   "screen": "Squeeze your glutes. Hips level."
+  },
+  {
+   "id": "hold_plank_2",
+   "en": "Push the floor away. Brace your belly.",
+   "screen": "Push the floor away. Brace your belly."
+  },
+  {
+   "id": "hold_plank_3",
+   "en": "Don't let the hips sag. Breathe.",
+   "screen": "Don't let the hips sag. Breathe."
+  },
+  {
+   "id": "hold_side_ready",
+   "en": "On your side, elbow under the shoulder.",
+   "screen": "On your side, elbow under the shoulder."
+  },
+  {
+   "id": "hold_side_1",
+   "en": "Lift your hips. Long, straight line.",
+   "screen": "Lift your hips. Long, straight line."
+  },
+  {
+   "id": "hold_side_2",
+   "en": "Top hip over the bottom one.",
+   "screen": "Top hip over the bottom one."
+  },
+  {
+   "id": "hold_side_3",
+   "en": "Push through the elbow. Keep breathing.",
+   "screen": "Push through the elbow. Keep breathing."
+  },
+  {
+   "id": "hold_hollow_ready",
+   "en": "On your back, lower back pressed down.",
+   "screen": "On your back, lower back pressed down."
+  },
+  {
+   "id": "hold_hollow_1",
+   "en": "Lower back stays on the floor.",
+   "screen": "Lower back stays on the floor."
+  },
+  {
+   "id": "hold_hollow_2",
+   "en": "Ribs down. Short, easy breaths.",
+   "screen": "Ribs down. Short, easy breaths."
+  },
+  {
+   "id": "hold_hollow_3",
+   "en": "Too hard? Bend the knees and stay tight.",
+   "screen": "Too hard? Bend the knees and stay tight."
+  },
+  {
+   "id": "hold_arch_ready",
+   "en": "Face down, arms long.",
+   "screen": "Face down, arms long."
+  },
+  {
+   "id": "hold_arch_1",
+   "en": "Squeeze your glutes. Legs together.",
+   "screen": "Squeeze your glutes. Legs together."
+  },
+  {
+   "id": "hold_arch_2",
+   "en": "Eyes on the floor. Long neck.",
+   "screen": "Eyes on the floor. Long neck."
+  },
+  {
+   "id": "hold_hang_ready",
+   "en": "Take the bar. Full grip.",
+   "screen": "Take the bar. Full grip."
+  },
+  {
+   "id": "hold_hang_1",
+   "en": "Shoulders away from your ears.",
+   "screen": "Shoulders away from your ears."
+  },
+  {
+   "id": "hold_hang_2",
+   "en": "Grip hard. Body still.",
+   "screen": "Grip hard. Body still."
+  },
+  {
+   "id": "hold_hang_3",
+   "en": "Straight arms. Slow breaths.",
+   "screen": "Straight arms. Slow breaths."
+  },
+  {
+   "id": "hold_lsit_ready",
+   "en": "Hands down, arms locked.",
+   "screen": "Hands down, arms locked."
+  },
+  {
+   "id": "hold_lsit_1",
+   "en": "Push down. Shoulders low.",
+   "screen": "Push down. Shoulders low."
+  },
+  {
+   "id": "hold_lsit_2",
+   "en": "Legs up, toes pointed.",
+   "screen": "Legs up, toes pointed."
+  },
+  {
+   "id": "hold_lever_ready",
+   "en": "Take the bar. Arms straight.",
+   "screen": "Take the bar. Arms straight."
+  },
+  {
+   "id": "hold_lever_1",
+   "en": "Arms locked. Hips level with your shoulders.",
+   "screen": "Arms locked. Hips level with your shoulders."
+  },
+  {
+   "id": "hold_lever_2",
+   "en": "Squeeze everything. Stay flat.",
+   "screen": "Squeeze everything. Stay flat."
+  },
+  {
+   "id": "hold_planche_ready",
+   "en": "Hands down, fingers spread.",
+   "screen": "Hands down, fingers spread."
+  },
+  {
+   "id": "hold_planche_1",
+   "en": "Lean forward. Elbows locked.",
+   "screen": "Lean forward. Elbows locked."
+  },
+  {
+   "id": "hold_planche_2",
+   "en": "Push the floor away. Round your upper back.",
+   "screen": "Push the floor away. Round your upper back."
+  },
+  {
+   "id": "hold_handstand_ready",
+   "en": "Hands shoulder width. Kick up with control.",
+   "screen": "Hands shoulder width. Kick up with control."
+  },
+  {
+   "id": "hold_handstand_1",
+   "en": "Push tall through your shoulders.",
+   "screen": "Push tall through your shoulders."
+  },
+  {
+   "id": "hold_handstand_2",
+   "en": "Ribs in, glutes tight.",
+   "screen": "Ribs in, glutes tight."
+  },
+  {
+   "id": "hold_handstand_3",
+   "en": "Balance with your fingers. Breathe.",
+   "screen": "Balance with your fingers. Breathe."
+  },
+  {
+   "id": "hold_legs_ready",
+   "en": "Back flat, thighs level.",
+   "screen": "Back flat, thighs level."
+  },
+  {
+   "id": "hold_legs_1",
+   "en": "Weight in your heels. Chest up.",
+   "screen": "Weight in your heels. Chest up."
+  },
+  {
+   "id": "hold_legs_2",
+   "en": "Hands off your legs. Let them work.",
+   "screen": "Hands off your legs. Let them work."
+  },
+  {
+   "id": "hold_other_ready",
+   "en": "Get into place.",
+   "screen": "Get into place."
+  },
+  {
+   "id": "hold_other_1",
+   "en": "Hold still and keep breathing.",
+   "screen": "Hold still and keep breathing."
+  },
+  {
+   "id": "hold_other_2",
+   "en": "Stay tight. Own the position.",
+   "screen": "Stay tight. Own the position."
+  },
+  {
+   "id": "hold_target",
+   "en": "That's your target. Stay if your form is good.",
+   "screen": "That's your target. Stay if your form is good."
+  },
+  {
+   "id": "hold_ten",
+   "en": "Ten more seconds. Stay with me.",
+   "screen": "Ten more seconds. Stay with me."
+  },
+  {
+   "id": "hold_top",
+   "en": "Top of your range. Strong work.",
+   "screen": "Top of your range. Strong work."
+  },
+  {
+   "id": "hold_done",
+   "en": "Good hold. Log it and rest.",
+   "screen": "Good hold. Log it and rest."
   }
  ],
  "model": {
