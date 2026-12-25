@@ -901,8 +901,7 @@ class CoachRepository @Inject constructor(
         val reads = physiqueDao.all().filter { it.calibrated() }
         val balance = reads.lastOrNull()?.let { latest ->
             val now = decode(latest)
-            val first = reads.first().takeIf { reads.size >= 2 }?.let(::decode)
-            now.map { (group, score) -> BalanceRow(group, score, first?.get(group)?.let { score - it }) }
+            now.map { (group, score) -> BalanceRow(group, score) }
         }.orEmpty()
         return InsightLog(
             trainedDays = trained,
@@ -1312,6 +1311,8 @@ class CoachRepository @Inject constructor(
      * Reads scored before calibration had each group on its own wording's scale — arms could
      * read lowest on someone whose arms were their best part — so they are not reused.
      */
+    fun comparable(read: PhysiqueReadEntity): Boolean = read.calibrated()
+
     private fun PhysiqueReadEntity.calibrated(): Boolean = scores.contains("$VERSION_KEY=$CALIBRATED_VERSION")
 
     /** The saved physique read for [epochDay], with its hidden groups; null if none. */
@@ -1383,10 +1384,6 @@ class CoachRepository @Inject constructor(
     /** The most recent physique read, or null before the first AI scan. */
     suspend fun latestPhysique(): Map<MuscleGroup, Double>? =
         physiqueDao.latest()?.takeIf { it.calibrated() }?.let(::decode)
-
-    /** The read before [epochDay], for showing what moved since last time. */
-    suspend fun physiqueBefore(epochDay: Long): Pair<Long, Map<MuscleGroup, Double>>? =
-        physiqueDao.before(epochDay)?.takeIf { it.calibrated() }?.let { it.epochDay to decode(it) }
 
     /** Remembers the programme's settings so nutrition and settings see the same ones. */
     suspend fun saveTrainingChoices(goal: Goal, trainingAge: TrainingAge, daysPerWeek: Int) {
@@ -1704,8 +1701,8 @@ data class ProPreview(val sessions: List<Row> = emptyList(), val calories: Int? 
     data class DayOne(val today: Boolean, val day: Int, val title: String, val minutes: Int, val moves: List<Pair<String, String>>, val rest: List<Pair<Int, Boolean>>)
 }
 
-/** One muscle in the latest body read, and how far it moved since the first one. */
-data class BalanceRow(val group: MuscleGroup, val score: Double, val change: Double?)
+/** One muscle in the latest body read. */
+data class BalanceRow(val group: MuscleGroup, val score: Double)
 
 /** What a flexibility session is built from. [today] is the sport planned today, null on a rest day. */
 data class FlexPerson(
