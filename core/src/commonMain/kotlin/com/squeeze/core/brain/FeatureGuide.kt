@@ -23,6 +23,7 @@ enum class Feature(val open: String, val route: String, val pro: Boolean, val ti
     STOPWATCH("stopwatch", "stopwatch", false, "Train by the clock"),
     STORY("journey", "your_story", false, "Play your story so far"),
     AWARDS("awards", "achievements", false, "See your awards"),
+    GAMES("games", "games", false, "Play today's challenge"),
 }
 
 /**
@@ -109,6 +110,7 @@ object FeatureGuide {
             Feature.STOPWATCH -> if (month >= 1) 10 to "Tabata, boxing rounds or a countdown, with your coach calling each one." else null
             Feature.STORY -> if (month >= 6 || scans >= 3) 12 to "Every chapter since day one, ready to play." else null
             Feature.AWARDS -> if (f.trainedDays.size >= 3) 9 to "${f.trainedDays.size} training days have earned you something." else null
+            Feature.GAMES -> if (month >= 1 && f.today in f.trainedDays) 14 to "Trained today? A five minute game about muscles, plates or food fits your rest." else null
         }
     }
 }

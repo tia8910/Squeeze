@@ -48,12 +48,12 @@ data class Change(val label: String, val now: String, val before: String, val be
 object Analyst {
     private const val SHUFFLES = 2_000
     private const val LIFT_SESSIONS = 6
-    private const val DAYS = 14
-    private const val PER_GROUP = 4
+    internal const val DAYS = 14
+    internal const val PER_GROUP = 4
 
     /** A difference smaller than this, as a share of strength, is not worth planning around. */
-    private const val WORTH = 0.012
-    private val NAMES = listOf("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
+    internal const val WORTH = 0.012
+    internal val NAMES = listOf("Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays")
 
     fun discoveries(input: InsightInput): List<Discovery> {
         val form = form(input)
@@ -81,10 +81,10 @@ object Analyst {
         return byDay.mapValues { it.value.average() }
     }
 
-    private class Best(val group: Int, val lead: Double, val sure: Sure)
+    internal class Best(val group: Int, val lead: Double, val sure: Sure)
 
     /** The group that stands out most above the rest, when chance would seldom do as well. */
-    private fun standsOut(values: DoubleArray, groups: IntArray, only: Int? = null): Best? {
+    internal fun standsOut(values: DoubleArray, groups: IntArray, only: Int? = null): Best? {
         if (values.size < DAYS) return null
         val kinds = groups.distinct().filter { g -> groups.count { it == g }.let { it >= PER_GROUP && it <= values.size - PER_GROUP } }
             .filter { only == null || it == only }
@@ -300,7 +300,7 @@ object Analyst {
     }
 
     /** Monday 0. Epoch day 0 was a Thursday. */
-    private fun weekday(day: Long): Int = ((day % 7 + 7 + 3) % 7).toInt()
+    internal fun weekday(day: Long): Int = ((day % 7 + 7 + 3) % 7).toInt()
 
-    private fun share(v: Double): String = ((v * 1000).roundToInt() / 10.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
+    internal fun share(v: Double): String = ((v * 1000).roundToInt() / 10.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }
 }

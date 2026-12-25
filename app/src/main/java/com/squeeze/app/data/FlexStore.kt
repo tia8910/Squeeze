@@ -9,7 +9,8 @@ import java.time.LocalDate
 class FlexStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    private fun days(): Set<Long> = prefs.getStringSet(DAYS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    /** Every day a session was done on, as far back as they are kept. */
+    fun days(): Set<Long> = prefs.getStringSet(DAYS, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
 
     /** Days since Monday with a session done. */
     fun thisWeek(): Int {
@@ -22,7 +23,7 @@ class FlexStore(context: Context) {
 
     fun markDone() {
         val today = LocalDate.now().toEpochDay()
-        val kept = days().filter { it > today - 60 } + today
+        val kept = days().filter { it > today - 400 } + today
         prefs.edit().putStringSet(DAYS, kept.map { it.toString() }.toSet()).putInt(COUNT, turn + 1).apply()
     }
 

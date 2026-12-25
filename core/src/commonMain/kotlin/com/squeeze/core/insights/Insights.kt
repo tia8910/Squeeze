@@ -32,7 +32,18 @@ data class InsightInput(
     val climbs: List<Pair<String, String>> = emptyList(),
     /** Sets logged on each day. */
     val setsByDay: Map<Long, Int> = emptyMap(),
+    /** How the night before each day was, by the user's own word: see [Sleep]. */
+    val sleepByDay: Map<Long, Sleep> = emptyMap(),
+    /** Water in ml on the days any was logged. */
+    val waterByDay: Map<Long, Int> = emptyMap(),
+    /** Days with a flexibility session done. */
+    val flexDays: Set<Long> = emptySet(),
+    /** The weekdays the plan trains on, Monday 0. */
+    val usualDays: Set<Int> = emptySet(),
 )
+
+/** One tap in the morning: how was the night? */
+enum class Sleep(val label: String) { SHORT("Too little"), NORMAL("As usual"), WELL("Well") }
 
 /** A span at a glance: a score out of 100, one headline and four numbers. */
 data class Report(

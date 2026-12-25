@@ -51,6 +51,7 @@ private fun Feature.icon(): ImageVector = when (this) {
     Feature.STOPWATCH -> LineIcons.Clock
     Feature.STORY -> LineIcons.Film
     Feature.AWARDS -> LineIcons.Award
+    Feature.GAMES -> com.squeeze.app.ui.training.SportIcons.Ball
 }
 
 /**

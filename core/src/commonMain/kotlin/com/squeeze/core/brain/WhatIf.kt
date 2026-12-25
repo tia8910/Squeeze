@@ -10,6 +10,7 @@ import kotlin.math.ceil
  * @param fromTrend true when [perWeek] was measured rather than planned
  * @param unitsPerKg how far a kilogram moves the figure: 1 for weight, less than 2 points for body fat
  * @param kcalPerSession what one of this user's sessions burns above rest
+ * @param mealKcal what a day on the meal plan is worth, in calories under or over; 0 when unknown
  */
 data class WhatIfBase(
     val unit: RoadUnit,
@@ -21,6 +22,7 @@ data class WhatIfBase(
     val safePerWeek: Double,
     val unitsPerKg: Double,
     val kcalPerSession: Int,
+    val mealKcal: Int = 0,
 ) {
     val losing: Boolean get() = target < current
 }
@@ -50,7 +52,19 @@ object WhatIf {
      */
     fun arrival(base: WhatIfBase, extraSessions: Int, kcalPerDay: Int): WhatIfResult {
         val sessions = if (base.losing) extraSessions.coerceIn(0, MAX_EXTRA_SESSIONS) else 0
-        val kcalWeek = sessions * base.kcalPerSession * SESSION_KEPT + kcalPerDay.coerceIn(0, MAX_KCAL) * 7
+        return moved(base, sessions * base.kcalPerSession * SESSION_KEPT + kcalPerDay.coerceIn(0, MAX_KCAL) * 7)
+    }
+
+    /**
+     * A whole week tried on: more or fewer sessions, and more or fewer days on the meal plan, than
+     * the week the pace in [base] comes from.
+     */
+    fun week(base: WhatIfBase, moreSessions: Double, moreMealDays: Double): WhatIfResult {
+        val sessions = if (base.losing) moreSessions else 0.0
+        return moved(base, sessions * base.kcalPerSession * SESSION_KEPT + moreMealDays * base.mealKcal)
+    }
+
+    private fun moved(base: WhatIfBase, kcalWeek: Double): WhatIfResult {
         val direction = if (base.losing) -1 else 1
         val asked = base.perWeek + direction * kcalWeek / KCAL_PER_KG * base.unitsPerKg
         // A pace that is already past the limit is left as it is; a change is not what made it so.

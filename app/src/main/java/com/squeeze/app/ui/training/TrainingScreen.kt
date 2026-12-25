@@ -74,6 +74,7 @@ fun TrainingScreen(
     onPhysiqueCheck: () -> Unit = {},
     onMorningRoutine: () -> Unit = {},
     onStopwatch: () -> Unit = {},
+    onGames: () -> Unit = {},
     onFlex: (Discipline, com.squeeze.core.workout.FlexKind) -> Unit = { _, _ -> },
     onProgress: () -> Unit = {},
     nextStep: com.squeeze.core.coach.JourneyStep? = null,
@@ -339,6 +340,7 @@ fun TrainingScreen(
                             com.squeeze.app.ui.components.ToolRow(icons.Person, "Physique check", "Live read, four poses", onPhysiqueCheck)
                             com.squeeze.app.ui.components.ToolRow(icons.Camera, "Scan a machine", "Learn any machine", onScanMachine)
                             com.squeeze.app.ui.components.ToolRow(icons.Clock, "Stopwatch", "Laps, intervals, a coach", onStopwatch)
+                            com.squeeze.app.ui.components.ToolRow(com.squeeze.app.ui.training.SportIcons.Ball, "Games", "A break between sets", onGames)
                             com.squeeze.app.ui.components.ToolRow(icons.Moon, "Flexibility", "Before, after, rest days") { onFlex(flex.discipline, flex.kind) }
                             com.squeeze.app.ui.components.ToolRow(icons.Sun, "Morning activation", "Five minutes", onMorningRoutine)
                             com.squeeze.app.ui.components.ToolRow(icons.Steps, "Your progress", "Every lift", onProgress)
