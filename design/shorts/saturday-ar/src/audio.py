@@ -22,7 +22,10 @@ for k,who,_,txt in L:
             if st is None: st=b
             cur+=c; last=en
     import re
-    txts=[re.sub('[\u064b-\u0652\u0670\u0640]','',q) for q in txt.split()]; assert len(txts)==len(w),(k,len(txts),len(w))
+    txts=[re.sub('[\u064b-\u0652\u0670\u0640]','',q) for q in txt.split()]
+    if "el" in txts:   # the voice reads "el gym" with the right j; the caption shows it in Arabic
+        i=txts.index("el"); w[i:i+2]=[[w[i][0],w[i+1][1]]]; txts[i:i+2]=["الجيم"+txts[i+1][3:]]
+    assert len(txts)==len(w),(k,len(txts),len(w))
     fr=1600; env=[round(float(np.sqrt((p[i:i+fr]**2).mean())),4) for i in range(0,len(p),fr)]
     tl.append(dict(id=k,who=who,start=round(t,3),end=round(t+len(p)/SR,3),w=w,txt=txts,env=env)); t+=len(p)/SR+G[k]
 out=out[:int((t+2.3)*SR)]; out.tofile("vo.f32"); json.dump(tl,open("tl.json","w"))
