@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squeeze.app.data.ProPreview
 import com.squeeze.app.i18n.tr
+import com.squeeze.app.ui.components.Ink
 import com.squeeze.app.ui.components.LineIcons
 import com.squeeze.app.ui.components.PlateOrb
 import com.squeeze.app.ui.components.PremiumIcon
@@ -76,6 +77,7 @@ import com.squeeze.app.ui.components.rememberReduceMotion
 import com.squeeze.app.ui.components.tabSize
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
+import com.squeeze.app.ui.theme.LocalIsDarkTheme
 import com.squeeze.app.ui.theme.Outfit
 import com.squeeze.app.ui.training.MoveThumb
 import com.squeeze.app.ui.training.dayShort
@@ -86,10 +88,14 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-internal val SavedNight = Color(0xFF07101F)
-internal val SavedSoft = Color(0xFFC9D6F0)
-private val Quiet = Color(0xFF9FB0D0)
-private val Pale = Color(0xFF8DC6FF)
+// The page follows the app's light or dark look. The photo at the top is film, dark in both.
+private val dark: Boolean @Composable get() = LocalIsDarkTheme.current
+internal val SavedGround: Color @Composable get() = if (dark) Color(0xFF07101F) else Brand.Ground
+internal val SavedInk: Color @Composable get() = if (dark) Color.White else Brand.Navy
+internal val SavedSoft: Color @Composable get() = if (dark) Color(0xFFC9D6F0) else Brand.Sub
+private val Quiet: Color @Composable get() = if (dark) Color(0xFF9FB0D0) else Brand.Muted
+private val Pale: Color @Composable get() = if (dark) GlowPale else Ink.accent
+private val GlowPale = Color(0xFF8DC6FF)
 private val DoorInk = Color(0xFF33415F)
 
 /**
@@ -101,9 +107,13 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
     var week by remember(road) { mutableIntStateOf(0) }
     val down = road.target < road.start
     val said = if (week == 0) "Today, ${one(road.now)}%" else "Week $week, about ${one(road.after(week))}%"
+    val rail = if (dark) Color(0xFF24457F) else Color(0xFFBFD0EE)
+    val pole = if (dark) Color(0xFFFFF0B8) else Color(0xFFA87721)
+    val blue = if (dark) Brand.Blue else Brand.BlueLight
+    val dot = if (dark) Color.White else Brand.Navy
     Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your road", color = Color.White, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("Your road", color = SavedInk, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(said, color = Pale, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             // The road is drawn from the left, start to goal, in every language.
@@ -145,11 +155,11 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                 }
                 val width = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
                 val here = road.at + (1f - road.at) * week / road.weeks
-                drawPath(line(0f, 1f), Color(0xFF24457F), style = width)
+                drawPath(line(0f, 1f), rail, style = width)
                 if (here > 0.005f) drawPath(line(0f, here), Brand.BlueLight, style = width)
                 // The goal, with its flag.
                 val end = at(1f)
-                drawLine(Color(0xFFFFF0B8), end, end.copy(y = end.y - flag), 3.dp.toPx(), StrokeCap.Round)
+                drawLine(pole, end, end.copy(y = end.y - flag), 3.dp.toPx(), StrokeCap.Round)
                 val wave = 28.dp.toPx()
                 val tall = 18.dp.toPx()
                 drawPath(
@@ -163,9 +173,9 @@ internal fun SavedRoadCard(road: SavedRoad, goalDay: String) {
                     },
                     Brand.Gold,
                 )
-                if (week > 0) drawCircle(Color.White, 5.dp.toPx(), at(road.at))
-                drawCircle(Color.White, 13.dp.toPx(), at(here))
-                drawCircle(Brand.Blue, 7.dp.toPx(), at(here))
+                if (week > 0) drawCircle(dot, 5.dp.toPx(), at(road.at))
+                drawCircle(dot, 13.dp.toPx(), at(here))
+                drawCircle(blue, 7.dp.toPx(), at(here))
             }
             Row(Modifier.padding(top = 2.dp)) {
                 Text("${one(road.start)}% at the start", color = Quiet, fontSize = 13.sp, textAlign = TextAlign.Left, modifier = Modifier.weight(1f).padding(end = 8.dp))
@@ -199,14 +209,14 @@ internal fun WeekVault(
 ) {
     Column(
         Modifier.fillMaxWidth().clip(SqueezeShape.Sheet)
-            .background(Brush.verticalGradient(listOf(Color(0xFF0E2F78), Brand.Navy)))
-            .border(1.dp, Pale.copy(alpha = 0.28f), SqueezeShape.Sheet),
+            .background(if (dark) Brush.verticalGradient(listOf(Color(0xFF0E2F78), Brand.Navy)) else Brush.verticalGradient(listOf(Brand.Card, Brand.Card)))
+            .border(1.dp, if (dark) GlowPale.copy(alpha = 0.28f) else Brand.Line, SqueezeShape.Sheet),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
-            Text(words.weekTitle, color = Color.White, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold)
+            Text(words.weekTitle, color = SavedInk, fontSize = 19.sp, fontFamily = Outfit, fontWeight = FontWeight.SemiBold)
             Text(words.weekLine, color = SavedSoft, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 2.dp))
         }
-        Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().clip(SqueezeShape.Card).background(Color(0xFF071634))) {
+        Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().clip(SqueezeShape.Card).background(if (dark) Color(0xFF071634) else Brand.Ice)) {
             // Not read out until the doors are open.
             Box(if (open) Modifier else Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = if (doors.part.value > 0f) 1f else 0f }) {
                 DayInside(preview, day, teen, pro)
@@ -233,7 +243,7 @@ private fun DayInside(preview: ProPreview, day: ProPreview.DayOne, teen: Boolean
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(day.title.substringAfter(", "), color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                Text(day.title.substringAfter(", "), color = SavedInk, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                 val n = day.moves.size
                 Text(if (n > 0) "${day.minutes} min, $n " + (if (n == 1) "exercise" else "exercises") else "${day.minutes} min", color = SavedSoft, fontSize = 13.sp)
             }
@@ -254,7 +264,7 @@ private fun DayInside(preview: ProPreview, day: ProPreview.DayOne, teen: Boolean
                 val gold = !pro && !rest
                 Column(
                     Modifier.weight(1f).heightIn(min = 60.dp).clip(SqueezeShape.Chip)
-                        .background(if (gold) Brush.verticalGradient(listOf(Color(0xFFE8BF62), Color(0xFFA87721))) else Brush.verticalGradient(listOf(Color(0x2936A0FF), Color(0x1F36A0FF)))),
+                        .background(if (gold) Brush.verticalGradient(listOf(Color(0xFFE8BF62), Color(0xFFA87721))) else Brush.verticalGradient(if (dark) listOf(Color(0x2936A0FF), Color(0x1F36A0FF)) else listOf(Brand.Card, Brand.Card))),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -276,12 +286,12 @@ private val FULL = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 @Composable
 private fun Inside(title: String, detail: String, picture: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(Color.White.copy(alpha = 0.06f)).padding(7.dp),
+        Modifier.fillMaxWidth().clip(SqueezeShape.Tile).background(if (dark) Color.White.copy(alpha = 0.06f) else Brand.Card).padding(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) { picture() }
         Column(Modifier.padding(start = 11.dp)) {
-            Text(title, color = Color.White, fontSize = 14.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = SavedInk, fontSize = 14.5.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
             Text(detail, color = SavedSoft, fontSize = 13.sp)
         }
     }
@@ -296,7 +306,7 @@ private fun BoxScope.SteelDoors(words: SavedWords, doors: Doors) {
             val glow = sin(PI.toFloat() * doors.part.value.coerceIn(0f, 1f)).coerceAtLeast(0f)
             if (glow > 0.01f) {
                 val r = size.height * 0.62f
-                drawCircle(Brush.radialGradient(listOf(Pale.copy(alpha = 0.75f * glow), Color.Transparent), center, r), r, center)
+                drawCircle(Brush.radialGradient(listOf(GlowPale.copy(alpha = 0.75f * glow), Color.Transparent), center, r), r, center)
             }
         }
         Door(words, whole, left = true, doors)
@@ -322,7 +332,7 @@ private fun BoxScope.Door(words: SavedWords, whole: Dp, left: Boolean, doors: Do
                 )
                 val inner = if (left) size.width else 0f
                 val shade = 26.dp.toPx()
-                val dark = if (left) {
+                val fold = if (left) {
                     Brush.horizontalGradient(listOf(Color.Transparent, Color(0x590A142D)), startX = size.width - shade, endX = size.width)
                 } else {
                     Brush.horizontalGradient(listOf(Color(0x470A142D), Color.Transparent), startX = 0f, endX = shade)
@@ -337,7 +347,7 @@ private fun BoxScope.Door(words: SavedWords, whole: Dp, left: Boolean, doors: Do
                         drawRect(Color.Black.copy(alpha = 0.05f), Offset(x + hair, 0f), Size(hair, size.height))
                         x += hair * 4.5f
                     }
-                    drawRect(dark)
+                    drawRect(fold)
                     drawRect(if (left) Color(0xFF3B465C) else Color(0xFFEEF3FA), Offset(if (left) inner - hair * 1.5f else 0f, 0f), Size(hair * 1.5f, size.height))
                     // Bolts in the outer corners.
                     val b = 5.5.dp.toPx()
