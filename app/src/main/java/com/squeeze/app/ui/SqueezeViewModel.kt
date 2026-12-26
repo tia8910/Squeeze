@@ -147,6 +147,7 @@ class SqueezeViewModel @Inject constructor(
         trainingDaysPerWeek: Int? = null,
         trainingTime: String? = null,
         disciplines: String? = null,
+        program: com.squeeze.app.ui.onboarding.OnboardingProgram? = null,
     ) {
         if (heightCm == null || birthYear == null || sex == null) return
         if (heightCm !in 100.0..250.0) return
@@ -154,6 +155,10 @@ class SqueezeViewModel @Inject constructor(
 
         viewModelScope.launch {
             val existing = profileDao.get()
+            program?.let {
+                coach.saveSplit(it.split)
+                coach.saveCaliSplit(it.caliSplit)
+            }
             if (!disciplines.isNullOrEmpty() && existing?.disciplines.isNullOrEmpty()) coach.planStarted()
             profileDao.upsert(
                 ProfileEntity(
@@ -161,7 +166,7 @@ class SqueezeViewModel @Inject constructor(
                     heightCm = heightCm,
                     birthYear = birthYear,
                     sex = sex.name,
-                    trainingAge = existing?.trainingAge ?: TrainingAge.NOVICE.name,
+                    trainingAge = program?.age?.name ?: existing?.trainingAge ?: TrainingAge.NOVICE.name,
                     goal = goal?.name ?: existing?.goal ?: Goal.HYPERTROPHY.name,
                     unitSystem = existing?.unitSystem ?: UnitSystem.METRIC.name,
                     // A goal supplied here wins; otherwise whatever is already stored

@@ -211,7 +211,7 @@ object Coaching {
     fun usesLowerBodySteps(lowerBody: Boolean, exerciseName: String): Boolean =
         usesLowerBodySteps(
             lowerBody,
-            com.squeeze.core.program.ExerciseLibrary.ALL.firstOrNull { it.name == exerciseName }?.equipment
+            com.squeeze.core.program.ExerciseLibrary.named(exerciseName)?.equipment
                 ?: com.squeeze.core.program.Equipment.DUMBBELL.takeIf { "dumbbell" in exerciseName.lowercase() },
         )
 

@@ -60,6 +60,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -120,6 +121,10 @@ import com.squeeze.app.ui.settings.TrainingDays
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.app.ui.theme.Outfit
 import com.squeeze.app.ui.theme.ThemeMode
+import com.squeeze.app.ui.training.CaliSplitPicker
+import com.squeeze.app.ui.training.ExperiencePicker
+import com.squeeze.app.ui.training.SplitPicker
+import com.squeeze.app.ui.training.WeekChips
 import com.squeeze.app.ui.training.dayShort
 import com.squeeze.app.ui.training.short
 import com.squeeze.core.bodycomp.StartingTarget
@@ -130,8 +135,11 @@ import com.squeeze.core.model.TrainingAge
 import com.squeeze.core.nutrition.Macros
 import com.squeeze.core.nutrition.NutritionInputs
 import com.squeeze.core.nutrition.NutritionPlanner
+import com.squeeze.core.program.SplitStyle
+import com.squeeze.core.workout.CaliSplit
 import com.squeeze.core.workout.Discipline
 import com.squeeze.core.workout.HybridPlanner
+import com.squeeze.core.workout.HybridWeek
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -164,6 +172,9 @@ private val Sky = Color(0xFF36A0FF)
 /** The goal's numbers, asked once in onboarding and editable later in You. */
 data class OnboardingTarget(val bodyFatPercent: Double, val weightKg: Double, val epochDay: Long)
 
+/** How long the user has trained and how they like the week divided, asked in onboarding and changed on Train. */
+data class OnboardingProgram(val age: TrainingAge, val split: SplitStyle, val caliSplit: CaliSplit)
+
 /**
  * First launch: one body of light stands on screen from the first tap to the plan, and each
  * answer changes him ([IntroStage]). The questions come up from the bottom, one short step at a
@@ -175,7 +186,7 @@ data class OnboardingTarget(val bodyFatPercent: Double, val weightKg: Double, va
  */
 @Composable
 fun NewOnboardingScreen(
-    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?, target: OnboardingTarget?, sports: Set<Discipline>) -> Unit,
+    onComplete: (heightCm: Double, birthYear: Int, sex: Sex, goal: Goal, trainingDays: Int, time: TrainingTime?, target: OnboardingTarget?, sports: Set<Discipline>, program: OnboardingProgram) -> Unit,
     themeMode: ThemeMode = ThemeMode.DARK,
     onThemeChange: (ThemeMode) -> Unit = {},
 ) {
@@ -208,6 +219,9 @@ fun NewOnboardingScreen(
             restore = { saved -> mutableStateOf(saved.mapNotNull { n -> runCatching { Discipline.valueOf(n) }.getOrNull() }.toSet()) },
         ),
     ) { mutableStateOf(setOf(Discipline.GYM)) }
+    var level by rememberSaveable { mutableStateOf(TrainingAge.NOVICE) }
+    var split by rememberSaveable { mutableStateOf(SplitStyle.AUTO) }
+    var caliSplit by rememberSaveable { mutableStateOf(CaliSplit.AUTO) }
     val savedName by Nickname.flow(context).collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf(savedName.orEmpty()) }
     var locked by remember { mutableStateOf(SecuritySettings.lockEnabled(context)) }
@@ -258,7 +272,7 @@ fun NewOnboardingScreen(
         } else {
             StartGuess.clear(context)
         }
-        onComplete(height.toDouble(), birthYear, sex ?: Sex.MALE, option.goal, days.value.size, time, aim, sports.value)
+        onComplete(height.toDouble(), birthYear, sex ?: Sex.MALE, option.goal, days.value.size, time, aim, sports.value, OnboardingProgram(level, split, caliSplit))
     }
 
     // The look picked on the way shows here at once: the ground, the words and the light he is made of.
@@ -406,6 +420,17 @@ fun NewOnboardingScreen(
                                 days.value = if (adding) days.value + day else days.value - day
                                 if (adding) GymSounds.play(context, GymSound.PLATE_ON, delayMs = 150)
                             }, time) { time = it }
+                            IntroStep.PROGRAM -> ProgramStep(
+                                program = OnboardingProgram(level, split, caliSplit),
+                                sports = sports.value,
+                                days = days.value,
+                                goal = option.goal,
+                                teen = teen,
+                                ageYears = age,
+                                onLevel = { level = it; pulse++ },
+                                onSplit = { split = it; pulse++ },
+                                onCaliSplit = { caliSplit = it; pulse++ },
+                            )
                             IntroStep.SAFETY -> SafetyStep(locked, {
                                 locked = it
                                 SecuritySettings.setLockEnabled(context, it)
@@ -418,13 +443,14 @@ fun NewOnboardingScreen(
                                 day = LocalDate.now().plusWeeks(weeks.toLong()),
                                 inputs = NutritionInputs(
                                     sex = body, ageYears = age, heightCm = height.toDouble(), weightKg = weight.toDouble(),
-                                    bodyFatPercent = knownFat?.toDouble(), goal = option.goal, trainingAge = TrainingAge.NOVICE,
+                                    bodyFatPercent = knownFat?.toDouble(), goal = option.goal, trainingAge = level,
                                     trainingDaysPerWeek = days.value.size,
                                     targetWeightKg = target.weightKg.takeIf { !teen }, targetBodyFatPercent = target.bodyFatPercent.takeIf { !teen },
                                     daysToDeadline = if (teen) null else weeks * 7L,
                                     trainingTime = time, trainingDays = DayOfWeek.entries.map { it in days.value },
                                 ),
                                 sports = sports.value,
+                                program = OnboardingProgram(level, split, caliSplit),
                                 teen = teen,
                                 onLine = { pulse++; GymSounds.play(context, GymSound.SCAN_LOCK) },
                             ) {
@@ -803,6 +829,56 @@ private fun ColumnScope.WeekStep(days: Set<DayOfWeek>, onDay: (DayOfWeek) -> Uni
     )
 }
 
+/** How long they have trained, and how the week is divided, with the days it makes underneath. */
+@Composable
+private fun ColumnScope.ProgramStep(
+    program: OnboardingProgram,
+    sports: Set<Discipline>,
+    days: Set<DayOfWeek>,
+    goal: Goal,
+    teen: Boolean,
+    ageYears: Int,
+    onLevel: (TrainingAge) -> Unit,
+    onSplit: (SplitStyle) -> Unit,
+    onCaliSplit: (CaliSplit) -> Unit,
+) {
+    val gym = Discipline.GYM in sports
+    val cali = Discipline.CALISTHENICS in sports
+    val week by produceState<HybridWeek?>(null, program, sports, days, goal) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                HybridPlanner.plan(
+                    sports, days.size, goal, program.age, teen = teen, ageYears = ageYears,
+                    trainingWeekdays = days.map { it.value - 1 },
+                    split = program.split, caliSplit = program.caliSplit, cardio = true,
+                )
+            }.getOrNull()
+        }
+    }
+    Title("Shape your program")
+    Ask("How long have you trained?")
+    ExperiencePicker(program.age, onLevel)
+    if (gym) {
+        Ask("How do you like to split your gym days?")
+        SplitPicker(program.split, if (cali) null else week?.days?.count { d -> d.sessions.any { it.discipline == Discipline.GYM } } ?: days.size, onSplit)
+    }
+    if (cali) {
+        Ask(if (gym) "How should gym and calisthenics combine?" else "How do you like to split calisthenics?")
+        CaliSplitPicker(program.caliSplit, gym, onCaliSplit)
+    }
+    week?.let {
+        Ask("Your week")
+        WeekChips(it)
+    }
+    Note("You can change this any time in Train.", Modifier.padding(top = 4.dp))
+}
+
+/** A question inside a step that asks more than one. */
+@Composable
+private fun Ask(text: String) {
+    Text(text, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp, bottom = 10.dp))
+}
+
 /** The fingerprint lock, a backup to the user's own Drive, and the app's look. */
 @Composable
 private fun ColumnScope.SafetyStep(locked: Boolean, onLock: (Boolean) -> Unit, onThemeChange: (ThemeMode) -> Unit) {
@@ -835,6 +911,7 @@ private fun ColumnScope.PlanStep(
     day: LocalDate,
     inputs: NutritionInputs,
     sports: Set<Discipline>,
+    program: OnboardingProgram,
     teen: Boolean,
     onLine: () -> Unit,
     onReady: () -> Unit,
@@ -858,6 +935,8 @@ private fun ColumnScope.PlanStep(
                 val week = HybridPlanner.plan(
                     sports, days.size, inputs.goal, inputs.trainingAge, teen = teen, ageYears = inputs.ageYears,
                     trainingWeekdays = days.map { it.value - 1 },
+                    split = program.split,
+                    caliSplit = program.caliSplit,
                     cardio = true,
                 )
                 NutritionPlanner.plan(inputs.copy(plannedExerciseKcalPerDay = week.netKcalPerDay(inputs.weightKg)), teen).average

@@ -53,8 +53,8 @@ object Ink {
     val gold: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.Gold else Color(0xFF86590A)
     /** Good news: a number going the right way. */
     val good: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF3DDC97) else Color(0xFF0E7A4C)
-    /** A quiet fill for chips. */
-    val chip: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.DarkIce else Brand.Ice
+    /** A quiet fill for chips. A step darker than the page, which is [Brand.Ice] itself, so a chip can be seen on it. */
+    val chip: Color @Composable get() = if (LocalIsDarkTheme.current) Brand.DarkIce else Color(0xFFE8EFFC)
 }
 
 /** A small spaced label above a section or a number. */

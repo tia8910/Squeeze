@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -62,7 +63,6 @@ import com.squeeze.core.workout.PlannedSession
 
 /** Train's accent: the brand blues, so every tab reads as one product. */
 internal val TrainViolet = Color(0xFF36A0FF)
-internal val TrainVioletDeep = Color(0xFF0757EA)
 
 private val AR_DAYS = listOf("إثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت", "أحد")
 private val EN_DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -108,21 +108,6 @@ internal fun SectionKey(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Selected look shared by every choice on the setup screen. */
-@Composable
-private fun Modifier.choice(selected: Boolean, shape: RoundedCornerShape, onClick: () -> Unit): Modifier {
-    val lift by animateFloatAsState(if (selected) 1.03f else 1f, label = "lift")
-    return this
-        .scale(lift)
-        .clip(shape)
-        .background(
-            if (selected) Brush.linearGradient(listOf(TrainViolet.copy(alpha = 0.55f), TrainVioletDeep.copy(alpha = 0.35f)))
-            else Brush.linearGradient(listOf(cardFill(), cardFill())),
-        )
-        .border(1.dp, if (selected) TrainViolet.copy(alpha = 0.8f) else cardLine(), shape)
-        .clickable(onClick = onClick)
-}
-
 /** Every sport as a tile, four to a row. */
 @Composable
 internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit) {
@@ -133,7 +118,7 @@ internal fun SportGrid(selected: Set<Discipline>, onToggle: (Discipline) -> Unit
                     Column(
                         Modifier
                             .weight(1f)
-                            .choice(d in selected, SqueezeShape.Panel) { onToggle(d) }
+                            .pickTile(d in selected, Role.Checkbox) { onToggle(d) }
                             .padding(vertical = 10.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -198,7 +183,7 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
             Column(
                 Modifier
                     .weight(1f)
-                    .choice(a == age, SqueezeShape.Panel) { onPick(a) }
+                    .pickTile(a == age) { onPick(a) }
                     .padding(horizontal = 9.dp, vertical = 12.dp),
             ) {
                 Row(Modifier.height(18.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -213,11 +198,7 @@ internal fun ExperiencePicker(age: TrainingAge, onPick: (TrainingAge) -> Unit) {
                     }
                 }
                 Text(
-                    when (a) {
-                        TrainingAge.NOVICE -> "Novice"
-                        TrainingAge.INTERMEDIATE -> "Intermediate"
-                        TrainingAge.ADVANCED -> "Advanced"
-                    },
+                    a.word(),
                     fontSize = 13.sp,
                     letterSpacing = (-0.2).sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -281,11 +262,12 @@ internal fun EquipmentPicker(have: Set<com.squeeze.core.program.Equipment>, onTo
 
 /** Choices in rows of [across], every one on screen at once. */
 @Composable
-private fun <T> PickTiles(all: List<T>, across: Int, tile: @Composable (T, Modifier) -> Unit) {
+internal fun <T> PickTiles(all: List<T>, across: Int, tile: @Composable (T, Modifier) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         all.chunked(across).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { tile(it, Modifier.weight(1f)) }
+            // Tiles side by side are as tall as the taller one.
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { tile(it, Modifier.weight(1f).fillMaxHeight()) }
                 repeat(across - row.size) { Box(Modifier.weight(1f)) }
             }
         }
@@ -293,7 +275,7 @@ private fun <T> PickTiles(all: List<T>, across: Int, tile: @Composable (T, Modif
 }
 
 @Composable
-private fun Modifier.pickTile(on: Boolean, role: Role = Role.RadioButton, onClick: () -> Unit): Modifier = this
+internal fun Modifier.pickTile(on: Boolean, role: Role = Role.RadioButton, onClick: () -> Unit): Modifier = this
     .clip(SqueezeShape.Panel)
     .background(if (on) com.squeeze.app.ui.components.Ink.chip else cardFill())
     .border(if (on) 2.dp else 1.dp, if (on) Brand.Blue else cardLine(), SqueezeShape.Panel)

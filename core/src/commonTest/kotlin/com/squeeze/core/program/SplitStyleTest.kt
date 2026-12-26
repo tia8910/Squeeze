@@ -42,4 +42,15 @@ class SplitStyleTest {
         assertEquals(listOf("Full Body A", "Full Body B", "Full Body C", "Full Body D".let { "Full Body A" }).size, 4)
         assertTrue(names(5, SplitStyle.FULL_BODY).all { it.startsWith("Full Body") })
     }
+
+    @Test
+    fun `how often a split trains every muscle`() {
+        fun times(days: Int, style: SplitStyle) = SplitPlanner.timesTrained(SplitPlanner.plan(days, style))
+        for (d in 2..6) assertTrue(times(d, SplitStyle.AUTO) >= 2, "coach picks, $d days")
+        assertEquals(1, times(3, SplitStyle.PUSH_PULL_LEGS))
+        assertEquals(2, times(6, SplitStyle.PUSH_PULL_LEGS))
+        assertEquals(2, times(4, SplitStyle.UPPER_LOWER))
+        assertEquals(1, times(5, SplitStyle.BODY_PART))
+        for (style in SplitStyle.entries) for (d in 2..6) assertTrue(times(d, style) >= 1, "$style $d")
+    }
 }

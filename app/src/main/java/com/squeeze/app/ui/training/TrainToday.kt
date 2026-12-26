@@ -254,6 +254,7 @@ internal fun SessionMoves(
     lifts: Map<String, LiftToday>,
     onOpen: (String) -> Unit,
     onSwap: (String, String) -> Unit,
+    onTimer: (com.squeeze.core.timer.IntervalPlan) -> Unit,
 ) {
     var fast by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -281,7 +282,19 @@ internal fun SessionMoves(
                     }
                     if (sets > 0) Text("$sets sets", color = Ink.sub, fontSize = 13.sp)
                 }
-                moves.forEach { m -> if (block == MoveBlock.SESSION || block == MoveBlock.CARDIO) Drill(m, onOpen, flush = true) else MoveRow(m, lifts[m.name], onOpen, onSwap) }
+                moves.forEach { m ->
+                    when (block) {
+                        MoveBlock.CARDIO -> CardioCard(m, Modifier.padding(top = 4.dp)) {
+                            com.squeeze.app.ui.components.SecondaryButton(
+                                "Start the ${m.minutes} min timer",
+                                { onTimer(com.squeeze.core.timer.IntervalPlan(workS = m.minutes * 60, breakS = 0, rounds = 1)) },
+                                Modifier.fillMaxWidth(),
+                            )
+                        }
+                        MoveBlock.SESSION -> Drill(m, onOpen, flush = true)
+                        else -> MoveRow(m, lifts[m.name], onOpen, onSwap)
+                    }
+                }
             }
         }
     }
@@ -382,31 +395,6 @@ internal fun TrainTabs(tab: TrainTab, onPick: (TrainTab) -> Unit) {
                     .selectable(selected = on, role = Role.Tab) { onPick(t) },
                 contentAlignment = Alignment.Center,
             ) { Text(t.label, color = if (on) (if (dark) Color.White else Ink.text) else Ink.sub, fontSize = com.squeeze.app.ui.components.tabSize(14f), fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, softWrap = false) }
-        }
-    }
-}
-
-/** A week in miniature, to see a choice before making it. */
-@Composable
-internal fun MiniBar(week: HybridWeek?, modifier: Modifier = Modifier) {
-    val steel = Color(0xFF8E9AB0)
-    val pale = if (LocalIsDarkTheme.current) Color(0xFFE6ECF8) else Color(0xFFA5B4D0)
-    Canvas(modifier.width(92.dp).height(56.dp)) {
-        drawRect(steel, Offset(0f, size.height / 2 - 2.dp.toPx()), Size(size.width, 4.dp.toPx()))
-        val slot = size.width / 7
-        week?.days?.forEach { d ->
-            val s = d.sessions.firstOrNull()
-            val w = (if (s == null) 3 else 8).dp.toPx()
-            val h = if (s == null) 10.dp.toPx() else (24 + s.minutes.coerceIn(0, 100) * 0.3f).dp.toPx()
-            val at = Offset(slot * d.index + (slot - w) / 2, (size.height - h) / 2)
-            when {
-                s == null -> drawRect(steel, at, Size(w, h))
-                s.mixed -> {
-                    drawRect(pale, at, Size(w, h * 0.38f))
-                    drawRect(Brand.Blue, Offset(at.x, at.y + h * 0.38f), Size(w, h * 0.62f))
-                }
-                else -> drawRect(if (s.discipline == Discipline.GYM) Brand.Blue else if (s.discipline == Discipline.CALISTHENICS) pale else Brand.BlueLight, at, Size(w, h))
-            }
         }
     }
 }

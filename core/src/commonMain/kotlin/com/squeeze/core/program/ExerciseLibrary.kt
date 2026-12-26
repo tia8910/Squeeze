@@ -100,6 +100,72 @@ object ExerciseLibrary {
         Exercise("Hanging Leg Raise", MuscleGroup.ABS, false, Equipment.BODYWEIGHT, TrainingAge.INTERMEDIATE),
     )
 
+    /**
+     * More moves to log by hand. The planner does not choose from these, so a week stays built on
+     * the lifts above; someone who trains them finds them by name, with the right muscle.
+     */
+    val MORE: List<Exercise> = listOf(
+        // Chest
+        Exercise("Incline Barbell Bench Press", MuscleGroup.CHEST, true, Equipment.BARBELL),
+        Exercise("Decline Bench Press", MuscleGroup.CHEST, true, Equipment.BARBELL),
+        Exercise("Dumbbell Fly", MuscleGroup.CHEST, false, Equipment.DUMBBELL),
+        Exercise("Machine Chest Press", MuscleGroup.CHEST, true, Equipment.MACHINE),
+        Exercise("Pec Deck Fly", MuscleGroup.CHEST, false, Equipment.MACHINE),
+        // Back
+        Exercise("Barbell Deadlift", MuscleGroup.BACK, true, Equipment.BARBELL),
+        Exercise("T-Bar Row", MuscleGroup.BACK, true, Equipment.BARBELL),
+        Exercise("Machine Row", MuscleGroup.BACK, true, Equipment.MACHINE),
+        Exercise("Barbell Shrug", MuscleGroup.BACK, false, Equipment.BARBELL),
+        Exercise("Dumbbell Shrug", MuscleGroup.BACK, false, Equipment.DUMBBELL),
+        Exercise("Dead hang", MuscleGroup.BACK, false, Equipment.BODYWEIGHT),
+        Exercise("Superman hold", MuscleGroup.BACK, false, Equipment.BODYWEIGHT),
+        // Legs
+        Exercise("Leg Extension", MuscleGroup.QUADS, false, Equipment.MACHINE),
+        Exercise("Hack Squat", MuscleGroup.QUADS, true, Equipment.MACHINE),
+        Exercise("Walking Lunge", MuscleGroup.QUADS, true, Equipment.DUMBBELL),
+        Exercise("Dumbbell Step-Up", MuscleGroup.QUADS, true, Equipment.DUMBBELL),
+        Exercise("Bodyweight Squat", MuscleGroup.QUADS, true, Equipment.BODYWEIGHT),
+        Exercise("Wall sit", MuscleGroup.QUADS, false, Equipment.BODYWEIGHT),
+        Exercise("Seated Leg Curl", MuscleGroup.HAMSTRINGS, false, Equipment.MACHINE),
+        Exercise("Barbell Good Morning", MuscleGroup.HAMSTRINGS, true, Equipment.BARBELL),
+        Exercise("Sumo Deadlift", MuscleGroup.GLUTES, true, Equipment.BARBELL),
+        Exercise("Cable Kickback", MuscleGroup.GLUTES, false, Equipment.CABLE),
+        Exercise("Hip Abduction Machine", MuscleGroup.GLUTES, false, Equipment.MACHINE),
+        Exercise("Seated Calf Raise", MuscleGroup.CALVES, false, Equipment.MACHINE),
+        // Shoulders
+        Exercise("Arnold Press", MuscleGroup.SHOULDERS, true, Equipment.DUMBBELL),
+        Exercise("Machine Shoulder Press", MuscleGroup.SHOULDERS, true, Equipment.MACHINE),
+        Exercise("Dumbbell Front Raise", MuscleGroup.SHOULDERS, false, Equipment.DUMBBELL),
+        Exercise("Dumbbell Rear Delt Fly", MuscleGroup.SHOULDERS, false, Equipment.DUMBBELL),
+        Exercise("Upright Row", MuscleGroup.SHOULDERS, true, Equipment.BARBELL),
+        // Arms
+        Exercise("Hammer Curl", MuscleGroup.BICEPS, false, Equipment.DUMBBELL),
+        Exercise("Concentration Curl", MuscleGroup.BICEPS, false, Equipment.DUMBBELL),
+        Exercise("EZ Bar Curl", MuscleGroup.BICEPS, false, Equipment.BARBELL),
+        Exercise("Close-Grip Bench Press", MuscleGroup.TRICEPS, true, Equipment.BARBELL),
+        Exercise("Dumbbell Triceps Kickback", MuscleGroup.TRICEPS, false, Equipment.DUMBBELL),
+        Exercise("Dumbbell Overhead Extension", MuscleGroup.TRICEPS, false, Equipment.DUMBBELL),
+        // Core
+        Exercise("Copenhagen plank", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Plank shoulder taps", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Crunch", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Sit-Up", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Bicycle Crunch", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Reverse Crunch", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Russian Twist", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Mountain Climber", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Flutter Kicks", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Bird dog", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Ab Wheel Rollout", MuscleGroup.ABS, false, Equipment.BODYWEIGHT),
+        Exercise("Pallof Press", MuscleGroup.ABS, false, Equipment.CABLE),
+        Exercise("Cable Woodchop", MuscleGroup.ABS, false, Equipment.CABLE),
+        Exercise("Machine Crunch", MuscleGroup.ABS, false, Equipment.MACHINE),
+    )
+
+    /** The move called [name], from either list. */
+    fun named(name: String): Exercise? =
+        ALL.firstOrNull { it.name.equals(name, true) } ?: MORE.firstOrNull { it.name.equals(name, true) }
+
     /** Exercises for [group] that the user can actually perform with [available] equipment, best first. */
     fun forGroup(group: MuscleGroup, available: Set<Equipment>): List<Exercise> =
         ALL.filter { it.primary == group && it.equipment in available }

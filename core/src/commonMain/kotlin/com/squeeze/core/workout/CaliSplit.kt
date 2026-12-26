@@ -119,7 +119,7 @@ val PlannedSession.shortFocus: String
 
 /** True for a move done with a weight to choose, so it is not called bodyweight before its first log. */
 fun needsWeight(name: String): Boolean =
-    ExerciseLibrary.ALL.firstOrNull { it.name.equals(name, true) }?.let { it.equipment != Equipment.BODYWEIGHT }
+    ExerciseLibrary.named(name)?.let { it.equipment != Equipment.BODYWEIGHT }
         ?: (name.startsWith("Weighted", true) || EquipmentCatalog.ALL.any { it.exercise.equals(name, true) && it.id !in NO_LOAD })
 
 /** Stations the body is the load on. */

@@ -99,9 +99,9 @@ internal fun TodayList(
             TodayRow(
                 icon = LineIcons.Target,
                 label = "Nutrition plan",
-                value = fuel?.let { tr("{0} kcal a day for your goal").replace("{0}", "⁦%,d⁩".format(it.calories)) }
-                    ?: tr("Calories and macros for your goal"),
-                detail = tr("How it is worked out, your foods and shopping list"),
+                // The day's calories are in the row above.
+                value = tr("Your foods and shopping list"),
+                detail = tr("How your numbers are worked out"),
                 fraction = null,
                 onClick = onPlan,
                 divider = !first,

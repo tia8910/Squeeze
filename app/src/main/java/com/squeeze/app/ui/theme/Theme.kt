@@ -343,28 +343,47 @@ fun SqueezeTheme(
  * Sets the status and navigation bar icons for what is drawn under them: light icons on a dark
  * ground ([darkGround] true), dark icons on a light one. A screen that keeps its own fixed ground
  * whatever the app theme (the paywall, onboarding) calls this too; when it leaves, the icons go
- * back to what they were before it.
+ * back to what the screen under it asks for.
  */
 @Composable
 fun SystemBarIcons(darkGround: Boolean) {
     val view = androidx.compose.ui.platform.LocalView.current
     if (view.isInEditMode) return
-    androidx.compose.runtime.DisposableEffect(view, darkGround) {
+    val hold = androidx.compose.runtime.remember(view) { BarHold(darkGround) }
+    androidx.compose.runtime.DisposableEffect(view, hold) {
         val window = view.context.findWindow()
         if (window == null) {
             onDispose { }
         } else {
-            val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
-            val status = controller.isAppearanceLightStatusBars
-            val navigation = controller.isAppearanceLightNavigationBars
-            controller.isAppearanceLightStatusBars = !darkGround
-            controller.isAppearanceLightNavigationBars = !darkGround
+            val holds = barHolds.getOrPut(window) { mutableListOf() }
+            holds += hold
+            showBars(window)
             onDispose {
-                controller.isAppearanceLightStatusBars = status
-                controller.isAppearanceLightNavigationBars = navigation
+                holds -= hold
+                showBars(window)
             }
         }
     }
+    androidx.compose.runtime.SideEffect {
+        if (hold.dark != darkGround) {
+            hold.dark = darkGround
+            view.context.findWindow()?.let(::showBars)
+        }
+    }
+}
+
+/** One screen's wish for the bars. The one that came last and is still here has its way. */
+private class BarHold(var dark: Boolean)
+
+// Screens cross over: the next one arrives before the last one leaves. Each used to put back what
+// it had found, so two dark screens in a row could leave white icons on a light page.
+private val barHolds = java.util.WeakHashMap<android.view.Window, MutableList<BarHold>>()
+
+private fun showBars(window: android.view.Window) {
+    val dark = barHolds[window]?.lastOrNull()?.dark ?: return
+    val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+    controller.isAppearanceLightStatusBars = !dark
+    controller.isAppearanceLightNavigationBars = !dark
 }
 
 private tailrec fun android.content.Context.findWindow(): android.view.Window? = when (this) {
