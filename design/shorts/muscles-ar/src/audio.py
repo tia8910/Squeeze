@@ -24,7 +24,7 @@ for k,who,_,txt in L:
         else:
             if st is None: st=b
             cur+=c; last=en
-    tx=[re.sub('[\u064b-\u0652\u0670\u0640]','',q) for q in txt.split()]; assert len(tx)==len(w),(k,tx,len(w))
+    tx=[re.sub('[\u064b-\u0652\u0670\u0640]','',q) for q in txt.split()]; tx=[{'آعد':'قاعد','ع':'على'}.get(q,q) for q in tx]; assert len(tx)==len(w),(k,tx,len(w))
     fr=1600; env=[round(float(np.sqrt((p[i:i+fr]**2).mean())),4) for i in range(0,len(p),fr)]
     tl.append(dict(id=k,who=who,start=round(t,3),end=round(t+len(p)/SR,3),w=w,txt=tx,env=env)); t+=len(p)/SR+G[k]
 out=out[:int((t+1.8)*SR)]; out.tofile("vo.f32"); json.dump(tl,open("tl.json","w"),ensure_ascii=False); print("total",len(out)/SR)
