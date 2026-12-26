@@ -328,13 +328,13 @@ private const val TIP_MILLIS = 7_000
 fun NextStepBanner(step: JourneyStep, onGo: () -> Unit, modifier: Modifier = Modifier) {
     BrandRow(modifier = modifier.fillMaxWidth(), onClick = onGo) {
         Column(Modifier.weight(1f)) {
-            Text("Next step", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text("Next step", style = MaterialTheme.typography.labelSmall, color = com.squeeze.app.ui.components.Ink.accent)
             Text(step.title, style = MaterialTheme.typography.titleSmall)
         }
         Text(
             step.action,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = com.squeeze.app.ui.components.Ink.accent,
             modifier = Modifier.padding(start = 8.dp),
         )
         Chevron(MaterialTheme.colorScheme.primary)

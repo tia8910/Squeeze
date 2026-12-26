@@ -399,7 +399,7 @@ private fun BackupPasswordSection(viewModel: BackupViewModel, ui: BackupUi) {
             if (on) TextButton(onClick = { confirmOff = true }, enabled = !ui.busy, colors = com.squeeze.app.ui.components.readableTextButtonColors()) { Text("Turn off") }
         }
         ui.passwordNote?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(it, style = MaterialTheme.typography.bodySmall, color = com.squeeze.app.ui.components.Ink.accent)
         }
     }
 

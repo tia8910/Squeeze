@@ -515,7 +515,7 @@ internal fun ExerciseAccordion(
                         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable { haptics.reject(); onDelete(s) }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Remove", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Remove", color = com.squeeze.app.ui.components.Ink.accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }

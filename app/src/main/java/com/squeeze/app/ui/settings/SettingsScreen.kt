@@ -777,7 +777,7 @@ private fun ReminderCard() {
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(
                 Modifier.fillMaxWidth().clickable { reminders.sendTest(context) }.padding(start = 50.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-            ) { Text("Send me one now", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+            ) { Text("Send me one now", style = MaterialTheme.typography.titleSmall, color = com.squeeze.app.ui.components.Ink.accent) }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(
                 Modifier
@@ -800,7 +800,7 @@ private fun ReminderCard() {
             ) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Text("Training reminder time", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                Text("%d:%02d".format(time.hour, time.minute), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text("%d:%02d".format(time.hour, time.minute), style = MaterialTheme.typography.titleSmall, color = com.squeeze.app.ui.components.Ink.accent)
             }
         }
     }
@@ -857,7 +857,7 @@ private fun AboutCard() {
                     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                         Text("Contact us", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         // The address shows as text too, in case no mail app opens.
-                        androidx.compose.material3.Text(CONTACT_EMAIL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        androidx.compose.material3.Text(CONTACT_EMAIL, style = MaterialTheme.typography.bodySmall, color = com.squeeze.app.ui.components.Ink.accent)
                     }
                     com.squeeze.app.ui.components.Chevron(MaterialTheme.colorScheme.onSurfaceVariant)
                 }

@@ -169,7 +169,7 @@ fun StatTile(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             color = if (tinted) {
-                MaterialTheme.colorScheme.primary
+                Ink.accent
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
@@ -337,7 +337,7 @@ fun SecondaryButton(
             },
         ),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = MaterialTheme.colorScheme.primary,
+            contentColor = Ink.accent,
             // Material's default is the ink at 38%, about 2.3:1. Muted grey still reads as
             // disabled beside the blue label, and passes on either ground.
             disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -371,6 +371,7 @@ fun BrandRow(
             .fillMaxWidth()
             .clip(shape)
             .background(rowFill())
+            .border(1.dp, lineColour(), shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,

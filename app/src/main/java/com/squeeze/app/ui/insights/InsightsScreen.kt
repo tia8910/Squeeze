@@ -70,11 +70,11 @@ import kotlin.math.roundToInt
 
 // Surfaces follow the app's light or dark theme; the score card stays brand blue in both.
 private val dark: Boolean @Composable get() = com.squeeze.app.ui.theme.LocalIsDarkTheme.current
-private val Card: Color @Composable get() = if (dark) Color(0xFF101A2C) else Color.White
-private val Line: Color @Composable get() = if (dark) Color(0xFF22304A) else Color(0xFFE7EBF3)
-private val Sunk: Color @Composable get() = if (dark) Color(0xFF16223A) else Color(0xFFF1F5FB)
+private val Card: Color @Composable get() = if (dark) com.squeeze.app.ui.theme.Brand.DarkCard else com.squeeze.app.ui.theme.Brand.Card
+private val Line: Color @Composable get() = if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line
+private val Sunk: Color @Composable get() = if (dark) com.squeeze.app.ui.theme.Brand.DarkIce else com.squeeze.app.ui.theme.Brand.Ice
 private val Soft: Color @Composable get() = if (dark) Color(0xFF93A0BA) else Color(0xFF5B6479)
-private val Ice: Color @Composable get() = if (dark) Color(0xFF8DB3FF) else Color(0xFF1768FF)
+private val Ice: Color @Composable get() = if (dark) Color(0xFF8DB3FF) else Color(0xFF0F5BE0)
 private val Ink: Color @Composable get() = if (dark) Color.White else Color(0xFF0B1B3F)
 private val Gold = Color(0xFFF5C55E)
 private val Green = Color(0xFF34D399)

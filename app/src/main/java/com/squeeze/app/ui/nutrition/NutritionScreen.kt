@@ -379,7 +379,7 @@ private fun WaterCard(litres: Double, filled: Int, onSet: (Int) -> Unit) {
                                 onSet(next)
                             }
                             .semantics { contentDescription = com.squeeze.app.i18n.tr(if (full) "Glass {0}, full" else "Glass {0}, empty").replace("{0}", "${i + 1}") }
-                            .background(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else androidx.compose.ui.graphics.Color(0xFFEAF1FB))
+                            .background(if (dark) androidx.compose.ui.graphics.Color(0xFF16223A) else com.squeeze.app.ui.theme.Brand.Ice)
                             // Water rises into a glass as it is ticked, with a moving surface
                             // that settles; it drains back out when a glass is taken away.
                             .liquidFill(
@@ -433,7 +433,7 @@ private fun ShoppingCard(context: NutritionContext, bought: Set<String>, onToggl
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     letterSpacing = 1.2.sp,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = com.squeeze.app.ui.components.Ink.accent,
                     modifier = Modifier.padding(top = 14.dp, bottom = 2.dp),
                 )
                 foods.forEach { item ->

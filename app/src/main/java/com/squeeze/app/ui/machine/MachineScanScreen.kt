@@ -489,7 +489,7 @@ private fun WorkoutOnMachine(
                     com.squeeze.app.ui.components.SecondaryButton(text = "Finish workout", onClick = { viewModel.finish(minutes.latinDigits().toIntOrNull() ?: 45) })
                 }
             }
-            state.saved?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+            state.saved?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = com.squeeze.app.ui.components.Ink.accent) }
             androidx.compose.material3.TextButton(onClick = onOpenLog, modifier = Modifier.fillMaxWidth()) {
                 Text("Open the full workout log"); com.squeeze.app.ui.components.Chevron()
             }

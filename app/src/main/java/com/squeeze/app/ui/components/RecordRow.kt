@@ -63,7 +63,7 @@ fun DateTile(epochDay: Long, modifier: Modifier = Modifier) {
         modifier
             .size(width = 48.dp, height = 52.dp)
             .clip(SqueezeShape.Tile)
-            .background(if (dark) Color(0x1F36A0FF) else Color(0xFFEEF3FF)),
+            .background(if (dark) Color(0x1F36A0FF) else Brand.Ice),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -77,8 +77,8 @@ fun DateTile(epochDay: Long, modifier: Modifier = Modifier) {
 fun RecordChipView(chip: RecordChip) {
     val dark = LocalIsDarkTheme.current
     val (bg, ink) = when (chip.kind) {
-        ChipKind.PLAIN -> (if (dark) Color(0x14FFFFFF) else Color(0xFFEEF2F8)) to Ink.sub
-        ChipKind.BLUE -> (if (dark) Color(0x2636A0FF) else Color(0xFFE3EDFF)) to (if (dark) Color(0xFF8DB3FF) else Brand.Blue)
+        ChipKind.PLAIN -> (if (dark) Color(0x14FFFFFF) else Brand.Ice) to Ink.sub
+        ChipKind.BLUE -> (if (dark) Color(0x2636A0FF) else Color(0xFFD3E2FF)) to (if (dark) Color(0xFF8DB3FF) else Brand.BlueDeep)
         ChipKind.GOLD -> Color.Transparent to Color(0xFF5A3B00)
     }
     Text(

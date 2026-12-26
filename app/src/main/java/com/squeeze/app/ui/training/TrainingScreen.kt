@@ -641,7 +641,7 @@ private fun SessionCard(session: Session) {
                         "${prescription.sets} " + if (prescription.sets == 1) "set" else "sets",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = com.squeeze.app.ui.components.Ink.accent,
                         modifier = Modifier
                             .padding(start = 10.dp)
                             .clip(com.squeeze.app.ui.components.SqueezeShape.Chip)
@@ -774,7 +774,7 @@ private fun WeekExplained(notes: List<String>, kcalPerDay: Int?, onOpenNutrition
                         Text("Burns about $it kcal a day", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Text("Already in your meals", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text("Open Fuel", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("Open Fuel", style = MaterialTheme.typography.labelLarge, color = com.squeeze.app.ui.components.Ink.accent, fontWeight = FontWeight.Bold)
                     com.squeeze.app.ui.components.Chevron()
                 }
             }
@@ -794,7 +794,7 @@ private fun HowToRun(notes: List<String>) {
                         "${i + 1}",
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = com.squeeze.app.ui.components.Ink.accent,
                         modifier = Modifier.width(20.dp),
                     )
                     Text(note, style = MaterialTheme.typography.bodySmall)

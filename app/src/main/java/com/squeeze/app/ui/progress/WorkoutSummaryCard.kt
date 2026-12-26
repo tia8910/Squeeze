@@ -35,7 +35,7 @@ fun WorkoutSummaryCard(
     if (summary.exercises.isEmpty()) return
     BrandCard(modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("TODAY'S WORKOUT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("TODAY'S WORKOUT", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.accent)
             StatRow {
                 StatTile("${summary.totalSets}", "Sets", Modifier.weight(1f))
                 if (kcal != null) {
@@ -80,7 +80,7 @@ private fun ExerciseLine(ex: ExerciseSummary, next: String?) {
                 "Next time: $next",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = com.squeeze.app.ui.components.Ink.accent,
             )
         } else {
             Text(

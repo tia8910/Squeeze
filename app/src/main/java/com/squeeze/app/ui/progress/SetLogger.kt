@@ -87,7 +87,7 @@ fun SetLogger(
                     if (advice.finished) "DONE" else "NEXT SET",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = com.squeeze.app.ui.components.Ink.accent,
                 )
                 Text(advice.text, style = MaterialTheme.typography.bodyMedium)
             }

@@ -65,8 +65,7 @@ internal fun Modifier.homeCard(gold: Boolean = false): Modifier {
     val dark = LocalIsDarkTheme.current
     val edge = when {
         gold -> Ink.gold.copy(alpha = if (dark) 0.45f else 0.55f)
-        dark -> Color(0x1AB9D3FF)
-        else -> Color(0xFFDCE4F2)
+        else -> Ink.line
     }
     val fill = if (dark) {
         Brush.verticalGradient(listOf(Color(0xFF0E2552), Color(0xFF0A1B3D)))

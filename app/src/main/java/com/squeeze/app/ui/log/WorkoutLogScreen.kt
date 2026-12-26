@@ -193,7 +193,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     }
     // Nothing to do yet: the plan's sessions come first. With moves in, they wait under them.
     if (state.plan.isNotEmpty() && state.exercises.isEmpty()) PlanPicker(state, viewModel)
-    if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = com.squeeze.app.ui.components.Ink.accent)
 
     // The rest ring after a set logged in this session, timed by its exercise.
     val restSet = state.restSetId?.let { id -> state.todaysSets.firstOrNull { it.id == id } }

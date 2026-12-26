@@ -387,7 +387,7 @@ private fun WeightStep(
 
             Text(
                 "Scan without weight",
-                color = MaterialTheme.colorScheme.primary,
+                color = com.squeeze.app.ui.components.Ink.accent,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1268,7 +1268,7 @@ private fun StepCard(step: ScanStep) {
                 if (step == ScanStep.FRONT) "PHOTO 1 · REQUIRED" else "PHOTO $number · OPTIONAL",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = com.squeeze.app.ui.components.Ink.accent,
                 modifier = Modifier.weight(1f),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1871,7 +1871,7 @@ private fun OptionalExtrasStep(
             "Your report in ⁦$secondsLeft⁩ s",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = com.squeeze.app.ui.components.Ink.accent,
             modifier = Modifier.fillMaxWidth(),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )

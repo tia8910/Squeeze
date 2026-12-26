@@ -68,7 +68,8 @@ private val LightColors = lightColorScheme(
     errorContainer = Color(0xFFFEE2E2),
     onErrorContainer = Color(0xFF7F1D1D),
 
-    outline = Brand.Line,
+    // The edge of a field or an unpicked chip: firmer than a card's, because it is there to be tapped.
+    outline = Color(0xFF9DB0D3),
     outlineVariant = Brand.Line,
 )
 
@@ -108,7 +109,7 @@ private val DarkColors = darkColorScheme(
     errorContainer = Color(0xFF4A1414),
     onErrorContainer = Color(0xFFFFDAD6),
 
-    outline = Brand.DarkLine,
+    outline = Color(0xFF465B8C),
     outlineVariant = Brand.DarkLine,
 )
 
