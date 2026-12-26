@@ -133,14 +133,16 @@ internal fun DrawScope.drawCover(image: ImageBitmap, dst: Rect, alpha: Float = 1
 
 private enum class ToolPreview { FORM, VIDEO, PHYSIQUE, MORNING, STOPWATCH, MACHINES, INSIGHTS, RECORDS, STORY }
 
-private data class CoachTool(val title: String, val line: String, val preview: ToolPreview, val open: () -> Unit, val shortcut: com.squeeze.core.brain.Shortcut? = null)
+/** @param free open to everyone, with or without Pro */
+private data class CoachTool(val title: String, val line: String, val preview: ToolPreview, val open: () -> Unit, val shortcut: com.squeeze.core.brain.Shortcut? = null, val free: Boolean = false)
 
 /** The time [CoachCarousel]'s previews run on, frozen on a finished frame with reduced motion. */
 private const val STILL_SECONDS = 3f
 
 /**
  * Every Pro tool as a horizontal carousel of gold edged cards, each with a tiny live preview.
- * Members open the tool; everyone else sees a small PRO tag and opens Pro. The previews share
+ * Members open the tool; everyone else sees a small PRO tag and opens Pro, except on a free
+ * tool, which says so and opens for all. The previews share
  * one clock that runs only while the carousel is on screen, and read it in draw only.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -153,7 +155,7 @@ internal fun CoachCarousel(actions: HomeActions, above: List<com.squeeze.core.br
         CoachTool("Video check", "Your stage routine", ToolPreview.VIDEO, actions.onVideoCheck),
         CoachTool("Physique", "Muscle by muscle", ToolPreview.PHYSIQUE, actions.onPhysiqueCheck),
         CoachTool("Morning", "Five minutes to wake up", ToolPreview.MORNING, actions.onMorning, com.squeeze.core.brain.Shortcut.MORNING),
-        CoachTool("Stopwatch", "Rest timed for you", ToolPreview.STOPWATCH, actions.onStopwatch, com.squeeze.core.brain.Shortcut.STOPWATCH),
+        CoachTool("Stopwatch", "Rest timed for you", ToolPreview.STOPWATCH, actions.onStopwatch, com.squeeze.core.brain.Shortcut.STOPWATCH, free = true),
         CoachTool("Machines", "Scan a machine, learn it", ToolPreview.MACHINES, actions.onMachineScan),
         CoachTool("Insights", "What is working", ToolPreview.INSIGHTS, actions.onInsights, com.squeeze.core.brain.Shortcut.INSIGHTS),
         CoachTool("Records", "Your best days", ToolPreview.RECORDS, actions.onProgress),
@@ -244,15 +246,16 @@ private fun CoachToolCard(tool: CoachTool, pro: Boolean, onOpenPro: () -> Unit, 
         Brush.verticalGradient(listOf(Color.White, Color(0xFFF6F8FD)))
     }
     val ground = if (dark) Color(0xFF0A1630) else Color(0xFFEDF2FB)
+    val opens = pro || tool.free
     Column(
         Modifier
             .width(150.dp)
             .height(196.dp)
-            .pressClickable(shape = shape, role = Role.Button) { if (pro) tool.open() else onOpenPro() }
+            .pressClickable(shape = shape, role = Role.Button) { if (opens) tool.open() else onOpenPro() }
             .background(fill)
             .border(1.dp, Ink.gold.copy(alpha = if (dark) 0.55f else 0.6f), shape)
             .semantics(mergeDescendants = true) {
-                if (!pro) contentDescription = tr(tool.title) + ". " + tr("Part of Pro")
+                if (!opens) contentDescription = tr(tool.title) + ". " + tr("Part of Pro")
             }
             .padding(10.dp),
     ) {
@@ -264,7 +267,11 @@ private fun CoachToolCard(tool: CoachTool, pro: Boolean, onOpenPro: () -> Unit, 
                 .background(ground),
         ) {
             ToolPreviewArt(tool.preview, time, Modifier.fillMaxSize())
-            if (!pro) ProTag(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            if (!opens) {
+                ProTag(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            } else if (!pro) {
+                FreeTag(Modifier.align(Alignment.TopEnd).padding(6.dp))
+            }
         }
         Text(
             tool.title,
@@ -300,6 +307,18 @@ private fun ProTag(modifier: Modifier = Modifier) {
         Icon(LineIcons.Lock, contentDescription = null, tint = GoldInk, modifier = Modifier.size(10.dp))
         androidx.compose.material3.Text("PRO", color = GoldInk, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 3.dp))
     }
+}
+
+/** For a tool that opens without Pro. */
+@Composable
+private fun FreeTag(modifier: Modifier = Modifier) {
+    Text(
+        "Free",
+        color = Color.White,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.ExtraBold,
+        modifier = modifier.clip(SqueezeShape.Pill).background(Brand.Blue).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 private val GoldInk = Color(0xFF2A1C02)
