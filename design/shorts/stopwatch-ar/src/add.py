@@ -1,5 +1,5 @@
 import json,re,subprocess,numpy as np
-src=open("audio.py").read(); exec(src[:src.index("out=np.zeros")].replace("from script import L","from script import L\nL=[x for x in L if x[0] not in('e1','e2')]+[('e1','n','','مِش لَازِم تِفْضَل بَاصِص عَلَى السَّاعَة وإِنْتَ بِتِتْمَرَّن.'),('e2','n','','حُطّ السَّمَّاعَة، وSqueeze Fit هَيْنَبِّهَك بِالوَقْت، ويْشَجَّعَك كَمَان!'),('c3n','n','','بِتِلْعَب HIIT؟ بِيْنَبِّهَك قَبْل البْرِيك، وقَبْل مَا تِبْدَأ تَانِي!')]"))
+src=open("audio.py").read(); exec(src[:src.index("out=np.zeros")].replace("from script import L","from script import L\nL=[x for x in L if x[0] not in('e1','e2')]+[('e1','n','','مِش لَازِم تِفْضَل بَاصِص عَلَى السَّاعَة وإِنْتَ بِتِتْمَرَّن.'),('e2','n','','حُطّ السَّمَّاعَة، وSqueeze Fit هَيْعَرَّفَك الوَقْت، ويْشَجَّعَك كَمَان!'),('c3n','n','','بِتِلْعَب HIIT؟ بِيْصَفَّرْلَك قَبْل البْرِيك، وقَبْل مَا تِبْدَأ تَانِي!')]"))
 J=json.load(open("tl_v2.json")); vo=np.fromfile("vo_v2.f32",np.float32); C=1335/30   # the first old frame that moves
 p,w,tx=load("c3n"); A={x["id"]:x for x in J["tl"]}; s0=A["c3"]["start"]; c4=A["c4"]["start"]; i0=int((s0-.1)*SR); i1=int((c4-.15)*SR)
 print("quiet",np.abs(vo[i0-500:i0+500]).max(),np.abs(vo[i1-500:i1+500]).max())
