@@ -53,6 +53,8 @@ data class PlanOption(
      * or "sale"), so its intro price is labelled that way. Both prices still come from Play.
      */
     val limitedTime: Boolean = false,
+    /** The code that opened this offer, in lower case; null for a plan anyone sees. */
+    val code: String? = null,
 )
 
 /** What a purchase or a restore came to, for a short line on the Pro screen. */
@@ -86,7 +88,7 @@ interface BillingEntryPoint {
  */
 @Singleton
 class BillingManager @Inject constructor(
-    context: Context,
+    private val context: Context,
     private val entitlements: Entitlements,
     private val scope: CoroutineScope,
 ) : PurchasesUpdatedListener {
@@ -271,25 +273,64 @@ class BillingManager @Inject constructor(
                 }
                 if (open.isEmpty()) return@mapNotNull null
                 val chosen = open.maxByOrNull { score(it) * 10 + if (it.offerId == null) 0 else 1 } ?: open.first()
-                val phases = chosen.pricingPhases.pricingPhaseList
-                val recurring = phases.last()
-                val trial = phases.firstOrNull { it.priceAmountMicros == 0L }
-                val intro = phases.dropLast(1).firstOrNull { it.priceAmountMicros in 1 until recurring.priceAmountMicros }
-                PlanOption(
-                    basePlanId = basePlan,
-                    price = recurring.formattedPrice,
-                    priceMicros = recurring.priceAmountMicros,
-                    periodMonths = months(recurring.billingPeriod),
-                    trialDays = trial?.let { days(it.billingPeriod) } ?: 0,
-                    offerToken = chosen.offerToken,
-                    introPrice = intro?.formattedPrice,
-                    introMicros = intro?.priceAmountMicros ?: 0,
-                    introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
-                    priceCurrencyCode = recurring.priceCurrencyCode,
-                    limitedTime = intro != null && chosen.offerTags.any { it.contains("limited", true) || it.contains("sale", true) },
-                )
+                option(basePlan, chosen)
             }
             .sortedByDescending { it.periodMonths }
+    }
+
+    /** [chosen] as the app shows it. [code] is the code it was opened with. */
+    private fun option(basePlan: String, chosen: ProductDetails.SubscriptionOfferDetails, code: String? = null): PlanOption {
+        val phases = chosen.pricingPhases.pricingPhaseList
+        val recurring = phases.last()
+        val trial = phases.firstOrNull { it.priceAmountMicros == 0L }
+        val intro = phases.dropLast(1).firstOrNull { it.priceAmountMicros in 1 until recurring.priceAmountMicros }
+        return PlanOption(
+            basePlanId = basePlan,
+            code = code,
+            price = recurring.formattedPrice,
+            priceMicros = recurring.priceAmountMicros,
+            periodMonths = months(recurring.billingPeriod),
+            trialDays = trial?.let { days(it.billingPeriod) } ?: 0,
+            offerToken = chosen.offerToken,
+            introPrice = intro?.formattedPrice,
+            introMicros = intro?.priceAmountMicros ?: 0,
+            introMonths = intro?.let { months(it.billingPeriod) * it.billingCycleCount.coerceAtLeast(1) } ?: 0,
+            priceCurrencyCode = recurring.priceCurrencyCode,
+            limitedTime = intro != null && chosen.offerTags.any { it.contains("limited", true) || it.contains("sale", true) },
+        )
+    }
+
+    /** What typing a code came to. */
+    sealed interface CodeOffer {
+        data class Found(val plan: PlanOption) : CodeOffer
+        data object Used : CodeOffer
+        data object None : CodeOffer
+    }
+
+    /**
+     * The offer [code] opens: one with developer determined eligibility in Play Console, tagged
+     * [CODE_TAG] and the code in lower case ("winback-squeeze" for SQUEEZE). Play has no
+     * "Redeem code" on every account, and this needs none: the offer's free time is already on
+     * the purchase sheet. The plan with [basePlanId] first, when the code works on both.
+     *
+     * The tag starts as it does because versions before this one hide "winback" offers from the
+     * plans; with any other tag they would give the offer to everyone.
+     */
+    fun codeOffer(code: String, basePlanId: String?): CodeOffer {
+        val clean = code.filter(Char::isLetterOrDigit).lowercase()
+        if (clean.isEmpty()) return CodeOffer.None
+        val offers = details?.subscriptionOfferDetails.orEmpty()
+            .filter { o -> o.offerId != null && o.offerTags.any { it.equals(CODE_TAG + clean, ignoreCase = true) } }
+        val offer = offers.firstOrNull { it.basePlanId == basePlanId } ?: offers.firstOrNull() ?: return CodeOffer.None
+        if (clean in codePrefs.getStringSet(KEY_CODES, emptySet()).orEmpty()) return CodeOffer.Used
+        return CodeOffer.Found(option(offer.basePlanId, offer, clean))
+    }
+
+    /** Codes this phone has bought with: each works once. */
+    private val codePrefs by lazy { context.getSharedPreferences("codes", Context.MODE_PRIVATE) }
+
+    private fun codeUsed(code: String) {
+        codePrefs.edit().putStringSet(KEY_CODES, codePrefs.getStringSet(KEY_CODES, emptySet()).orEmpty() + code).apply()
     }
 
     /**
@@ -359,6 +400,7 @@ class BillingManager @Inject constructor(
                         introMonths = plan?.introMonths ?: 0,
                     )
                     plan?.let { entitlements.basePlanBought(it.basePlanId) }
+                    plan?.code?.let(::codeUsed)
                     // Kept while the payment is pending, so a trial that settles later still
                     // gets its reminder; cleared once the purchase has gone through.
                     pendingTrialDays = 0
@@ -417,6 +459,9 @@ class BillingManager @Inject constructor(
     private companion object {
         /** Offer tags that mark an offer for its own screen, never the default. */
         val SPECIAL_TAGS = listOf("winback", "win-back", "win_back", "retention", "upgrade")
+
+        const val CODE_TAG = "winback-"
+        const val KEY_CODES = "used"
 
         /** ISO 8601 periods as Play sends them: P1M, P1Y, P1W, P7D. */
         fun months(period: String): Int = when {

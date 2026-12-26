@@ -202,6 +202,12 @@ Play Console › Monetise with Play › Products › **Subscriptions** › Creat
 3. On **each** base plan, **Add offer**: ID `free-trial`, eligibility *New customer
    acquisition: never had this subscription*, phase **Free trial, 7 days**. Activate it.
 
+4. For a **code** people type in the app (such as SQUEEZE), **Add offer** on the base plan it is
+   for: ID `code-squeeze`, eligibility **Developer determined**, tag `winback-squeeze` (always
+   `winback-` and the code in lower case), phase **Free trial, 30 days**. Activate it. Typing the
+   code opens the purchase with the free time on it. A new code needs no release. Each phone can
+   use a code once; Play sets no limit on how many people use it, so deactivate the offer to end it.
+
 The app reads prices and the trial from Play, so changing a price never needs a new release.
 Users manage or cancel in Google Play; the paywall links there.
 
