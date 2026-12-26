@@ -376,7 +376,7 @@ private fun PickStep(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("TRAIN · FORM COACH", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("TRAIN · FORM COACH", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.accent)
             Text("Choose your exercise", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
             Text("Counts your reps and checks your form.", style = MaterialTheme.typography.bodyMedium, color = muted)
 

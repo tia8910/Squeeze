@@ -63,7 +63,10 @@ internal fun RecommendedCard(facts: BrainFacts, pro: Boolean, scans: Int, onOpen
     val context = LocalContext.current
     val now = facts.now(context)
     val uses = FeatureStore.uses(context)
-    val picks = remember(now, uses, pro, scans) { FeatureGuide.recommend(now, uses, pro, scans) }
+    val picks = remember(now, uses, pro, scans) {
+        // The games have their own row just above.
+        FeatureGuide.recommend(now, uses, pro, scans).filter { it.feature != Feature.GAMES }
+    }
     LaunchedEffect(picks) { FeatureStore.noteShown(context, picks.map { it.feature }) }
     if (picks.isEmpty()) return
     val dark = LocalIsDarkTheme.current

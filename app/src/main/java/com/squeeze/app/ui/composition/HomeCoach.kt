@@ -131,9 +131,9 @@ internal fun DrawScope.drawCover(image: ImageBitmap, dst: Rect, alpha: Float = 1
     )
 }
 
-private enum class ToolPreview { FORM, VIDEO, PHYSIQUE, MORNING, STOPWATCH, WEEK, MEALS, MACHINES, INSIGHTS, RECORDS, STORY }
+private enum class ToolPreview { FORM, VIDEO, PHYSIQUE, MORNING, STOPWATCH, MACHINES, INSIGHTS, RECORDS, STORY }
 
-private data class CoachTool(val title: String, val line: String, val preview: ToolPreview, val open: () -> Unit)
+private data class CoachTool(val title: String, val line: String, val preview: ToolPreview, val open: () -> Unit, val shortcut: com.squeeze.core.brain.Shortcut? = null)
 
 /** The time [CoachCarousel]'s previews run on, frozen on a finished frame with reduced motion. */
 private const val STILL_SECONDS = 3f
@@ -145,20 +145,20 @@ private const val STILL_SECONDS = 3f
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun CoachCarousel(actions: HomeActions, pro: Boolean, onOpenPro: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CoachCarousel(actions: HomeActions, above: List<com.squeeze.core.brain.Shortcut>, pro: Boolean, onOpenPro: () -> Unit, modifier: Modifier = Modifier) {
+    // Training and meals are not here, the Today card right below is their door, and neither is
+    // anything in the shortcuts [above].
     val tools = listOf(
-        CoachTool("Form coach", "Live reps, counted for you", ToolPreview.FORM, actions.onFormCoach),
-        CoachTool("Video check", "Your stage routine, checked", ToolPreview.VIDEO, actions.onVideoCheck),
+        CoachTool("Form coach", "Counts every rep", ToolPreview.FORM, actions.onFormCoach, com.squeeze.core.brain.Shortcut.FORM),
+        CoachTool("Video check", "Your stage routine", ToolPreview.VIDEO, actions.onVideoCheck),
         CoachTool("Physique", "Muscle by muscle", ToolPreview.PHYSIQUE, actions.onPhysiqueCheck),
-        CoachTool("Morning", "Five minutes to wake up", ToolPreview.MORNING, actions.onMorning),
-        CoachTool("Stopwatch", "Rest timed for you", ToolPreview.STOPWATCH, actions.onStopwatch),
-        CoachTool("Your week", "Your training plan", ToolPreview.WEEK, actions.onTrain),
-        CoachTool("Meals", "Built for your goal", ToolPreview.MEALS, actions.onFuel),
+        CoachTool("Morning", "Five minutes to wake up", ToolPreview.MORNING, actions.onMorning, com.squeeze.core.brain.Shortcut.MORNING),
+        CoachTool("Stopwatch", "Rest timed for you", ToolPreview.STOPWATCH, actions.onStopwatch, com.squeeze.core.brain.Shortcut.STOPWATCH),
         CoachTool("Machines", "Scan a machine, learn it", ToolPreview.MACHINES, actions.onMachineScan),
-        CoachTool("Insights", "What is working", ToolPreview.INSIGHTS, actions.onInsights),
+        CoachTool("Insights", "What is working", ToolPreview.INSIGHTS, actions.onInsights, com.squeeze.core.brain.Shortcut.INSIGHTS),
         CoachTool("Records", "Your best days", ToolPreview.RECORDS, actions.onProgress),
         CoachTool("Your story", "How far you have come", ToolPreview.STORY, actions.onYourStory),
-    )
+    ).filter { it.shortcut == null || it.shortcut !in above }
     val reduce = rememberReducedMotion()
     var onScreen by remember { mutableStateOf(true) }
     val clock = remember { mutableFloatStateOf(STILL_SECONDS) }
@@ -247,7 +247,7 @@ private fun CoachToolCard(tool: CoachTool, pro: Boolean, onOpenPro: () -> Unit, 
     Column(
         Modifier
             .width(150.dp)
-            .height(186.dp)
+            .height(196.dp)
             .pressClickable(shape = shape, role = Role.Button) { if (pro) tool.open() else onOpenPro() }
             .background(fill)
             .border(1.dp, Ink.gold.copy(alpha = if (dark) 0.55f else 0.6f), shape)
@@ -320,8 +320,6 @@ private fun ToolPreviewArt(kind: ToolPreview, time: () -> Float, modifier: Modif
                 ToolPreview.PHYSIQUE -> drawPhysique(t, accent)
                 ToolPreview.MORNING -> drawMorning(t, accent, ink)
                 ToolPreview.STOPWATCH -> drawStopwatch(t, accent, ink)
-                ToolPreview.WEEK -> drawWeek(t, accent)
-                ToolPreview.MEALS -> drawMeals(t, accent)
                 ToolPreview.MACHINES -> drawMachine(t, accent, ink)
                 ToolPreview.INSIGHTS -> drawInsights(t, accent, ink)
                 ToolPreview.RECORDS -> drawRecords(t)
@@ -336,15 +334,18 @@ private fun easeOut(x: Float): Float {
     return 1f - (1f - c) * (1f - c) * (1f - c)
 }
 
-/** The coach photo with a rep count ticking beside it. */
+/** A squat with a rep count ticking beside it. */
 @Composable
 private fun FormPreview(female: Boolean, accent: Color, ink: Color, time: () -> Float, modifier: Modifier) {
-    val photo = rememberPoseImage(if (female) R.drawable.pose_f_front_double_biceps else R.drawable.pose_m_front_double_biceps, sample = 2)
+    // A squat, up and down with the count: the pose photos belong to the video check beside it.
+    val up = rememberPoseImage(if (female) R.drawable.pose_f_front_double_biceps else R.drawable.demo_back_squat_a, sample = if (female) 2 else 1)
+    val down = if (female) up else rememberPoseImage(R.drawable.demo_back_squat_b, sample = 1)
     val rep by remember { derivedStateOf { ((time() / 1.4f).toInt() % 12) + 1 } }
     Box(modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val t = time()
-            photo?.let { drawCover(it, Rect(size.width * 0.42f, 0f, size.width, size.height), topBias = 0.15f) }
+            val low = (t / 1.4f) % 1f in 0.25f..0.7f
+            (if (low) down else up)?.let { drawCover(it, Rect(size.width * 0.42f, 0f, size.width, size.height)) }
             // A ring that closes once per rep, round the count.
             val c = Offset(size.width * 0.22f, size.height * 0.5f)
             val r = size.height * 0.3f
@@ -368,7 +369,7 @@ private fun FormPreview(female: Boolean, accent: Color, ink: Color, time: () -> 
 @Composable
 private fun VideoPreview(female: Boolean, accent: Color, time: () -> Float, modifier: Modifier) {
     val ids = if (female) {
-        listOf(R.drawable.pose_f_front_double_biceps, R.drawable.pose_f_front_lat_spread, R.drawable.pose_f_side_chest, R.drawable.pose_f_back_lat_spread)
+        listOf(R.drawable.pose_f_front_lat_spread, R.drawable.pose_f_side_chest, R.drawable.pose_f_back_lat_spread)
     } else {
         listOf(R.drawable.pose_m_front_double_biceps, R.drawable.pose_m_front_lat_spread, R.drawable.pose_m_side_chest, R.drawable.pose_m_back_lat_spread)
     }
@@ -491,48 +492,6 @@ private fun DrawScope.drawStopwatch(t: Float, accent: Color, ink: Color) {
         drawLine(ink, c, Offset(c.x, c.y - r * 0.72f), 2.dp.toPx(), StrokeCap.Round)
     }
     drawCircle(ink, 2.5.dp.toPx(), c)
-}
-
-private fun DrawScope.drawWeek(t: Float, accent: Color) {
-    val heights = floatArrayOf(0.7f, 0.35f, 0.85f, 0.25f, 0.75f, 0.5f, 0.2f)
-    val today = java.time.LocalDate.now().dayOfWeek.value - 1
-    val pad = 12.dp.toPx()
-    val gap = 5.dp.toPx()
-    val w = (size.width - pad * 2 - gap * 6) / 7f
-    val floor = size.height - 16.dp.toPx()
-    val top = 10.dp.toPx()
-    val glow = 0.6f + 0.4f * (0.5f + 0.5f * sin(t * 2.2f))
-    heights.forEachIndexed { i, h ->
-        val bh = (floor - top) * h * easeOut(t / 1.2f - i * 0.05f)
-        val x = pad + i * (w + gap)
-        val on = i == today
-        drawRoundRect(
-            if (on) accent.copy(alpha = glow) else accent.copy(alpha = 0.3f),
-            Offset(x, floor - bh),
-            Size(w, bh),
-            CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-        )
-        drawCircle(if (on) accent else accent.copy(alpha = 0.3f), 1.8.dp.toPx(), Offset(x + w / 2f, floor + 7.dp.toPx()))
-    }
-}
-
-private fun DrawScope.drawMeals(t: Float, accent: Color) {
-    val r = size.height * 0.33f
-    val c = Offset(size.width / 2f, size.height / 2f)
-    val w = 9.dp.toPx()
-    val parts = floatArrayOf(0.4f, 0.35f, 0.25f)
-    val alphas = floatArrayOf(1f, 0.6f, 0.32f)
-    val shown = easeOut((t % 4.5f) / 2f) * 360f
-    drawCircle(accent.copy(alpha = 0.12f), r, c, style = Stroke(w))
-    var start = -90f
-    parts.forEachIndexed { i, f ->
-        val full = 360f * f
-        val drawn = (shown - (start + 90f)).coerceIn(0f, full)
-        if (drawn > 0.5f) {
-            drawArc(accent.copy(alpha = alphas[i]), start + 2f, (drawn - 4f).coerceAtLeast(0.5f), false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Butt))
-        }
-        start += full
-    }
 }
 
 /** The Machine line icon's own strokes, in its 24 unit box. */

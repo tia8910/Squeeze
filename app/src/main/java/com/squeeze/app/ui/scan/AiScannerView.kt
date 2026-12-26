@@ -719,7 +719,7 @@ private fun MuscleProgressCard(progress: com.squeeze.core.scan.ProgressReport?) 
     val muted = if (dark) com.squeeze.app.ui.theme.Brand.DarkMuted else com.squeeze.app.ui.theme.Brand.Muted
     com.squeeze.app.ui.components.BrandCard(Modifier.fillMaxWidth(), contentPadding = 16.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("MUSCLE PROGRESS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("MUSCLE PROGRESS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.accent)
             if (progress == null) {
                 Text("Comparing with your earlier scans…", style = MaterialTheme.typography.bodySmall, color = muted)
                 return@Column
@@ -774,7 +774,7 @@ fun PhysiqueCard(
     val track = if (dark) com.squeeze.app.ui.theme.Brand.DarkLine else com.squeeze.app.ui.theme.Brand.Line
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
-            Text("PHYSIQUE · ${goalName(report.goal).uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("PHYSIQUE · ${goalName(report.goal).uppercase()}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = com.squeeze.app.ui.components.Ink.accent)
             Text(report.summary, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.padding(top = 4.dp))
         }
 

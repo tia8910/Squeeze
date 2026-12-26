@@ -70,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The steps of the first launch, in order. */
-internal enum class IntroStep { LANGUAGE, WELCOME, NAME, GOAL, SPORTS, BODY, TARGET, WEEK, SAFETY, PLAN }
+internal enum class IntroStep { LANGUAGE, WELCOME, NAME, GOAL, SPORTS, BODY, TARGET, WEEK, PROGRAM, SAFETY, PLAN }
 
 /**
  * What the light on the stage shows: the step, and every answer that changes him.
@@ -465,7 +465,7 @@ private class StagePainter(private val density: Float, face: Typeface?) {
         dim = ease(dim, when (step) { IntroStep.SPORTS -> 0.6f; else -> 1f })
         ruler = ease(ruler, if (step == IntroStep.BODY) 1f else 0f)
         pair = ease(pair, if (step == IntroStep.TARGET) 1f else 0f)
-        bar = ease(bar, if (step == IntroStep.WEEK) 1f else 0f)
+        bar = ease(bar, if (step == IntroStep.WEEK || step == IntroStep.PROGRAM) 1f else 0f)
         look.form = ease(look.form, if (step == IntroStep.SAFETY || (step == IntroStep.NAME && scene.name.isNotBlank())) 1f else 0f)
         look.litShare = ease(look.litShare, if (step == IntroStep.SPORTS) 1f else 0f)
         val picked = if (step == IntroStep.SPORTS) scene.sports.flatMap { it.muscles() }.toSet() else emptySet()

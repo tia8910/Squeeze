@@ -778,6 +778,25 @@ class CoachRepository @Inject constructor(
         }
     }
 
+    /** The week [c] would make, on the user's own weekdays, without saving anything. */
+    suspend fun previewWeek(c: WeekChoices): HybridWeek {
+        val profile = profileDao.get()
+        val chosen = c.disciplines.ifEmpty { setOf(Discipline.GYM) }
+        return onChosenWeekdays(
+            HybridPlanner.plan(
+                chosen, c.daysPerWeek, c.goal, c.trainingAge,
+                equipment = c.equipment,
+                teen = isTeen(),
+                ageYears = profile?.let { LocalDate.now().year - it.birthYear },
+                trainingWeekdays = com.squeeze.app.ui.settings.TrainingDays.load(context).map { it.value - 1 },
+                split = c.split,
+                caliSplit = c.caliSplit,
+                cardio = goalCardio(),
+                sports = runCatching { sportContext(chosen) }.getOrDefault(com.squeeze.core.workout.SportContext()),
+            ),
+        )
+    }
+
     /**
      * Moves the week's training days onto the weekdays picked in onboarding, keeping their
      * order, when the count matches. Otherwise the planner's own spacing stays.
@@ -1815,4 +1834,15 @@ data class CaliState(
     val skill: com.squeeze.core.workout.CaliSkill,
     val skillLevel: Int,
     val climbed: List<Pair<String, String>>,
+)
+
+/** The answers a week is built from, before they are saved. */
+data class WeekChoices(
+    val disciplines: Set<Discipline>,
+    val daysPerWeek: Int,
+    val goal: Goal,
+    val trainingAge: TrainingAge,
+    val equipment: Set<com.squeeze.core.program.Equipment>,
+    val split: com.squeeze.core.program.SplitStyle,
+    val caliSplit: com.squeeze.core.workout.CaliSplit,
 )

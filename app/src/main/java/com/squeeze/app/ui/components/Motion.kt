@@ -127,8 +127,9 @@ fun AuroraBackground(
         intense -> 0.30f
         living && dark -> 0.20f
         living -> 0.06f
-        dark -> 0.24f
-        else -> 0.16f
+        dark -> 0.18f
+        // Faint: a strong light tinted the page so near the chips that they were lost in it.
+        else -> 0.07f
     }
     // A plain Box, not a Surface, so it must hand the theme's text colour down itself;
     // otherwise any Text without an explicit colour falls back to black, unreadable in dark.

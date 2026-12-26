@@ -342,7 +342,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("HOW THE COACH WAKES YOU", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        Text("HOW THE COACH WAKES YOU", color = com.squeeze.app.ui.components.Ink.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
         AlarmVoice.entries.forEach { v ->
             val on = s.voice == v
             Row(
@@ -393,7 +393,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("TO SWITCH IT OFF", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+        Text("TO SWITCH IT OFF", color = com.squeeze.app.ui.components.Ink.accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
         Column(Modifier.fillMaxWidth().clip(SqueezeShape.Card).background(card).border(1.dp, line, SqueezeShape.Card).padding(horizontal = 14.dp, vertical = 6.dp)) {
             com.squeeze.app.notify.WakeTask.entries.forEach { t ->
                 Row(
@@ -430,7 +430,7 @@ fun AlarmScreen(modifier: Modifier = Modifier) {
             Text(
                 "Allow alarms for Squeeze.fit and your coach wakes you on time.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = com.squeeze.app.ui.components.Ink.accent,
                 modifier = Modifier.fillMaxWidth().clip(SqueezeShape.Tile).clickable {
                     if (Build.VERSION.SDK_INT >= 31) {
                         runCatching {
@@ -484,7 +484,7 @@ private fun PermissionRow(text: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text("Open settings", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
+        Text("Open settings", color = com.squeeze.app.ui.components.Ink.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 10.dp))
     }
 }
 

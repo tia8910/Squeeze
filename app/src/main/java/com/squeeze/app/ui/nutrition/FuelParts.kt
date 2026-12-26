@@ -452,7 +452,7 @@ internal fun FoodPicker(
             if (foods.isNotEmpty() && foods.all { it in picked }) "Clear" else "All",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
+            color = com.squeeze.app.ui.components.Ink.accent,
             modifier = Modifier.padding(top = 10.dp).clip(SqueezeShape.Pill).clickable(onClick = onToggleAll).padding(vertical = 4.dp),
         )
     }

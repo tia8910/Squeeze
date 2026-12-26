@@ -16,6 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -161,7 +164,7 @@ private fun FinishBar(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel, 
                     if (ready) {
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(com.squeeze.app.ui.theme.Brand.Blue, com.squeeze.app.ui.theme.Brand.BlueDeep))
                     } else {
-                        val c = if (saved) com.squeeze.app.ui.theme.Brand.Success.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant
+                        val c = if (saved) com.squeeze.app.ui.theme.Brand.Success.copy(alpha = 0.12f) else com.squeeze.app.ui.components.Ink.chip
                         androidx.compose.ui.graphics.Brush.linearGradient(listOf(c, c))
                     },
                 )
@@ -190,7 +193,7 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     }
     // Nothing to do yet: the plan's sessions come first. With moves in, they wait under them.
     if (state.plan.isNotEmpty() && state.exercises.isEmpty()) PlanPicker(state, viewModel)
-    if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    if (state.lighter) Text("Recovery day: one set fewer, a lighter load", style = MaterialTheme.typography.labelLarge, color = com.squeeze.app.ui.components.Ink.accent)
 
     // The rest ring after a set logged in this session, timed by its exercise.
     val restSet = state.restSetId?.let { id -> state.todaysSets.firstOrNull { it.id == id } }
@@ -250,9 +253,10 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     // sets are what matter.
     var adding by remember { mutableStateOf(false) }
     val showAdd = adding || state.exercises.isEmpty()
-    TextButton(onClick = { adding = !adding }, modifier = Modifier.fillMaxWidth()) {
-        Text(if (showAdd && state.exercises.isNotEmpty()) "Hide exercise list" else "+ Add an exercise")
-    }
+    com.squeeze.app.ui.components.SecondaryButton(
+        if (showAdd && state.exercises.isNotEmpty()) "Hide exercise list" else "+ Add an exercise",
+        { adding = !adding }, Modifier.fillMaxWidth(),
+    )
     if (showAdd) AddExercise(state, viewModel, onScanMachine)
     if (state.plan.isNotEmpty() && state.exercises.isNotEmpty()) PlanPicker(state, viewModel)
 
@@ -263,22 +267,14 @@ private fun StrengthLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
 private fun CardioFinish(item: com.squeeze.core.workout.PlannedItem, done: Boolean, enabled: Boolean, onDone: () -> Unit) {
     val ink = com.squeeze.app.ui.components.Ink
     val haptics = com.squeeze.app.ui.components.rememberHaptics()
-    Column(
-        Modifier.fillMaxWidth().clip(com.squeeze.app.ui.components.SqueezeShape.Card).background(ink.chip).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Steps, size = 44.dp)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text("Cardio for your goal", color = ink.sub, style = MaterialTheme.typography.labelMedium)
-                Text(item.name, color = ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                Text(item.detail, color = ink.sub, style = MaterialTheme.typography.bodySmall)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Cardio for your goal", color = ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        com.squeeze.app.ui.training.CardioCard(item) {
+            if (done) {
+                Text("Cardio done", color = ink.good, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            } else {
+                com.squeeze.app.ui.components.SecondaryButton("I did it", { if (enabled) { haptics.confirm(); onDone() } }, Modifier.fillMaxWidth())
             }
-        }
-        if (done) {
-            Text("Cardio done", color = ink.good, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        } else {
-            com.squeeze.app.ui.components.SecondaryButton("I did it", { if (enabled) { haptics.confirm(); onDone() } }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -289,38 +285,52 @@ private fun CardioFinish(item: com.squeeze.core.workout.PlannedItem, done: Boole
  */
 @Composable
 private fun PlanPicker(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
+    val ink = com.squeeze.app.ui.components.Ink
+    val brand = com.squeeze.app.ui.theme.Brand
+    val white = androidx.compose.ui.graphics.Color.White
+    val card = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) brand.DarkCard else brand.Card
+    val shape = com.squeeze.app.ui.components.SqueezeShape.Tile
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        com.squeeze.app.ui.components.Eyebrow("From your plan")
-        androidx.compose.foundation.layout.FlowRow(Modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.plan.forEach { pick ->
-                val on = pick.session.title == state.title
-                val ink = if (on) androidx.compose.ui.graphics.Color.White else com.squeeze.app.ui.components.Ink.text
-                Column(
-                    Modifier
-                        .clip(com.squeeze.app.ui.components.SqueezeShape.Tile)
-                        .background(if (on) com.squeeze.app.ui.theme.Brand.Blue else com.squeeze.app.ui.components.Ink.chip)
-                        .clickable(enabled = !on) { viewModel.startPlanned(pick.session) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                ) {
-                    Text(
-                        if (pick.today) "Today" else pick.day,
-                        color = ink.copy(alpha = 0.92f),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                    Text(
-                        pick.session.title.substringAfter(", "),
-                        color = ink,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        maxLines = 1,
-                    )
-                    Text(
-                        "${pick.session.items.count { it.prescription != null }} exercises · ${pick.session.minutes} min",
-                        color = ink.copy(alpha = 0.92f),
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                    )
+        Text(
+            if (state.exercises.isEmpty()) "From your plan" else "Switch to another session",
+            color = ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+        // Two across, every card the same size, so the week reads as a grid.
+        state.plan.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { pick ->
+                    val on = pick.session.title == state.title
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(shape)
+                            .background(if (on) brand.Blue else card)
+                            .border(1.dp, if (on) brand.Blue else if (pick.today) brand.BlueLight else ink.line, shape)
+                            .clickable(enabled = !on, role = androidx.compose.ui.semantics.Role.Button) { viewModel.startPlanned(pick.session) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            if (pick.today) "Today" else pick.day,
+                            color = if (on) white else if (pick.today) ink.accent else ink.sub,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Text(
+                            pick.session.title.substringAfter(", "),
+                            color = if (on) white else ink.text,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                            maxLines = 2,
+                        )
+                        Text(
+                            "${pick.session.items.count { it.prescription != null }} exercises · ${pick.session.minutes} min",
+                            color = if (on) white else ink.sub,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -346,7 +356,7 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     val pool: List<Pair<String, MuscleGroup?>> = if (calisthenics) {
         com.squeeze.core.workout.Calisthenics.tracks.values.flatten().map { it.name to null }.distinctBy { it.first }
     } else {
-        ExerciseLibrary.ALL.map { it.name to it.primary }
+        com.squeeze.core.workout.MoveSearch.ALL.map { it.name to it.group }
     }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var muscle by remember { mutableStateOf<String?>(null) }
@@ -354,7 +364,15 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     val shown = pool
         .filter { (name, _) -> state.exercises.none { it.name == name } }
         .filter { (_, g) -> wanted == null || g in wanted }
-        .filter { (name, _) -> query.isBlank() || name.contains(query.trim(), ignoreCase = true) || foundInArabic(name, query) }
+    // A search looks in everything there is; the chosen muscle only narrows it while it finds something.
+    val found = remember(query, muscle, state.exercises.size) {
+        if (query.isBlank()) return@remember null
+        val all = com.squeeze.core.workout.MoveSearch.ALL
+            .filter { m -> state.exercises.none { it.name == m.name } }
+            .map { it.copy(also = com.squeeze.app.i18n.Translator.arabicMove(it.name)) }
+        com.squeeze.core.workout.MoveSearch.find(query, all.filter { wanted == null || it.group in wanted }).takeIf { it.moves.isNotEmpty() && it.sure }
+            ?: com.squeeze.core.workout.MoveSearch.find(query, all)
+    }
 
     OutlinedTextField(
         value = query,
@@ -390,7 +408,9 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         }
     }
     // Every other exercise as a row, under its muscle: photo, what it trains and with what, and +.
-    val byGroup = if (calisthenics || muscle != null || query.isNotBlank()) {
+    val byGroup = if (found != null) {
+        listOf((if (found.sure || found.moves.isEmpty()) "" else "Did you mean") to found.moves.map { it.name to it.group })
+    } else if (calisthenics || muscle != null) {
         listOf("" to shown)
     } else {
         groups.map { (label, set) -> label to shown.filter { it.second in set } }.filter { it.second.isNotEmpty() } +
@@ -403,17 +423,15 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
         }
     }
     val typed = query.trim()
-    if (typed.isNotEmpty() && pool.none { it.first.equals(typed, ignoreCase = true) || com.squeeze.app.i18n.Translator.arabicMove(it.first) == typed }) {
-        com.squeeze.app.ui.components.PrimaryButton(text = com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\""), onClick = { viewModel.addExercise(typed); query = "" })
+    if (typed.isNotEmpty() && com.squeeze.core.workout.MoveSearch.ALL.none { it.name.equals(typed, ignoreCase = true) || com.squeeze.app.i18n.Translator.arabicMove(it.name) == typed }) {
+        val label = com.squeeze.app.i18n.tr("Add {0}").replace("{0}", "\"$typed\"")
+        val add = { viewModel.addExercise(typed); query = "" }
+        // With matches above it, the user's own name is the second choice.
+        if (found?.moves.isNullOrEmpty()) com.squeeze.app.ui.components.PrimaryButton(text = label, onClick = add)
+        else com.squeeze.app.ui.components.SecondaryButton(label, add)
     }
     com.squeeze.app.ui.components.SecondaryButton("Not sure about a machine? Scan it", onScanMachine)
 }
-
-/** Whether [query] is part of what [name] is called in Arabic, whatever shape its letters are typed in. */
-private fun foundInArabic(name: String, query: String): Boolean =
-    com.squeeze.app.i18n.Translator.arabicMove(name)?.let {
-        com.squeeze.core.nutrition.FoodFinder.normalise(it).contains(com.squeeze.core.nutrition.FoodFinder.normalise(query))
-    } ?: false
 
 @Composable
 private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
@@ -543,7 +561,7 @@ private fun ExerciseThumb(name: String, size: androidx.compose.ui.unit.Dp, modif
 
 /** What an exercise trains and with what, from the library: "Chest", "Dumbbells". */
 private fun exerciseChips(name: String, group: MuscleGroup?): List<com.squeeze.app.ui.components.RecordChip> {
-    val e = ExerciseLibrary.ALL.firstOrNull { it.name == name }
+    val e = ExerciseLibrary.named(name)
     val muscle = (e?.primary ?: group)?.name?.lowercase()?.replaceFirstChar { it.uppercase() }
     val kit = when (e?.equipment) {
         com.squeeze.core.program.Equipment.BARBELL -> "Barbell"

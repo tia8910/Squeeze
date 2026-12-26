@@ -33,25 +33,28 @@ object Brand {
     /** `--blue-2`. The far end of every blue gradient, and notice text. */
     val BlueDeep = Color(0xFF0E4BD8)
 
-    /** `--ice`. Notice pills, value chips, the disc behind the full-colour mark. */
-    val Ice = Color(0xFFF4F7FF)
+    // Four grounds, each a clear step from the next, so what can be tapped is seen at a glance:
+    // the page, then a white card with an edge, then a fill inside a card, then a chip.
+
+    /** `--ice`. Chips, notice pills, tab tracks: seen both on the page and on a white card. */
+    val Ice = Color(0xFFDDE7F9)
 
     /** `--muted`. Secondary copy. */
     val Muted = Color(0xFF5B6479)
 
     /** `--line`. Hairline borders. Depth comes from these rather than from elevation. */
-    val Line = Color(0xFFE2E8F4)
+    val Line = Color(0xFFCBD7EC)
 
     val Card = Color(0xFFFFFFFF)
 
-    /** A cool off-white, so white cards float on it rather than merging into it. */
-    val Ground = Color(0xFFF4F7FF)
+    /** The page: cool and clearly darker than a card, so white cards stand out on it. */
+    val Ground = Color(0xFFECF1FB)
 
-    /** `.stat` background. A hair off white — enough to separate, not enough to read as grey. */
-    val Sunken = Color(0xFFFAFBFE)
+    /** A fill inside a white card. On the page itself it needs an edge in [Line]. */
+    val Sunken = Color(0xFFF1F5FD)
 
-    /** `.row` background. Deliberately a step darker than [Sunken]. */
-    val RowFill = Color(0xFFF7F9FD)
+    /** A row that stands by itself on the page: a small card, always drawn with an edge. */
+    val RowFill = Color(0xFFFFFFFF)
 
     /** `.intro` copy. */
     val Body = Color(0xFF34415C)
@@ -72,10 +75,10 @@ object Brand {
     // --- Dark: designed against the dark ground, not derived by inversion ---
 
     val DarkGround = Color(0xFF050B18)
-    val DarkCard = Color(0xFF0B1426)
-    val DarkSunken = Color(0xFF111C33)
-    val DarkRowFill = Color(0xFF111C33)
-    val DarkLine = Color(0xFF1B2843)
+    val DarkCard = Color(0xFF0F1A31)
+    val DarkSunken = Color(0xFF16233F)
+    val DarkRowFill = Color(0xFF14203A)
+    val DarkLine = Color(0xFF2B3B5E)
     val DarkMuted = Color(0xFF8D9CBC)
     val DarkSub = Color(0xFFA9B8D6)
     val DarkInk = Color(0xFFF2F6FF)
@@ -83,7 +86,7 @@ object Brand {
     /** The accent lifted so it still carries against the dark ground. */
     val DarkBlue = Color(0xFF4C8CFF)
     /** The dark counterpart to [Ice]: a blue-tinted sunken fill for notices and chips. */
-    val DarkIce = Color(0xFF0F1D38)
+    val DarkIce = Color(0xFF1A2A4D)
 
     val Success = Color(0xFF16A34A)
     val Warning = Color(0xFFF59E0B)

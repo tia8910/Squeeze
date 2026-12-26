@@ -163,6 +163,7 @@ fun CompositionScreen(
         )
 
         // The shortcuts this user opens most, then the road to their target.
+        var above = emptyList<com.squeeze.core.brain.Shortcut>()
         summary?.facts?.takeIf { latest != null }?.let { facts ->
             val context = androidx.compose.ui.platform.LocalContext.current
             val now = facts.now(context)
@@ -172,6 +173,7 @@ fun CompositionScreen(
                     com.squeeze.core.brain.CoachBrain.call(now), pro, summary?.road != null, limit = 4,
                 )
             }
+            above = picks
             QuickRow(picks, actions.onShortcut, Modifier.entrance(1))
         }
         if (latest != null && !teen && summary != null) {
@@ -180,6 +182,7 @@ fun CompositionScreen(
 
         // From the first day: someone new has the most to ask.
         summary?.facts?.let { AskCoachBar(it, pro, actions.onAskCoach, Modifier.entrance(1)) }
+        GamesRow(actions.onGames, Modifier.entrance(1))
 
         // A trial is short: the parts that help this user most, ticked off as they are tried.
         if (trialDaysLeft != null && offerFacts != null) {
@@ -198,8 +201,8 @@ fun CompositionScreen(
             com.squeeze.app.ui.components.SetupJourneyCard(it.journey, onStep, Modifier.entrance(1))
         }
 
-        // Every Pro tool, live. Members open the tool; everyone else opens Pro.
-        CoachCarousel(actions, pro = pro, onOpenPro = onOpenPro, modifier = Modifier.entrance(2))
+        // The other Pro tools, live: one already in the shortcuts above is not shown twice. Members open the tool; everyone else opens Pro.
+        CoachCarousel(actions, above, pro = pro, onOpenPro = onOpenPro, modifier = Modifier.entrance(2))
 
         summary?.let {
             // Today's session starts from here when the journey has one waiting.
@@ -408,7 +411,7 @@ private fun FirstReading(point: TrendPoint?, unit: String, colour: androidx.comp
     }
 }
 
-/** Every coached tool in one quiet list, right under the numbers they work on. */
+/** What the Pro coach row does not hold, in one quiet list under the numbers. */
 @Composable
 private fun MoreTools(actions: HomeActions, onAddMeasurement: () -> Unit) {
     val icons = com.squeeze.app.ui.components.LineIcons
@@ -426,7 +429,7 @@ private fun MoreTools(actions: HomeActions, onAddMeasurement: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 com.squeeze.app.ui.components.Eyebrow("More tools")
                 com.squeeze.app.ui.i18n.Text(
-                    "Video check, form coach, compare, awards, tape",
+                    "Compare, awards, tape",
                     style = MaterialTheme.typography.bodySmall,
                     color = com.squeeze.app.ui.components.Ink.sub,
                     maxLines = 2,
@@ -441,8 +444,6 @@ private fun MoreTools(actions: HomeActions, onAddMeasurement: () -> Unit) {
         }
         androidx.compose.animation.AnimatedVisibility(visible = open) {
             Column {
-                com.squeeze.app.ui.components.ToolRow(icons.Film, "Video check", "Stage routine", actions.onVideoCheck)
-                com.squeeze.app.ui.components.ToolRow(icons.Person, "Form coach", "Live reps", actions.onFormCoach)
                 com.squeeze.app.ui.components.ToolRow(icons.Compare, "Compare", "Then and now", actions.onCompare)
                 com.squeeze.app.ui.components.ToolRow(icons.Award, "Awards", "Your records", actions.onAwards)
                 com.squeeze.app.ui.components.ToolRow(icons.Steps, "Add tape measurements", "Waist, hips, more", onAddMeasurement)

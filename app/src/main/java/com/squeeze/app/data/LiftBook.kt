@@ -55,18 +55,23 @@ class LiftBook(
     private val dumbbells: Set<Double> = sessions.filterKeys(::isDumbbell).values
         .flatMap { list -> list.flatMap { s -> s.sets.map { it.weightKg } } }.filter { it > 0 }.toSet()
 
-    private fun isDumbbell(name: String) = ExerciseLibrary.ALL.firstOrNull { it.name == name }?.equipment == Equipment.DUMBBELL
+    private fun isDumbbell(name: String) = ExerciseLibrary.named(name)?.equipment == Equipment.DUMBBELL
 
     /** @param planned what the week prescribes for it; null works it out from the coaching rules */
+    /** A hold is asked for in seconds, not in the reps its muscle would get. */
+    private fun held(name: String, base: Prescription): Prescription =
+        if (!Coaching.isHold(name)) base
+        else base.copy(reps = com.squeeze.core.workout.Calisthenics.find(name)?.reps ?: 20..40, restSeconds = 60, hold = true)
+
     fun call(name: String, knownGroup: MuscleGroup?, planned: Prescription?): LiftCall {
-        val library = ExerciseLibrary.ALL.firstOrNull { it.name == name }
+        val library = ExerciseLibrary.named(name)
         val machine = EquipmentCatalog.ALL.firstOrNull { it.exercise == name }
         val group = knownGroup ?: library?.primary ?: machine?.group
         val compound = library?.compound ?: machine?.compound ?: false
         // Lower body load steps only for a whole bar, stack or sled: a dumbbell is logged as one
         // dumbbell, so a dumbbell leg move goes up by a dumbbell step, not five kilos a hand.
         val lowerBody = Coaching.usesLowerBodySteps(group in LOWER, name)
-        val base = planned ?: Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears)
+        val base = planned ?: held(name, Coaching.prescribe(goal, age, compound, group in weak, teen = teen, ageYears = ageYears))
         // Teens leave at least two reps in the tank on every set: no sets to failure.
         val prescription = if (teen) base.copy(rir = base.rir.coerceAtLeast(Teen.MIN_RIR)) else base
         val history = sessions[name].orEmpty()

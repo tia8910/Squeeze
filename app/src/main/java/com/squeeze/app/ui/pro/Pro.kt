@@ -385,7 +385,7 @@ private fun PaywallContent(
                 Text(
                     "Test build: every Pro feature is unlocked.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = com.squeeze.app.ui.components.Ink.accent,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )

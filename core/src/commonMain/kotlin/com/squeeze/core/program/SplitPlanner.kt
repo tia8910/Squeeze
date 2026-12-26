@@ -45,6 +45,14 @@ object SplitPlanner {
         }
     }
 
+    /** How many days of [week] train the big muscle that comes up least: chest, back, shoulders or legs. */
+    fun timesTrained(week: List<SplitDay>): Int = listOf(
+        setOf(MuscleGroup.CHEST),
+        setOf(MuscleGroup.BACK),
+        setOf(MuscleGroup.SHOULDERS),
+        setOf(MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS),
+    ).minOf { big -> week.count { day -> day.groups.any { it in big } } }
+
     /**
      * [templates] in turn for [days] days. A day name that comes round more than once is
      * lettered A, B, C, so each session has its own name.

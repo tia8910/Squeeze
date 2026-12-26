@@ -202,7 +202,7 @@ fun SqueezeApp(
     // fails after they have undressed and framed a photograph.
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
-            onComplete = { heightCm, birthYear, sex, goal, days, time, target, sports ->
+            onComplete = { heightCm, birthYear, sex, goal, days, time, target, sports, program ->
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
@@ -214,6 +214,7 @@ fun SqueezeApp(
                     targetWeightKg = target?.weightKg,
                     targetEpochDay = target?.epochDay,
                     disciplines = sports.joinToString(",") { it.name }.ifEmpty { null },
+                    program = program,
                 )
             },
             themeMode = viewModel.themeMode.collectAsStateWithLifecycle().value,
@@ -691,6 +692,7 @@ fun SqueezeApp(
                             onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
                             onMachineScan = { go(ROUTE_MACHINE) },
                             onStopwatch = { go(ROUTE_STOPWATCH) },
+                            onGames = { go(ROUTE_GAMES) },
                             onInsights = { goToTab(Destination.INSIGHTS) },
                             onProgress = { go(ROUTE_PROGRESS) },
                             onAskCoach = { go(ROUTE_ASK) },
@@ -758,8 +760,6 @@ fun SqueezeApp(
                         return@tab
                     }
                     TrainingScreen(
-                        nextStep = nextStep?.takeIf { it.id != StepId.CHOOSE_SPORTS },
-                        onNextStep = { nextStep?.let { goToStep(it.id) } },
                         onPlanChanged = viewModel::refresh,
                         onOpenNutrition = { goToTab(Destination.NUTRITION) },
                         onLog = { go(ROUTE_LOG) },

@@ -371,6 +371,8 @@ internal fun ExerciseAccordion(
                     color = if (finished || open) Color(0xFF07101F) else MaterialTheme.colorScheme.onSurface,
                 )
             }
+            // Closed, the move's photo: the open card already shows it moving.
+            if (!open) com.squeeze.app.ui.training.MoveThumb(exercise.name, 56.dp, Modifier.padding(start = 12.dp))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(exercise.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(
@@ -513,7 +515,7 @@ internal fun ExerciseAccordion(
                         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(SqueezeShape.Pill).clickable { haptics.reject(); onDelete(s) }.padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("Remove", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        Text("Remove", color = com.squeeze.app.ui.components.Ink.accent, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -605,7 +607,7 @@ private const val WHOLE_BAR = "Whole bar with plates"
  * the extra weight on a bodyweight move. Null when the kind of equipment is not known.
  */
 internal fun weightHint(name: String): String? {
-    val equipment = com.squeeze.core.program.ExerciseLibrary.ALL.firstOrNull { it.name == name }?.equipment
+    val equipment = com.squeeze.core.program.ExerciseLibrary.named(name)?.equipment
         ?: if (com.squeeze.core.workout.EquipmentCatalog.ALL.any { it.exercise == name }) com.squeeze.core.program.Equipment.MACHINE else null
     val n = name.lowercase()
     val kind = equipment ?: when {

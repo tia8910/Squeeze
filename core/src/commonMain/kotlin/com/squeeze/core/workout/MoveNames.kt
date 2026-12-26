@@ -47,6 +47,7 @@ object MoveNames {
         val sports = Discipline.entries.map { it.label.lowercase() }.toSet()
         buildSet {
             ExerciseLibrary.ALL.forEach { add(it.name) }
+            ExerciseLibrary.MORE.forEach { add(it.name) }
             addAll(ExerciseGuides.names)
             Calisthenics.tracks.values.flatten().forEach { add(it.name) }
             Calisthenics.skills.forEach { skill -> add(skill.name); skill.steps.forEach { add(it.name) } }

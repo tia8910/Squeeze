@@ -131,7 +131,7 @@ fun MeasurementDetailDialog(
                     Text(
                         text = detailSourceLabel(entry),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = com.squeeze.app.ui.components.Ink.accent,
                     )
                 }
                 // Deleting takes the scan and its photo: the first tap asks, the second deletes.

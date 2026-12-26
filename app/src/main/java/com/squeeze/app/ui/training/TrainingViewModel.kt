@@ -29,6 +29,11 @@ import com.squeeze.core.program.WeakPointAnalysis
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -127,6 +132,15 @@ class TrainingViewModel @Inject constructor(
     private val _state = MutableStateFlow(TrainingUiState())
     val state: StateFlow<TrainingUiState> = _state.asStateFlow()
 
+    /** The week the answers on the setup screen make, worked out as they change and before they are saved. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val preview: StateFlow<HybridWeek?> = _state
+        .map { com.squeeze.app.data.WeekChoices(it.disciplines, it.daysPerWeek, it.goal, it.trainingAge, it.equipment, it.split, it.caliSplit) }
+        .distinctUntilChanged()
+        .mapLatest { choices -> runCatching { coach.previewWeek(choices) }.getOrNull() }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default)
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
     fun setDaysPerWeek(days: Int) {
         _state.update { it.copy(daysPerWeek = days.coerceIn(1, 7)) }
     }
@@ -143,13 +157,6 @@ class TrainingViewModel @Inject constructor(
     fun setGoalCardio(on: Boolean) {
         _state.update { it.copy(goalCardio = on) }
         coach.saveGoalCardio(on)
-        refreshWeek()
-    }
-
-    /** Chosen on the plan itself: saved and the week laid out again at once. */
-    fun applyCaliSplit(split: com.squeeze.core.workout.CaliSplit) {
-        _state.update { it.copy(caliSplit = split) }
-        coach.saveCaliSplit(split)
         refreshWeek()
     }
 
@@ -194,8 +201,19 @@ class TrainingViewModel @Inject constructor(
         }
     }
 
+    /** The answers as they were when the week was opened for editing. */
+    private var before: TrainingUiState? = null
+
+    fun startEdits() {
+        before = _state.value
+    }
+
     /** Back to the answers as saved, when setup is left without saving. */
-    fun dropSportEdits() {
+    fun dropEdits() {
+        before?.let { b ->
+            _state.update { it.copy(disciplines = b.disciplines, daysPerWeek = b.daysPerWeek, trainingAge = b.trainingAge, split = b.split, caliSplit = b.caliSplit, equipment = b.equipment) }
+        }
+        before = null
         _state.update { s -> s.copy(sports = Discipline.entries.associateWith { d -> com.squeeze.core.workout.SportSetup.clean(d, coach.sportProfile(d), s.teen) }) }
     }
 
@@ -226,6 +244,7 @@ class TrainingViewModel @Inject constructor(
                 coach.saveCaliSplit(current.caliSplit)
                 current.sports.filterKeys { it in chosen }.forEach { (d, p) -> coach.saveSportProfile(d, p) }
                 _state.update { it.copy(disciplines = chosen) }
+                before = null
                 loadWeek()
             } finally {
                 _state.update { it.copy(building = false) }

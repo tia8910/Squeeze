@@ -3,6 +3,7 @@ package com.squeeze.app.ui.composition
 import com.squeeze.app.ui.components.SqueezeShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -205,6 +206,7 @@ private fun FindingsBlock(findings: List<BodyFinding>) {
             .fillMaxWidth()
             .clip(SqueezeShape.Panel)
             .background(if (dark) Brand.DarkSunken else Brand.Sunken)
+            .border(1.dp, if (dark) Brand.DarkLine else Brand.Line, SqueezeShape.Panel)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
