@@ -539,23 +539,38 @@ internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?
             )
         }
         note?.let { Text(it, color = if (it == "That code didn't work. Check it and try again.") Color(0xFFFCA5A5) else Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
-        if (steps) {
-            Text("Your code is copied. Google Play applies it while you subscribe:", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-            listOf(
-                "1. Tap your payment method on the Google Play page",
-                "2. Tap Redeem code and paste it",
-                "3. Check that the free time shows before you confirm",
-            ).forEach { Text(it, color = Color(0xFFA9BAD9), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
-            Text("A code is for new subscribers and works on one plan. If it is refused, pick the other plan.", color = TermsGrey, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
-            Text(
-                if (onSubscribe != null) "Open Google Play" else "Connecting to Google Play…",
-                color = Color(0xFF050B18),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Chip).background(Color.White)
-                    .clickable(enabled = onSubscribe != null, role = Role.Button) { onSubscribe?.invoke() }.padding(vertical = 14.dp),
-            )
+    }
+    // Over the page, not in the bar: there it pushed the buy button up over the plans.
+    if (steps) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { steps = false }) {
+            Column(
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Color(0xFF0B1426))
+                    .border(1.dp, Color(0xFF233457), SqueezeShape.Panel).verticalScroll(rememberScrollState()).padding(18.dp),
+            ) {
+                Text("Your code is copied. Google Play applies it while you subscribe:", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                listOf(
+                    "1. Tap your payment method on the Google Play page",
+                    "2. Tap Redeem code and paste it",
+                    "3. Check that the free time shows before you confirm",
+                ).forEach { Text(it, color = Color(0xFFA9BAD9), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
+                Text("A code is for new subscribers and works on one plan. If it is refused, pick the other plan.", color = TermsGrey, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                Text(
+                    if (onSubscribe != null) "Open Google Play" else "Connecting to Google Play…",
+                    color = Color(0xFF050B18),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Chip).background(Color.White)
+                        .clickable(enabled = onSubscribe != null, role = Role.Button) { steps = false; onSubscribe?.invoke() }.padding(vertical = 14.dp),
+                )
+                Text(
+                    "Close",
+                    color = Color(0xFFA9BAD9),
+                    style = MaterialTheme.typography.labelLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp).fillMaxWidth().clickable(role = Role.Button) { steps = false }.padding(vertical = 14.dp),
+                )
+            }
         }
     }
 }
@@ -661,22 +676,21 @@ private fun PlanCard(
             if (selected) Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                badge?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clip(SqueezeShape.Pill)
-                            .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.BlueDeep)))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
+            // On its own line: beside the title it runs into a long price.
+            badge?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .clip(SqueezeShape.Pill)
+                        .background(Brush.linearGradient(listOf(Brand.IconBlueLight, Brand.BlueDeep)))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
             }
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -795,9 +809,13 @@ private fun termsLine(plan: PlanOption, trialDays: Int): String {
     return parts.joinToString(", " + tr("then") + " ") + ". " + renews + " " + cancel
 }
 
+private val PLAIN_PRICE = Regex("(?<![0-9.,])[0-9]{1,3}(,?[0-9]{3})*\\.[0-9]{2}(?![0-9.,])")
+
 /** A plan's price per month, in its own currency, written the way the app's language writes it. */
 private fun perMonth(plan: PlanOption): String {
     val amount = plan.priceMicros / 1_000_000.0 / plan.periodMonths.coerceAtLeast(1)
+    // Written as Play writes the plan's own price beside it, when that is plain "EGP 3,099.99".
+    PLAIN_PRICE.find(plan.price)?.let { return plan.price.replaceRange(it.range, String.format(java.util.Locale.US, "%,.2f", amount)) }
     val locale = com.squeeze.app.i18n.Translator.formatLocale()
     val currency = runCatching { java.util.Currency.getInstance(plan.priceCurrencyCode) }.getOrNull()
     val format = if (currency != null) {
