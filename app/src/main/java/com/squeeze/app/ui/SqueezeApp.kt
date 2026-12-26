@@ -869,12 +869,12 @@ fun SqueezeApp(
                 }
 
                 composable(ROUTE_STOPWATCH) {
-                    com.squeeze.app.ui.stopwatch.StopwatchScreen(
-                        onLogWorkout = { minutes, title ->
-                            viewModel.logTimed(minutes, title)
-                            go(ROUTE_LOG)
-                        },
-                    )
+                    val saveTimed: (Int, String) -> Unit = { minutes, title ->
+                        viewModel.logTimed(minutes, title)
+                        go(ROUTE_LOG)
+                    }
+                    // The stopwatch is free; saving a session to the workout log is Pro.
+                    com.squeeze.app.ui.stopwatch.StopwatchScreen(onLogWorkout = saveTimed.takeIf { isPro })
                 }
 
                 composable(ROUTE_MORNING) {

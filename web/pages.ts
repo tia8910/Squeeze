@@ -861,7 +861,7 @@ export function termsPage(): string {
 
     <h2>Squeeze Pro</h2>
     <ul>
-      <li>The body fat scan, trend and history are free. Squeeze Pro unlocks further features and is sold as a monthly or yearly subscription through Google Play.</li>
+      <li>The body fat scan, trend, history and stopwatch are free. Squeeze Pro unlocks further features and is sold as a monthly or yearly subscription through Google Play.</li>
       <li>Prices are shown in the app before you buy, in your currency, as set by Google Play.</li>
       <li>New subscribers may get a free trial. If you do not cancel before the trial ends, the subscription starts and you are charged.</li>
       <li>Subscriptions renew automatically at the end of each period until you cancel. You can cancel at any time in Google Play, under Payments and subscriptions; Pro stays on until the end of the period you paid for.</li>
@@ -940,7 +940,7 @@ export function llmsTxt(): string {
 Key facts:
 - Platform: Android, Google Play package ${PACKAGE}
 - Category: Health and Fitness
-- Price: body fat scan, trend and history are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
+- Price: body fat scan, trend, history and stopwatch are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
 - Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no account; anonymous usage stats (Firebase Analytics) only if the user turns them on; optional backup of numbers only to a hidden folder in the user's own Google Drive
 - Accuracy: a front and side photo scan is usually within about 5 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets

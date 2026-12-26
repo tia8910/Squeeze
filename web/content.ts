@@ -60,7 +60,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Is it free?",
-    a: "The body fat scan, trend and history are free. Squeeze Pro adds the physique check, workout planner, form coach, video check, meal plan and coaching, with a free trial for new subscribers, then monthly or yearly through Google Play.",
+    a: "The body fat scan, trend, history and stopwatch are free. Squeeze Pro adds the physique check, workout planner, form coach, video check, meal plan and coaching, with a free trial for new subscribers, then monthly or yearly through Google Play.",
   },
   {
     q: "Can teenagers use it?",
