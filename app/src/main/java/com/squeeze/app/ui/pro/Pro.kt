@@ -106,6 +106,9 @@ class ProViewModel @Inject constructor(
 
     fun subscribe(activity: Activity, plan: PlanOption) = billing.subscribe(activity, plan)
 
+    /** The offer a code opens; see [BillingManager.codeOffer]. */
+    fun codeOffer(code: String, basePlanId: String?) = billing.codeOffer(code, basePlanId)
+
     fun redeem(code: String): Boolean = entitlements.redeem(code)
 }
 
@@ -438,7 +441,11 @@ private fun PaywallContent(
                 )
             }
             LegalLinks()
-            HaveACode(viewModel::redeem, if (selected != null && activity != null) ({ viewModel.subscribe(activity, selected) }) else null)
+            HaveACode(
+                viewModel::redeem,
+                onCode = { viewModel.codeOffer(it, selected?.basePlanId) },
+                onSubscribe = if (selected != null && activity != null) ({ plan -> viewModel.subscribe(activity, plan ?: selected) }) else null,
+            )
             }
         }
       }
@@ -465,12 +472,18 @@ private fun PricesPending(timedOut: Boolean, onRetry: () -> Unit) {
 
 /**
  * "Have a code?": a link that opens a field and an Apply button. The access code unlocks Pro on
- * this phone at once. A custom code, such as WELCOME, only works inside the purchase itself: Play's
+ * this phone at once. A code with an offer of its own in Play Console opens the purchase with the
+ * free time already on it. Any other custom code only works inside the purchase itself: Play's
  * own redeem page refuses it, so the steps are shown and [onSubscribe] opens the purchase, for the
  * plan that is picked. The random codes, each good for one person, open Play's redeem page.
  */
 @Composable
-internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?) {
+internal fun HaveACode(
+    onRedeem: (String) -> Boolean,
+    onCode: (String) -> BillingManager.CodeOffer,
+    /** Opens the purchase: of the offer a code found, or null for the plan that is picked. */
+    onSubscribe: ((PlanOption?) -> Unit)?,
+) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
@@ -510,8 +523,18 @@ internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 8.dp).clip(SqueezeShape.Chip).background(Color.White)
                     .clickable(enabled = code.isNotBlank()) {
+                        val offer = onCode(code)
                         if (onRedeem(code)) {
                             note = "Pro unlocked on this phone"
+                        } else if (onSubscribe == null) {
+                            // Without Play's answer there is no telling what the code gives.
+                            note = "Connecting to Google Play…"
+                        } else if (offer is BillingManager.CodeOffer.Found) {
+                            focus.clearFocus()
+                            note = "Code applied. Check the free time on the Google Play page before you confirm."
+                            onSubscribe(offer.plan)
+                        } else if (offer is BillingManager.CodeOffer.Used) {
+                            note = "You already used this code."
                         } else if (!looksLikePromoCode(code)) {
                             note = "That code didn't work. Check it and try again."
                         } else if (code.count(Char::isLetterOrDigit) <= CUSTOM_CODE_MAX) {
@@ -538,7 +561,7 @@ internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?
                     .padding(horizontal = 16.dp, vertical = 12.dp),
             )
         }
-        note?.let { Text(it, color = if (it == "That code didn't work. Check it and try again.") Color(0xFFFCA5A5) else Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+        note?.let { Text(it, color = if (it == "That code didn't work. Check it and try again." || it == "You already used this code.") Color(0xFFFCA5A5) else Color(0xFF3DDC97), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
     }
     // Over the page, not in the bar: there it pushed the buy button up over the plans.
     if (steps) {
@@ -550,7 +573,7 @@ internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?
                 Text("Your code is copied. Google Play applies it while you subscribe:", color = Color.White, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                 listOf(
                     "1. Tap your payment method on the Google Play page",
-                    "2. Tap Redeem code and paste it",
+                    "2. Tap Redeem code and paste it. If it is not there, Google Play does not take codes on this account",
                     "3. Check that the free time shows before you confirm",
                 ).forEach { Text(it, color = Color(0xFFA9BAD9), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
                 Text("A code is for new subscribers and works on one plan. If it is refused, pick the other plan.", color = TermsGrey, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
@@ -561,7 +584,7 @@ internal fun HaveACode(onRedeem: (String) -> Boolean, onSubscribe: (() -> Unit)?
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(SqueezeShape.Chip).background(Color.White)
-                        .clickable(enabled = onSubscribe != null, role = Role.Button) { steps = false; onSubscribe?.invoke() }.padding(vertical = 14.dp),
+                        .clickable(enabled = onSubscribe != null, role = Role.Button) { steps = false; onSubscribe?.invoke(null) }.padding(vertical = 14.dp),
                 )
                 Text(
                     "Close",
@@ -991,7 +1014,11 @@ private fun PlanOfferContent(
                     }
                 }
                 if (offer != null && trialDays > 0) TrialTimeline(trialDays, Modifier.padding(top = 16.dp))
-                HaveACode(viewModel::redeem, if (offer != null && activity != null) ({ viewModel.subscribe(activity, offer) }) else null)
+                HaveACode(
+                    viewModel::redeem,
+                    onCode = { viewModel.codeOffer(it, offer?.basePlanId) },
+                    onSubscribe = if (offer != null && activity != null) ({ plan -> viewModel.subscribe(activity, plan ?: offer) }) else null,
+                )
                 Text(
                     "Restore purchase",
                     color = TermsGrey,
