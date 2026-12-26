@@ -90,7 +90,7 @@ import kotlinx.coroutines.launch
  * before Pro is named, and the price is only ever Google Play's. A Pro member finds the doors open
  * and is sold nothing.
  *
- * Always the dark look, whatever the app theme, like the Pro page.
+ * It follows the light or dark look the user chose. The photo at the top stays film, dark in both.
  */
 @Composable
 fun CelebrationScreen(
@@ -110,10 +110,7 @@ fun CelebrationScreen(
 ) {
     // Back, the arrow and the close all land on the body screen, where the new entry shows.
     androidx.activity.compose.BackHandler(onBack = onViewProgress)
-    com.squeeze.app.ui.theme.SystemBarIcons(darkGround = true)
-    com.squeeze.app.ui.theme.SqueezeTheme(themeMode = com.squeeze.app.ui.theme.ThemeMode.DARK) {
-        Saved(words, preview, bodyFatPercent, entries, daysTracked, onViewProgress, onTrain, nextStep, onNextStep, onOpenPro)
-    }
+    Saved(words, preview, bodyFatPercent, entries, daysTracked, onViewProgress, onTrain, nextStep, onNextStep, onOpenPro)
 }
 
 @Composable
@@ -164,7 +161,7 @@ private fun Saved(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(SavedNight)) {
+    Box(Modifier.fillMaxSize().background(SavedGround)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = barHeight + 8.dp)) {
             Hero(facts, words, bodyFat, goalDay, onHome)
             Column(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -195,7 +192,7 @@ private fun Saved(
                         PremiumIcon(if (step.id == com.squeeze.core.coach.StepId.AI_SCAN || step.id == com.squeeze.core.coach.StepId.WEEKLY_CHECK_IN) LineIcons.Scan else if (step.id == com.squeeze.core.coach.StepId.PICK_FOODS) LineIcons.Fuel else LineIcons.Train, size = 44.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                             Text("Next step", color = SavedSoft, fontSize = 13.sp)
-                            Text(step.title, color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                            Text(step.title, color = SavedInk, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
                         }
                         Chevron(SavedSoft)
                     }
@@ -214,7 +211,7 @@ private fun Saved(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.24f to SavedNight, 1f to SavedNight))
+                .background(Brush.verticalGradient(0f to Color.Transparent, 0.24f to SavedGround, 1f to SavedGround))
                 .padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -237,12 +234,19 @@ private fun Saved(
     }
 }
 
+// The photo keeps its own colours in both looks.
+private val HeroNight = Color(0xFF07101F)
+private val HeroSoft = Color(0xFFC9D6F0)
+
 /** The coach, the light that reads the body, and the number. */
 @Composable
 private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bodyFat: Double?, goalDay: String?, onClose: () -> Unit) {
     // Shorter on a small phone, so what comes next is seen to be there.
     val tall = (LocalConfiguration.current.screenHeightDp * 0.47f).dp.coerceIn(300.dp, 420.dp)
-    Box(Modifier.fillMaxWidth().heightIn(min = tall)) {
+    // On a light page the photo ends in a rounded edge; on a dark one it melts into the page.
+    val edge = if (com.squeeze.app.ui.theme.LocalIsDarkTheme.current) androidx.compose.ui.graphics.RectangleShape
+    else androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = SqueezeShape.SheetRadius, bottomEnd = SqueezeShape.SheetRadius)
+    Box(Modifier.fillMaxWidth().heightIn(min = tall).clip(edge)) {
         Image(
             painterResource(R.drawable.pro_hero), contentDescription = null, contentScale = ContentScale.Crop,
             alignment = androidx.compose.ui.BiasAlignment(0f, -0.76f), modifier = Modifier.matchParentSize(),
@@ -250,7 +254,7 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
         Box(
             Modifier.matchParentSize().background(
                 Brush.verticalGradient(
-                    0f to Color(0x8C050B18), 0.26f to Color.Transparent, 0.48f to Color(0x59081C45), 0.82f to Color(0xF0050B18), 1f to SavedNight,
+                    0f to Color(0x8C050B18), 0.26f to Color.Transparent, 0.48f to Color(0x59081C45), 0.82f to Color(0xF0050B18), 1f to HeroNight,
                 ),
             ),
         )
@@ -260,7 +264,7 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
             Spacer(Modifier.weight(1f))
             Glass("Close", onClose) { Mark(Marks.Close, Color.White, 22.dp) }
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, top = 76.dp, bottom = 6.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, top = 76.dp, bottom = 16.dp)) {
             // On its own dark ground: on a small phone it lands on the bright part of the photo.
             Row(
                 Modifier.clip(CircleShape).background(Color(0xB3050B18)).padding(start = 5.dp, top = 5.dp, end = 12.dp, bottom = 5.dp),
@@ -281,9 +285,9 @@ private fun Hero(facts: SavedFacts, words: com.squeeze.core.brain.SavedWords, bo
             val goal = if (target != null && goalDay != null) "Goal ${if (target % 1.0 == 0.0) "${target.toInt()}" else "%.1f".format(java.util.Locale.ENGLISH, target)}% by $goalDay" else null
             Text(
                 words.change ?: goal ?: if (facts.teen) "Skill, strength and enough food to grow." else "Measured, not guessed. That is what works.",
-                color = SavedSoft, fontSize = 15.sp, lineHeight = 21.sp,
+                color = HeroSoft, fontSize = 15.sp, lineHeight = 21.sp,
             )
-            words.average?.let { Text(it, color = SavedSoft, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp)) }
+            words.average?.let { Text(it, color = HeroSoft, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }
@@ -300,9 +304,9 @@ private fun Glass(label: String, onClick: () -> Unit, mark: @Composable () -> Un
 @Composable
 private fun Fact(value: String, label: String, modifier: Modifier, line: Boolean = false) {
     Row(modifier) {
-        if (line) Box(Modifier.width(1.dp).fillMaxHeight().background(Color.White.copy(alpha = 0.13f)))
+        if (line) Box(Modifier.width(1.dp).fillMaxHeight().background(com.squeeze.app.ui.components.Ink.line))
         Column(Modifier.padding(start = if (line) 12.dp else 2.dp, top = 12.dp, bottom = 12.dp)) {
-            Text(value, color = Color.White, fontSize = 21.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium)
+            Text(value, color = SavedInk, fontSize = 21.sp, fontFamily = Outfit, fontWeight = FontWeight.Medium)
             Text(label, color = SavedSoft, fontSize = 13.sp)
         }
     }
@@ -328,7 +332,7 @@ private fun Remind() {
     ) {
         PremiumIcon(LineIcons.Bell, size = 44.dp)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-            Text("Remind me next week", color = Color.White, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+            Text("Remind me next week", color = SavedInk, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
             Text(
                 java.time.LocalDate.now().plusDays(7).format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", com.squeeze.app.i18n.Translator.formatLocale())),
                 color = SavedSoft, fontSize = 13.sp,

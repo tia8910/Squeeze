@@ -472,9 +472,11 @@ fun SqueezeApp(
         androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(imeDensity) > 0 }
     }
     Scaffold(
-        containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER || currentRoute == ROUTE_CELEBRATION) {
+        containerColor = if (currentRoute == ROUTE_PRO || currentRoute == ROUTE_PLAN_OFFER) {
             // Always dark pages: their ground runs under the status bar too, in either look.
             Color(0xFF07101F)
+        } else if (currentRoute == ROUTE_CELEBRATION) {
+            com.squeeze.app.ui.celebration.SavedGround
         } else if (currentRoute == ROUTE_GAMES) {
             Color(0xFF081C45)
         } else if (livingAurora) Color.Transparent else MaterialTheme.colorScheme.background,
