@@ -223,7 +223,7 @@ fun InsightsScreen(
         BalanceCard(log?.balance.orEmpty(), progress, pro, onOpenPro, onScan)
 
         Row(
-            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable { onOpen("games") }.padding(14.dp),
+            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Card).border(1.dp, Line, SqueezeShape.Panel).clickable { onOpen("games") }.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PremiumIcon(com.squeeze.app.ui.training.SportIcons.Ball, size = 36.dp)
@@ -236,7 +236,7 @@ fun InsightsScreen(
 
         if (onOpenStory != null) {
             Row(
-                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable(onClick = onOpenStory).padding(14.dp),
+                Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Card).border(1.dp, Line, SqueezeShape.Panel).clickable(onClick = onOpenStory).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 PremiumIcon(LineIcons.Steps, size = 36.dp)
@@ -249,7 +249,7 @@ fun InsightsScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Sunk).clickable(onClick = onOpenBody).padding(14.dp),
+            Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Card).border(1.dp, Line, SqueezeShape.Panel).clickable(onClick = onOpenBody).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PremiumIcon(LineIcons.Scan, size = 36.dp)

@@ -182,6 +182,7 @@ fun CompositionScreen(
 
         // From the first day: someone new has the most to ask.
         summary?.facts?.let { AskCoachBar(it, pro, actions.onAskCoach, Modifier.entrance(1)) }
+        GamesRow(actions.onGames, Modifier.entrance(1))
 
         // A trial is short: the parts that help this user most, ticked off as they are tried.
         if (trialDaysLeft != null && offerFacts != null) {

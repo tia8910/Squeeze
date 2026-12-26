@@ -692,6 +692,7 @@ fun SqueezeApp(
                             onPhysiqueCheck = { go(ROUTE_PHYSIQUE) },
                             onMachineScan = { go(ROUTE_MACHINE) },
                             onStopwatch = { go(ROUTE_STOPWATCH) },
+                            onGames = { go(ROUTE_GAMES) },
                             onInsights = { goToTab(Destination.INSIGHTS) },
                             onProgress = { go(ROUTE_PROGRESS) },
                             onAskCoach = { go(ROUTE_ASK) },

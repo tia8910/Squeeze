@@ -61,6 +61,7 @@ data class HomeActions(
     val onPhysiqueCheck: () -> Unit = {},
     val onMachineScan: () -> Unit = {},
     val onStopwatch: () -> Unit = {},
+    val onGames: () -> Unit = {},
     val onInsights: () -> Unit = {},
     val onProgress: () -> Unit = {},
     val onYourStory: () -> Unit = {},
@@ -229,6 +230,25 @@ internal fun QuickRow(picks: List<com.squeeze.core.brain.Shortcut>, onPick: (com
                 )
             }
         }
+    }
+}
+
+/** The way into the games, always in the same place: the shortcuts above change with habits. */
+@Composable
+internal fun GamesRow(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = com.squeeze.app.ui.components.Ink
+    Row(
+        modifier.homeCard()
+            .pressClickable(shape = SqueezeShape.Card, role = androidx.compose.ui.semantics.Role.Button, onClick = onOpen)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PremiumIcon(com.squeeze.app.ui.training.SportIcons.Ball, size = 44.dp)
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text("Games", color = ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Beat your own record between sets", color = ink.sub, style = MaterialTheme.typography.bodySmall)
+        }
+        com.squeeze.app.ui.components.Chevron(ink.mute)
     }
 }
 
