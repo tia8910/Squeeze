@@ -7,6 +7,7 @@ Finished vertical videos and what they were built from, so a lost machine cannot
 | `saturday-ar/squeeze-fit-saturday-comedy-ar.mp4` | "I will start on Saturday": Egyptian Arabic comedy, 62 s, 1080 × 1920. The coach talks to a man with an excuse for each day. |
 | `stopwatch-ar/stopwatch-ar.mp4` | "This one is not for watching, it is a workout": Egyptian Arabic, 72 s, 1080 × 1920. The viewer holds a plank with the coach for 30 real seconds, then hears that earphones are enough to follow the time, and sees laps, intervals and the lock screen timer. |
 | `muscles-ar/muscles-ar.mp4` | "If your muscles could talk": Egyptian Arabic comedy, 66 s, 1080 × 1920. Four lifts done wrong, the muscle that pays for it complains, then the right form. Made from the coach pictures in the app. |
+| `forgotten-ar/forgotten-ar.mp4` | "The forgotten muscles": Egyptian Arabic comedy, 52 s, 1080 × 1920. The calf, the rear shoulder and the grip complain under cobwebs while the chest shows off, then one exercise for each. The app and Google Play mark stays on for the whole video. |
 | `facts-ar/facts-ar.mp4` | "Five facts you will call impossible": Egyptian Arabic, 56 s, 1080 × 1920. Where fat goes, one arm training the other, taller in the morning, stronger on the way down, and muscles that remember. Made from the coach pictures in the app. |
 | `diet-ar/diet-ar.mp4` | "You eat little and lose nothing? The secret is in your food": Egyptian Arabic, 54 s, 1080 × 1920. Oil, weighing chicken cooked, the apple and its juice, and packed food. The food is 3D, made in the page. |
 | `bread-ar/bread-ar.mp4` | "Food secrets 2: brown bread is not always better": Egyptian Arabic, 33 s, 1080 × 1920. Made to win followers: no store badge, ends on "follow us" and names the next part, rice. |
@@ -28,3 +29,7 @@ Sources: [people reported 47% less than they ate](https://pubmed.ncbi.nlm.nih.go
 For `bread-ar`: `rec.py` (voice), `audio.py` (timing), then `mk.py`, `shot.js` and `mix.py`. Captions sit higher than in the others, clear of the TikTok buttons.
 
 Sources: [brown colour can come from caramel or molasses](https://www.health.harvard.edu/blog/whole-grain-or-no-grain-food-labels-can-be-misleading-2020093021025), [calories and fibre of white and whole wheat bread](https://www.foodstruct.com/food/white-bread), [freezing and toasting bread, 10 people](https://www.nature.com/articles/1602746).
+
+For `forgotten-ar`: `rec.py` and `audio.py` (voices), `prep.py`, `up.py`, `cut.py` and `morph2.py` (coach pictures), then `mk.py`, `shot.js` and `mix.py`. It builds on `muscles-ar`.
+
+Sources: [calf growth in the stretched part of the raise, 42 untrained women](https://pubmed.ncbi.nlm.nih.gov/37015016/), [the bench press hardly works the rear shoulder](https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677). The face pull and the 30 second hang are common coaching advice, not study results.
