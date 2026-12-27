@@ -65,8 +65,8 @@ FROM AGE 13
 • A teen program built on skill, strength and enough food to grow, with no body fat or weight loss targets
 
 FREE AND PRO
-• Free: body fat scan, trend, history, your road, awards, stopwatch and coach alarm
-• Squeeze Pro adds the training week, workout log, meals, form coach, physique check, video check, machine scan, flexibility and Ask your coach
+• Free: body fat scan, trend, history, your road, awards, workout log, stopwatch and coach alarm
+• Squeeze Pro adds the training week, meals, form coach, physique check, video check, machine scan, flexibility and Ask your coach
 • 7 day free trial for new subscribers, then monthly or yearly. Cancel anytime in Google Play
 
 Squeeze Fit is a fitness and nutrition tool, not a medical device. Talk to a doctor before you start a new diet or training plan.

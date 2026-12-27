@@ -168,6 +168,7 @@ class WorkoutLogViewModel @Inject constructor(
     private val profileDao: ProfileDao,
     private val measurementDao: MeasurementDao,
     private val appReview: com.squeeze.app.play.AppReview,
+    private val entitlements: com.squeeze.app.billing.Entitlements,
     @ApplicationContext private val context: Context,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
@@ -273,9 +274,11 @@ class WorkoutLogViewModel @Inject constructor(
     /**
      * Reads this week's strength sessions for the picker. Opened with nothing handed over and
      * nothing logged yet today, the log starts today's planned session by itself, so it never
-     * opens on an empty "Workout" on a training day.
+     * opens on an empty "Workout" on a training day. The planned week is Pro; without it the
+     * log is free to fill by hand.
      */
     private suspend fun loadPlan(autoStart: Boolean) {
+        if (!entitlements.state.value.pro) return
         val week = runCatching { coach.week() }.getOrNull() ?: return
         val today = java.time.LocalDate.now().dayOfWeek.value - 1
         val picks = week.days.flatMap { d ->

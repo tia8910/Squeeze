@@ -27,6 +27,12 @@ class SmartShortcutsTest {
     }
 
     @Test
+    fun theLogIsFreeOnAnyDay() {
+        assertTrue(Shortcut.LOG in pick(facts = f.copy(session = null), pro = false))
+        assertFalse(Shortcut.LOG in pick(facts = f.copy(session = null)))
+    }
+
+    @Test
     fun whatIsDoneTodayIsNotOffered() {
         val done = pick(facts = f.copy(waterMl = 3000, trainedDays = setOf(20_005L)))
         assertFalse(Shortcut.WATER in done || Shortcut.LOG in done)

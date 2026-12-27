@@ -10,7 +10,7 @@ import kotlin.math.min
  */
 enum class Shortcut(val short: String, val long: String, val open: String?, val pro: Boolean, internal val prior: Int) {
     WATER("Add water", "Add a glass of water", null, true, 7),
-    LOG("Log workout", "Log today's workout", "log", true, 6),
+    LOG("Log workout", "Log today's workout", "log", false, 6),
     SCAN("Scan", "Scan your body", "scan", false, 5),
     ASK("Ask coach", "Ask your coach", "ask", true, 5),
     ROAD("My road", "The road to your goal", "road", false, 4),
@@ -66,7 +66,7 @@ object SmartShortcuts {
             BrainAction.TRAIN, BrainAction.COMEBACK, null -> null
         }
         return Shortcut.entries
-            .filter { (pro || !it.pro) && it != taken && fits(it, facts, hasRoad) }
+            .filter { (pro || !it.pro) && it != taken && fits(it, facts, pro, hasRoad) }
             .sortedByDescending { s ->
                 val u = uses[s] ?: Uses()
                 s.prior + min(u.now, MAX_COUNTED) * 3 + min(u.total, MAX_COUNTED)
@@ -75,9 +75,10 @@ object SmartShortcuts {
     }
 
     /** Not offered when there is nothing to do there now. */
-    private fun fits(s: Shortcut, f: BrainFacts?, hasRoad: Boolean): Boolean = when (s) {
+    private fun fits(s: Shortcut, f: BrainFacts?, pro: Boolean, hasRoad: Boolean): Boolean = when (s) {
         Shortcut.WATER -> f?.waterTargetMl != null && f.waterMl < f.waterTargetMl
-        Shortcut.LOG -> f != null && f.session != null && !f.trainedToday
+        // A member logs the day's planned session; without a plan any day is a day to log.
+        Shortcut.LOG -> f != null && (f.session != null || !pro) && !f.trainedToday
         Shortcut.ROAD -> hasRoad
         Shortcut.MORNING -> f == null || f.hour in 4..11
         else -> true

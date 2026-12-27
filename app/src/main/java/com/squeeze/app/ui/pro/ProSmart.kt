@@ -60,7 +60,6 @@ private val NightSoft = Color(0xFFD3DDF2)
 internal fun ProFeature.icon(): ImageVector = when (this) {
     ProFeature.TRAIN -> LineIcons.Train
     ProFeature.FUEL -> LineIcons.Fuel
-    ProFeature.LOG -> LineIcons.Notebook
     ProFeature.FORM -> LineIcons.Mic
     ProFeature.PHYSIQUE -> LineIcons.Person
     ProFeature.ASK -> LineIcons.Bulb
@@ -81,9 +80,11 @@ private fun panel(): Modifier {
 /**
  * Shown in place of a Pro screen for someone without Pro: what it is, and their own plan as far
  * as it is already worked out. Nothing here is a sample; what is not known yet is left out.
+ *
+ * @param onLog opens the workout log, which is free
  */
 @Composable
-fun ProLocked(feature: ProFeature, facts: ProFacts, preview: ProPreview?, onUpgrade: () -> Unit) {
+fun ProLocked(feature: ProFeature, facts: ProFacts, preview: ProPreview?, onUpgrade: () -> Unit, onLog: () -> Unit) {
     val trialDays = rememberOfferTrialDays()
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 100.dp),
@@ -107,7 +108,7 @@ fun ProLocked(feature: ProFeature, facts: ProFacts, preview: ProPreview?, onUpgr
         }
 
         when (feature) {
-            ProFeature.TRAIN, ProFeature.LOG, ProFeature.PROGRESS -> preview?.sessions?.takeIf { it.isNotEmpty() }?.let {
+            ProFeature.TRAIN, ProFeature.PROGRESS -> preview?.sessions?.takeIf { it.isNotEmpty() }?.let {
                 Ready("Your week is ready", it, "exercise", "The exercises, loads and reasons open with Pro.", onUpgrade)
             }
             ProFeature.FUEL -> preview?.meals?.takeIf { it.isNotEmpty() }?.let {
@@ -125,6 +126,21 @@ fun ProLocked(feature: ProFeature, facts: ProFacts, preview: ProPreview?, onUpgr
             if (trialDays != null && trialDays > 0) "Nothing to pay today. Body scans are always free." else "Body scans are always free.",
             color = Ink.sub, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
+
+        // Training without a plan is free, so the way to it is right here.
+        if (feature == ProFeature.TRAIN || feature == ProFeature.PROGRESS) {
+            Row(
+                panel().clickable(role = Role.Button, onClick = onLog).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PremiumIcon(LineIcons.Notebook, size = 38.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Log a workout", color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Free, for any sport", color = Ink.sub, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+                com.squeeze.app.ui.components.Chevron()
+            }
+        }
 
         // What else comes with it, the parts that fit this user first.
         Text("Also in Pro, picked for you", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))

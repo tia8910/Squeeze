@@ -1,0 +1,18 @@
+src=open("../al/mix.py").read(); a=src.index("c={\"b\""); d=src.index("def funk"); f=src.index("funk(.05,c["); z=src.index("tail=src[")
+exec(src[:a].replace('src=open("../sw/mix.py").read()','S0=open("../sw/mix.py").read()').replace("src.index","S0.index").replace("src[a:b]","S0[a:b]")); src0=src; src=S0
+c=dict(a2=s("a2")-.12,a3=s("a3")-.08,b2=s("b2")-.1,c1=s("c1")-.25,c2=s("c2")-.08,c3=s("c3")-.08,c4=s("c4")-.1,d1=s("d1")-.1,d2=s("d2")-.1,e1=s("e1")-.1,e2=s("e2")-.1,e3=s("e3")-.06,f=s("f1")-.12)
+exec(src0[d:f])
+tuba(.05,c["a2"]-.05); funk(c["a2"],c["a3"]-.03,2); tuba(c["a3"],c["b2"]-.05); funk(c["b2"],c["c1"]-.02,2)
+tuba(c["c1"],c["c4"]-.05); funk(c["c4"],c["d1"]-.02,2); tuba(c["d1"],c["d2"]-.05); funk(c["d2"],c["e1"]-.02,1); funk(c["e1"],c["e2"]-.02,2); tuba(c["e2"],c["e3"]-.05); funk(c["f"],e("f1")+.8,2,(33,36,40,38)); lay(mu,K,e("f1")+.9,-4)
+for k in("a2","a3","b2","c3","c4","d1","d2","e1","e2","f"): put("whoosh",c[k]-.28,-18,.6)
+for k in("b2","c4","d2"): put("bell",c[k]+.35,-16,1.2)
+for i,q in enumerate((.35,.55)): lay(fx,pluck((76,81)[i],.3),q,-12)
+for i in("a2","a3","b1","b3","c1","c2","c3","d1","d3","e2"): lay(fx,pluck(86,.12),s(i)-.16,-15)
+for q in(w("b3",3),w("c4",3)+.2,w("d2",1)): put("chalk",q-.02,-13,.9); lay(fx,pluck(88,.2),q+.05,-13)   # the web goes
+for q in(w("a2",0),w("a2",5),w("a2",7)): lay(fx,K,q+.05,-10)
+put("plate",w("d1",2),-19,.8); put("dumbbell",w("d1",5),-19,.8); put("scan_lock",w("c3",4)-.05,-15)
+x0,x1=w("d2",3),e("d2")
+for k in range(int((x1-x0)/.07)): lay(fx,tick(k%2==0),x0+k*.07,-21)
+put("timer",x1,-19,.7); put("scan_lock",w("e1",0)+.05,-14); put("scan_lock",w("e1",0)+.32,-14); put("medal",w("e1",3)-.1,-16,1.3)
+lay(fx,K,s("e3"),-3); put("cheer",s("e3"),-19,1.6); lay(fx,pluck(88,.2),w("f1",0)+.62,-10); put("scan_lock",w("f1",3),-15); put("scan_lock",w("f1",3)+.12,-15)
+tail=src[src.index("env=np.convolve"):]; exec(tail)
