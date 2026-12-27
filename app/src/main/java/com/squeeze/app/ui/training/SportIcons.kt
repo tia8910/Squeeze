@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.squeeze.app.ui.components.LineIcons
 import com.squeeze.core.coach.TrainingTime
 import com.squeeze.core.workout.Discipline
+import com.squeeze.core.workout.Sport
 
 /**
  * Line glyphs for sports, times of day and a few tools, in the same hand as [LineIcons]: one
@@ -51,6 +52,41 @@ object SportIcons {
     val Sunrise = icon("sunrise", "M6 16.5a6 6 0 0 1 12 0", "M3 19.5h18M12 3.5v3M4.5 9l2 1.5M19.5 9l-2 1.5")
     val Sunset = icon("sunset", "M6 16.5a6 6 0 0 1 12 0", "M3 19.5h18M12 3.5v4l-2-2M12 7.5l2-2")
     val Gallery = icon("gallery", "M4 5.5h16v13H4z", "M4 16l5-5 4 4 2.5-2.5L20 16", circle(15.5f, 9f, 1.5f))
+
+    val Walk = icon("walk", circle(12.5f, 4.5f, 1.8f), "M12 8.5v6l3 6M12 14.5l-3.5 6", "M8.5 13l1-3.5L12 8.5l2 3 2.5 1")
+    /** A peak with a flag on top. */
+    val Hike = icon("hike", "M3 20.5l8-11 4.5 6 2-2.5 3.5 7.5z", "M11 9.5v-6l4 1.7-4 1.8")
+    /** A rower in a boat, oar in the water. */
+    val Oar = icon("oar", circle(9f, 5.5f, 1.8f), "M8.5 9l-.5 5h6", "M8.8 10.5l5 1.5M11 9l8.5 8", "M3 17.5c2 3 16 3 18 0")
+    val Basketball = icon("basketball", circle(12f, 12f, 8.5f), "M3.5 12h17M12 3.5v17", "M6 6c3 3.5 3 8.5 0 12M18 6c-3 3.5-3 8.5 0 12")
+    val Volleyball = icon("volleyball", circle(12f, 12f, 8.5f), "M12 12c0-4 1.5-7 4-7.5M12 12c3.5 2 7 2 8.5-.5M12 12c-3.5 2-5 5-4 7.5", "M8 4.5C6.5 8 8 11 12 12M3.7 13.5c3 1.5 6 1 8.3-1.5M12 12c0 4 2.5 7 5 6.800")
+    val Dance = icon("dance", circle(13f, 4.5f, 1.8f), "M12.5 8.5 11 14l4 2.5-1 4.5M11 14l-4.5 5", "M6.5 6l3 3.5 3-1 3.5 2L19 7")
+    val Ski = icon("ski", circle(14.5f, 4.5f, 1.8f), "M13 8.5l-3 4 4 2-1.5 4", "M12 10.5l4 1.5 1 6", "M4 16.5l15 5")
+
+    /** The glyph for a sport in the log. */
+    fun of(sport: Sport): ImageVector = when (sport) {
+        Sport.STRENGTH -> LineIcons.Train
+        Sport.RUNNING -> Run
+        Sport.CYCLING -> Bike
+        Sport.SWIMMING -> Swim
+        Sport.WALKING -> Walk
+        Sport.HIKING -> Hike
+        Sport.ROWING -> Oar
+        Sport.FOOTBALL -> Ball
+        Sport.BASKETBALL -> Basketball
+        Sport.TENNIS, Sport.PADEL -> Racket
+        Sport.VOLLEYBALL -> Volleyball
+        Sport.MARTIAL_ARTS -> Glove
+        Sport.HIIT -> LineIcons.Bolt
+        Sport.CROSSFIT -> Kettlebell
+        Sport.HYBRID -> Hybrid
+        Sport.HYROX -> Sled
+        Sport.YOGA -> Stretch
+        Sport.CLIMBING -> Climb
+        Sport.DANCE -> Dance
+        Sport.SKIING -> Ski
+        Sport.OTHER -> LineIcons.Clock
+    }
 
     /** The glyph for a sport. */
     fun of(discipline: Discipline): ImageVector = when (discipline) {

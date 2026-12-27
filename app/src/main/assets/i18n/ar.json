@@ -8301,5 +8301,21 @@
  "Beat your own record between sets": "حطّم رقمك القياسي بين المجموعات",
  "Body scan, 360 scan, trend, workout log, stopwatch and coach alarm stay free": "مسح الجسم ومسح 360 والاتجاه وسجل التمرين وساعة الإيقاف ومنبّه المدرب تبقى مجانية",
  "Free, for any sport": "مجاني، لأي رياضة",
- "The body scan, your body fat, weight and lean mass trend, compare photos, the workout log and the stopwatch.": "مسح الجسم ودهون جسمك واتجاه الوزن والكتلة الصافية ومقارنة الصور وسجل التمرين وساعة الإيقاف."
+ "The body scan, your body fat, weight and lean mass trend, compare photos, the workout log and the stopwatch.": "مسح الجسم ودهون جسمك واتجاه الوزن والكتلة الصافية ومقارنة الصور وسجل التمرين وساعة الإيقاف.",
+ "All sports": "كل الرياضات",
+ "How hard was it?": "كم كان شاقًا؟",
+ "KM, OPTIONAL": "كم، اختياري",
+ "Last time": "المرة السابقة",
+ "MINUTES": "الدقائق",
+ "Only a few words": "كلمات قليلة فقط",
+ "Save session · ~{0} kcal": "احفظ الحصة · نحو {0} سعرة",
+ "Short sentences": "جمل قصيرة",
+ "Show fewer": "اعرض أقل",
+ "Time": "الوقت",
+ "Time and distance": "الوقت والمسافة",
+ "Use again": "استخدمها مجددًا",
+ "You could chat": "يمكنك الحديث",
+ "kcal above rest": "سعرة فوق الراحة",
+ "{0} / km": "{0} / كم",
+ "{0} km/h": "{0} كم/س"
 }

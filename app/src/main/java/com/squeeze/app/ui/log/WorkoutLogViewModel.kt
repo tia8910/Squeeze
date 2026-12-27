@@ -126,6 +126,10 @@ data class WorkoutLogUiState(
     val distanceKm: Double? = null,
     val weightKg: Double = 75.0,
     val recent: List<ActivitySessionEntity> = emptyList(),
+    /** Sport sessions of the last three months, newest first: the user's own sports and last time. */
+    val sportHistory: List<ActivitySessionEntity> = emptyList(),
+    /** The name a sport session was handed over with, such as a timed workout; null for the sport's own. */
+    val sportTitle: String? = null,
     val message: String? = null,
     /** Today's workout against last time, shown when the workout is finished. */
     val summary: com.squeeze.core.workout.WorkoutSummary? = null,
@@ -247,6 +251,7 @@ class WorkoutLogViewModel @Inject constructor(
                 it.copy(
                     strength = pending.sport == Sport.STRENGTH,
                     title = pending.title,
+                    sportTitle = pending.title.takeIf { _ -> pending.sport != Sport.STRENGTH },
                     sport = pending.sport.takeIf { sport -> sport != Sport.STRENGTH } ?: it.sport,
                     minutes = pending.minutes,
                     intensity = pending.intensity,
@@ -260,7 +265,7 @@ class WorkoutLogViewModel @Inject constructor(
                 it.copy(
                     strength = false,
                     sport = pending.sport,
-                    title = pending.title,
+                    sportTitle = pending.title,
                     minutes = pending.minutes,
                     intensity = pending.intensity,
                 )
@@ -328,10 +333,35 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     fun setStrength(strength: Boolean) { _state.update { it.copy(strength = strength) } }
-    fun setSport(sport: Sport) { _state.update { it.copy(sport = sport, title = sport.label) } }
+    fun setSport(sport: Sport) { _state.update { it.copy(sport = sport, sportTitle = null, distanceKm = if (it.sport == sport) it.distanceKm else null) } }
+
+    /** Five minutes more or less, landing on the fives. */
+    fun stepMinutes(up: Boolean) {
+        _state.update { it.copy(minutes = (if (up) (it.minutes / 5 + 1) * 5 else (it.minutes - 1) / 5 * 5).coerceIn(5, 600)) }
+    }
+
+    /** One step more or less distance; back at nothing it is left out. */
+    fun stepDistance(up: Boolean) {
+        _state.update {
+            val step = com.squeeze.core.workout.SportSession.distanceStep(it.sport)
+            val km = Math.round(((it.distanceKm ?: 0.0) + if (up) step else -step) * 10) / 10.0
+            it.copy(distanceKm = km.takeIf { v -> v > 0.0 }?.coerceAtMost(MOST_KM))
+        }
+    }
+
+    /** Fills in the minutes, effort and distance of a session logged before. */
+    fun repeatSport(last: ActivitySessionEntity) {
+        _state.update {
+            it.copy(
+                minutes = last.minutes.coerceIn(1, 600),
+                intensity = runCatching { Intensity.valueOf(last.intensity) }.getOrDefault(it.intensity),
+                distanceKm = last.distanceKm,
+            )
+        }
+    }
     fun setMinutes(minutes: Int) { _state.update { it.copy(minutes = minutes.coerceIn(1, 600)) } }
     fun setIntensity(intensity: Intensity) { _state.update { it.copy(intensity = intensity) } }
-    fun setDistance(km: Double?) { _state.update { it.copy(distanceKm = km) } }
+    fun setDistance(km: Double?) { _state.update { it.copy(distanceKm = km?.takeIf { v -> v > 0.0 }?.coerceAtMost(MOST_KM)) } }
 
     /** Adds an exercise with its prescription and today's suggestion from the last session. */
     fun addExercise(name: String, knownGroup: MuscleGroup? = null) {
@@ -705,7 +735,7 @@ class WorkoutLogViewModel @Inject constructor(
         _state.update { it.copy(finishing = true) }
         viewModelScope.launch {
             val s = _state.value
-            val kcal = coach.logSession(s.sport, s.title.ifBlank { s.sport.label }, s.minutes, s.intensity, s.distanceKm)
+            val kcal = coach.logSession(s.sport, s.sportTitle ?: s.sport.label, s.minutes, s.intensity, s.distanceKm.takeIf { s.sport.hasDistance })
             _state.update {
                 it.copy(
                     message = "Saved ${s.sport.label.lowercase()}: ${s.minutes} min, about $kcal kcal above rest.",
@@ -746,6 +776,7 @@ class WorkoutLogViewModel @Inject constructor(
         // from before these reads, so exercises added meanwhile were overwritten.
         val sets = coach.setsSince(workoutDay())
         val recent = coach.recentSessions(14)
+        val sports = coach.recentSessions(90).filter { it.sport != Sport.STRENGTH.name }.sortedWith(compareByDescending<ActivitySessionEntity> { it.epochDay }.thenByDescending { it.id })
         val newest = sets.maxOfOrNull { it.id } ?: 0L
         val seen = newestSeenId
         // A set newer than any seen while this log is open was just logged: its rest begins.
@@ -759,6 +790,7 @@ class WorkoutLogViewModel @Inject constructor(
                 todaysSets = sets,
                 unsavedSets = sets.count { it.id > saved },
                 recent = recent,
+                sportHistory = sports,
                 restSetId = justLogged ?: s.restSetId?.takeIf { id -> sets.any { it.id == id } },
                 restStartedAt = if (justLogged != null) now else s.restStartedAt,
             )
@@ -810,6 +842,7 @@ class WorkoutLogViewModel @Inject constructor(
                     lighter = lighter,
                     strength = pending?.sport?.let { sport -> sport == Sport.STRENGTH } ?: true,
                     title = pending?.title ?: "Workout",
+                    sportTitle = pending?.takeIf { p -> p.sport != Sport.STRENGTH }?.title,
                     sport = pending?.sport?.takeIf { sport -> sport != Sport.STRENGTH } ?: Sport.RUNNING,
                     minutes = pending?.minutes ?: 45,
                     intensity = pending?.intensity ?: Intensity.MODERATE,
@@ -824,6 +857,7 @@ class WorkoutLogViewModel @Inject constructor(
     }
 
     private companion object {
+        const val MOST_KM = 500.0
         const val KEY_STARTED_AT = "session_started_at"
         const val KEY_FIRST_SET = "session_first_set"
         const val KEY_LAST_SET = "session_last_set"

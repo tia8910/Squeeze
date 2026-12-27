@@ -117,7 +117,7 @@ private fun ClockPills(startedAt: Long, weightKg: Double) {
 }
 
 @Composable
-private fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
+internal fun GlassPill(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
     Row(
         Modifier.clip(SqueezeShape.Pill).background(Color(0x8C07101F)).border(1.dp, Color(0x29FFFFFF), SqueezeShape.Pill).padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -524,7 +524,7 @@ internal fun ExerciseAccordion(
 }
 
 @Composable
-private fun Stepper(label: String, value: String, modifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit, decimals: Boolean, onType: (Double) -> Unit) {
+internal fun Stepper(label: String, value: String, modifier: Modifier, onMinus: () -> Unit, onPlus: () -> Unit, decimals: Boolean, onType: (Double) -> Unit) {
     var typing by remember { mutableStateOf(false) }
     if (typing) TypeNumber(label, value, decimals, onDone = { typing = false; onType(it) }, onDismiss = { typing = false })
     val dark = LocalIsDarkTheme.current
