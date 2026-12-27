@@ -11,6 +11,8 @@ import {
   REPO,
   UPDATED_TEXT,
   UPDATED_ISO,
+  SITE_ISO,
+  SITE_TEXT,
 } from "./content.ts";
 import { type Block, CHANGE_METHODS, type Guide, guideMarkdown, GUIDES, HUB } from "./guides.ts";
 
@@ -109,6 +111,7 @@ ${opts.body}
     <div>
       <a href="/">Home</a>
       <a href="/tools">Free tools and guides</a>
+      <a href="/about">About</a>
       <a href="/accuracy">Accuracy</a>
       <a href="/privacy">Privacy policy</a>
       <a href="/terms">Terms of use</a>
@@ -147,6 +150,15 @@ function homeJsonLd(): string {
         sameAs: [PLAY_URL, REPO],
       },
       {
+        "@type": "WebSite",
+        "@id": `${ORIGIN}/#site`,
+        name: NAME,
+        alternateName: "Squeeze.fit",
+        url: `${ORIGIN}/`,
+        inLanguage: "en",
+        publisher: { "@id": `${ORIGIN}/#org` },
+      },
+      {
         "@type": "MobileApplication",
         "@id": `${ORIGIN}/#app`,
         name: NAME,
@@ -158,13 +170,15 @@ function homeJsonLd(): string {
         downloadUrl: PLAY_URL,
         installUrl: PLAY_URL,
         identifier: PACKAGE,
+        sameAs: PLAY_URL,
+        inLanguage: ["en", "ar"],
         image: `${ORIGIN}/static/og.png`,
         description: ONE_LINE,
         featureList: [
           "Body fat scan from one photo, with optional side and 360 turn scans",
           "Body fat trend that separates real change from day to day noise",
           "Physique check for shoulders, arms, chest, back, abs and legs",
-          "Weekly workout planner for gym, calisthenics, running, Pilates and yoga",
+          "Weekly workout planner for gym, calisthenics, running, hybrid training, HYROX, Pilates, yoga and more",
           "Form coach that counts reps out loud with pace cues, and a video check",
           "Calories, macros and a meal plan from the foods you like",
           "Photos and videos stay on your phone, no ads, usage stats only if you turn them on",
@@ -174,7 +188,7 @@ function homeJsonLd(): string {
           name: "Free",
           price: "0",
           priceCurrency: "USD",
-          description: "Body fat scan, trend and history",
+          description: "Body fat scan, trend, history, workout log and stopwatch",
         }],
         publisher: { "@id": `${ORIGIN}/#org` },
       },
@@ -402,7 +416,8 @@ function block(b: Block): string {
   const rows = b.table.rows.map(([first, ...rest]) =>
     `<tr><th scope="row">${esc(first)}</th>${rest.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`
   ).join("");
-  return `<div class="table" tabindex="0" role="group" aria-label="Table"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  // Two columns fit a phone when the text may wrap; wider tables scroll.
+  return `<div class="table${b.table.head.length === 2 ? " pair" : ""}" tabindex="0" role="group" aria-label="Table"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---- calculator forms: hidden until static/tools.js runs, since they do nothing without it ---- */
@@ -460,12 +475,13 @@ function guideJsonLd(g: Guide): string {
       ? {
         "@type": "WebApplication", name: g.name, url, description: g.description, applicationCategory: "HealthApplication",
         operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true,
-        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: org, dateModified: UPDATED_ISO,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: org, dateModified: g.updated?.iso ?? UPDATED_ISO,
       }
       : {
         "@type": "Article", headline: g.h1, description: g.description, mainEntityOfPage: url, image, inLanguage: "en",
-        author: org, publisher: org, datePublished: GUIDES_PUBLISHED, dateModified: UPDATED_ISO,
-        ...(g.sources ? { citation: g.sources.map((s) => s.text) } : {}),
+        author: org, publisher: org, datePublished: g.updated?.iso ?? GUIDES_PUBLISHED, dateModified: g.updated?.iso ?? UPDATED_ISO,
+        about: { "@id": `${ORIGIN}/#app` },
+        ...(g.sources ? { citation: g.sources.map((s) => s.url ? { "@type": "CreativeWork", name: s.text, url: s.url } : s.text) } : {}),
       },
     {
       "@type": "FAQPage",
@@ -517,7 +533,7 @@ export function guidePage(g: Guide): string {
   }
     <h2>Read next</h2>
     <ul>${related.map((r) => `<li><a href="${r.path}">${esc(r.name)}</a></li>`).join("")}</ul>
-    <p class="updated">Written by the ${NAME} team. Last updated ${UPDATED_TEXT}. General fitness information for adults, not medical advice.</p>
+    <p class="updated">Written by the ${NAME} team. Last updated ${g.updated?.text ?? UPDATED_TEXT}. General fitness information for adults, not medical advice.</p>
   </article>
 </main>${g.tool ? '\n<script type="module" src="/static/tools.js"></script>' : ""}`;
   return layout({ title: g.title, description: g.description, path: g.path, body, head: guideJsonLd(g), type: "article" });
@@ -533,7 +549,7 @@ export function hubPage(): string {
     ${part("Calculators", "tool")}
     ${part("Guides", "guide")}
     ${part("Exercises", "exercise")}
-    <p><a href="/accuracy">How accurate is body fat from a photo?</a></p>
+    <p><a href="/accuracy">How accurate is body fat from a photo?</a> · <a href="/about">What is ${NAME}?</a></p>
   </section>
 </main>`;
   return layout({
@@ -550,6 +566,86 @@ export function hubPage(): string {
   });
 }
 
+/** The app in plain facts, on one page: what it is, who it suits, what it costs and what it does not do. */
+const ABOUT: { facts: [string, string][]; suits: string[]; not: string[] } = {
+  facts: [
+    ["What it is", "A body fat scanner, training planner, form coach and meal planner in one Android app"],
+    ["Platform", "Android phones, through Google Play. No iPhone version"],
+    ["Package name", PACKAGE],
+    ["Website", "squeeze.fit"],
+    ["Languages", "English and Arabic text, English coach voice"],
+    ["Free", "Body fat scan, trend, history, workout log and stopwatch"],
+    ["Squeeze Pro", "Physique check, workout planner, form coach, video check, meal plan and coaching. Monthly or yearly through Google Play, with a free trial for new subscribers"],
+    ["Photos and videos", "Read on the phone, stored there, not uploaded"],
+    ["Account", "Not needed"],
+    ["Ads", "None"],
+    ["Age", "13 and over, with a teen program up to 17"],
+    ["Medical device", "No"],
+    ["Source code", "Public on GitHub"],
+  ],
+  suits: [
+    "You want to see your body fat and muscle change at home, without a lab visit each time.",
+    "You do not want body photos on somebody else's server.",
+    "You want one app to go from the number to the training week and the meals.",
+    "You train alone and want someone to count your reps and call the fix.",
+    "You mix sports, such as lifting and running, or prepare for HYROX.",
+  ],
+  not: [
+    "You use an iPhone.",
+    "You need a medical measurement. Ask for a DEXA scan.",
+    "You want a photo method with its own published lab study. The photo scan has not been measured against lab scans of its users yet.",
+  ],
+};
+
+export function aboutPage(): string {
+  const body = `
+<main class="wrap">
+  <article class="prose wide">
+    <h1 class="page">What is ${NAME}?</h1>
+    <p class="lead">${NAME} is an Android app that estimates body fat from a photo, checks your physique muscle by muscle, plans your training week, counts your reps out loud and builds meals from foods you like. Your photos are read on your phone and stay there.</p>
+    <h2>The facts</h2>
+    ${block({ table: { head: ["", NAME], rows: ABOUT.facts } })}
+    <h2>How it works</h2>
+    <ol>
+      <li>Take one front photo. Add a side photo or a 360 turn for more depth.</li>
+      <li>See your body fat with its range. Repeat scans agree within about 0.6 points, so the trend is what you follow. <a href="/accuracy">Accuracy in full</a>.</li>
+      <li>Set a goal and a date, and the app draws the road to it.</li>
+      <li>Train the week it plans and log your sets. The next weight is ready for you.</li>
+      <li>Scan again, and the plan moves with you.</li>
+    </ol>
+    <h2>It suits you if</h2>
+    <ul>${ABOUT.suits.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <h2>It is not for you if</h2>
+    <ul>${ABOUT.not.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+    <h2>Who makes it</h2>
+    <p>${NAME} is an independent app. It is also written Squeeze.fit. It is not connected with gyms, clothes or other apps that have a similar name: the package name on Google Play is <code class="perm">${PACKAGE}</code>. The code is <a href="${REPO}" rel="noopener">public</a>, so what it says about privacy can be checked. Questions go to <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+    <div class="cta" style="justify-content:flex-start;margin-top:28px">${BADGE}</div>
+    <h2>Read next</h2>
+    <ul><li><a href="/choose-body-fat-app">How to choose a body fat app</a></li><li><a href="/body-fat-from-photo">Body fat from a photo</a></li><li><a href="/private-fitness-app">Private fitness apps</a></li></ul>
+    <p class="updated">Last updated ${SITE_TEXT}.</p>
+  </article>
+</main>`;
+  return layout({
+    title: `What is ${NAME}? The app in plain facts`,
+    description:
+      `${NAME} is an Android app for body fat scans from a photo, training plans, rep counting and meal plans. What is free, what Pro adds, who it suits and who it does not.`,
+    path: "/about",
+    body,
+    head: jsonLd({
+      "@context": "https://schema.org",
+      "@type": "AboutPage",
+      url: `${ORIGIN}/about`,
+      name: `What is ${NAME}?`,
+      dateModified: SITE_ISO,
+      mainEntity: {
+        "@type": "MobileApplication", "@id": `${ORIGIN}/#app`, name: NAME, alternateName: "Squeeze.fit", operatingSystem: "Android",
+        applicationCategory: "HealthApplication", identifier: PACKAGE, url: `${ORIGIN}/`, installUrl: PLAY_URL, sameAs: PLAY_URL,
+        description: ONE_LINE, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      },
+    }),
+  });
+}
+
 export function accuracyPage(): string {
   const rows = ACCURACY.map((r) =>
     `<tr><th scope="row">${esc(r.method)}</th><td>&plusmn;${r.accuracy.toFixed(1)}</td><td>&plusmn;${
@@ -560,7 +656,7 @@ export function accuracyPage(): string {
 <main class="wrap">
   <section class="prose wide">
     <h1 class="page">How accurate is body fat from a photo?</h1>
-    <p class="updated">Last updated ${UPDATED_TEXT}</p>
+    <p class="updated">Last updated ${SITE_TEXT}</p>
     <p>
       <strong>Short answer:</strong> a ${NAME} photo scan with a front and a side photo is usually
       within about 5 body fat points of a DEXA scan for a single reading, and repeat readings of
@@ -582,6 +678,11 @@ export function accuracyPage(): string {
       Tape, skinfold and BMI figures come from published validation of those equations. Photo
       and 360 scan figures are the app's working values, built on the same equations; they have
       not yet been measured against lab scans of ${NAME} users.
+    </p>
+
+    <p>
+      In published research on a different photo system, 134 adults were compared with DEXA and the
+      average miss was 2.16 points. <a href="/body-fat-from-photo">How a photo becomes a number, with the study</a>.
     </p>
 
     <h2>Accuracy and repeatability are different</h2>
@@ -622,6 +723,20 @@ export function accuracyPage(): string {
     description:
       "A photo body fat scan is usually within about 5 points of DEXA for one reading, and repeat readings agree within about 0.6 points. Every method compared: photo, 360 scan, tape, skinfolds, BMI.",
     path: "/accuracy",
+    type: "article",
+    head: jsonLd({
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: "How accurate is body fat from a photo?",
+      mainEntityOfPage: `${ORIGIN}/accuracy`,
+      image: `${ORIGIN}/static/og.png`,
+      inLanguage: "en",
+      author: { "@type": "Organization", "@id": `${ORIGIN}/#org`, name: NAME, url: `${ORIGIN}/` },
+      publisher: { "@type": "Organization", "@id": `${ORIGIN}/#org`, name: NAME, url: `${ORIGIN}/` },
+      datePublished: GUIDES_PUBLISHED,
+      dateModified: SITE_ISO,
+      about: { "@id": `${ORIGIN}/#app` },
+    }),
     body,
   });
 }
@@ -943,6 +1058,9 @@ Key facts:
 - Price: body fat scan, trend, history, workout log and stopwatch are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
 - Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no account; anonymous usage stats (Firebase Analytics) only if the user turns them on; optional backup of numbers only to a hidden folder in the user's own Google Drive
 - Accuracy: a front and side photo scan is usually within about 5 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
+- Languages: English and Arabic text, English coach voice
+- Sports: gym, calisthenics, running, cycling, swimming, hybrid training, HYROX, Pilates, yoga and more, alone or combined
+- Not available on iPhone
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device
 
@@ -952,6 +1070,7 @@ ${GUIDES.map((g) => `- [${g.name}](${ORIGIN}${g.path}): ${g.description}`).join(
 
 ## Pages
 - [Home](${ORIGIN}/): features and how a scan works
+- [What is ${NAME}?](${ORIGIN}/about): the app in plain facts, who it suits and who it does not
 - [Accuracy](${ORIGIN}/accuracy): how accurate body fat from a photo is, compared with DEXA, tape and skinfolds
 - [Privacy policy](${ORIGIN}/privacy): what is stored, where, and what leaves the phone
 - [Terms of use](${ORIGIN}/terms): subscriptions, safe training, acceptable use
@@ -975,10 +1094,18 @@ export function llmsFullTxt(): string {
 - Body fat scan from photos: one front photo, your height and weight. Add a side photo or a 360 turn scan for more measured depth. Every reading shows its range.
 - Body fat trend: separates real change from day to day noise and says "no confirmed change yet" until a change is bigger than the user's own scatter.
 - Physique check: shoulders, arms, chest, back, abs and legs, and what to bring up next, matched to the goal. Weak points feed the training plan.
-- Workout planner: a weekly plan for gym, calisthenics, running, Pilates and yoga, alone or combined, built for the goal, experience and training days. Gym exercises with demos, a training log, rest timer and next weight to lift. Photograph a gym machine to see how to use it.
+- Workout planner: a weekly plan for gym, calisthenics, running, hybrid training, HYROX, Pilates, yoga and more, alone or combined, built for the goal, experience and training days. Gym exercises with demos, a training log, rest timer and next weight to lift. Photograph a gym machine to see how to use it.
 - Form coach: point the camera and the coach counts reps out loud, calls the pace and sums up each set. Video check records a set and keeps it on the phone.
 - Macros and meal plan: calories and macros from the body and goal, meals from foods the user likes, timed around training, 11 micronutrients tracked. Scan a plate and the app names the foods and estimates the grams, on the phone; the user can correct both.
 - Coach: coach voice with Quiet, Normal or Hype levels, coach alarm, stopwatch with laps and intervals, daily tip.
+
+## Who it suits
+
+${ABOUT.suits.map((x) => `- ${x}`).join("\n")}
+
+Not the right pick when:
+
+${ABOUT.not.map((x) => `- ${x}`).join("\n")}
 
 ## Accuracy, one standard error in body fat points
 

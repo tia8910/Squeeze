@@ -51,6 +51,7 @@ Dashboard settings the repository cannot set (Cloudflare, zone squeeze.fit):
 | Path | Purpose |
 | --- | --- |
 | `/` | Home: features, accuracy summary, FAQ, JSON-LD |
+| `/about` | The app in plain facts, for people and assistants |
 | `/accuracy` | Accuracy of every method, from `EstimationMethod` in core |
 | `/privacy` | Privacy policy (canonical) |
 | `/privacy-policy` | 301 to `/privacy` |

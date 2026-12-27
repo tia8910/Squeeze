@@ -183,6 +183,7 @@ h1.page{font-size:clamp(34px,5vw,52px);letter-spacing:-.03em;line-height:1.05;ma
 code.perm{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:2px 7px;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 .table{overflow-x:auto;border:1px solid var(--line);border-radius:18px;background:var(--glass)}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+.table.pair table{min-width:0;width:100%}
 th,td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);vertical-align:top}
 thead th{color:var(--mute);font-weight:700}
 tbody th{color:var(--ink);font-weight:700}

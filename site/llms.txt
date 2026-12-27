@@ -11,6 +11,9 @@ Key facts:
 - Price: body fat scan, trend, history, workout log and stopwatch are free; Squeeze Pro (free trial for new subscribers, then monthly or yearly through Google Play) adds the physique check, workout planner, form coach, video check, meal plan and coaching
 - Privacy: photos and videos stay on the phone, photos stored encrypted; the scan works in airplane mode; no ads, no account; anonymous usage stats (Firebase Analytics) only if the user turns them on; optional backup of numbers only to a hidden folder in the user's own Google Drive
 - Accuracy: a front and side photo scan is usually within about 5 body fat points of DEXA for one reading; repeat readings agree within about 0.6 points, so trends are reliable. Every reading shows its range. Tape and skinfold methods are included, and one DEXA result can calibrate future readings.
+- Languages: English and Arabic text, English coach voice
+- Sports: gym, calisthenics, running, cycling, swimming, hybrid training, HYROX, Pilates, yoga and more, alone or combined
+- Not available on iPhone
 - Ages: 13 and over; users aged 13 to 17 get a teen program with no fat loss targets
 - Not a medical device
 
@@ -29,9 +32,15 @@ Key facts:
 - [Pull-up](https://squeeze.fit/exercises/pull-up): Pull-up form step by step, how to get your first pull-up, the common mistakes, and what a form coach checks through your phone camera.
 - [Deadlift](https://squeeze.fit/exercises/deadlift): Barbell deadlift form step by step, how to set up, the common mistakes, how to add weight, and what a form coach checks through your phone camera.
 - [Plank](https://squeeze.fit/exercises/plank): Plank form step by step, how long to hold, the common mistakes, harder versions, and what a form coach checks through your phone camera.
+- [Body fat from a photo](https://squeeze.fit/body-fat-from-photo): How an app turns a photo into a body fat percentage, step by step, how close it gets to a DEXA scan, what published research found, and what makes a reading go wrong.
+- [How to choose a body fat app](https://squeeze.fit/choose-body-fat-app): Eight checks for picking a body fat scanner app on Android: range, method, repeat readings, where photos go, price, tracking, safety for teens and honest claims.
+- [Private fitness apps](https://squeeze.fit/private-fitness-app): How to check whether a fitness app uploads your body photos: the airplane mode test, Google Play Data safety, permissions and backups, with Squeeze Fit as the example.
+- [Hybrid training plan](https://squeeze.fit/hybrid-training): How to combine lifting and endurance in one week, with sample weeks for 3 to 6 days, how to order hard sessions, and what research says about losing muscle to cardio.
+- [HYROX training plan](https://squeeze.fit/hyrox-training-plan): HYROX race order and distances, how many weeks to prepare, a weekly plan for 3 to 6 days, and what to do in a normal gym without sleds or a SkiErg.
 
 ## Pages
 - [Home](https://squeeze.fit/): features and how a scan works
+- [What is Squeeze Fit?](https://squeeze.fit/about): the app in plain facts, who it suits and who it does not
 - [Accuracy](https://squeeze.fit/accuracy): how accurate body fat from a photo is, compared with DEXA, tape and skinfolds
 - [Privacy policy](https://squeeze.fit/privacy): what is stored, where, and what leaves the phone
 - [Terms of use](https://squeeze.fit/terms): subscriptions, safe training, acceptable use

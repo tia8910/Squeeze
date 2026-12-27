@@ -30,6 +30,10 @@ export const INDEXNOW_KEY = "cd5a0a34fc775d64004d90f4451f5576";
 export const UPDATED_ISO = "2026-12-22";
 export const UPDATED_TEXT = "22 December 2026";
 
+/** The same for the pages about the app itself: home, about, accuracy and the tools hub. */
+export const SITE_ISO = "2026-12-27";
+export const SITE_TEXT = "27 December 2026";
+
 export const ONE_LINE =
   "Measure body fat from a photo, check your physique, get a workout plan, a form coach that counts your reps, and macros with a meal plan. Photos stay on your phone.";
 
@@ -65,6 +69,14 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "Can teenagers use it?",
     a: "Yes, from age 13. Users aged 13 to 17 get a teen program: calories for maintenance or growth only, no fat loss targets, and training that leaves reps in the tank with technique first. The app is not for children under 13.",
+  },
+  {
+    q: "Which sports can it plan?",
+    a: "Gym, calisthenics, running, cycling, swimming, Pilates, yoga, boxing, climbing, football, hybrid training, HYROX and more, alone or combined in one week.",
+  },
+  {
+    q: "Is the app in Arabic?",
+    a: "Yes. The text of the app is in English and Arabic. Exercise names and the coach's voice are in English.",
   },
   {
     q: "Is it available on iPhone?",

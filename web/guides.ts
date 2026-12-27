@@ -1,4 +1,5 @@
 import { ACCURACY } from "./content.ts";
+import { MORE_GUIDES } from "./guides_more.ts";
 
 /**
  * The free calculators and guides. Written once as blocks, then rendered as a page (pages.ts)
@@ -17,6 +18,8 @@ export type Block =
 
 export interface Guide {
   path: string;
+  /** Date this guide was added or last changed, when later than the first set. */
+  updated?: { iso: string; text: string };
   kind: "tool" | "guide" | "exercise";
   /** Short name for menus, hubs and breadcrumbs. */
   name: string;
@@ -444,7 +447,7 @@ export const GUIDES: Guide[] = [
       },
       { h: "Can a photo really work?" },
       {
-        p: "Studies of other smartphone systems are encouraging. In one, with 134 adults, body fat estimated from phone photos agreed with DEXA without significant bias. That was a different system, so it does not prove how accurate any one app is. Look for an app that shows a range and says how it got it.",
+        p: "Studies of other smartphone systems are encouraging. In one, with 134 adults, body fat estimated from phone photos agreed with DEXA without significant bias. That was a different system, so it does not prove how accurate any one app is. Look for an app that shows a range and says how it got it. [How a photo becomes a number](/body-fat-from-photo).",
       },
       { h: "Get readings you can compare" },
       {
@@ -779,13 +782,14 @@ export const GUIDES: Guide[] = [
     open: { target: "form", text: "Hold a plank with the coach" },
     related: ["/exercises/push-up", "/exercises/squat", "/body-fat-percentage-chart"],
   },
+  ...MORE_GUIDES,
 ];
 
 export const HUB = {
   path: "/tools",
   title: "Free fitness calculators and guides",
   description:
-    "Free body fat, macro, FFMI and one rep max calculators, a body fat chart, and form guides for the squat, push-up, pull-up, deadlift and plank.",
+    "Free body fat, macro, FFMI and one rep max calculators, a body fat chart, hybrid and HYROX plans, and form guides for five exercises.",
 };
 
 /** One guide as Markdown, with full links, for llms-full.txt. */
