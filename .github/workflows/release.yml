@@ -28,6 +28,10 @@ concurrency:
 
 env:
   JAVA_VERSION: "17"
+  # The saved Gradle folder had grown past 9 GB and held records saying that libraries which
+  # do exist on Maven Central were missing, so every build failed. A new prefix starts a
+  # clean one. If that happens again, raise the number here and in the other workflow.
+  GRADLE_BUILD_ACTION_CACHE_KEY_PREFIX: "g2-"
 
 jobs:
   # Gate the release on the logic tests. :core is plain Kotlin/JVM, so this needs no
