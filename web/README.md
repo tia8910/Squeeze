@@ -52,6 +52,7 @@ Dashboard settings the repository cannot set (Cloudflare, zone squeeze.fit):
 | --- | --- |
 | `/` | Home: features, accuracy summary, FAQ, JSON-LD |
 | `/about` | The app in plain facts, for people and assistants |
+| `/ar`, `/ar/*` | Arabic front page, and the Arabic version of the about page and five guides |
 | `/accuracy` | Accuracy of every method, from `EstimationMethod` in core |
 | `/privacy` | Privacy policy (canonical) |
 | `/privacy-policy` | 301 to `/privacy` |
@@ -67,6 +68,9 @@ Dashboard settings the repository cannot set (Cloudflare, zone squeeze.fit):
   made from `logo.png` and `logo-dark.png`, which are copies of the app's drawable.
 - `static/og.png` (1200 x 630) is rendered by `python3 store/src/build.py`.
 - `static/icon-180.png`, `favicon-48.png` and `icon-512.png` come from `store/icon-512.png`.
+
+- `static/readex-ar.woff2` is the Arabic part of `app/src/main/res/font/readex_pro.ttf` (`pyftsubset`,
+  U+0600-06FF and U+200C-200F). Only Arabic pages and the language link load it.
 
 ## Layout notes
 

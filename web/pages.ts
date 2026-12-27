@@ -16,6 +16,40 @@ import {
 } from "./content.ts";
 import { type Block, CHANGE_METHODS, type Guide, guideMarkdown, GUIDES, HUB } from "./guides.ts";
 
+import { ABOUT_AR, AR_GUIDES, HUB_AR } from "./guides_ar.ts";
+
+/** Words around the content, in the two languages of the site. */
+const WORDS = {
+  en: {
+    dir: "ltr", scan: "Scan", train: "Train", fuel: "Fuel", accuracy: "Accuracy", tools: "Free tools", get: "Get the app", home: "Home",
+    hub: "Free tools and guides", about: "About", privacy: "Privacy policy", terms: "Terms of use", code: "Source code", contact: "Contact",
+    cookies: "Cookie settings", tag: "photos stay on your phone", for: `${NAME} for Android`, other: "العربية", table: "Table",
+    crumbs: "Breadcrumb", play: "Get it on Google Play", open: "Open the app", questions: "Questions", sources: "Sources", next: "Read next",
+    free: `${NAME} for Android. The body fat scan is free, and your photos stay on your phone.`,
+    by: (date: string) => `Written by the ${NAME} team. Last updated ${date}. General fitness information for adults, not medical advice.`,
+  },
+  ar: {
+    dir: "rtl", scan: "", train: "", fuel: "", accuracy: "الدقة (بالإنجليزية)", tools: "", get: "حمّل التطبيق", home: "الرئيسية",
+    hub: "الأدلة", about: "عن التطبيق", privacy: "سياسة الخصوصية (بالإنجليزية)", terms: "الشروط (بالإنجليزية)", code: "الكود المصدري", contact: "تواصل معنا",
+    cookies: "إعدادات ملفات الارتباط", tag: "صورك تبقى على هاتفك", for: `${NAME} لأندرويد`, other: "English", table: "جدول",
+    crumbs: "مسار الصفحة", play: "حمّله من Google Play", open: "افتح التطبيق", questions: "أسئلة", sources: "المصادر", next: "اقرأ أيضًا",
+    free: `${NAME} لأندرويد. مسح دهون الجسم مجاني، وصورك تبقى على هاتفك.`,
+    by: (date: string) => `كتبه فريق ${NAME}. آخر تحديث ${date}. معلومات لياقة عامة للبالغين، وليست نصيحة طبية.`,
+  },
+};
+type Lang = keyof typeof WORDS;
+const langOf = (path: string): Lang => path === "/ar" || path.startsWith("/ar/") ? "ar" : "en";
+
+/** The Arabic pages. Each is a translation of the English page without /ar in front. */
+export const AR_PATHS = [HUB_AR.path, ABOUT_AR.path, ...AR_GUIDES.map((g) => g.path)];
+
+/** The same page in the other language, or null. The two hubs are not translations of each other. */
+function twin(path: string): string | null {
+  if (path === HUB_AR.path || path === "/") return path === "/" ? HUB_AR.path : "/";
+  if (langOf(path) === "ar") return path.slice(3);
+  return AR_PATHS.includes(`/ar${path}`) ? `/ar${path}` : null;
+}
+
 /**
  * Escapes text destined for HTML.
  *
@@ -52,13 +86,24 @@ function layout(opts: {
 }): string {
   const canonical = opts.path ? ORIGIN + opts.path : "";
   const ogTitle = opts.ogTitle ?? opts.title;
+  const lang = langOf(opts.path);
+  const w = WORDS[lang];
+  const other = opts.path ? twin(opts.path) : null;
+  const [en, ar] = lang === "en" ? [opts.path, other] : [other, opts.path];
+  const alternates = other
+    ? `
+<link rel="alternate" hreflang="en" href="${ORIGIN}${en}">
+<link rel="alternate" hreflang="ar" href="${ORIGIN}${ar}">
+<link rel="alternate" hreflang="x-default" href="${ORIGIN}${en}">`
+    : "";
+  const switcher = other ? `<a href="${other}" hreflang="${lang === "en" ? "ar" : "en"}" lang="${lang === "en" ? "ar" : "en"}">${w.other}</a>` : "";
   const indexing = canonical
     ? `<link rel="canonical" href="${canonical}">
 <meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
-<meta property="og:url" content="${canonical}">`
+<meta property="og:url" content="${canonical}">${alternates}`
     : `<meta name="robots" content="noindex">`;
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}" dir="${w.dir}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,18 +135,21 @@ ${opts.head ?? ""}
 <body>
 <header>
   <div class="wrap bar">
-    <a class="brand" href="/">
+    <a class="brand" href="${lang === "ar" ? HUB_AR.path : "/"}">
       <img src="/static/logo-68.png" alt="" width="40" height="40">
       <span>squeeze<i>.fit</i></span>
     </a>
     <nav>
       <button id="sound" class="sound" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg><span>Sound</span></button>
-      <a class="hide" href="/#scan">Scan</a>
-      <a class="hide" href="/#train">Train</a>
-      <a class="hide" href="/#fuel">Fuel</a>
-      <a class="hide" href="/accuracy">Accuracy</a>
-      <a class="hide" href="/tools">Free tools</a>
-      <a class="pill" href="${PLAY_URL}" rel="noopener">Get the app</a>
+      ${
+    lang === "ar" ? `<a class="hide" href="${HUB_AR.path}">${w.hub}</a>\n      <a class="hide" href="${ABOUT_AR.path}">${w.about}</a>` : `<a class="hide" href="/#scan">${w.scan}</a>
+      <a class="hide" href="/#train">${w.train}</a>
+      <a class="hide" href="/#fuel">${w.fuel}</a>
+      <a class="hide" href="/accuracy">${w.accuracy}</a>
+      <a class="hide" href="/tools">${w.tools}</a>`
+  }
+      ${switcher}
+      <a class="pill" href="${PLAY_URL}" rel="noopener">${w.get}</a>
     </nav>
   </div>
 </header>
@@ -109,17 +157,18 @@ ${opts.body}
 <footer>
   <div class="wrap">
     <div>
-      <a href="/">Home</a>
-      <a href="/tools">Free tools and guides</a>
-      <a href="/about">About</a>
-      <a href="/accuracy">Accuracy</a>
-      <a href="/privacy">Privacy policy</a>
-      <a href="/terms">Terms of use</a>
-      <a href="${REPO}" rel="noopener">Source code</a>
-      <a href="mailto:${CONTACT_EMAIL}">Contact</a>
-      <a href="/privacy#website" id="cookie-settings">Cookie settings</a>
+      <a href="${lang === "ar" ? HUB_AR.path : "/"}">${w.home}</a>
+      ${lang === "ar" ? "" : `<a href="/tools">${w.hub}</a>`}
+      <a href="${lang === "ar" ? ABOUT_AR.path : "/about"}">${w.about}</a>
+      <a href="/accuracy">${w.accuracy}</a>
+      <a href="/privacy">${w.privacy}</a>
+      <a href="/terms">${w.terms}</a>
+      <a href="${REPO}" rel="noopener">${w.code}</a>
+      <a href="mailto:${CONTACT_EMAIL}">${w.contact}</a>
+      <a href="/privacy#website" id="cookie-settings">${w.cookies}</a>
+      ${switcher}
     </div>
-    <div>${NAME} for Android · photos stay on your phone</div>
+    <div>${w.for} · ${w.tag}</div>
   </div>
   <div class="wrap listed">
     <a href="https://findindieapps.com" target="_blank" rel="noopener"><img src="https://findindieapps.com/api/badge/squeeze-fit?theme=dark" alt="Listed on Find Indie Apps" width="180" height="52" /></a>
@@ -407,7 +456,7 @@ function playFrom(path: string): string {
   return `${PLAY_URL}&amp;referrer=${encodeURIComponent(`utm_source=squeeze.fit&utm_medium=web&utm_campaign=${campaign}`)}`;
 }
 
-function block(b: Block): string {
+function block(b: Block, w = WORDS.en as (typeof WORDS)[Lang]): string {
   if ("h" in b) return `<h2>${esc(b.h)}</h2>`;
   if ("p" in b) return `<p>${rich(b.p)}</p>`;
   if ("list" in b) return `<ul>${b.list.map((x) => `<li>${rich(x)}</li>`).join("")}</ul>`;
@@ -417,7 +466,7 @@ function block(b: Block): string {
     `<tr><th scope="row">${esc(first)}</th>${rest.map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`
   ).join("");
   // Two columns fit a phone when the text may wrap; wider tables scroll.
-  return `<div class="table${b.table.head.length === 2 ? " pair" : ""}" tabindex="0" role="group" aria-label="Table"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="table${b.table.head.length === 2 ? " pair" : ""}" tabindex="0" role="group" aria-label="${w.table}"><table><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /* ---- calculator forms: hidden until static/tools.js runs, since they do nothing without it ---- */
@@ -462,12 +511,14 @@ function toolForm(tool: NonNullable<Guide["tool"]>): string {
 
 function guideJsonLd(g: Guide): string {
   const url = ORIGIN + g.path;
+  const lang = langOf(g.path);
+  const w = WORDS[lang];
   const org = { "@type": "Organization", "@id": `${ORIGIN}/#org`, name: NAME, url: `${ORIGIN}/`, logo: `${ORIGIN}/static/icon-512.png` };
   const image = g.move ? `${ORIGIN}/static/move-${g.move.file}-a.webp` : `${ORIGIN}/static/og.png`;
   const graph: unknown[] = [
     {
       "@type": "BreadcrumbList",
-      itemListElement: [["Home", `${ORIGIN}/`], ["Free tools and guides", ORIGIN + HUB.path], [g.name, url]].map(([name, item], i) => ({
+      itemListElement: (lang === "ar" ? [[HUB_AR.title, ORIGIN + HUB_AR.path], [g.name, url]] : [[w.home, `${ORIGIN}/`], [w.hub, ORIGIN + HUB.path], [g.name, url]]).map(([name, item], i) => ({
         "@type": "ListItem", position: i + 1, name, item,
       })),
     },
@@ -478,7 +529,7 @@ function guideJsonLd(g: Guide): string {
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }, publisher: org, dateModified: g.updated?.iso ?? UPDATED_ISO,
       }
       : {
-        "@type": "Article", headline: g.h1, description: g.description, mainEntityOfPage: url, image, inLanguage: "en",
+        "@type": "Article", headline: g.h1, description: g.description, mainEntityOfPage: url, image, inLanguage: lang,
         author: org, publisher: org, datePublished: g.updated?.iso ?? GUIDES_PUBLISHED, dateModified: g.updated?.iso ?? UPDATED_ISO,
         about: { "@id": `${ORIGIN}/#app` },
         ...(g.sources ? { citation: g.sources.map((s) => s.url ? { "@type": "CreativeWork", name: s.text, url: s.url } : s.text) } : {}),
@@ -500,43 +551,120 @@ function guideJsonLd(g: Guide): string {
 const GUIDES_PUBLISHED = "2026-12-22";
 
 export function guidePage(g: Guide): string {
+  const w = WORDS[langOf(g.path)];
+  const arabic = w === WORDS.ar;
   const start = g.move && `/static/move-${g.move.file}-a.webp`;
   const demo = !g.move ? "" : g.move.clip
     ? `<figure class="demo"><video controls muted loop playsinline preload="none" poster="${start}" src="/static/train-${g.move.file}.mp4" width="240" height="340" aria-label="${esc(g.name)} demo"></video></figure>`
     : `<figure class="demo two"><img src="${start}" alt="${esc(g.name)}, start position" width="240" height="340"><img src="/static/move-${g.move.file}-b.webp" alt="${esc(g.name)}, bottom position" width="240" height="340"></figure>`;
   const related = g.related.map((path) => {
-    const found = GUIDES.find((x) => x.path === path);
+    if (path === ABOUT_AR.path) return { path, name: ABOUT_AR.h1 };
+    const found = [...GUIDES, ...AR_GUIDES].find((x) => x.path === path);
     return found ? { path, name: found.name } : { path, name: "How accurate is each method" };
   });
   const body = `
 <main class="wrap">
   <article class="prose wide">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> <span aria-hidden="true">/</span> <a href="${HUB.path}">Free tools and guides</a></nav>
+    <nav class="crumbs" aria-label="${w.crumbs}">${
+    arabic ? `<a href="${HUB_AR.path}">${HUB_AR.title}</a>` : `<a href="/">${w.home}</a> <span aria-hidden="true">/</span> <a href="${HUB.path}">${w.hub}</a>`
+  }</nav>
     <h1 class="page">${esc(g.h1)}</h1>
     <p class="lead">${rich(g.answer)}</p>
     ${g.tool ? toolForm(g.tool) : ""}
     ${demo}
-    ${g.body.map(block).join("\n    ")}
+    ${g.body.map((b) => block(b, w)).join("\n    ")}
     <aside class="next">
       <h2>${esc(g.open.text)}</h2>
-      <p>${NAME} for Android. The body fat scan is free, and your photos stay on your phone.</p>
-      <div class="cta"><a class="gp" href="${playFrom(g.path)}" rel="noopener" aria-label="Get it on Google Play">${BADGE_ART}</a><a class="more" href="/open/${g.open.target}" rel="nofollow">Open the app</a></div>
+      <p>${w.free}</p>
+      <div class="cta"><a class="gp" href="${playFrom(g.path)}" rel="noopener" aria-label="${w.play}">${BADGE_ART}</a><a class="more" href="/open/${g.open.target}" rel="nofollow">${w.open}</a></div>
     </aside>
-    <h2>Questions</h2>
+    <h2>${w.questions}</h2>
     <div class="faq">${g.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join("")}</div>
     ${
     g.sources
-      ? `<h2>Sources</h2><ul class="src">${
+      ? `<h2>${w.sources}</h2><ul class="src">${
         g.sources.map((s) => `<li>${s.url ? `<a href="${s.url}" rel="noopener">${esc(s.text)}</a>` : esc(s.text)}</li>`).join("")
       }</ul>`
       : ""
   }
-    <h2>Read next</h2>
+    <h2>${w.next}</h2>
     <ul>${related.map((r) => `<li><a href="${r.path}">${esc(r.name)}</a></li>`).join("")}</ul>
-    <p class="updated">Written by the ${NAME} team. Last updated ${g.updated?.text ?? UPDATED_TEXT}. General fitness information for adults, not medical advice.</p>
+    <p class="updated">${w.by(g.updated?.text ?? UPDATED_TEXT)}</p>
   </article>
 </main>${g.tool ? '\n<script type="module" src="/static/tools.js"></script>' : ""}`;
   return layout({ title: g.title, description: g.description, path: g.path, body, head: guideJsonLd(g), type: "article" });
+}
+
+/** The Arabic front door: what the app is, and the Arabic pages. */
+export function arabicHubPage(): string {
+  const about = { path: ABOUT_AR.path, name: ABOUT_AR.h1, blurb: "حقائق التطبيق في صفحة واحدة" };
+  const body = `
+<main class="wrap">
+  <section class="prose wide">
+    <h1 class="page">${HUB_AR.title}</h1>
+    <p class="lead">${esc(ABOUT_AR.lead)}</p>
+    <div class="cta">${BADGE}</div>
+    <h2>ابدأ من هنا</h2>
+    <ul class="links">${[about, ...AR_GUIDES].map((g) => `<li><a href="${g.path}"><b>${esc(g.name)}</b><span>${esc(g.blurb)}</span></a></li>`).join("")}</ul>
+    <p>الحاسبات المجانية وأدلة التمارين متاحة <a href="${HUB.path}">بالإنجليزية</a>.</p>
+  </section>
+</main>`;
+  return layout({
+    title: `${HUB_AR.title}: قياس دهون الجسم من صورة`,
+    description: HUB_AR.description,
+    path: HUB_AR.path,
+    body,
+    head: jsonLd({
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: HUB_AR.title,
+      url: ORIGIN + HUB_AR.path,
+      inLanguage: "ar",
+      description: HUB_AR.description,
+      about: appNode("تطبيق أندرويد يقدّر دهون الجسم من صورة ويخطط التدريب والوجبات."),
+    }),
+  });
+}
+
+export function arabicAboutPage(): string {
+  const a = ABOUT_AR;
+  const bullets = (x: string[]) => `<ul>${x.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  const body = `
+<main class="wrap">
+  <article class="prose wide">
+    <h1 class="page">${esc(a.h1)}</h1>
+    <p class="lead">${esc(a.lead)}</p>
+    <h2>الحقائق</h2>
+    ${block({ table: { head: ["", NAME], rows: a.facts } }, WORDS.ar)}
+    <h2>كيف يعمل؟</h2>
+    <ol>${a.steps.map((t) => `<li>${esc(t)}</li>`).join("")}</ol>
+    <h2>يناسبك إذا كنت</h2>
+    ${bullets(a.suits)}
+    <h2>لا يناسبك إذا كنت</h2>
+    ${bullets(a.not)}
+    <h2>من يصنعه؟</h2>
+    <p>${NAME} تطبيق مستقل، ويُكتب أيضًا <bdi>Squeeze.fit</bdi>. لا تربطه صلة بنوادٍ أو ملابس أو تطبيقات أخرى تحمل اسمًا مشابهًا، واسم حزمته على Google Play هو <code class="perm" dir="ltr">${PACKAGE}</code>. الكود المصدري <a href="${REPO}" rel="noopener">متاح للجميع</a>، فيمكن التحقق مما يقوله عن الخصوصية. راسلنا على <a href="mailto:${CONTACT_EMAIL}"><bdi>${CONTACT_EMAIL}</bdi></a>.</p>
+    <div class="cta">${BADGE}</div>
+    <h2>${WORDS.ar.next}</h2>
+    <ul>${AR_GUIDES.slice(0, 3).map((g) => `<li><a href="${g.path}">${esc(g.name)}</a></li>`).join("")}</ul>
+    <p class="updated">آخر تحديث ${AR_GUIDES[0].updated!.text}.</p>
+  </article>
+</main>`;
+  return layout({
+    title: a.title,
+    description: a.description,
+    path: a.path,
+    body,
+    head: jsonLd({
+      "@context": "https://schema.org",
+      "@type": "AboutPage",
+      url: ORIGIN + a.path,
+      name: a.h1,
+      inLanguage: "ar",
+      dateModified: SITE_ISO,
+      mainEntity: appNode(a.lead),
+    }),
+  });
 }
 
 export function hubPage(): string {
@@ -564,6 +692,15 @@ export function hubPage(): string {
       itemListElement: GUIDES.map((g, i) => ({ "@type": "ListItem", position: i + 1, name: g.name, url: ORIGIN + g.path })),
     }),
   });
+}
+
+/** The app for structured data on pages other than the home page, tied to the full entry there. */
+function appNode(description: string) {
+  return {
+    "@type": "MobileApplication", "@id": `${ORIGIN}/#app`, name: NAME, alternateName: "Squeeze.fit", operatingSystem: "Android",
+    applicationCategory: "HealthApplication", identifier: PACKAGE, url: `${ORIGIN}/`, installUrl: PLAY_URL, sameAs: PLAY_URL,
+    description, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+  };
 }
 
 /** The app in plain facts, on one page: what it is, who it suits, what it costs and what it does not do. */
@@ -637,11 +774,7 @@ export function aboutPage(): string {
       url: `${ORIGIN}/about`,
       name: `What is ${NAME}?`,
       dateModified: SITE_ISO,
-      mainEntity: {
-        "@type": "MobileApplication", "@id": `${ORIGIN}/#app`, name: NAME, alternateName: "Squeeze.fit", operatingSystem: "Android",
-        applicationCategory: "HealthApplication", identifier: PACKAGE, url: `${ORIGIN}/`, installUrl: PLAY_URL, sameAs: PLAY_URL,
-        description: ONE_LINE, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      },
+      mainEntity: appNode(ONE_LINE),
     }),
   });
 }
@@ -1067,6 +1200,11 @@ Key facts:
 ## Calculators and guides
 - [All free tools and guides](${ORIGIN}${HUB.path})
 ${GUIDES.map((g) => `- [${g.name}](${ORIGIN}${g.path}): ${g.description}`).join("\n")}
+
+## Arabic
+- [${HUB_AR.title}](${ORIGIN}${HUB_AR.path}): ${HUB_AR.description}
+- [${ABOUT_AR.h1}](${ORIGIN}${ABOUT_AR.path}): ${ABOUT_AR.description}
+${AR_GUIDES.map((g) => `- [${g.name}](${ORIGIN}${g.path}): ${g.description}`).join("\n")}
 
 ## Pages
 - [Home](${ORIGIN}/): features and how a scan works

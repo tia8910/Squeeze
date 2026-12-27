@@ -16,6 +16,8 @@ app makers. So the first job is being indexed and mentioned at all, and the site
 - `/choose-body-fat-app`, `/body-fat-from-photo`, `/private-fitness-app`, `/hybrid-training`,
   `/hyrox-training-plan`: answers to questions people ask before they pick an app. The answer comes
   first, figures name their source, and limits are stated.
+- `/ar`: an Arabic front page, and the six pages above in Arabic (`web/guides_ar.ts`). Each names its
+  English twin with `hreflang`. Change both languages together.
 - One set of facts (`web/content.ts`) feeds the pages, the structured data and `llms.txt`.
 - `robots.txt` allows search and assistant crawlers. IndexNow tells Bing after each change.
 
@@ -27,7 +29,7 @@ Rules: no invented reviews, ratings or awards, no ranking ourselves first, no ac
 
 ## What has to happen outside the site, most useful first
 
-1. Google Search Console: request indexing for `/`, `/about` and the five guides.
+1. Google Search Console: request indexing for `/`, `/about`, `/ar`, `/ar/about` and the guides.
 2. Bing Webmaster Tools: import the site from Search Console and submit the sitemap.
 3. Google Play: real reviews. Ask happy users for a line on what they use it for. No rewards.
 4. AlternativeTo, Product Hunt and similar: list the app with the text below.

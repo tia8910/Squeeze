@@ -1,7 +1,11 @@
 import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, SITE_ISO, UPDATED_ISO } from "./content.ts";
 import { GUIDES, HUB } from "./guides.ts";
+import { AR_GUIDES } from "./guides_ar.ts";
 import {
   aboutPage,
+  AR_PATHS,
+  arabicAboutPage,
+  arabicHubPage,
   accuracyPage,
   guidePage,
   homePage,
@@ -126,11 +130,11 @@ function text(body: string): Response {
 }
 
 /** Every page that may be indexed. build.ts writes one file for each. */
-export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/about", "/accuracy", "/privacy", "/terms"];
+export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/about", "/accuracy", "/privacy", "/terms", ...AR_PATHS];
 
 /** When a page last changed, so the sitemap does not claim that every page is new. */
 function lastmod(path: string): string {
-  if (["/", HUB.path, "/about", "/accuracy"].includes(path)) return SITE_ISO;
+  if (["/", HUB.path, "/about", "/accuracy", ...AR_PATHS].includes(path)) return SITE_ISO;
   return GUIDES.find((g) => g.path === path)?.updated?.iso ?? UPDATED_ISO;
 }
 
@@ -187,7 +191,7 @@ export function handler(request: Request): Response | Promise<Response> {
     return new Response(null, { status: 302, headers: { location: PLAY_URL, ...SECURITY_HEADERS } });
   }
 
-  const guide = GUIDES.find((g) => g.path === path);
+  const guide = [...GUIDES, ...AR_GUIDES].find((g) => g.path === path);
   if (guide) return html(guidePage(guide));
 
   switch (path) {
@@ -212,6 +216,12 @@ export function handler(request: Request): Response | Promise<Response> {
 
     case "/terms":
       return html(termsPage());
+
+    case "/ar":
+      return html(arabicHubPage());
+
+    case "/ar/about":
+      return html(arabicAboutPage());
 
     case "/about":
       return html(aboutPage());

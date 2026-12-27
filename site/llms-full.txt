@@ -38,6 +38,15 @@ Key facts:
 - [Hybrid training plan](https://squeeze.fit/hybrid-training): How to combine lifting and endurance in one week, with sample weeks for 3 to 6 days, how to order hard sessions, and what research says about losing muscle to cardio.
 - [HYROX training plan](https://squeeze.fit/hyrox-training-plan): HYROX race order and distances, how many weeks to prepare, a weekly plan for 3 to 6 days, and what to do in a normal gym without sleds or a SkiErg.
 
+## Arabic
+- [Squeeze Fit بالعربية](https://squeeze.fit/ar): تطبيق Squeeze Fit لأندرويد بالعربية: قياس دهون الجسم من صورة، وخطة تدريب ووجبات، وأدلة عن دقة القياس والخصوصية وتدريب Hybrid وHYROX.
+- [ما هو Squeeze Fit؟](https://squeeze.fit/ar/about): تطبيق Squeeze Fit لأندرويد يقدّر دهون الجسم من صورة ويخطط تدريبك ووجباتك. ما المجاني فيه، وماذا يضيف Pro، ولمن يناسب ولمن لا يناسب.
+- [دهون الجسم من صورة](https://squeeze.fit/ar/body-fat-from-photo): كيف يحوّل التطبيق صورتك إلى نسبة دهون خطوة بخطوة، وكم يقترب من فحص DEXA، وماذا وجدت الأبحاث، وما الذي يفسد القراءة.
+- [كيف تختار تطبيق قياس الدهون](https://squeeze.fit/ar/choose-body-fat-app): ثمانية أسئلة تساعدك على اختيار تطبيق لقياس نسبة الدهون من الصورة على أندرويد: النطاق، والطريقة، وتكرار القراءة، ومكان صورك، والسعر.
+- [تطبيقات تحفظ خصوصيتك](https://squeeze.fit/ar/private-fitness-app): كيف تعرف هل يرفع تطبيق اللياقة صور جسمك: اختبار وضع الطيران، وقسم أمان البيانات في Google Play، والحساب، والنسخ الاحتياطي.
+- [خطة تدريب Hybrid](https://squeeze.fit/ar/hybrid-training): كيف تجمع الحديد والتحمّل في أسبوع واحد، مع جداول من 3 إلى 6 أيام، وترتيب الحصص الشاقة، وما تقوله الأبحاث عن الكارديو وخسارة العضلات.
+- [خطة تدريب HYROX](https://squeeze.fit/ar/hyrox-training-plan): ترتيب محطات سباق HYROX ومسافاتها، وعدد أسابيع الاستعداد، وخطة أسبوعية من 3 إلى 6 أيام، وبدائل المحطات في نادٍ عادي.
+
 ## Pages
 - [Home](https://squeeze.fit/): features and how a scan works
 - [What is Squeeze Fit?](https://squeeze.fit/about): the app in plain facts, who it suits and who it does not
