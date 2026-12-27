@@ -1,6 +1,11 @@
-import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, UPDATED_ISO } from "./content.ts";
+import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, SITE_ISO, UPDATED_ISO } from "./content.ts";
 import { GUIDES, HUB } from "./guides.ts";
+import { AR_GUIDES } from "./guides_ar.ts";
 import {
+  aboutPage,
+  AR_PATHS,
+  arabicAboutPage,
+  arabicHubPage,
   accuracyPage,
   guidePage,
   homePage,
@@ -125,7 +130,13 @@ function text(body: string): Response {
 }
 
 /** Every page that may be indexed. build.ts writes one file for each. */
-export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/accuracy", "/privacy", "/terms"];
+export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/about", "/accuracy", "/privacy", "/terms", ...AR_PATHS];
+
+/** When a page last changed, so the sitemap does not claim that every page is new. */
+function lastmod(path: string): string {
+  if (["/", HUB.path, "/about", "/accuracy", ...AR_PATHS].includes(path)) return SITE_ISO;
+  return GUIDES.find((g) => g.path === path)?.updated?.iso ?? UPDATED_ISO;
+}
 
 /** Lets Android open squeeze.fit/open/… in the app. Null until the signing key is known. */
 export function assetLinks(): string | null {
@@ -180,7 +191,7 @@ export function handler(request: Request): Response | Promise<Response> {
     return new Response(null, { status: 302, headers: { location: PLAY_URL, ...SECURITY_HEADERS } });
   }
 
-  const guide = GUIDES.find((g) => g.path === path);
+  const guide = [...GUIDES, ...AR_GUIDES].find((g) => g.path === path);
   if (guide) return html(guidePage(guide));
 
   switch (path) {
@@ -205,6 +216,15 @@ export function handler(request: Request): Response | Promise<Response> {
 
     case "/terms":
       return html(termsPage());
+
+    case "/ar":
+      return html(arabicHubPage());
+
+    case "/ar/about":
+      return html(arabicAboutPage());
+
+    case "/about":
+      return html(aboutPage());
 
     case "/accuracy":
       return html(accuracyPage());
@@ -235,7 +255,7 @@ export function handler(request: Request): Response | Promise<Response> {
         `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${
-          PAGE_PATHS.map((p) => `  <url><loc>${ORIGIN}${p}</loc><lastmod>${UPDATED_ISO}</lastmod></url>`)
+          PAGE_PATHS.map((p) => `  <url><loc>${ORIGIN}${p}</loc><lastmod>${lastmod(p)}</lastmod></url>`)
             .join("\n")
         }
 </urlset>

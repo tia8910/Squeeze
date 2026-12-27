@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://squeeze.fit/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://squeeze.fit/tools</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://squeeze.fit/</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/tools</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://squeeze.fit/body-fat-calculator</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://squeeze.fit/body-fat-change-calculator</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://squeeze.fit/macro-calculator</loc><lastmod>2026-12-22</lastmod></url>
@@ -15,7 +15,20 @@
   <url><loc>https://squeeze.fit/exercises/pull-up</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://squeeze.fit/exercises/deadlift</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://squeeze.fit/exercises/plank</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://squeeze.fit/accuracy</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://squeeze.fit/body-fat-from-photo</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/choose-body-fat-app</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/private-fitness-app</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/hybrid-training</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/hyrox-training-plan</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/about</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/accuracy</loc><lastmod>2026-12-27</lastmod></url>
   <url><loc>https://squeeze.fit/privacy</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://squeeze.fit/terms</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://squeeze.fit/ar</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/about</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/body-fat-from-photo</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/choose-body-fat-app</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/private-fitness-app</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/hybrid-training</loc><lastmod>2026-12-27</lastmod></url>
+  <url><loc>https://squeeze.fit/ar/hyrox-training-plan</loc><lastmod>2026-12-27</lastmod></url>
 </urlset>

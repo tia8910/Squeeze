@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
 <meta name="robots" content="max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta property="og:url" content="https://squeeze.fit/accuracy">
 <meta property="og:site_name" content="Squeeze Fit">
-<meta property="og:type" content="website">
+<meta property="og:type" content="article">
 <meta property="og:title" content="How accurate is body fat from a photo? · Squeeze Fit">
 <meta property="og:description" content="A photo body fat scan is usually within about 5 points of DEXA for one reading, and repeat readings agree within about 0.6 points. Every method compared: photo, 360 scan, tape, skinfolds, BMI.">
 <meta property="og:image" content="https://squeeze.fit/static/og.png">
@@ -24,7 +24,7 @@
 <meta name="twitter:image" content="https://squeeze.fit/static/og.png">
 <link rel="icon" href="/static/favicon-48.png" sizes="48x48" type="image/png">
 <link rel="apple-touch-icon" href="/static/icon-180.png">
-
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"How accurate is body fat from a photo?","mainEntityOfPage":"https://squeeze.fit/accuracy","image":"https://squeeze.fit/static/og.png","inLanguage":"en","author":{"@type":"Organization","@id":"https://squeeze.fit/#org","name":"Squeeze Fit","url":"https://squeeze.fit/"},"publisher":{"@type":"Organization","@id":"https://squeeze.fit/#org","name":"Squeeze Fit","url":"https://squeeze.fit/"},"datePublished":"2026-12-22","dateModified":"2026-12-27","about":{"@id":"https://squeeze.fit/#app"}}</script>
 <style>
 @font-face{font-family:Outfit;src:url(/static/outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:Inter;src:url(/static/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
@@ -177,7 +177,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px}
 footer .listed{margin-top:22px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
 footer .listed a{margin:0}
 footer .listed img{display:block}
-footer a{color:var(--mute);text-decoration:none;margin-right:18px}
+footer a{color:var(--mute);text-decoration:none;margin-inline-end:18px}
 
 /* official Google Play badge: black, light border, the real Play logo and wordmark */
 .gp{position:relative;display:inline-flex;align-items:flex-end;height:60px;padding:0 18px 9px;border-radius:12px;background:#000;border:1px solid #a6a6a6;text-decoration:none;box-shadow:0 14px 40px rgba(0,0,0,.45);transition:transform .2s}
@@ -192,7 +192,7 @@ main.wrap h2,.prose h2{font-size:26px}
 .prose.wide{max-width:920px}
 .prose h2{font-size:24px;letter-spacing:-.02em;margin:40px 0 10px;line-height:1.2}
 .prose p,.prose li{color:var(--soft);font-size:15.5px}
-.prose ul{padding-left:20px}.prose li{margin-bottom:8px}
+.prose ul{padding:0;padding-inline-start:20px}.prose li{margin-bottom:8px}
 .prose strong{color:var(--ink)}
 .prose a{color:var(--sky)}
 h1.page{font-size:clamp(34px,5vw,52px);letter-spacing:-.03em;line-height:1.05;margin:0 0 8px}
@@ -200,7 +200,8 @@ h1.page{font-size:clamp(34px,5vw,52px);letter-spacing:-.03em;line-height:1.05;ma
 code.perm{background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:2px 7px;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink)}
 .table{overflow-x:auto;border:1px solid var(--line);border-radius:18px;background:var(--glass)}
 table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
-th,td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+.table.pair table{min-width:0;width:100%}
+th,td{text-align:start;padding:13px 15px;border-bottom:1px solid var(--line);vertical-align:top}
 thead th{color:var(--mute);font-weight:700}
 tbody th{color:var(--ink);font-weight:700}
 td{color:var(--soft)}
@@ -213,6 +214,14 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 .faq p{color:var(--soft);margin:10px 0 0;max-width:760px}
 .btn:focus-visible,.gp:focus-visible,.faq summary:focus-visible,nav a:focus-visible,button:focus-visible,.more:focus-visible,.dial input:focus-visible,.reel:focus-visible{outline:3px solid var(--ice);outline-offset:4px}
 
+/* Arabic pages: right to left, the app's Arabic face, and no letter spacing, which would break the joins */
+@font-face{font-family:Readex;src:url(/static/readex-ar.woff2) format("woff2");font-weight:160 700;font-display:swap;unicode-range:U+0600-06FF,U+200C-200F}
+[dir=rtl] body,[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] .links b{font-family:Readex,Inter,"Segoe UI",Tahoma,system-ui,sans-serif;letter-spacing:0}
+[dir=rtl] h1.page,[dir=rtl] .prose h2{line-height:1.35;letter-spacing:0}
+[dir=rtl] .prose p,[dir=rtl] .prose li{line-height:1.85}
+[dir=rtl] .gp,[dir=rtl] .brand,[dir=rtl] .src li{direction:ltr}
+[dir=rtl] .src{padding:0;list-style:none}[dir=rtl] .src li{text-align:left}
+
 /* free tools and guides */
 .free{padding-top:clamp(64px,8vw,120px)}
 .links,.prose .links{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));column-gap:48px}
@@ -223,7 +232,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 .crumbs{display:block;font-size:14px;color:var(--mute);margin-bottom:18px}
 .crumbs a{color:var(--mute);font-size:14px;font-weight:500}
 .prose .lead{font-size:clamp(18px,1.8vw,21px);line-height:1.5;color:var(--ink);margin:18px 0 0}
-.prose ol{padding-left:22px;color:var(--soft)}.prose .src li,.src a{font-size:14px;overflow-wrap:anywhere}
+.prose ol{padding:0;padding-inline-start:22px;color:var(--soft)}.prose .src li,.src a{font-size:14px;overflow-wrap:anywhere}
 .calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:32px 0 0;border-radius:28px;overflow:hidden;background:var(--navy)}
 .calc form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;align-content:start;padding:clamp(20px,3vw,32px)}
 .calc [hidden]{display:none}
@@ -273,7 +282,8 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   .over{margin:0;padding-bottom:40px}
   .glass{height:440px}
 }
-@media (max-width:520px){.sound span{display:none}}
+nav a,.brand{white-space:nowrap}
+@media (max-width:520px){.sound span{display:none}.bar{padding-left:16px;padding-right:16px;gap:10px}nav{gap:12px}nav a.pill{padding:11px 14px;font-size:14px}.brand{gap:7px;font-size:18px}.brand img{width:34px;height:34px}.crumbs{white-space:normal}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 <link rel="preload" href="/static/outfit.woff2" as="font" type="font/woff2" crossorigin>
@@ -294,6 +304,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       <a class="hide" href="/#fuel">Fuel</a>
       <a class="hide" href="/accuracy">Accuracy</a>
       <a class="hide" href="/tools">Free tools</a>
+      
       <a class="pill" href="https://play.google.com/store/apps/details?id=fit.squeeze.app" rel="noopener">Get the app</a>
     </nav>
   </div>
@@ -302,7 +313,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 <main class="wrap">
   <section class="prose wide">
     <h1 class="page">How accurate is body fat from a photo?</h1>
-    <p class="updated">Last updated 22 December 2026</p>
+    <p class="updated">Last updated 27 December 2026</p>
     <p>
       <strong>Short answer:</strong> a Squeeze Fit photo scan with a front and a side photo is usually
       within about 5 body fat points of a DEXA scan for a single reading, and repeat readings of
@@ -331,6 +342,11 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       Tape, skinfold and BMI figures come from published validation of those equations. Photo
       and 360 scan figures are the app's working values, built on the same equations; they have
       not yet been measured against lab scans of Squeeze Fit users.
+    </p>
+
+    <p>
+      In published research on a different photo system, 134 adults were compared with DEXA and the
+      average miss was 2.16 points. <a href="/body-fat-from-photo">How a photo becomes a number, with the study</a>.
     </p>
 
     <h2>Accuracy and repeatability are different</h2>
@@ -370,12 +386,14 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
     <div>
       <a href="/">Home</a>
       <a href="/tools">Free tools and guides</a>
+      <a href="/about">About</a>
       <a href="/accuracy">Accuracy</a>
       <a href="/privacy">Privacy policy</a>
       <a href="/terms">Terms of use</a>
       <a href="https://github.com/tia8910/Squeeze" rel="noopener">Source code</a>
       <a href="mailto:contact@squeeze.fit">Contact</a>
       <a href="/privacy#website" id="cookie-settings">Cookie settings</a>
+      
     </div>
     <div>Squeeze Fit for Android · photos stay on your phone</div>
   </div>

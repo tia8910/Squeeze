@@ -1,6 +1,7 @@
 import { INDEXNOW_KEY } from "./content.ts";
 import { GUIDES } from "./guides.ts";
 import { handler, PAGE_PATHS } from "./main.ts";
+import { AR_PATHS } from "./pages.ts";
 
 /**
  * Route behaviour, including the cases that are easy to get wrong and invisible in review:
@@ -247,4 +248,19 @@ Deno.test("app links lead to Google Play when the app is not there", async () =>
   assert(response.headers.get("location")!.includes("id=fit.squeeze.app"), "wrong target");
   const key = await (await get(`/${INDEXNOW_KEY}.txt`)).text();
   assert(key === INDEXNOW_KEY, "IndexNow key file wrong");
+});
+
+Deno.test("Arabic pages are right to left and paired with their English page", async () => {
+  const read = async (path: string) => await (await get(path)).text();
+  for (const path of AR_PATHS) {
+    const body = await read(path);
+    const english = path === "/ar" ? "/" : path.slice(3);
+    assert(body.includes('<html lang="ar" dir="rtl">'), `${path} is not marked as Arabic`);
+    // Search engines ignore the pair unless each page names the other.
+    for (const page of [body, await read(english)]) {
+      assert(page.includes(`hreflang="ar" href="https://squeeze.fit${path}"`), `${path} pair is missing the Arabic link`);
+      assert(page.includes(`hreflang="en" href="https://squeeze.fit${english}"`), `${path} pair is missing the English link`);
+    }
+    assert(!/الذكاء الاصطناعي|أبدًا/.test(body), `${path} breaks the house rules`);
+  }
 });

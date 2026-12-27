@@ -45,19 +45,22 @@
     bar.id = "cookie-bar";
     bar.className = "cookie";
     bar.setAttribute("role", "dialog");
-    bar.setAttribute("aria-label", "Cookie choice");
+    const arabic = document.documentElement.lang === "ar";
+    bar.setAttribute("aria-label", arabic ? "ملفات الارتباط" : "Cookie choice");
     const text = document.createElement("p");
-    text.innerHTML = 'We would like to use Google Analytics cookies to see how this site is used. ' +
+    text.innerHTML = arabic
+      ? 'نود استخدام ملفات ارتباط Google Analytics لنعرف كيف يُستخدم الموقع. لا تُحفظ إلا إذا وافقت، ودونها يصل Google عدّ مجهول الهوية فقط. <a href="/privacy#website">سياسة الخصوصية (بالإنجليزية)</a>'
+      : 'We would like to use Google Analytics cookies to see how this site is used. ' +
       'They are only set if you accept. Without them Google gets anonymous counts only. <a href="/privacy#website">Privacy policy</a>';
     const actions = document.createElement("div");
     const decline = document.createElement("button");
     decline.type = "button";
     decline.className = "btn ghost";
-    decline.textContent = "Decline";
+    decline.textContent = arabic ? "رفض" : "Decline";
     const accept = document.createElement("button");
     accept.type = "button";
     accept.className = "btn primary";
-    accept.textContent = "Accept";
+    accept.textContent = arabic ? "موافق" : "Accept";
     decline.addEventListener("click", function () { write("denied"); hide(bar); });
     accept.addEventListener("click", function () { write("granted"); hide(bar); grant(); });
     actions.appendChild(decline);
