@@ -10,7 +10,6 @@ import com.squeeze.core.model.Goal
 enum class ProFeature(val route: String, val title: String, val line: String, val start: String) {
     TRAIN("training", "Your training week", "Every set, load and rest day planned around your goal", "Open your training week"),
     FUEL("nutrition", "Your meals", "Calories, protein and meals from foods you like", "Open your meals"),
-    LOG("log", "Workout log", "Log a set and the next weight is ready", "Log your first workout"),
     FORM("form_coach", "Live form coach", "Your camera counts every rep and your coach fixes your form out loud", "Start your first coached set"),
     PHYSIQUE("physique_check", "Physique check", "A live read of every muscle as you pose", "Start your physique check"),
     ASK("ask_coach", "Ask your coach", "Answers about your training and food from your own log", "Ask your first question"),
@@ -76,8 +75,8 @@ object ProPitch {
         val wanted = minOf(f.opened[p] ?: 0, 5) * 12 + if (f.last == p) 40 else 0
         val fits = when (f.goal) {
             Goal.CUT, Goal.MAKE_WEIGHT -> when (p) { ProFeature.FUEL -> 38; ProFeature.TRAIN -> 28; ProFeature.ASK -> 14; ProFeature.FORM -> 12; else -> 4 }
-            Goal.HYPERTROPHY -> when (p) { ProFeature.TRAIN -> 34; ProFeature.FUEL -> 26; ProFeature.LOG -> 18; ProFeature.PHYSIQUE -> 16; ProFeature.FORM -> 14; else -> 4 }
-            Goal.STRENGTH -> when (p) { ProFeature.TRAIN -> 32; ProFeature.LOG -> 30; ProFeature.PROGRESS -> 24; ProFeature.FORM -> 18; ProFeature.FUEL -> 12; else -> 4 }
+            Goal.HYPERTROPHY -> when (p) { ProFeature.TRAIN -> 34; ProFeature.FUEL -> 26; ProFeature.PHYSIQUE -> 16; ProFeature.FORM -> 14; else -> 4 }
+            Goal.STRENGTH -> when (p) { ProFeature.TRAIN -> 32; ProFeature.PROGRESS -> 24; ProFeature.FORM -> 18; ProFeature.FUEL -> 12; else -> 4 }
             Goal.RECOMP -> when (p) { ProFeature.TRAIN -> 32; ProFeature.FUEL -> 31; ProFeature.PHYSIQUE -> 14; ProFeature.FORM -> 13; else -> 4 }
         }
         val scanned = if (p == ProFeature.TRAIN && f.weakPoints.isNotEmpty()) 6 else 0

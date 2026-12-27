@@ -149,7 +149,7 @@ private const val LABEL_ROUTE = "label"
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
-    "training", "nutrition", ROUTE_LOG, ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX, ROUTE_MEAL,
+    "training", "nutrition", ROUTE_FORM, ROUTE_PHYSIQUE, ROUTE_MORNING, ROUTE_FLEX, ROUTE_MEAL,
     ROUTE_PROGRESS, ROUTE_MACHINE, ROUTE_VIDEO_CHECK, ROUTE_ASK,
 )
 
@@ -389,7 +389,9 @@ fun SqueezeApp(
     val proValue by viewModel.proValue.collectAsStateWithLifecycle()
     val locked: @Composable (com.squeeze.core.pro.ProFeature) -> Unit = { feature ->
         LaunchedEffect(Unit) { viewModel.loadProPreview() }
-        com.squeeze.app.ui.pro.ProLocked(feature, offerFacts, proPreview, openPro)
+        com.squeeze.app.ui.pro.ProLocked(feature, offerFacts, proPreview, openPro) {
+            navController.navigate(ROUTE_LOG) { launchSingleTop = true }
+        }
     }
     androidx.compose.runtime.LaunchedEffect(openRequest) {
         if (openRequest == null) return@LaunchedEffect
@@ -546,7 +548,8 @@ fun SqueezeApp(
                 StepId.AI_SCAN, StepId.WEEKLY_CHECK_IN -> go(ROUTE_SCAN)
                 StepId.CHOOSE_SPORTS -> goToTab(Destination.TRAINING)
                 StepId.PICK_FOODS -> goToTab(Destination.NUTRITION)
-                StepId.TODAYS_SESSION -> {
+                // The planned session is Pro: without it, Train shows what is ready and the free log.
+                StepId.TODAYS_SESSION -> if (!isPro) goToTab(Destination.TRAINING) else {
                     // The log opens after a database call; only if the user is still where they
                     // tapped, so leaving meanwhile does not drag them back.
                     val from = navController.currentBackStackEntry
@@ -556,10 +559,10 @@ fun SqueezeApp(
                 }
             }
         }
-        // The short way back after days away. Without Pro the log is a lock, as from anywhere.
+        // The short way back after days away. It is a planned session, so without Pro it is Train.
         val comeback: () -> Unit = {
             val from = navController.currentBackStackEntry
-            viewModel.startComeback { ready ->
+            if (!isPro) goToTab(Destination.TRAINING) else viewModel.startComeback { ready ->
                 if (navController.currentBackStackEntry == from) {
                     if (ready) go(ROUTE_LOG) else goToTab(Destination.TRAINING)
                 }
@@ -778,10 +781,7 @@ fun SqueezeApp(
                 }
 
                 composable(ROUTE_LOG) {
-                    if (!isPro) {
-                        locked(com.squeeze.core.pro.ProFeature.LOG)
-                        return@composable
-                    }
+                    // Free for everyone. The planned week inside it is Pro (WorkoutLogViewModel.loadPlan).
                     WorkoutLogScreen(
                         onScanMachine = { go(ROUTE_MACHINE) },
                         // Back to the dashboard, where the next step is waiting.
@@ -789,7 +789,7 @@ fun SqueezeApp(
                             viewModel.refresh()
                             navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
                         },
-                        onProgress = { go(ROUTE_PROGRESS) },
+                        onProgress = if (isPro) { { go(ROUTE_PROGRESS) } } else null,
                     )
                 }
 
@@ -873,8 +873,7 @@ fun SqueezeApp(
                         viewModel.logTimed(minutes, title)
                         go(ROUTE_LOG)
                     }
-                    // The stopwatch is free; saving a session to the workout log is Pro.
-                    com.squeeze.app.ui.stopwatch.StopwatchScreen(onLogWorkout = saveTimed.takeIf { isPro })
+                    com.squeeze.app.ui.stopwatch.StopwatchScreen(onLogWorkout = saveTimed)
                 }
 
                 composable(ROUTE_MORNING) {

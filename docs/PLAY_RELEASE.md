@@ -184,8 +184,8 @@ not kept, and machine and meal photos only while their screen is open.
 subscription below must exist and be active, and `PLAY_PUBLIC_KEY` must be set (§1), before
 a release is uploaded. Setting it to `false` makes every feature free and hides Pro.
 
-The app is listed as **Free**. The body scan, body fat trend and history are free; training,
-workout logging, nutrition, the form coach, video and physique checks, machine scan, coaching
+The app is listed as **Free**. The body scan, body fat trend, history and workout log are
+free; the training week, nutrition, the form coach, video and physique checks, machine scan, coaching
 and Drive backup are Pro.
 
 Play Console › Monetise with Play › Products › **Subscriptions** › Create subscription:

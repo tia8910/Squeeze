@@ -988,7 +988,7 @@ private fun PlanOfferContent(
                     }
                     Row(Modifier.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Check, contentDescription = null, tint = Color(0xFF3DDC97), modifier = Modifier.size(18.dp))
-                        Text("Body scan, 360 scan, trend, stopwatch and coach alarm stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                        Text("Body scan, 360 scan, trend, workout log, stopwatch and coach alarm stay free", color = soft, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
                 val sale = plans.firstOrNull { it.limitedTime && it.introPrice != null }
@@ -1449,7 +1449,6 @@ private val PRO_AREAS = listOf(
             "Every set coached" to "The weight and reps for each set are ready. A rest timer, and the coach talks you through it every 10 seconds.",
             "Next weight, worked out" to "Each lift moves up when you earn it, and backs off when you need it.",
             "Every sport, its own plan" to "Gym, calisthenics, running, cycling, swimming, combat, team and racket sports, each coached the way that sport trains.",
-            "Training log and recap" to "Every set saved, with a recap after each workout.",
         ),
     ),
     ProArea(
@@ -1501,7 +1500,8 @@ private val FREE_VS_PRO = listOf(
     "Weight and lean mass trend" to true,
     "Compare photos" to true,
     "Stopwatch and intervals" to true,
-    "Training week and log" to false,
+    "Workout log" to true,
+    "Your training week" to false,
     "Meals and macros" to false,
     "Live form coach" to false,
     "Physique and video check" to false,
@@ -1513,7 +1513,7 @@ private val FREE_VS_PRO = listOf(
 private val PRO_QUESTIONS = listOf(
     "Is the coach a real person?" to "No. The coach is built into Squeeze. He speaks through your phone and watches your form through your camera, any time you train. Nobody will call or message you.",
     "Do my photos or videos leave my phone?" to "Scans, photos and videos stay on your phone. Only two things can leave it, each only if you turn it on: the backup of your numbers to your own Google Drive, and anonymous usage stats to Google Firebase.",
-    "What stays free?" to "The body scan, your body fat, weight and lean mass trend, compare photos and the stopwatch.",
+    "What stays free?" to "The body scan, your body fat, weight and lean mass trend, compare photos, the workout log and the stopwatch.",
     "How do I cancel?" to "In Google Play under Subscriptions, or in You under Pro account and billing. Pro stays on until the end of the period you paid for.",
 )
 
