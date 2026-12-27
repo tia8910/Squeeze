@@ -9,6 +9,7 @@ Finished vertical videos and what they were built from, so a lost machine cannot
 | `muscles-ar/muscles-ar.mp4` | "If your muscles could talk": Egyptian Arabic comedy, 66 s, 1080 × 1920. Four lifts done wrong, the muscle that pays for it complains, then the right form. Made from the coach pictures in the app. |
 | `muscles-ar/muscles-ar-tiktok.mp4` | The same video without the ad, 56 s, for TikTok. It ends on "Which of your muscles is complaining? Write it in the comments", and a small app name stays on the whole time. |
 | `forgotten-ar/forgotten-ar.mp4` | "The forgotten muscles": Egyptian Arabic comedy, 52 s, 1080 × 1920. The calf, the rear shoulder and the grip complain under cobwebs while the chest shows off, then one exercise for each. The app and Google Play mark stays on for the whole video. |
+| `thief-ar/thief-ar.mp4` | "Who stole the workout?": Egyptian Arabic comedy, 60 s, 1080 × 1920. The arm steals the row, the shoulder steals the bench press and the neck steals the lateral raise, then one cue closes each case. It ends on a question for the comments and the squeeze ending. A small app name stays on until the ending. |
 | `facts-ar/facts-ar.mp4` | "Five facts you will call impossible": Egyptian Arabic, 56 s, 1080 × 1920. Where fat goes, one arm training the other, taller in the morning, stronger on the way down, and muscles that remember. Made from the coach pictures in the app. |
 | `diet-ar/diet-ar.mp4` | "You eat little and lose nothing? The secret is in your food": Egyptian Arabic, 54 s, 1080 × 1920. Oil, weighing chicken cooked, the apple and its juice, and packed food. The food is 3D, made in the page. |
 | `bread-ar/bread-ar.mp4` | "Food secrets 2: brown bread is not always better": Egyptian Arabic, 33 s, 1080 × 1920. Made to win followers: no store badge, ends on "follow us" and names the next part, rice. |
@@ -32,5 +33,7 @@ For `bread-ar`: `rec.py` (voice), `audio.py` (timing), then `mk.py`, `shot.js` a
 Sources: [brown colour can come from caramel or molasses](https://www.health.harvard.edu/blog/whole-grain-or-no-grain-food-labels-can-be-misleading-2020093021025), [calories and fibre of white and whole wheat bread](https://www.foodstruct.com/food/white-bread), [freezing and toasting bread, 10 people](https://www.nature.com/articles/1602746).
 
 For `forgotten-ar`: `rec.py` and `audio.py` (voices), `prep.py`, `up.py`, `cut.py` and `morph2.py` (coach pictures), then `mk.py`, `shot.js` and `mix.py`. It builds on `muscles-ar`.
+
+For `thief-ar`: `script.py`, `tts.py` and `audio.py` (voices), `tail.py` (room for the question and the ending), `props.py` (whole bars and bench, the arm raise and the fast moves from the app's coach pictures), then `mk.py`, `shot.js` and `mix.py`. `page.html` is the finished page. It builds on `forgotten-ar`.
 
 Sources: [calf growth in the stretched part of the raise, 42 untrained women](https://pubmed.ncbi.nlm.nih.gov/37015016/), [the bench press hardly works the rear shoulder](https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677). The face pull and the 30 second hang are common coaching advice, not study results.
