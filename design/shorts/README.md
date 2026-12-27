@@ -7,6 +7,7 @@ Finished vertical videos and what they were built from, so a lost machine cannot
 | `saturday-ar/squeeze-fit-saturday-comedy-ar.mp4` | "I will start on Saturday": Egyptian Arabic comedy, 62 s, 1080 × 1920. The coach talks to a man with an excuse for each day. |
 | `stopwatch-ar/stopwatch-ar.mp4` | "This one is not for watching, it is a workout": Egyptian Arabic, 72 s, 1080 × 1920. The viewer holds a plank with the coach for 30 real seconds, then hears that earphones are enough to follow the time, and sees laps, intervals and the lock screen timer. |
 | `muscles-ar/muscles-ar.mp4` | "If your muscles could talk": Egyptian Arabic comedy, 66 s, 1080 × 1920. Four lifts done wrong, the muscle that pays for it complains, then the right form. Made from the coach pictures in the app. |
+| `muscles-ar/muscles-ar-tiktok.mp4` | The same video without the ad, 56 s, for TikTok. It ends on "Which of your muscles is complaining? Write it in the comments", and a small app name stays on the whole time. |
 | `forgotten-ar/forgotten-ar.mp4` | "The forgotten muscles": Egyptian Arabic comedy, 52 s, 1080 × 1920. The calf, the rear shoulder and the grip complain under cobwebs while the chest shows off, then one exercise for each. The app and Google Play mark stays on for the whole video. |
 | `facts-ar/facts-ar.mp4` | "Five facts you will call impossible": Egyptian Arabic, 56 s, 1080 × 1920. Where fat goes, one arm training the other, taller in the morning, stronger on the way down, and muscles that remember. Made from the coach pictures in the app. |
 | `diet-ar/diet-ar.mp4` | "You eat little and lose nothing? The secret is in your food": Egyptian Arabic, 54 s, 1080 × 1920. Oil, weighing chicken cooked, the apple and its juice, and packed food. The food is 3D, made in the page. |
@@ -16,7 +17,7 @@ To build one again, in `src`: `gen.py` (voice), `audio.py` (timing), `matte.py`,
 
 For `stopwatch-ar`: `gen.py`, `audio.py`, then `mat.py`, `fixm.py` and `warp.py` cut the coach out and slow the plank clip to 30 seconds; `mk.py` builds `page.html` from `body.js`; `mix.py` makes the sound. The earphones scene and the new interval line came later: `t2.py` and `t3.py` record them, and `add.py` places them into the first voice track (`tl_v2.json` and its audio).
 
-For `muscles-ar`: `audio.py` gives each muscle its own voice; `up.py`, `cut.py`, `brand.py` and `machine.py` prepare the coach pictures; `warp.py` makes the faults and `morph.py` the moves between poses; then `mk.py`, `shot.js` and `mix.py`. It reuses pieces of the two videos above.
+For `muscles-ar`: `audio.py` gives each muscle its own voice; `up.py`, `cut.py`, `brand.py` and `machine.py` prepare the coach pictures; `warp.py` makes the faults and `morph.py` the moves between poses; then `mk.py`, `shot.js` and `mix.py`. It reuses pieces of the two videos above. The version without the ad is made by `src/no_ad/`: `prepare.py` cuts the old voice and page, and the mark (`mark1.png` small, `mark0.png` with Google Play) is laid over the frames in ffmpeg.
 
 For `facts-ar`: `g.py` (voice) and `audio.py` (timing); `prep.py`, `up.py`, `cut.py`, `bench.py`, `bar.py` and `assets.py` prepare the coach pictures; then `mk.py`, `shot.js` and `mix.py`.
 
