@@ -9,6 +9,7 @@ Finished vertical videos and what they were built from, so a lost machine cannot
 | `muscles-ar/muscles-ar.mp4` | "If your muscles could talk": Egyptian Arabic comedy, 66 s, 1080 × 1920. Four lifts done wrong, the muscle that pays for it complains, then the right form. Made from the coach pictures in the app. |
 | `facts-ar/facts-ar.mp4` | "Five facts you will call impossible": Egyptian Arabic, 56 s, 1080 × 1920. Where fat goes, one arm training the other, taller in the morning, stronger on the way down, and muscles that remember. Made from the coach pictures in the app. |
 | `diet-ar/diet-ar.mp4` | "You eat little and lose nothing? The secret is in your food": Egyptian Arabic, 54 s, 1080 × 1920. Oil, weighing chicken cooked, the apple and its juice, and packed food. The food is 3D, made in the page. |
+| `bread-ar/bread-ar.mp4` | "Food secrets 2: brown bread is not always better": Egyptian Arabic, 33 s, 1080 × 1920. Made to win followers: no store badge, ends on "follow us" and names the next part, rice. |
 
 To build one again, in `src`: `gen.py` (voice), `audio.py` (timing), `matte.py`, `pup.py`, `pupj.py` and `bg.py` (the characters), `mix.py` (music and sound), then `page.html` drawn frame by frame by `shot.js` and joined with ffmpeg. The scripts point at a scratch folder: change the paths at the top first. `three` 0.170.0 goes in `src/three`.
 
@@ -23,3 +24,7 @@ Sources for the facts: [where fat goes, 84% as carbon dioxide](https://pubmed.nc
 For `diet-ar`: `rec.py` and `fix.py` (voice), `audio.py` (timing), then `mk.py`, `shot.js` and `mix.py`. The food, the bottle, the pan and the scale are `three` shapes built in `body.js`.
 
 Sources: [people reported 47% less than they ate](https://pubmed.ncbi.nlm.nih.gov/1454084/), [chicken raw and cooked](https://biologyinsights.com/how-many-calories-in-a-chicken-breast-raw-vs-cooked/), [an apple against its juice](https://pubmed.ncbi.nlm.nih.gov/19110020/), [about 500 more calories a day on packed food](https://www.nih.gov/news-events/news-releases/nih-study-finds-heavily-processed-foods-cause-overeating-weight-gain). The oil figure is the common 120 calories a tablespoon.
+
+For `bread-ar`: `rec.py` (voice), `audio.py` (timing), then `mk.py`, `shot.js` and `mix.py`. Captions sit higher than in the others, clear of the TikTok buttons.
+
+Sources: [brown colour can come from caramel or molasses](https://www.health.harvard.edu/blog/whole-grain-or-no-grain-food-labels-can-be-misleading-2020093021025), [calories and fibre of white and whole wheat bread](https://www.foodstruct.com/food/white-bread), [freezing and toasting bread, 10 people](https://www.nature.com/articles/1602746).
