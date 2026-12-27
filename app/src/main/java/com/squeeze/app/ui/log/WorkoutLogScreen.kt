@@ -1,7 +1,6 @@
 package com.squeeze.app.ui.log
 
 import com.squeeze.app.ui.components.SqueezeShape
-import com.squeeze.core.text.latinDigits
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.draw.clip
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -66,6 +63,7 @@ fun WorkoutLogScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Hidden from the tap on Finish: a second tap cannot log the session twice.
     val showFinish = state.strength && state.message == null && !state.finishing
+    val showSave = !state.strength && state.message == null
     val scroll = rememberScrollState()
     // The summary renders at the top of the log: brought into view once the workout is saved.
     LaunchedEffect(state.message) { if (state.message != null) scroll.animateScrollTo(0) }
@@ -95,14 +93,10 @@ fun WorkoutLogScreen(
             .fillMaxSize()
             .verticalScroll(scroll)
             .padding(16.dp)
-            .padding(bottom = if (showFinish) 96.dp else 0.dp),
+            .padding(bottom = if (showFinish || showSave) 96.dp else 0.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        // With large text the second choice goes to its own line instead of a column of letters.
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = state.strength, onClick = { viewModel.setStrength(true) }, label = { Text("Strength, sets and reps") })
-            FilterChip(selected = !state.strength, onClick = { viewModel.setStrength(false) }, label = { Text("Any other sport") })
-        }
+        com.squeeze.app.ui.components.SegmentedControl(listOf("Strength", "Any other sport"), if (state.strength) 0 else 1, { viewModel.setStrength(it == 0) })
 
         state.message?.let { message ->
             // The workout, summarised against last time, before leaving the screen.
@@ -121,6 +115,7 @@ fun WorkoutLogScreen(
         if (state.recent.isNotEmpty()) SessionHistory(state, viewModel)
     }
     if (showFinish) FinishBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
+    if (showSave) SaveSportBar(state, viewModel, Modifier.align(Alignment.BottomCenter))
     WorkoutFinishedOverlay(visible = celebrate, onDismiss = { celebrate = false })
     RecordOverlay(state.record, viewModel::recordSeen)
     }
@@ -432,52 +427,6 @@ private fun AddExercise(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel
     }
     com.squeeze.app.ui.components.SecondaryButton("Not sure about a machine? Scan it", onScanMachine)
 }
-
-@Composable
-private fun SportLog(state: WorkoutLogUiState, viewModel: WorkoutLogViewModel) {
-    Text("Sport", style = MaterialTheme.typography.titleSmall)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Sport.entries.filter { it != Sport.STRENGTH }.forEach { sport ->
-            FilterChip(selected = state.sport == sport, onClick = { viewModel.setSport(sport) }, label = { Text(sport.label) })
-        }
-    }
-    var minutes by remember(state.minutes) { mutableStateOf(state.minutes.toString()) }
-    NumberField("Duration (min)", minutes) { v -> minutes = v; v.latinDigits().toIntOrNull()?.let(viewModel::setMinutes) }
-    Text("Intensity", style = MaterialTheme.typography.titleSmall)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Intensity.entries.forEach { i ->
-            FilterChip(selected = state.intensity == i, onClick = { viewModel.setIntensity(i) }, label = { Text(i.label) })
-        }
-    }
-    if (state.sport.hasDistance) {
-        var distance by remember { mutableStateOf(state.distanceKm?.toString() ?: "") }
-        NumberField("Distance (km, optional)", distance) { v ->
-            distance = v
-            viewModel.setDistance(v.replace(',', '.').latinDigits().toDoubleOrNull())
-        }
-    }
-    Text(
-        "About ${state.estimatedKcal} kcal above rest at ${fmt(state.weightKg)} kg.",
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    val haptics = com.squeeze.app.ui.components.rememberHaptics()
-    com.squeeze.app.ui.components.PrimaryButton("Save session", { haptics.confirm(); viewModel.saveSport() }, enabled = !state.finishing && state.message == null)
-}
-
-@Composable
-private fun NumberField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = modifier,
-    )
-}
-
-private fun fmt(kg: Double) = if (kg % 1.0 == 0.0) kg.toInt().toString() else "%.1f".format(kg)
-
 
 /**
  * The last two weeks of sessions, in the app's record style: a summary, the last seven days as
