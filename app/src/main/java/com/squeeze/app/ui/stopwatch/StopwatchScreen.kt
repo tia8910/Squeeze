@@ -19,14 +19,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -50,9 +54,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -63,6 +67,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.squeeze.app.i18n.tr
@@ -73,6 +78,8 @@ import com.squeeze.app.ui.components.Hairline
 import com.squeeze.app.ui.components.Ink
 import com.squeeze.app.ui.components.InkChip
 import com.squeeze.app.ui.components.KeepScreenOn
+import com.squeeze.app.ui.components.Marks
+import com.squeeze.app.ui.components.SqueezeShape
 import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.motion.ConfettiLayer
 import com.squeeze.app.ui.motion.MotionColors
@@ -96,8 +103,9 @@ import kotlin.math.sin
  * rings with the screen off or the app closed; this screen shows [WorkoutTimer.state] and sends
  * the taps.
  *
- * The screen moves with the session: a ring that sweeps through each phase in its colour (work
- * blue, break teal, get ready amber), a glow that beats on each of the last ten seconds, a giant
+ * The clock is a steel plate with the whole session laid round it, a blue piece for each work and
+ * a teal one for each break, filling as they are done, and a slim line that sweeps through the
+ * phase under way (get ready is amber). The screen moves with the session: a glow that beats on each of the last ten seconds, a giant
  * three, two, one before each round with a burst on go, a round counter that pops, sparks as a
  * round is done and a slow aurora in the phase colour behind it all. With Remove animations on,
  * the ring and numbers still follow the clock but nothing decorative runs.
@@ -286,10 +294,12 @@ fun StopwatchScreen(
                 ModeTabs(mode, enabled = !s.started) { WorkoutTimer.setMode(context, it) }
             }
 
-            // The dial: a bezel of sixty ticks, the ring sweeping through the minute or the phase.
+            // The dial: a steel plate, with the whole session, the minute or the countdown round it.
+            val sessionArcs = remember(plan) { arcsOf(plan) }
             val progress = when {
-                phase != null -> if (phase.kind == PhaseKind.DONE) 1f else phase.progress
-                mode != TimerMode.STOPWATCH -> 0f
+                // A countdown starts full and runs down.
+                mode == TimerMode.COUNTDOWN -> if (phase != null && phase.kind == PhaseKind.WORK) 1f - phase.progress else 1f
+                phase != null -> phase.progress
                 else -> (t % 60_000) / 60_000f
             }
             // The last ten seconds of a phase beat once a second: bright on the second, fading.
@@ -306,10 +316,12 @@ fun StopwatchScreen(
                 null
             }
 
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(top = 14.dp)
+                    .widthIn(max = 380.dp)
                     .fillMaxWidth()
-                    .padding(top = 18.dp)
                     .aspectRatio(1f)
                     // The whole clock is the lap button: easy to hit with tired hands.
                     .then(
@@ -326,7 +338,16 @@ fun StopwatchScreen(
                     .particles(sparks),
                 contentAlignment = Alignment.Center,
             ) {
-                Dial(progress, ring, beat, Modifier.fillMaxWidth(0.94f).aspectRatio(1f))
+                val across = maxWidth
+                Dial(
+                    arcs = if (mode == TimerMode.INTERVALS) sessionArcs else null,
+                    phase = phase,
+                    unlimited = plan.unlimited,
+                    progress = progress,
+                    color = ring,
+                    beat = beat,
+                    modifier = Modifier.fillMaxSize(),
+                )
                 when {
                     count != null && phase != null -> BigCount(
                         text = "$count",
@@ -337,7 +358,7 @@ fun StopwatchScreen(
                         land = true,
                     )
                     goFor != null -> BigCount(tr("Go"), goFor, PhaseColors.Work, reduce, land = false)
-                    else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    else -> Column(Modifier.widthIn(max = across * 0.62f), horizontalAlignment = Alignment.CenterHorizontally) {
                         val label = when (kind) {
                             PhaseKind.READY -> "Get ready"
                             PhaseKind.WORK -> if (mode == TimerMode.COUNTDOWN) "Time left" else "Work"
@@ -348,26 +369,32 @@ fun StopwatchScreen(
                             } else if (mode == TimerMode.COUNTDOWN) {
                                 "Counts down"
                             } else {
-                                val total = plan.totalMs
-                                if (total == null) "Until you stop" else tr("Total {0}").replace("{0}", IntervalWords.clock(total - plan.leadInMs))
+                                if (plan.unlimited) "Each round" else "Total time"
                             }
                         }
-                        Eyebrow(label, color = ink)
+                        Text(label, color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
                         if (phase != null && phase.kind != PhaseKind.DONE) {
-                            BigTime(IntervalWords.clock(phase.leftMs), "", beat)
+                            BigTime(IntervalWords.clock(phase.leftMs), "", beat, across)
                         } else if (mode == TimerMode.COUNTDOWN && phase == null) {
-                            BigTime(IntervalWords.clock(s.countdown.lengthMs), "", 0f)
+                            BigTime(IntervalWords.clock(s.countdown.lengthMs), "", 0f, across)
                         } else if (mode == TimerMode.INTERVALS && phase == null) {
-                            BigTime(IntervalWords.clock(plan.workMs), "", 0f)
+                            BigTime(IntervalWords.clock(plan.totalMs?.minus(plan.leadInMs) ?: (plan.workMs + plan.breakMs)), "", 0f, across)
                         } else {
                             val shownMs = if (phase?.kind == PhaseKind.DONE) s.worked(t) else t
                             val (main, cents) = clock(shownMs)
-                            BigTime(main, cents, 0f)
+                            BigTime(main, cents, 0f, across)
                         }
                         if (mode == TimerMode.COUNTDOWN && phase != null && phase.kind != PhaseKind.READY) {
                             CountedRounds(laps.size, s.mostRounds, ink)
                         } else if (phase != null && mode == TimerMode.INTERVALS) {
                             RoundCounter(phase, plan, ink, reduce)
+                        } else if (phase == null && mode == TimerMode.INTERVALS) {
+                            Text(
+                                if (plan.unlimited) "Until you stop" else if (plan.rounds == 1) "1 round" else "${plan.rounds} rounds",
+                                color = Ink.sub, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                            )
+                        } else if (phase == null && mode == TimerMode.COUNTDOWN) {
+                            s.mostRounds?.let { most -> Text("Your most is $most", color = Ink.sub, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
                         }
                         if (mode == TimerMode.STOPWATCH && laps.isNotEmpty()) {
                             val (lm, lc) = clock(t - laps.sum())
@@ -385,7 +412,7 @@ fun StopwatchScreen(
                 s.line.ifEmpty {
                     when (mode) {
                         TimerMode.STOPWATCH -> "Tap start. I'll keep you moving."
-                        TimerMode.INTERVALS -> "Pick your work and break, then tap start."
+                        TimerMode.INTERVALS -> planSummary(plan)
                         TimerMode.COUNTDOWN -> "Do as many rounds as you can. Tap the clock after each one."
                     }
                 },
@@ -395,7 +422,7 @@ fun StopwatchScreen(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp)
+                    .padding(top = 12.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
 
@@ -449,8 +476,9 @@ fun StopwatchScreen(
                     Laps(laps, "Rounds", "Round")
                 }
                 TimerMode.INTERVALS -> if (!s.started && !overLockScreen) {
-                    Recipes(plan, s.saved, onPick = { WorkoutTimer.setPlan(context, it) }, onForget = { WorkoutTimer.forgetPlan(context, it) })
                     PlanEditor(plan) { WorkoutTimer.setPlan(context, it) }
+                    Recipes(plan, s.saved, onPick = { WorkoutTimer.setPlan(context, it) }, onForget = { WorkoutTimer.forgetPlan(context, it) })
+                    QuickStarts(plan) { WorkoutTimer.setPlan(context, it) }
                     if (plan !in s.saved && com.squeeze.core.timer.TimerRecipe.ALL.none { it.plan == plan }) {
                         androidx.compose.material3.TextButton(onClick = { buzz(); WorkoutTimer.savePlan(context) }) {
                             Text("Keep this timer", color = Ink.accent, fontWeight = FontWeight.SemiBold)
@@ -522,32 +550,36 @@ private fun LockHeader(onOpenApp: () -> Unit) {
     Hairline()
 }
 
+/** The three clocks, in one track with the chosen one raised. */
 @Composable
 private fun ModeTabs(mode: TimerMode, enabled: Boolean, onPick: (TimerMode) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+    val raised = if (LocalIsDarkTheme.current) Color(0xFF34508A) else Brand.Card
+    Row(
+        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(Ink.chip).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         listOf(TimerMode.STOPWATCH to "Stopwatch", TimerMode.INTERVALS to "Intervals", TimerMode.COUNTDOWN to "Countdown").forEach { (m, name) ->
             val on = m == mode
-            Column(
+            Box(
                 Modifier
-                    .selectable(selected = on, enabled = enabled || on, role = Role.Tab) { onPick(m) }
-                    .padding(vertical = 6.dp),
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(SqueezeShape.Tile)
+                    .background(if (on) raised else Color.Transparent)
+                    .selectable(selected = on, enabled = enabled || on, role = Role.Tab) { onPick(m) },
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     name,
-                    color = if (on) Ink.text else Ink.mute,
-                    fontSize = com.squeeze.app.ui.components.tabSize(17f, 1f),
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (on) Ink.text else Ink.sub.copy(alpha = if (enabled) 1f else 0.5f),
+                    fontSize = com.squeeze.app.ui.components.tabSize(14f, 1f),
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     softWrap = false,
-                )
-                Box(
-                    Modifier.padding(top = 6.dp).width(28.dp).height(2.dp)
-                        .background(if (on) Ink.accent else Color.Transparent),
                 )
             }
         }
     }
-    Hairline()
 }
 
 /**
@@ -591,73 +623,149 @@ private fun PhaseAurora(color: Color, modifier: Modifier) {
     }
 }
 
+/** One work or break on the ring, from and to as parts of a full turn. */
+private class SessionArc(val from: Float, val to: Float, val rest: Boolean, val index: Int)
+
+/** The session laid round the ring: every work and break as long as it lasts. One round when there is no end. */
+private fun arcsOf(plan: IntervalPlan): List<SessionArc> {
+    val rounds = if (plan.unlimited) 1 else plan.rounds
+    val lastBreak = plan.unlimited
+    val total = (rounds * plan.workMs + (if (lastBreak) rounds else rounds - 1) * plan.breakMs).toFloat()
+    var at = 0L
+    return buildList {
+        for (r in 1..rounds) {
+            add(SessionArc(at / total, (at + plan.workMs) / total, false, 2 * r - 1))
+            at += plan.workMs
+            if (plan.breakMs > 0 && (r < rounds || lastBreak)) {
+                add(SessionArc(at / total, (at + plan.breakMs) / total, true, 2 * r))
+                at += plan.breakMs
+            }
+        }
+    }
+}
+
 /**
- * The big ring: sixty ticks, a soft halo, the progress arc in the phase colour with a bright
- * tip, and on each of the last ten seconds a glow that flares and fades ([beat], 1 to 0).
+ * The clock face: a steel weight plate with sixty engraved ticks. Round it runs the whole
+ * session, a blue piece for each work and a teal one for each break, filling as they are done;
+ * a slim line inside sweeps through the phase under way. The stopwatch and the countdown have
+ * one plain ring. On each of the last ten seconds a glow flares and fades ([beat], 1 to 0).
  */
 @Composable
-private fun Dial(progress: Float, color: Color, beat: Float, modifier: Modifier) {
+private fun Dial(
+    arcs: List<SessionArc>?,
+    phase: IntervalPhase?,
+    unlimited: Boolean,
+    progress: Float,
+    color: Color,
+    beat: Float,
+    modifier: Modifier,
+) {
+    val dark = LocalIsDarkTheme.current
     val track = Ink.line
-    val tick = Ink.mute
-    val soft = color.copy(alpha = 0.55f)
-    Canvas(
+    val work = if (dark) PhaseColors.Work else Brand.Blue
+    val rest = if (dark) PhaseColors.Break else Color(0xFF0FA893)
+    Box(
         modifier.graphicsLayer {
             val s = 1f + 0.015f * beat
             scaleX = s
             scaleY = s
         },
     ) {
-        val stroke = 10.dp.toPx()
-        val r = size.minDimension / 2 - stroke * 1.6f
-        val c = center
-        val p = progress.coerceIn(0f, 1f)
-        val arcTopLeft = Offset(c.x - r, c.y - r)
-        val arcSize = Size(r * 2, r * 2)
-        // Sixty ticks, every fifth one longer.
+        SteelPlate(dark, Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) {
+            // Drawn on a 326 wide plate and scaled to the phone.
+            val u = size.minDimension / 326f
+            val r = 119f * u
+            val band = 13f * u
+            fun ring(from: Float, to: Float, c: Color, radius: Float = r, width: Float = band, cap: StrokeCap = StrokeCap.Butt) {
+                if (to <= from) return
+                drawArc(
+                    color = c,
+                    startAngle = from * 360f - 90f,
+                    sweepAngle = (to - from) * 360f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = Size(radius * 2, radius * 2),
+                    style = Stroke(width, cap = cap),
+                )
+            }
+            fun tip(at: Float, c: Color) {
+                val a = Math.toRadians(360.0 * at - 90).toFloat()
+                val p = Offset(center.x + r * cos(a), center.y + r * sin(a))
+                drawCircle(Color.White, radius = 10f * u, center = p)
+                drawCircle(c, radius = 5.5f * u, center = p)
+            }
+            drawCircle(track, radius = r, style = Stroke(band))
+            if (arcs == null) {
+                val p = progress.coerceIn(0f, 1f)
+                ring(0f, p, work, cap = StrokeCap.Round)
+                tip(p, work)
+            } else {
+                // Which piece is under way: none before the start, all of them when done.
+                val now = when {
+                    phase == null || phase.kind == PhaseKind.DONE -> Int.MAX_VALUE
+                    unlimited && phase.index > 0 -> (phase.index - 1) % 2 + 1
+                    else -> phase.index
+                }
+                arcs.forEach { arc ->
+                    val gap = minOf(0.006f, (arc.to - arc.from) * 0.2f) / 2f
+                    val from = arc.from + gap
+                    val to = arc.to - gap
+                    val c = if (arc.rest) rest else work
+                    ring(from, to, if (arc.index < now) c else c.copy(alpha = 0.26f))
+                    if (arc.index == now && phase != null) ring(from, from + (to - from) * phase.progress, c)
+                }
+                if (phase != null && phase.kind != PhaseKind.DONE) {
+                    arcs.firstOrNull { it.index == now }?.let { arc ->
+                        tip(arc.from + (arc.to - arc.from) * phase.progress, if (arc.rest) rest else work)
+                    }
+                    ring(0f, phase.progress, color, radius = 106f * u, width = 3f * u, cap = StrokeCap.Round)
+                }
+            }
+            if (beat > 0f) {
+                drawCircle(color.copy(alpha = 0.32f * beat), radius = r, style = Stroke(band * 2.2f))
+            }
+        }
+    }
+}
+
+/** The plate itself, which does not change while the clock runs: a steel rim, its ticks and the face. */
+@Composable
+private fun SteelPlate(dark: Boolean, modifier: Modifier) {
+    val steel = if (dark) {
+        listOf(Color(0xFF8C9CBD), Color(0xFF33425F), Color(0xFF6F80A3), Color(0xFF1B2743), Color(0xFF8C9CBD))
+    } else {
+        listOf(Color.White, Color(0xFFB9C6DC), Color(0xFFEEF3FB), Color(0xFF8D9DBA), Color.White)
+    }
+    val face = if (dark) listOf(Color(0xFF16233F), Color(0xFF091226)) else listOf(Color.White, Color(0xFFE3EBF8))
+    val tick = if (dark) Color(0xFFDCE6FF) else Color(0xFF0A2360)
+    Canvas(modifier) {
+        val u = size.minDimension / 326f
+        val w = size.width
+        val h = size.height
+        val shadow = Offset(center.x, center.y + 5f * u)
+        drawCircle(
+            Brush.radialGradient(0.9f to Color(0xFF0B2A66).copy(alpha = 0.22f), 1f to Color.Transparent, center = shadow, radius = 163f * u),
+            radius = 163f * u,
+            center = shadow,
+        )
+        drawCircle(Brush.linearGradient(0f to steel[0], 0.3f to steel[1], 0.52f to steel[2], 0.78f to steel[3], 1f to steel[4], start = Offset.Zero, end = Offset(w, h)), radius = 158f * u)
+        drawCircle(Color.White.copy(alpha = 0.45f), radius = 153f * u, style = Stroke(u))
+        // The lip catches the light the other way round.
+        drawCircle(Brush.linearGradient(0f to steel[3], 0.5f to steel[1], 1f to steel[0], start = Offset.Zero, end = Offset(w, h)), radius = 139f * u)
+        drawCircle(Brush.radialGradient(face, center = Offset(w * 0.4f, h * 0.3f), radius = 220f * u), radius = 136f * u)
         for (i in 0 until 60) {
             val a = Math.toRadians(i * 6.0 - 90).toFloat()
             val long = i % 5 == 0
-            val outer = r - 16.dp.toPx()
-            val inner = outer - (if (long) 10 else 5).dp.toPx()
+            val inner = (if (long) 142f else 144f) * u
+            val outer = 151f * u
             drawLine(
-                color = tick.copy(alpha = if (long) 0.8f else 0.35f),
-                start = Offset(c.x + outer * cos(a), c.y + outer * sin(a)),
-                end = Offset(c.x + inner * cos(a), c.y + inner * sin(a)),
-                strokeWidth = 1.dp.toPx(),
+                color = tick.copy(alpha = if (long) 0.8f else 0.4f),
+                start = Offset(center.x + inner * cos(a), center.y + inner * sin(a)),
+                end = Offset(center.x + outer * cos(a), center.y + outer * sin(a)),
+                strokeWidth = (if (long) 2.4f else 1.2f) * u,
             )
         }
-        drawCircle(track, radius = r, center = c, style = Stroke(2.dp.toPx()))
-        // The beat: a wide soft ring all the way round, strongest on the second.
-        if (beat > 0f) {
-            drawCircle(color.copy(alpha = 0.32f * beat), radius = r, center = c, style = Stroke(stroke * 3.2f))
-            drawCircle(color.copy(alpha = 0.16f * beat), radius = r + stroke * 1.6f, center = c, style = Stroke(stroke * 1.2f))
-        }
-        rotate(-90f, c) {
-            // A halo under the arc, so it glows rather than sits flat.
-            drawArc(
-                color = color.copy(alpha = 0.18f),
-                startAngle = 0f,
-                sweepAngle = 360f * p,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(stroke * 2.4f, cap = StrokeCap.Round),
-            )
-            drawArc(
-                brush = Brush.sweepGradient(listOf(soft, color, color), center = c),
-                startAngle = 0f,
-                sweepAngle = 360f * p,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        // The tip of the ring, a bright dot so the eye finds it at a glance.
-        val a = Math.toRadians(360.0 * p - 90).toFloat()
-        val tip = Offset(c.x + r * cos(a), c.y + r * sin(a))
-        drawCircle(color.copy(alpha = 0.35f), radius = stroke * 1.4f, center = tip)
-        drawCircle(Color.White, radius = stroke * 0.42f, center = tip)
     }
 }
 
@@ -730,7 +838,7 @@ private fun RoundCounter(phase: IntervalPhase, plan: IntervalPlan, color: Color,
     }
 }
 
-/** The word on a round button: centred, clear of the edge, on two lines when it has two words. */
+/** The word on a button: centred, clear of the edge, on two lines when it has two words. */
 @Composable
 private fun CircleWord(text: String, color: Color, size: Int, weight: FontWeight) {
     // The circle does not grow with the phone's text size, so past a point the word does not either.
@@ -742,7 +850,10 @@ private fun CircleWord(text: String, color: Color, size: Int, weight: FontWeight
 }
 
 @Composable
-private fun BigTime(main: String, small: String, beat: Float) {
+private fun BigTime(main: String, small: String, beat: Float, across: Dp) {
+    // As big as the face allows, whatever the phone's text size: hours take smaller figures.
+    val letters = main.length * 0.56f + small.length * 0.22f
+    val size = with(androidx.compose.ui.platform.LocalDensity.current) { minOf(across * 0.21f, across * 0.6f / letters).toSp() }
     // A clock reads left to right in every language.
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
     Row(verticalAlignment = Alignment.Bottom) {
@@ -750,10 +861,10 @@ private fun BigTime(main: String, small: String, beat: Float) {
             "\u2066$main\u2069",
             color = Ink.text,
             fontFamily = Outfit,
-            fontSize = 68.sp,
-            lineHeight = 70.sp,
-            fontWeight = FontWeight.ExtraLight,
-            letterSpacing = (-2).sp,
+            fontSize = size,
+            lineHeight = size * 1.1f,
+            fontWeight = FontWeight.Light,
+            letterSpacing = (-1).sp,
             maxLines = 1,
             modifier = Modifier.graphicsLayer {
                 val s = 1f + 0.04f * beat
@@ -766,9 +877,10 @@ private fun BigTime(main: String, small: String, beat: Float) {
                 "\u2066$small\u2069",
                 color = Ink.accent,
                 fontFamily = Outfit,
-                fontSize = 26.sp,
+                fontSize = size * 0.38f,
                 fontWeight = FontWeight.Light,
-                modifier = Modifier.padding(start = 2.dp, bottom = 9.dp),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 2.dp, bottom = across * 0.02f),
             )
         }
     }
@@ -787,29 +899,29 @@ private fun Controls(
     onSkip: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 22.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().padding(top = 16.dp).height(64.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        val secondOn = started
-        Box(
+        // Nothing to reset before the start, so the main button has the whole width.
+        if (started) SideButton(secondLabel, onSecond)
+        Row(
             Modifier
-                .size(68.dp)
-                .clip(CircleShape)
-                .border(1.dp, if (secondOn) Ink.text.copy(alpha = 0.5f) else Ink.line, CircleShape)
-                .clickable(enabled = secondOn, onClick = onSecond),
-            contentAlignment = Alignment.Center,
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(SqueezeShape.Panel)
+                .background(Brush.linearGradient(0f to Brand.BlueLight, 0.34f to Brand.Blue, 1f to Brand.BlueDeep))
+                .clickable(role = Role.Button, onClick = onMain),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            CircleWord(secondLabel, if (secondOn) Ink.text else Ink.mute, 14, FontWeight.SemiBold)
-        }
-        Box(
-            Modifier
-                .size(92.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(0f to Brand.BlueLight, 0.32f to Brand.Blue, 1f to Brand.BlueDeep))
-                .clickable(onClick = onMain),
-            contentAlignment = Alignment.Center,
-        ) {
+            androidx.compose.material3.Icon(
+                when {
+                    running -> Marks.Pause
+                    finished -> Marks.Again
+                    else -> Marks.Play
+                },
+                null, Modifier.size(26.dp), tint = Color.White,
+            )
             CircleWord(
                 when {
                     running -> "Pause"
@@ -817,20 +929,33 @@ private fun Controls(
                     started -> "Resume"
                     else -> "Start"
                 },
-                Color.White, 16, FontWeight.Bold,
+                Color.White, 18, FontWeight.Bold,
             )
         }
-        if (onSkip != null) {
-            Box(
-                Modifier.size(68.dp).clip(CircleShape).border(1.dp, Ink.text.copy(alpha = 0.5f), CircleShape).clickable(onClick = onSkip),
-                contentAlignment = Alignment.Center,
-            ) { CircleWord("Skip", Ink.text, 14, FontWeight.SemiBold) }
-        } else {
-            // Keeps the main button centred.
-            Spacer(Modifier.size(68.dp))
-        }
+        if (onSkip != null) SideButton("Skip", onSkip)
     }
 }
+
+/** A quiet button beside the main one: lap, reset, skip. */
+@Composable
+private fun SideButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .width(80.dp)
+            .fillMaxHeight()
+            .clip(SqueezeShape.Panel)
+            .background(plain())
+            .border(1.dp, Ink.line, SqueezeShape.Panel)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircleWord(label, Ink.text, 15, FontWeight.SemiBold)
+    }
+}
+
+/** The fill of a card on this screen. */
+@Composable
+private fun plain(): Color = if (LocalIsDarkTheme.current) Brand.DarkCard else Brand.Card
 
 @Composable
 private fun Laps(laps: List<Long>, title: String = "Laps", one: String = "Lap") {
@@ -928,21 +1053,29 @@ private fun RowScope.PaceFigure(label: String, value: String) {
 @Composable
 private fun CountdownEditor(lengthS: Int, onChange: (Int) -> Unit) {
     val plan = com.squeeze.core.timer.CountdownPlan
-    Column(Modifier.padding(top = 26.dp)) {
+    Column(Modifier.padding(top = 16.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            StepTile(
+                label = "Clock length",
+                dot = Ink.accent,
+                display = IntervalWords.short(lengthS),
+                canDown = lengthS > plan.MIN_S,
+                canUp = lengthS < plan.MAX_S,
+                onDown = { onChange(plan.stepDown(lengthS)) },
+                onUp = { onChange(plan.stepUp(lengthS)) },
+            )
+        }
+        SectionTitle("Quick picks")
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             plan.PRESETS_S.forEach { s -> Pick(IntervalWords.short(s), on = s == lengthS, describe = IntervalWords.duration(s)) { onChange(s) } }
         }
-        Spacer(Modifier.height(16.dp))
-        Stepper(
-            label = "Length",
-            display = IntervalWords.short(lengthS),
-            canDown = lengthS > plan.MIN_S,
-            canUp = lengthS < plan.MAX_S,
-            onDown = { onChange(plan.stepDown(lengthS)) },
-            onUp = { onChange(plan.stepUp(lengthS)) },
-        )
-        Hairline()
     }
+}
+
+/** The name of a part of the screen. */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = Ink.text, fontFamily = Outfit, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 24.dp, bottom = 10.dp))
 }
 
 @Composable
@@ -962,20 +1095,72 @@ private fun Pick(label: String, on: Boolean, describe: String, onClick: () -> Un
     }
 }
 
+/** A named workout: its beat as bars, tall for work and short for break, and its numbers. */
+@Composable
+private fun RecipeCard(name: String, numbers: String, describe: String, plan: IntervalPlan, on: Boolean, onClick: () -> Unit) {
+    val dark = LocalIsDarkTheme.current
+    val work = if (dark) PhaseColors.Work else Brand.Blue
+    val rest = if (dark) PhaseColors.Break else Color(0xFF0FA893)
+    val says = tr(describe)
+    Column(
+        Modifier
+            .widthIn(min = 144.dp)
+            .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+            .clip(SqueezeShape.Panel)
+            .background(plain())
+            .border(if (on) 2.dp else 1.dp, if (on) Ink.accent else Ink.line, SqueezeShape.Panel)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = says }
+            .padding(14.dp),
+    ) {
+        Text(name, color = Ink.text, fontFamily = Outfit, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+        Canvas(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp).height(22.dp)) {
+            val rounds = plan.rounds.coerceIn(1, 8)
+            val gap = 2.dp.toPx()
+            val pieces = if (plan.breakS > 0) rounds * 2 - 1 else rounds
+            val unit = (size.width - gap * (pieces - 1)) / (rounds * plan.workS + (rounds - 1) * plan.breakS)
+            var x = 0f
+            for (i in 0 until pieces) {
+                val short = plan.breakS > 0 && i % 2 == 1
+                val w = unit * if (short) plan.breakS else plan.workS
+                val h = if (short) size.height * 0.45f else size.height
+                drawRoundRect(if (short) rest else work, Offset(x, size.height - h), Size(w, h), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+                x += w + gap
+            }
+        }
+        Text("\u2066$numbers\u2069", color = Ink.sub, fontSize = 13.sp, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
 /** Ways to train by the clock that have a name, and the timers the user kept. */
 @Composable
 private fun Recipes(plan: IntervalPlan, saved: List<IntervalPlan>, onPick: (IntervalPlan) -> Unit, onForget: (IntervalPlan) -> Unit) {
     fun numbers(p: IntervalPlan) = IntervalWords.short(p.workS) + " / " + IntervalWords.short(p.breakS) + if (p.unlimited) "" else " × ${p.rounds}"
-    Column(Modifier.padding(top = 26.dp)) {
-        Eyebrow("Workouts", Modifier.padding(bottom = 8.dp))
-        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            com.squeeze.core.timer.TimerRecipe.ALL.forEach { r -> Pick(r.name, on = r.plan == plan, describe = "${r.name}: ${r.detail}") { onPick(r.plan) } }
+    Column {
+        SectionTitle("Workouts")
+        Row(
+            // Runs to the edges of the screen, past the page's own margin.
+            Modifier
+                .layout { measurable, limits ->
+                    val margin = 20.dp.roundToPx()
+                    val wide = limits.maxWidth + 2 * margin
+                    val row = measurable.measure(limits.copy(minWidth = wide, maxWidth = wide))
+                    layout(limits.maxWidth, row.height) { row.place(-margin, 0) }
+                }
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            com.squeeze.core.timer.TimerRecipe.ALL.forEach { r ->
+                RecipeCard(r.name, numbers(r.plan), "${r.name}: ${r.detail}", r.plan, on = r.plan == plan) { onPick(r.plan) }
+            }
         }
         com.squeeze.core.timer.TimerRecipe.ALL.firstOrNull { it.plan == plan }?.let {
             Text(it.detail, color = Ink.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
         }
         if (saved.isNotEmpty()) {
-            Eyebrow("Your timers", Modifier.padding(top = 20.dp, bottom = 8.dp))
+            SectionTitle("Your timers")
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 saved.forEach { p -> Pick(numbers(p), on = p == plan, describe = numbers(p)) { onPick(p) } }
             }
@@ -1011,11 +1196,49 @@ private fun PastSessions(sessions: List<com.squeeze.app.timer.TimerRecord>) {
     }
 }
 
-/** Work, break and rounds: four quick picks, then a stepper for each. Saved as they change. */
+/** Work, break and rounds side by side, right under the start button. Saved as they change. */
 @Composable
 private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
-    Column(Modifier.padding(top = 26.dp)) {
-        Eyebrow("Quick start", Modifier.padding(bottom = 8.dp))
+    val dark = LocalIsDarkTheme.current
+    Row(
+        Modifier.fillMaxWidth().padding(top = 16.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StepTile(
+            label = "Work",
+            dot = if (dark) PhaseColors.Work else Brand.Blue,
+            display = IntervalWords.short(plan.workS),
+            canDown = IntervalPlan.stepDown(plan.workS) >= IntervalPlan.MIN_WORK_S,
+            canUp = IntervalPlan.stepUp(plan.workS) <= IntervalPlan.MAX_WORK_S,
+            onDown = { onChange(plan.copy(workS = IntervalPlan.stepDown(plan.workS))) },
+            onUp = { onChange(plan.copy(workS = IntervalPlan.stepUp(plan.workS))) },
+        )
+        StepTile(
+            label = "Break",
+            dot = if (dark) PhaseColors.Break else Color(0xFF0FA893),
+            display = if (plan.breakS == 0) "None" else IntervalWords.short(plan.breakS),
+            canDown = plan.breakS > 0,
+            canUp = IntervalPlan.stepUp(plan.breakS) <= IntervalPlan.MAX_BREAK_S,
+            onDown = { onChange(plan.copy(breakS = IntervalPlan.stepDown(plan.breakS))) },
+            onUp = { onChange(plan.copy(breakS = IntervalPlan.stepUp(plan.breakS))) },
+        )
+        StepTile(
+            label = "Rounds",
+            dot = Ink.mute,
+            display = if (plan.unlimited) "No limit" else "${plan.rounds}",
+            canDown = !plan.unlimited,
+            canUp = plan.rounds < IntervalPlan.MAX_ROUNDS,
+            onDown = { onChange(plan.copy(rounds = (plan.rounds - 1).coerceAtLeast(0))) },
+            onUp = { onChange(plan.copy(rounds = plan.rounds.coerceAtLeast(0) + 1)) },
+        )
+    }
+}
+
+/** Four common pairs of work and break; the rounds stay as they are. */
+@Composable
+private fun QuickStarts(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
+    Column {
+        SectionTitle("Quick start")
         androidx.compose.foundation.layout.FlowRow(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1033,7 +1256,7 @@ private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
                         .background(if (on) Brand.Blue else Ink.chip)
                         .selectable(selected = on, role = Role.RadioButton) { onChange(plan.copy(workS = p.workS, breakS = p.breakS)) }
                         .semantics { contentDescription = spoken }
-                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Text(
                         "\u2066$label\u2069",
@@ -1046,38 +1269,6 @@ private fun PlanEditor(plan: IntervalPlan, onChange: (IntervalPlan) -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Stepper(
-            label = "Work",
-            display = IntervalWords.short(plan.workS),
-            canDown = IntervalPlan.stepDown(plan.workS) >= IntervalPlan.MIN_WORK_S,
-            canUp = IntervalPlan.stepUp(plan.workS) <= IntervalPlan.MAX_WORK_S,
-            onDown = { onChange(plan.copy(workS = IntervalPlan.stepDown(plan.workS))) },
-            onUp = { onChange(plan.copy(workS = IntervalPlan.stepUp(plan.workS))) },
-        )
-        Stepper(
-            label = "Break",
-            display = if (plan.breakS == 0) "None" else IntervalWords.short(plan.breakS),
-            canDown = plan.breakS > 0,
-            canUp = IntervalPlan.stepUp(plan.breakS) <= IntervalPlan.MAX_BREAK_S,
-            onDown = { onChange(plan.copy(breakS = IntervalPlan.stepDown(plan.breakS))) },
-            onUp = { onChange(plan.copy(breakS = IntervalPlan.stepUp(plan.breakS))) },
-        )
-        Stepper(
-            label = "Rounds",
-            display = if (plan.unlimited) "No limit" else "${plan.rounds}",
-            canDown = !plan.unlimited,
-            canUp = plan.rounds < IntervalPlan.MAX_ROUNDS,
-            onDown = { onChange(plan.copy(rounds = (plan.rounds - 1).coerceAtLeast(0))) },
-            onUp = { onChange(plan.copy(rounds = plan.rounds.coerceAtLeast(0) + 1)) },
-        )
-        Hairline()
-        Text(
-            planSummary(plan),
-            color = Ink.sub,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 10.dp),
-        )
     }
 }
 
@@ -1093,46 +1284,63 @@ private fun planSummary(plan: IntervalPlan): String {
     return "\u2066$first\u2069 $second"
 }
 
+/** One number to set: its name, its value, and a minus and a plus under it. */
 @Composable
-private fun Stepper(
+private fun RowScope.StepTile(
     label: String,
+    dot: Color,
     display: String,
     canDown: Boolean,
     canUp: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
 ) {
-    Hairline()
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = Ink.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Round("\u2212", tr("Lower {0}").replace("{0}", tr(label)), canDown, onDown)
-        Box(Modifier.width(100.dp), contentAlignment = Alignment.Center) {
+    val fit = androidx.compose.ui.platform.LocalDensity.current.fontScale.let { minOf(1f, 1.1f / it) }
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .clip(SqueezeShape.Panel)
+            .background(plain())
+            .border(1.dp, Ink.line, SqueezeShape.Panel)
+            .padding(horizontal = 6.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Text(label, color = Ink.sub, fontSize = (13 * fit).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+        }
+        Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
             val word = display.any { it.isLetter() && it != 's' && it != 'm' }
             Text(
                 "\u2066$display\u2069",
                 color = Ink.text,
                 fontFamily = if (word) null else Outfit,
-                fontSize = if (word) 15.sp else 26.sp,
-                fontWeight = if (word) FontWeight.SemiBold else FontWeight.Light,
+                fontSize = ((if (word) 16 else if (display.length > 5) 20 else 26) * fit).sp,
+                fontWeight = if (word) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
             )
         }
-        Round("+", tr("Raise {0}").replace("{0}", tr(label)), canUp, onUp)
+        Row(Modifier.widthIn(max = 220.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Step("\u2212", tr("Lower {0}").replace("{0}", tr(label)), canDown, onDown)
+            Step("+", tr("Raise {0}").replace("{0}", tr(label)), canUp, onUp)
+        }
     }
 }
 
 @Composable
-private fun Round(sign: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun RowScope.Step(sign: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .border(1.dp, if (enabled) Ink.accent else Ink.line, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .weight(1f)
+            .height(48.dp)
+            .clip(SqueezeShape.Tile)
+            .background(Ink.chip.copy(alpha = if (enabled) 1f else 0.4f))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        androidx.compose.material3.Text(sign, color = if (enabled) Ink.accent else Ink.mute, fontSize = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clearAndSetSemantics { })
+        androidx.compose.material3.Text(sign, color = if (enabled) Ink.accent else Ink.mute, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -1141,21 +1349,27 @@ private fun RowScope.Toggle(label: String, on: Boolean, onChange: (Boolean) -> U
     Row(
         Modifier
             .weight(1f)
-            .clip(com.squeeze.app.ui.components.SqueezeShape.Panel)
-            .border(1.dp, if (on) Ink.accent else Ink.line, com.squeeze.app.ui.components.SqueezeShape.Panel)
+            .clip(SqueezeShape.Panel)
+            .background(plain())
+            .border(1.dp, Ink.line, SqueezeShape.Panel)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Ink.accent else Ink.line))
         Text(
             label,
             color = Ink.text,
             fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
-            modifier = Modifier.weight(1f).padding(start = 6.dp, end = 4.dp),
+            modifier = Modifier.weight(1f).padding(end = 6.dp),
         )
-        Text(if (on) "On" else "Off", color = if (on) Ink.accent else Ink.mute, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Box(
+            Modifier.width(40.dp).height(24.dp).clip(CircleShape).background(if (on) Brand.Blue else Ink.mute).padding(3.dp),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(Modifier.size(18.dp).clip(CircleShape).background(Color.White))
+        }
     }
 }

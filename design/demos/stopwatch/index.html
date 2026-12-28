@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Stopwatch redesign</title>
+<meta name="claude:search" content="A playable mockup of a gym stopwatch app screen with three modes: stopwatch, intervals and countdown. Pick a workout, change work, break and rounds, press Start and watch a steel dial fill in blue and teal. It can be seen in light and dark.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--page:#081C45}
+*{box-sizing:border-box;min-width:0}html{background:var(--page)}
+body{margin:0;background:var(--page);color:#fff;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:20px 16px 48px}
+.top{max-width:400px;margin:0 auto 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font:600 24px/1.1 Outfit,sans-serif;margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #36A0FF;outline-offset:2px}
+.look{display:flex;background:#ffffff1f;border-radius:99px;padding:4px}.look button{padding:0 16px;min-height:44px;border-radius:99px;font-weight:600;font-size:14px}.look [aria-pressed=true]{background:#fff;color:#081C45}
+.ph{--g:#ECF1FB;--card:#fff;--ink:#081C45;--sub:#4E5A72;--line:#CBD7EC;--chip:#DDE7F9;--acc:#0F5BE0;--work:#1768FF;--brk:#0FA893;--rdy:#E08A00;--tk:#5B6479;--s1:#fff;--s2:#B9C6DC;--s3:#EEF3FB;--s4:#8D9DBA;--face1:#fff;--face2:#E3EBF8;--tr:#C9D5EA;--sh:0 10px 28px #0b2a6622;
+max-width:400px;margin:auto;background:var(--g);color:var(--ink);border-radius:36px;overflow:hidden;box-shadow:0 0 0 8px #02081a,0 30px 70px #0008;padding:14px 18px 28px}
+.ph.dark{--g:#050B18;--card:#0F1A31;--ink:#F2F6FF;--sub:#A9B8D6;--line:#2B3B5E;--chip:#1A2A4D;--acc:#36A0FF;--work:#36A0FF;--brk:#2DD4BF;--rdy:#FFB020;--tk:#8D9CBC;--s1:#8C9CBD;--s2:#33425F;--s3:#6F80A3;--s4:#1B2743;--face1:#16233F;--face2:#091226;--tr:#22304f;--sh:0 12px 30px #0006}
+header{display:flex;align-items:center;gap:14px;font:600 22px Outfit;min-height:48px}header svg{width:24px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);background:var(--chip);border-radius:18px;padding:4px;margin:8px 0 14px}
+.tabs button{min-height:46px;border-radius:14px;font-weight:600;font-size:14px;color:var(--sub)}.tabs [aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 3px 10px #0b2a6626}.tabs button:disabled{opacity:.45}
+.dark .tabs [aria-selected=true]{background:#34508A}
+.dial{position:relative;max-width:326px;margin:auto}.dial svg{display:block;width:100%}
+.mid{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none}
+.mid b{font:600 14px Inter;color:var(--c)}.mid strong{font:300 66px/1.05 Outfit;font-variant-numeric:tabular-nums;letter-spacing:-1px}.mid strong small{font-size:26px;color:var(--sub)}.mid strong.big{font-weight:600;font-size:128px;color:var(--c)}
+.mid span{font-size:14px;color:var(--sub);font-weight:500}
+.say{text-align:center;font-weight:500;margin:10px 0 14px;min-height:24px;color:var(--sub)}
+.ctl{display:flex;gap:10px}.ctl button{height:62px;border-radius:20px;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px}
+.go{flex:1;color:#fff;background:linear-gradient(135deg,#36A0FF,#1768FF 34%,#0E4BD8);box-shadow:0 10px 22px #1768ff4d}.ctl .alt{width:92px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.ctl svg{width:20px;fill:currentColor}
+.set{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}.set.one{grid-template-columns:1fr}
+.tile{background:var(--card);border-radius:20px;padding:12px 6px 8px;text-align:center;box-shadow:var(--sh)}
+.tile i{font-style:normal;font-size:13px;font-weight:600;color:var(--sub);display:flex;gap:6px;justify-content:center;align-items:center}.tile i::before{content:"";width:9px;height:9px;border-radius:9px;background:var(--d)}
+.tile output{display:block;font:500 25px/1.35 Outfit;white-space:nowrap}.tile div{display:flex;justify-content:center;gap:4px}
+.tile div button{width:44px;height:44px;border-radius:14px;background:var(--chip);color:var(--acc);font:600 22px Outfit}.tile button:disabled{opacity:.35}
+h2{font:600 17px Outfit;margin:24px 0 10px}
+.wk{display:flex;gap:10px;overflow-x:auto;margin:0 -18px;padding:2px 18px 14px;scroll-snap-type:x proximity;scroll-padding:18px;scrollbar-width:none}
+.wk button{flex:none;width:142px;scroll-snap-align:start;background:var(--card);border-radius:20px;padding:14px;text-align:left;box-shadow:var(--sh);border:2px solid transparent}
+.wk [aria-pressed=true]{border-color:var(--acc)}.wk b{display:block;font:600 17px Outfit}.wk span{font-size:13px;color:var(--sub);white-space:nowrap}
+.bar{display:flex;gap:2px;height:22px;align-items:end;margin:10px 0 8px}.bar u{background:var(--work);height:100%;border-radius:3px}.bar s{background:var(--brk);height:45%;border-radius:3px}
+.lnk{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lnk button{min-height:48px;border-radius:16px;border:1px solid var(--line);color:var(--acc);font-weight:600;font-size:14px}
+.lnk button[role]{color:var(--ink);background:var(--card);display:flex;align-items:center;justify-content:space-between;padding:0 12px;border:0;box-shadow:var(--sh)}.lnk button[role]::after{content:"";width:38px;height:23px;border-radius:99px;background:radial-gradient(circle at 12px 50%,#fff 8.5px,#0000 9px) var(--tk)}.lnk [aria-checked=true]::after{background:radial-gradient(circle at 26px 50%,#fff 8.5px,#0000 9px) var(--work)!important}
+.lap{display:flex;justify-content:space-between;padding:12px 4px;border-top:1px solid var(--line);font-weight:500}.lap b{font:400 18px Outfit}
+.note{max-width:400px;margin:22px auto 0;color:#C6D5F5;font-size:14px}
+[hidden]{display:none!important}
+</style></head><body>
+<div class="top"><h1>Stopwatch redesign</h1><div class="look"><button id="lt" aria-pressed="true">Light</button><button id="dk" aria-pressed="false">Dark</button></div></div>
+<main class="ph" id="ph"><header><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Stopwatch</header>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="dial" id="dial"><svg id="svg" viewBox="0 0 326 326" aria-hidden="true"></svg><div class="mid" id="mid"></div></div>
+<p class="say" id="say"></p><div class="ctl" id="ctl"></div>
+<div id="edit"></div><div id="laps"></div>
+<h2>Coach</h2><div class="lnk"><button role="switch" aria-checked="true" id="vo">Voice</button><button role="switch" aria-checked="true" id="so">Sounds</button></div></main>
+<p class="note">A mockup to try, with no sound. Press Start, then Skip to see the break. On the stopwatch and countdown, tap the dial to count a lap or a round.</p>
+<script>{
+const $=i=>document.getElementById(i),R=[["Tabata",20,10,8],["Every minute",60,0,10],["HIIT",40,20,10],["Boxing",180,60,5],["Circuit",45,15,12],["Plank",30,30,4]];
+let mode=1,p={w:40,b:20,r:10},len=600,run=0,el=0,t0=0,laps=[],LEAD=5000,last="";
+const f=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,0)},sh=s=>s<60?s+"s":s%60?f(s):s/60+"m",now=()=>el+(run?performance.now()-t0:0);
+const up=s=>s+(s<60?5:s<180?15:30),dn=s=>s-(s<=60?5:s<=180?15:30);
+const phase=t=>{if(mode==0||!(t>0))return null;if(t<LEAD)return{k:"rdy",left:LEAD-t,len:LEAD,r:1};t-=LEAD;if(mode==2)return t>=len*1e3?{k:"done"}:{k:"work",left:len*1e3-t,len:len*1e3,r:1};
+ const c=(p.w+p.b)*1e3,r=Math.floor(t/c),q=t%c;if(p.r&&(r>=p.r||(r==p.r-1&&q>=p.w*1e3)))return{k:"done"};return q<p.w*1e3?{k:"work",left:p.w*1e3-q,len:p.w*1e3,r:r+1,at:r*2}:{k:"brk",left:c-q,len:p.b*1e3,r:r+1,at:r*2+1}};
+const pt=(r,a)=>{a=(a-.25)*2*Math.PI;return (163+r*Math.cos(a)).toFixed(2)+" "+(163+r*Math.sin(a)).toFixed(2)},arc=(r,a,b)=>b-a>=.9999?`M${pt(r,0)}A${r} ${r} 0 1 1 ${pt(r,.5)}A${r} ${r} 0 1 1 ${pt(r,1)}`:`M${pt(r,a)}A${r} ${r} 0 ${b-a>.5?1:0} 1 ${pt(r,b)}`;
+const P=(d,c,w,o=1,cap="butt")=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" opacity="${o}" stroke-linecap="${cap}"/>`;
+function dial(t,ph){let h=`<defs><linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--s1)"/><stop offset=".3" stop-color="var(--s2)"/><stop offset=".52" stop-color="var(--s3)"/><stop offset=".78" stop-color="var(--s4)"/><stop offset="1" stop-color="var(--s1)"/></linearGradient><linearGradient id="s2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="var(--s1)"/><stop offset=".5" stop-color="var(--s2)"/><stop offset="1" stop-color="var(--s4)"/></linearGradient><radialGradient id="fc" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="var(--face1)"/><stop offset="1" stop-color="var(--face2)"/></radialGradient></defs>
+<ellipse cx="163" cy="172" rx="150" ry="150" fill="#0b2a66" opacity=".13"/><circle cx="163" cy="163" r="160" fill="url(#st)"/><circle cx="163" cy="163" r="154.5" fill="none" stroke="#fff" stroke-opacity=".45"/><circle cx="163" cy="163" r="139" fill="url(#s2)"/><circle cx="163" cy="163" r="136" fill="url(#fc)"/>`;
+ for(let i=0;i<60;i++){const L=i%5==0;h+=P(`M${pt(L?143:145,i/60)}L${pt(152,i/60)}`,"#0A2360",L?2.4:1.2,L?.75:.38)}
+ h+=P(arc(119,0,1),"var(--tr)",13);
+ if(mode==1){const n=p.r||1,tot=n*(p.w+p.b)-(p.r?p.b:0),g=(n*2>1?(n>12?.003:.006):0);let a=0;const cur=ph?ph.k=="done"?1e9:ph.k=="rdy"?-1:p.r?ph.at:ph.at%2:-2;
+  for(let i=0;i<n*2;i++){const br=i%2,s=br?p.b:p.w;if(!s||(br&&p.r&&i==n*2-1))continue;const b=a+s/tot,c=br?"var(--brk)":"var(--work)",x=a+g/2,y=Math.max(x+.001,b-g/2);h+=P(arc(119,x,y),c,13,cur==-2||i<cur?1:.24);if(i==cur){const q=x+(y-x)*(1-ph.left/ph.len);h+=P(arc(119,x,Math.max(x+.0005,q)),c,13);const[X,Y]=pt(119,q).split(" ");h+=`<circle cx="${X}" cy="${Y}" r="10" fill="#fff"/><circle cx="${X}" cy="${Y}" r="5.5" fill="${c}"/>`}a=b}
+ }else{const q=mode==0?(t%6e4)/6e4:ph?ph.k=="done"?0:ph.k=="rdy"?1:ph.left/ph.len:1;if(q>0){h+=P(arc(119,0,Math.max(q,.0005)),"var(--work)",13,1,"round")}const[X,Y]=pt(119,q).split(" ");h+=`<circle cx="${X}" cy="${Y}" r="10" fill="#fff"/><circle cx="${X}" cy="${Y}" r="5.5" fill="var(--work)"/>`}
+ $("svg").innerHTML=h}
+function draw(){const t=now(),ph=phase(t),k=ph?.k;dial(t,ph);const m=$("mid");m.style.setProperty("--c",k=="brk"?"var(--brk)":k=="rdy"?"var(--rdy)":"var(--acc)");let a,b,c="",big=0;
+ const tot=p.r?p.r*(p.w+p.b)-p.b:0;
+ if(!ph){if(mode==0){a="Elapsed";b=f(Math.floor(t/1e3))+`<small>.${String(Math.floor(t/10)%100).padStart(2,0)}</small>`;c=laps.length?"Lap "+(laps.length+1):"Ready"}else if(mode==1){a=p.r?"Total time":"Each round";b=f(p.r?tot:p.w+p.b);c=p.r?p.r+" rounds":"Until you stop"}else{a="Counts down";b=f(len);c="As many rounds as you can"}}
+ else if(k=="done"){a="Done";b=f(mode==1?tot:len);c=mode==1?p.r+" rounds done":laps.length+" rounds"}
+ else{a={rdy:"Get ready",work:mode==2?"Time left":"Work",brk:"Break"}[k];b=f(ph.left/1e3);c=k=="rdy"?"":mode==2?laps.length+" rounds":"Round "+ph.r+(p.r?" of "+p.r:"");if(k!="work"&&ph.left<=3000){big=1;b=Math.ceil(ph.left/1e3)}}
+ m.innerHTML=big?`<strong class="big">${b}</strong>`:`<b>${a}</b><strong>${b}</strong><span>${c}</span>`;
+ $("say").textContent=!t?["Tap start. I'll keep you moving.",sh(p.w)+" work"+(p.b?", "+sh(p.b)+" break.":", back to back."),"Tap the dial after each round."][mode]:!run&&k!="done"?"Paused. Ready when you are.":{rdy:"Here we go.",work:"Strong and steady.",brk:"Breathe. Shake it out.",done:"That is the whole session. Well done."}[k]||"Strong and steady.";
+ if(k=="done"&&run){el=t;run=0}
+ const key=[mode,run,t>0,k=="done"].join();if(key!=last){last=key;ctl(t>0,k=="done")}}
+const ic=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+function ctl(st,dn){$("ctl").innerHTML=(st?`<button class="alt" id="b2">${run&&mode==0?"Lap":run&&mode==2?"Round":"Reset"}</button>`:"")+`<button class="go" id="b1">${run?ic("M6 4h4v16H6zM14 4h4v16h-4z")+"Pause":ic("M7 4l13 8-13 8z")+(dn?"Again":st?"Resume":"Start")}</button>`+(run&&mode==1?`<button class="alt" id="b3">Skip</button>`:"");
+ $("b1").onclick=()=>{if(dn){el=0;laps=[]}if(run){el=now();run=0}else{t0=performance.now()-(el?0:1);run=1}tick()};if($("b2"))$("b2").onclick=()=>run&&mode!=1?lap():reset();if($("b3"))$("b3").onclick=()=>{const h=phase(now());if(h?.left)el+=h.left+1;draw()};
+ $("edit").hidden=st;tabs(st)}
+function lap(){const t=now()-(mode==2?LEAD:0);if(t<0)return;laps.push(t-laps.reduce((a,b)=>a+b,0));lapsUi()}
+function lapsUi(){const o=mode==2?"Round":"Lap";$("laps").innerHTML=laps.length?`<h2>${o}s</h2>`+laps.map((x,i)=>`<div class="lap"><span>${o} ${i+1}</span><b>${f(Math.floor(x/1e3))}.${String(Math.floor(x/10)%100).padStart(2,0)}</b></div>`).reverse().join(""):""}
+function reset(){run=0;el=0;laps=[];lapsUi();draw()}
+$("dial").onclick=()=>run&&mode!=1&&lap();
+function tabs(st){$("tabs").innerHTML=["Stopwatch","Intervals","Countdown"].map((n,i)=>`<button role="tab" aria-selected="${i==mode}" ${st&&i!=mode?"disabled":""}>${n}</button>`).join("");[...$("tabs").children].forEach((b,i)=>b.onclick=()=>{mode=i;last="";reset();edit()})}
+const tile=(n,v,c,i,d,u)=>`<div class="tile" style="--d:${c}"><i>${n}</i><output>${v}</output><div><button data-a="${i}-" aria-label="Lower ${n}" ${d?"":"disabled"}>−</button><button data-a="${i}+" aria-label="Raise ${n}" ${u?"":"disabled"}>+</button></div></div>`;
+function edit(){const x=$("edit").querySelector(".wk")?.scrollLeft||0;$("edit").innerHTML=mode==0?"":mode==2?`<div class="set one">${tile("Length",sh(len),"var(--work)","l",len>10,len<3600)}</div><h2>Quick picks</h2><div class="wk">${[60,300,600,720,900,1200].map(s=>`<button style="width:92px" data-l="${s}" aria-pressed="${s==len}"><b>${sh(s)}</b></button>`).join("")}</div><div class="lnk" style="grid-template-columns:1fr"><button>Send to a friend</button></div>`:
+ `<div class="set">${tile("Work",sh(p.w),"var(--work)","w",p.w>5,p.w<600)+tile("Break",p.b?sh(p.b):"None","var(--brk)","b",p.b>0,p.b<600)+tile("Rounds",p.r||"No limit","var(--tk)","r",p.r>0,p.r<50)}</div><h2>Workouts</h2><div class="wk">${R.map((r,i)=>{const n=Math.min(r[3],8);return`<button data-w="${i}" aria-pressed="${r[1]==p.w&&r[2]==p.b&&r[3]==p.r}"><b>${r[0]}</b><div class="bar">${Array.from({length:n},(_,j)=>`<u style="flex:${r[1]}"></u>`+(r[2]&&j<n-1?`<s style="flex:${r[2]}"></s>`:"")).join("")}</div><span>${sh(r[1])} / ${r[2]?sh(r[2]):"0"} × ${r[3]}</span></button>`}).join("")}</div><div class="lnk"><button>Keep this timer</button><button>Send to a friend</button></div>`;
+ const wk=$("edit").querySelector(".wk");if(wk)wk.scrollLeft=x;
+ $("edit").onclick=e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;if(d.w){const r=R[d.w];p={w:r[1],b:r[2],r:r[3]}}else if(d.l)len=+d.l;else if(d.a){const[q,s]=d.a,u=s=="+";if(q=="l")len=Math.max(10,Math.min(3600,u?up(len):dn(len)));else if(q=="r")p.r+=u?1:-1;else p[q]=Math.max(q=="w"?5:0,u?up(p[q]):dn(p[q]))}else return;edit();draw()}}
+function tick(){draw();if(run)requestAnimationFrame(tick)}
+for(const i of["vo","so"])$(i).onclick=e=>e.target.setAttribute("aria-checked",e.target.getAttribute("aria-checked")!="true");
+const look=d=>{$("ph").classList.toggle("dark",d);$("lt").setAttribute("aria-pressed",!d);$("dk").setAttribute("aria-pressed",d)};$("lt").onclick=()=>look(false);$("dk").onclick=()=>look(true);
+edit();draw();
+}</script></body></html>
