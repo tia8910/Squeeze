@@ -205,6 +205,7 @@ class MealScanViewModel @Inject constructor(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch(com.squeeze.app.data.CrashNote.guard(context, "A meal could not be saved") { _state.update { it.copy(saving = false) } }) {
             coach.logFoods(s.items.map { ReadFood(it.food.name, it.food, it.grams, sure = true) })
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.MEAL_SCANNED)
             learn(s)
             _state.update { it.copy(saving = false, saved = true) }
         }

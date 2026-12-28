@@ -428,6 +428,7 @@ class TurnScanViewModel @Inject constructor(
         attempt(otherwise = { _state.update { it.copy(saving = false, saveFailed = true) } }) {
             val photoId = p.photo?.let { withContext(Dispatchers.IO) { photoStore.save(it) } }
             measurementDao.insert(p.entity.copy(photoId = photoId))
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.CHECK_IN_SAVED, "method" to "turn")
             remember(p.reading)
             pending = null
             _state.update { it.copy(saved = true, saving = false) }

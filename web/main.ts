@@ -1,4 +1,4 @@
-import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, SITE_ISO, UPDATED_ISO } from "./content.ts";
+import { INDEXNOW_KEY, ORIGIN, PACKAGE, PLAY_SIGNING_SHA256, PLAY_URL, PRIVACY_ISO, SITE_ISO, UPDATED_ISO } from "./content.ts";
 import { GUIDES, HUB } from "./guides.ts";
 import { AR_GUIDES } from "./guides_ar.ts";
 import {
@@ -135,6 +135,7 @@ export const PAGE_PATHS = ["/", HUB.path, ...GUIDES.map((g) => g.path), "/about"
 /** When a page last changed, so the sitemap does not claim that every page is new. */
 function lastmod(path: string): string {
   if (["/", HUB.path, "/about", "/accuracy", ...AR_PATHS].includes(path)) return SITE_ISO;
+  if (path === "/privacy") return PRIVACY_ISO;
   return GUIDES.find((g) => g.path === path)?.updated?.iso ?? UPDATED_ISO;
 }
 

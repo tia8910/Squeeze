@@ -5,10 +5,10 @@
     <!--
       INTERNET exists for two optional features, both off until the user turns them on:
         - Google Drive backup, turned on by signing in with Google.
-        - Anonymous usage stats (Firebase Analytics), turned on in Settings › Privacy. They
-          carry screen names and Firebase's standard app and device events: no photos, no
-          measurements, no health data, no advertising ID (collection is off below until
-          the user opts in).
+        - Anonymous usage stats (Firebase Analytics), asked about once and changed in
+          Settings › Privacy. They carry screen names, which features are used and Firebase's
+          standard app and device events: no photos, no measurements, no health data, no
+          advertising ID (collection is off below until the user opts in).
 
       What that permission does and does not change:
         - Photographs never leave the device. Backup sends only the JSON written by

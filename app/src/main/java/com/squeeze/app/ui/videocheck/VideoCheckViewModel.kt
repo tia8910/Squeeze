@@ -696,6 +696,7 @@ class VideoCheckViewModel @Inject constructor(
                 measurementDao.insert(entity.copy(photoId = own))
             }
             if (p.scores.isNotEmpty()) coach.savePhysique(LocalDate.now().toEpochDay(), goal, p.scores, p.hidden)
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.CHECK_IN_SAVED, "method" to "video")
             _state.value = _state.value.copy(saved = true, saving = false)
         }
     }

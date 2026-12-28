@@ -170,6 +170,7 @@ class AddMeasurementViewModel @Inject constructor(
             val entity = form.toEntity(LocalDate.now().toEpochDay())
             com.squeeze.app.data.settings.WeightMemory.remember(context, entity.weightKg)
             measurementDao.insert(entity)
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.CHECK_IN_SAVED, "method" to "manual")
             _saved.value = true
         }
     }

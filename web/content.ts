@@ -30,6 +30,10 @@ export const INDEXNOW_KEY = "cd5a0a34fc775d64004d90f4451f5576";
 export const UPDATED_ISO = "2026-12-22";
 export const UPDATED_TEXT = "22 December 2026";
 
+/** The same for the privacy policy, which changes on its own. */
+export const PRIVACY_ISO = "2026-12-28";
+export const PRIVACY_TEXT = "28 December 2026";
+
 /** The same for the pages about the app itself: home, about, accuracy and the tools hub. */
 export const SITE_ISO = "2026-12-27";
 export const SITE_TEXT = "27 December 2026";

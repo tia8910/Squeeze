@@ -30,7 +30,9 @@ LINKS = ["body", "train", "fuel", "insights", "you", "scan", "log", "form", "phy
 CORE = ["body", "train", "fuel", "insights", "you", "scan", "log", "alarm", "stopwatch", "ask", "road", "awards", "pro", "progress", "flex", "meal", "games"]
 # Pages inside a page, by the words on their tab.
 TABS = {"fuel": ["Your foods", "Your plan"], "train": ["Plan", "Progress", "Tools"]}
-NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue"]
+NEXT = ["Get started", "Let's begin", "Skip", "That is my goal", "Show me my plan", "See my plan", "Continue",
+        # The question about usage stats: a test phone never sends any.
+        "No thanks"]
 OUT = sys.argv[2]
 ARABIC = os.environ.get("TOUR_LANG") == "arabic"
 WORDS = json.load(open("app/src/main/assets/i18n/ar.json", encoding="utf8")) if ARABIC else {}
@@ -353,7 +355,7 @@ def onboard(density):
     sh(f"am start -W -n {ACT}")
     time.sleep(9)
     done = 0
-    for i in range(16):
+    for i in range(18):
         nodes = dump()
         im = shot(f"start_{i:02d}")
         print(f"\n=== start {i}")

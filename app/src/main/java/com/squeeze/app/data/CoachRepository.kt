@@ -1046,6 +1046,7 @@ class CoachRepository @Inject constructor(
             ),
         )
         com.squeeze.app.notify.Reminders.noteSession(context, epochDay)
+        com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.WORKOUT_SAVED)
         return kcal
     }
 
@@ -1121,6 +1122,7 @@ class CoachRepository @Inject constructor(
                 ),
             )
         }
+        if (foods.any { it.food != null }) com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.FOOD_LOGGED)
     }
 
     suspend fun removeFood(food: LoggedFood) = mealLogDao.remove(LocalDate.now().toEpochDay(), food.key)

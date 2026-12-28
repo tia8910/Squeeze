@@ -348,6 +348,7 @@ class PhysiqueCheckViewModel @Inject constructor(
             _report.value = null
             return
         }
+        com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.PHYSIQUE_CHECKED)
         _report.value = null
         _building.value = true
         // Finishes even if the screen is left meanwhile: reading the photos takes a few seconds,

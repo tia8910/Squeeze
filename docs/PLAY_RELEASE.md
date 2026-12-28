@@ -140,7 +140,7 @@ granted at install) permissions.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup, which goes to the user's own Drive, or turns on usage stats in Settings › Privacy) |
+| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup, which goes to the user's own Drive, or says yes to usage stats, asked once and changed in Settings › Privacy) |
 | Is all data encrypted in transit? | Yes |
 | Can users request deletion? | Yes (turn usage stats off, which clears them on the phone; sign out and delete hidden app data in Drive; or uninstall) |
 | Shared with third parties? | No (Google acts as a service provider for Firebase Analytics and Drive) |
@@ -155,15 +155,18 @@ processed only to back up to the user's own Drive, not shared):
 Data types collected by **Firebase Analytics, only when the user turns on usage stats**
 (all *optional*, purpose *Analytics*, not shared, not processed ephemerally):
 
-- App activity: **App interactions** (screen names, sessions, first open, updates)
+- App activity: **App interactions** (screen names, sessions, first open, updates, and which
+  features were used: the list is `UsageStats.Event`)
+- Financial info: **Purchase history** (that Pro was started, the plan and trial; Firebase's own
+  purchase event adds the product and price)
 - Device or other IDs: **Device or other IDs** (the Firebase app instance ID; the advertising
   ID and Android ID are switched off in the manifest)
 - Location: **Approximate location** (country, derived by Google from the IP address)
 
 Not collected: name and email (Google sign in shows them on the phone; the backup does not
 contain them), photos and videos (analysed and kept only on the device), audio (no
-microphone permission), precise location, contacts, financial info and purchase history
-(Play handles payment; the purchase status stays on the phone), crash logs.
+microphone permission), precise location, contacts, payment details (Play handles payment;
+without usage stats the purchase status stays on the phone), crash logs.
 
 **Advertising ID:** Play Console › App content › Advertising ID: answer **No**, the app does
 not use an advertising ID. The `AD_ID` permission is removed in the manifest, and Firebase's

@@ -350,7 +350,7 @@ fun SettingsScreen(
                 ToggleRow(
                     icon = com.squeeze.app.ui.components.LineIcons.Shield,
                     title = "Share anonymous usage stats",
-                    detail = "Which screens you open, to help improve Squeeze. Photos and body data stay on your phone.",
+                    detail = "Which screens and features you use, to help improve Squeeze. Photos and body data stay on your phone.",
                     checked = stats,
                     onCheckedChange = {
                         stats = it

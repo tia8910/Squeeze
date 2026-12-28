@@ -208,6 +208,7 @@ class FormCoachViewModel @Inject constructor(
             // The log will not offer to save these sets again as another session.
             com.squeeze.app.ui.log.FinishMarks.mark(context, coach.todaysSets().maxOfOrNull { it.id } ?: 0L)
             coach.celebrateRecords(coach.workoutSummary().records)
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.FORM_SESSION_SAVED)
             onSaved()
         }
     }

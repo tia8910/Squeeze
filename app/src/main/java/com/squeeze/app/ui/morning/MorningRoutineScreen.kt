@@ -147,6 +147,7 @@ fun MorningRoutineScreen(onDone: () -> Unit = {}) {
                 onFinish = {
                     streakStore.markToday()
                     com.squeeze.app.notify.Reminders.noteRoutineDone(context)
+                    com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.MORNING_ROUTINE_DONE)
                     streak = streakStore.streak()
                     stage = Stage.DONE
                 },
