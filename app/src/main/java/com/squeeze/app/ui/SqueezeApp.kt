@@ -1,6 +1,5 @@
 package com.squeeze.app.ui
 
-import com.squeeze.app.ui.components.OrbitOverlay
 import com.squeeze.app.ui.motion.TabReveal
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -127,10 +126,10 @@ private enum class Destination(
     val route: String,
     val label: String,
     val icon: ImageVector,
-    /** False for a screen that is not one of the Orbit's tabs. */
+    /** False for a screen that is not one of the app's main tabs. */
     val inBar: Boolean = true,
 ) {
-    // The body screen is home: progress first, opened from the first tab of the Orbit.
+    // The body screen is home: progress first, opened from the first tab of the bar.
     COMPOSITION("composition", "Body", Icons.AutoMirrored.Filled.ShowChart),
     TRAINING("training", "Train", Icons.Default.FitnessCenter),
     NUTRITION("nutrition", "Fuel", Icons.Default.Restaurant),
@@ -146,6 +145,15 @@ private enum class Destination(
  * it. Reached from Settings instead.
  */
 private const val LABEL_ROUTE = "label"
+
+/**
+ * Screens inside a tab that keep the main bar. The others need the whole height: the camera, a
+ * guided session, a game, a story, a form half filled in, or an offer.
+ */
+private val BAR_ROUTES = setOf(
+    ROUTE_LOG, ROUTE_STOPWATCH, ROUTE_PROGRESS, ROUTE_ASK, ROUTE_ROAD, ROUTE_SHARE,
+    ROUTE_COMPARE, ROUTE_ACHIEVEMENTS, ROUTE_ALARM, ROUTE_VIDEO_RECORDS,
+)
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
 private val PRO_ROUTES = setOf(
@@ -403,36 +411,43 @@ fun SqueezeApp(
     val activeTab = Destination.entries.firstOrNull { destination ->
         backStackEntry?.destination?.hierarchy?.any { it.route == destination.route } == true
     }
-    // Anything that is not one of the Orbit's tabs is a screen inside one: it gets a back
-    // arrow and the whole height, and the Orbit steps aside.
+    // Anything that is not one of the main tabs is a screen inside one: it gets a back arrow.
     val tabRoutes = Destination.entries.filter { it.inBar }.map { it.route }.toSet()
     val isFullScreenTask = currentRoute != null && currentRoute !in tabRoutes
+    // The bar stays in sight on the tabs and on most screens inside them.
+    val showBar = !isFullScreenTask || currentRoute in BAR_ROUTES
 
-    // The Orbit: tabs fan out of one orb; see OrbitNav.
-    var orbitOpen by remember { mutableStateOf(false) }
+    // The tab the user is in, kept while a screen inside it is open.
+    var ownerRoute by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Destination.COMPOSITION.route) }
+    LaunchedEffect(activeTab) { activeTab?.let { ownerRoute = it.route } }
+    val shownTab = activeTab ?: Destination.entries.first { it.route == ownerRoute }
+
     val navContext = androidx.compose.ui.platform.LocalContext.current
-    val navSound: (com.squeeze.app.audio.GymSound) -> Unit = { com.squeeze.app.audio.GymSounds.play(navContext, it) }
     val selectTab: (Destination) -> Unit = { destination ->
-        if (orbitOpen) navSound(com.squeeze.app.audio.GymSound.NAV_SELECT)
-        orbitOpen = false
+        com.squeeze.app.audio.GymSounds.play(navContext, com.squeeze.app.audio.GymSound.NAV_SELECT)
         lastNavAt = android.os.SystemClock.elapsedRealtime()
-        navController.navigate(destination.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+        // From a screen inside a tab, that screen closes first, as Back would close it, so a tab
+        // always opens on its own page. The log saves its sets and the stopwatch runs on.
+        val inside = navController.currentDestination?.route.let { it != null && it !in tabRoutes }
+        if (inside && !navController.popBackStack(ownerRoute, inclusive = false)) {
+            navController.popBackStack(Destination.COMPOSITION.route, inclusive = false)
         }
+        if (navController.currentDestination?.route != destination.route) {
+            navController.navigate(destination.route) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        ownerRoute = destination.route
     }
-    val openScan: () -> Unit = {
-        orbitOpen = false
-        go(ROUTE_SCAN)
-    }
-    val shownTab = activeTab ?: Destination.COMPOSITION
+    val openScan: () -> Unit = { go(ROUTE_SCAN) }
 
     // Back on Body, the home tab, leaves the app, so the first press only warns; a second within
     // two seconds leaves. Back on any other tab goes to Body first, as navigation already does.
     var lastBack by remember { mutableStateOf(0L) }
     val exitContext = androidx.compose.ui.platform.LocalContext.current
-    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route && !orbitOpen) {
+    androidx.activity.compose.BackHandler(enabled = currentRoute == Destination.COMPOSITION.route) {
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) {
             (exitContext as? android.app.Activity)?.finish()
@@ -467,7 +482,7 @@ fun SqueezeApp(
         com.squeeze.app.ui.components.AuroraBackground(Modifier.fillMaxSize(), living = true)
     }
     val reducedMotion = com.squeeze.app.ui.motion.rememberReducedMotion()
-    // While the keyboard is up the Orbit steps aside, so it does not ride up over the field.
+    // While the keyboard is up the bar steps aside, so it does not ride up over the field.
     val imeInsets = WindowInsets.ime
     val imeDensity = androidx.compose.ui.platform.LocalDensity.current
     val typing by remember(imeInsets, imeDensity) {
@@ -515,16 +530,22 @@ fun SqueezeApp(
             EditorialTopBar(
                 title = title,
                 onBack = if (isFullScreenTask) ({ back?.onBackPressed() ?: run { navController.popBackStack() }; Unit }) else null,
+                onYou = if (isFullScreenTask) null else ({ selectTab(Destination.SETTINGS) }),
             )
         },
         bottomBar = {
-            if (isFullScreenTask || typing) return@Scaffold
+            if (!showBar || typing) return@Scaffold
 
-            com.squeeze.app.ui.components.OrbitDock(
-                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
-                currentIcon = shownTab.lineIcon(),
+            // You opens from the top of every tab, so the bar holds the four places used daily.
+            com.squeeze.app.ui.components.NotchBar(
+                tabs = listOf(Destination.COMPOSITION, Destination.TRAINING, Destination.NUTRITION, Destination.INSIGHTS).map { d ->
+                    com.squeeze.app.ui.components.NavTab(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, onClick = { selectTab(d) })
+                },
                 scanLabel = com.squeeze.app.i18n.tr("Scan"),
-                onScan = openScan,
+                onScan = {
+                    com.squeeze.app.audio.GymSounds.play(navContext, com.squeeze.app.audio.GymSound.NAV_SELECT)
+                    openScan()
+                },
             )
         },
     ) { padding ->
@@ -1223,42 +1244,14 @@ fun SqueezeApp(
         }
     }
 
-    if (!isFullScreenTask && !typing) {
-        // Tap the orb: the tabs fan out. Tap it again: the scan.
-        val fan = listOf(Destination.COMPOSITION, Destination.TRAINING, null, Destination.NUTRITION, Destination.INSIGHTS, Destination.SETTINGS).filterNotNull()
-        run {
-            OrbitOverlay(
-                open = orbitOpen,
-                items = fan.map { d ->
-                    com.squeeze.app.ui.components.OrbitItem(com.squeeze.app.i18n.tr(d.label), d.lineIcon(), selected = d == shownTab, scan = false, onClick = { selectTab(d) })
-                },
-                currentIcon = shownTab.lineIcon(),
-                currentLabel = com.squeeze.app.i18n.tr(shownTab.label),
-                onToggle = {
-                    if (orbitOpen) {
-                        navSound(com.squeeze.app.audio.GymSound.NAV_SELECT)
-                        orbitOpen = false
-                        openScan()
-                    } else {
-                        navSound(com.squeeze.app.audio.GymSound.NAV_OPEN)
-                        orbitOpen = true
-                    }
-                },
-                onDismiss = {
-                    if (orbitOpen) navSound(com.squeeze.app.audio.GymSound.NAV_CLOSE)
-                    orbitOpen = false
-                },
-            )
-        }
-    }
-    // Above the Orbit's dock on a tab, above the log's Finish bar, at the bottom edge elsewhere.
+    // Above the main bar where it shows, above the log's Finish bar too, at the bottom edge elsewhere.
     com.squeeze.app.ui.components.NoticeHost(
         notice,
         Modifier.align(Alignment.BottomCenter).padding(
             bottom = when {
                 typing -> 0.dp
-                !isFullScreenTask -> 88.dp
-                currentRoute == ROUTE_LOG -> 84.dp
+                currentRoute == ROUTE_LOG -> 174.dp
+                showBar -> 90.dp
                 else -> 0.dp
             },
         ),
@@ -1304,7 +1297,7 @@ private object TabOpening {
     var on = false
 }
 
-/** Each tab's line icon in the Orbit. */
+/** Each tab's line icon in the bar. */
 private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVector = when (this) {
     Destination.COMPOSITION -> com.squeeze.app.ui.components.LineIcons.Person
     Destination.TRAINING -> com.squeeze.app.ui.components.LineIcons.Train
@@ -1319,7 +1312,7 @@ private fun Destination.lineIcon(): androidx.compose.ui.graphics.vector.ImageVec
  * hairline under it, so moving between these and the editorial screens keeps one look.
  */
 @Composable
-private fun EditorialTopBar(title: String, onBack: (() -> Unit)?) {
+private fun EditorialTopBar(title: String, onBack: (() -> Unit)?, onYou: (() -> Unit)? = null) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1346,8 +1339,9 @@ private fun EditorialTopBar(title: String, onBack: (() -> Unit)?) {
                 color = com.squeeze.app.ui.components.Ink.text,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp, end = 16.dp),
+                modifier = Modifier.weight(1f).padding(start = 4.dp, end = 16.dp),
             )
+            onYou?.let { com.squeeze.app.ui.components.YouButton(it, Modifier.padding(end = 8.dp)) }
         }
         com.squeeze.app.ui.components.Hairline()
     }

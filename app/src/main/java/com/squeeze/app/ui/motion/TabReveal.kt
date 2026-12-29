@@ -47,7 +47,7 @@ fun AnimatedContentScope.TabReveal(on: Boolean, content: @Composable () -> Unit)
                     drawContent()
                     return@drawWithContent
                 }
-                val from = Offset(size.width / 2, size.height + 40.dp.toPx())
+                val from = Offset(size.width / 2, size.height + 33.dp.toPx())
                 val r = 36.dp.toPx() + (hypot(size.width / 2, from.y) - 36.dp.toPx()) * g
                 path.rewind()
                 path.addOval(Rect(from, r))

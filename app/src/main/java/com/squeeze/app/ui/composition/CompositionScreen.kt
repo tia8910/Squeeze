@@ -629,19 +629,8 @@ private fun Greeting(pro: Boolean = false, onAccount: () -> Unit = {}) {
                 modifier = Modifier.weight(1f).padding(top = 2.dp),
             )
             if (pro) ProPill()
-            // The signed in Google account, top right: its picture or initial; opens You.
-            val backup: com.squeeze.app.ui.backup.BackupViewModel = androidx.hilt.navigation.compose.hiltViewModel()
-            val account by backup.status.collectAsState()
-            if (account.email != null) {
-                com.squeeze.app.ui.backup.AccountAvatar(
-                    account,
-                    size = 40.dp,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .clip(CircleShape)
-                        .clickable(onClickLabel = com.squeeze.app.i18n.tr("Account"), onClick = onAccount),
-                )
-            }
+            // Top right, as on every tab: the account's picture or the figure; opens You.
+            com.squeeze.app.ui.components.YouButton(onAccount, Modifier.padding(start = 6.dp))
         }
     }
 }
