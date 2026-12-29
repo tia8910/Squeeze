@@ -1,0 +1,28 @@
+<!doctype html><html lang=en><meta charset=utf8><style>
+@font-face{font-family:O;src:url(../../../../app/src/main/res/font/outfit.ttf);font-weight:100 900}@font-face{font-family:J;src:url(../../../../app/src/main/res/font/inter.ttf);font-weight:100 900}
+*{box-sizing:border-box;margin:0}body{background:#222;width:1200px}.ad{position:relative;width:1200px;overflow:hidden;color:#fff;background:#050B18}.ad>*{position:absolute}
+.l{height:628px}.s{height:1200px}.p{height:1500px}.t{z-index:5}
+.l .t{left:64px;top:0;height:628px;width:590px;display:flex;flex-direction:column;justify-content:center;padding-bottom:84px}.s .t,.p .t{left:72px;right:72px;top:72px}
+h1{font:700 86px/1.02 O;letter-spacing:-2.5px;white-space:nowrap}.s h1{font-size:122px;letter-spacing:-4px}.p h1{font-size:134px;letter-spacing:-4px}
+p{font:500 32px/1.35 J;margin-top:22px;opacity:.92}.s p,.p p{font-size:40px;margin-top:24px}
+.br{z-index:6;left:64px;bottom:44px;display:flex;align-items:center;gap:13px;font:700 36px O}.br img{height:62px}.s .br,.p .br{left:72px;bottom:56px;font-size:48px}.s .br img,.p .br img{height:82px}
+.i{position:absolute}.f{inset:0;z-index:2}.ph{border:12px solid #0B1222;outline:3px solid #7C8FB5;border-radius:58px;overflow:hidden;background:#050B18;box-shadow:0 40px 90px #0009}.ph img{width:100%;display:block}
+</style><body><script>
+const A='../../../../store/src/art/',P='../../../../store/src/phone/',N='../../../../app/src/main/res/drawable-nodpi/';
+// box: [left, top, width] of the art for the wide, square and tall sizes
+const at=(b,h='',c='')=>`<div class="i ${c}" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px">${h}</div>`,img=(b,s,x='')=>`<img class=i src="${s}" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;${x}">`;
+const pick=(k,o)=>o['lsp'.indexOf(k)],phone=(b,s,top,h)=>`<div class="i ph" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${h}px"><img src="${P+s}" style="margin-top:${-top*(b[2]-24)/1080}px"></div>`;
+const blue='radial-gradient(circle at 72% 60%,#3C93FF,#1768FF 45%,#0A48D6)',night='radial-gradient(circle at 74% 55%,#17479F,#081C45 50%,#050B18)',ice='linear-gradient(160deg,#F7FAFF,#CFE0FB)';
+const fade=k=>k=='l'?`<div class=f style="background:linear-gradient(90deg,#040A1E 46%,transparent 64%)"></div>`:'';
+// a photo keeps no visible edge: it melts into the ground at its top and sides
+const photo=(k,b,s)=>img(b,A+s,k=='l'?'':'-webkit-mask:linear-gradient(90deg,transparent,#000 22%),linear-gradient(transparent 1%,#000 9%);-webkit-mask-composite:source-in;mask-composite:intersect');
+const C={
+scan:{h:'Know your<br>body fat.',p:'One photo. Free to scan.',bg:blue,a:k=>{const b=pick(k,[[628,28,540],[470,330,720],[430,520,760]]),w=b[2];return img(b,'coach.webp','filter:drop-shadow(0 20px 50px #0436)')+`<div class=i style="left:${b[0]-40}px;top:${b[1]+w*.72}px;width:${w+80}px;height:6px;border-radius:9px;background:#fff;box-shadow:0 0 26px 9px #9AD6FF"></div><div class=i style="left:${b[0]-40}px;top:${b[1]+w*.42}px;width:${w+80}px;height:${w*.3}px;background:linear-gradient(#fff0,#ffffff55);-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)"></div>`}},
+private:{h:'Your photos<br>stay yours.',p:'Scanned on your phone.<br>Works in airplane mode.',bg:ice,ink:1,a:k=>img(pick(k,[[560,-60,740],[320,330,980],[170,470,1140]]),A+'lock.png','filter:drop-shadow(0 34px 44px #0b2a6655)')},
+coach:{h:'You lift.<br>He counts.',p:'Every rep, out loud.',a:k=>photo(k,pick(k,[[560,-24,640],[390,290,870],[290,470,1010]]),'hero.jpg')+fade(k)},
+week:{h:'Skip the<br>guesswork.',p:'Your training week,<br>planned around you.',a:k=>photo(k,pick(k,[[540,-70,700],[330,290,1010],[200,490,1160]]),'deadlift.jpg')+fade(k)},
+fuel:{h:'Eat what<br>you like.',p:'Hit your protein<br>and calories.',bg:night,a:k=>phone(pick(k,[[700,50,430],[590,430,560],[480,580,670]]),'fuel_0.jpg',545,pick(k,[590,785,935]))},
+women:{h:'Strong<br>starts here.',p:'Training and food,<br>built for your goal.',bg:blue,a:k=>img(pick(k,[[650,30,500],[540,330,660],[440,500,770]]),'coach_f.webp','filter:drop-shadow(0 20px 50px #0436)')},
+progress:{h:'See it<br>working.',p:'Body fat, weight, strength.<br>One place.',a:k=>{const o={l:[560,0,640,628],s:[440,520,740,560],p:[330,720,840,680]}[k];return photo(k,pick(k,[[570,-24,650],[370,290,880],[250,460,1040]]),'statue.jpg')+fade(k)+`<svg class="i f" style="left:${o[0]}px;top:${o[1]}px" width=${o[2]} height=${o[3]} viewBox="0 0 640 628" preserveAspectRatio=none fill=none stroke-linecap=round><path d="M70 230C190 220 230 330 340 360S480 450 590 470" stroke=#36A0FF stroke-width=26 opacity=.3 /><path d="M70 230C190 220 230 330 340 360S480 450 590 470" stroke=#9AD6FF stroke-width=9 /></svg><div class="i f" style="inset:auto;left:${o[0]+o[2]*590/640-20}px;top:${o[1]+o[3]*470/628-20}px;width:40px;height:40px;border-radius:50%;background:#fff;border:9px solid #1768FF;box-shadow:0 0 0 16px #36a0ff55"></div>`}}};
+document.body.innerHTML=Object.entries(C).map(([n,c])=>['l','s','p'].map(k=>`<div class="ad ${k}" id="${n}-${k}" style="background:${c.bg||'#040A1E'}${c.ink?';color:#081C45':''}">${c.a(k)}<div class=t><h1>${c.h}</h1><p>${c.p}</p></div><div class=br><img src=logo-dark.png><span>Squeeze Fit</span></div></div>`).join('')).join('');
+</script>
