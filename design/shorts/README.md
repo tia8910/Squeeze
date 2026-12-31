@@ -15,6 +15,7 @@ Finished vertical videos and what they were built from, so a lost machine cannot
 | `facts-ar/facts-ar.mp4` | "Five facts you will call impossible": Egyptian Arabic, 56 s, 1080 × 1920. Where fat goes, one arm training the other, taller in the morning, stronger on the way down, and muscles that remember. Made from the coach pictures in the app. |
 | `diet-ar/diet-ar.mp4` | "You eat little and lose nothing? The secret is in your food": Egyptian Arabic, 54 s, 1080 × 1920. Oil, weighing chicken cooked, the apple and its juice, and packed food. The food is 3D, made in the page. |
 | `bread-ar/bread-ar.mp4` | "Food secrets 2: brown bread is not always better": Egyptian Arabic, 33 s, 1080 × 1920. Made to win followers: no store badge, ends on "follow us" and names the next part, rice. |
+| `inside-ar/inside-ar-episode-1.mp4` | "Inside a second 1: your muscle hears you": Egyptian Arabic, 58 s, 1080 × 1920. Two men lift the same weight, one of them thinks about his muscle. The brain, the nerve, the fibres and the visitor at the end are 3D scenes made in Blender. New characters in `characters/`. No store badge; ends on a question for episode 2. |
 
 To build one again, in `src`: `gen.py` (voice), `audio.py` (timing), `matte.py`, `pup.py`, `pupj.py` and `bg.py` (the characters), `mix.py` (music and sound), then `page.html` drawn frame by frame by `shot.js` and joined with ffmpeg. The scripts point at a scratch folder: change the paths at the top first. `three` 0.170.0 goes in `src/three`.
 
