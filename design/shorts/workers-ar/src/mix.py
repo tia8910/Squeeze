@@ -1,7 +1,7 @@
 import json,sys
 src=open("../sw/mix.py").read(); a=src.index("SR=48000"); b=src.index("# 120 beats a minute")
 exec("import json,subprocess,numpy as np\n"+src[a:b].replace('J=json.load(open("tl.json")); T0=J["T0"]; L={x["id"]:x for x in J["tl"]}','L={x["id"]:x for x in json.load(open("tl.json"))}'))
-DUR=float(sys.argv[1]) if len(sys.argv)>1 else e("f2")+2; vo=np.pad(vo,(0,max(0,int(DUR*SR)-len(vo))))[:int(DUR*SR)]; N=len(vo); fx=np.zeros(N,np.float32); mu=np.zeros(N,np.float32)
+DUR=float(sys.argv[1]); vo=np.pad(vo,(0,max(0,int(DUR*SR)-len(vo))))[:int(DUR*SR)]; N=len(vo); fx=np.zeros(N,np.float32); mu=np.zeros(N,np.float32)
 def low(x,f): X=np.fft.rfft(x); q=np.fft.rfftfreq(len(x),1/SR); return np.fft.irfft(X/(1+(q/f)**4),len(x))
 def boom(d=2.2): t=T(d); return np.sin(2*np.pi*np.cumsum(30+70*np.exp(-t*7))/SR)*np.exp(-t*2.2)+low(rg.standard_normal(len(t)),260)*np.exp(-t*5)*2
 def suck(d): t=T(d); n=rg.standard_normal(len(t)); return low(n,900)*(t/d)**3*3+np.sin(2*np.pi*np.cumsum(60+260*(t/d)**2)/SR)*(t/d)**3
@@ -43,7 +43,7 @@ groove(cR,cA-.03,2,(52,52,50,50),.125)
 for k in range(8): lay(fx,step(),cR+k*.15+.05,-12)
 lay(fx,boing(.4),cR+1.04,-13); put("whoosh",cR-.08,-13,.5)
 lay(fx,pluck(43,.5),cA,-9); lay(fx,pluck(37,.7),cA+.16,-9); groove(cA+.6,min(DUR,s("b2")),1,(40,40,45,45),.17)
-cP=s("b2")-.15; cS2=w("b4",3)-.12; cC=s("c1")-.15; cD=s("c2")-.15; cE=s("c3")-.12; cF=s("d1")-.2; cG=s("d2")-.12; cH=s("d3")-.14; cI=s("d4")-.14; cJ=s("k1")-.14; cN2=s("u2")-.06; cK=s("e1")-.25; cL=s("f1")-.55; cM=s("f2")-.14; EN=e("f2")
+cP=s("b2")-.15; cS2=w("b4",3)-.12; cC=s("c1")-.15; cD=s("c2")-.15; cE=s("c3")-.12; cF=s("d1")-.2; cG=s("d2")-.12; cH=s("d3")-.14; cI=s("d4")-.14; cJ=s("k1")-.14; cN2=s("u2")-.06; cK=s("e1")-.25; cL=s("f1")-.55; cM=s("f2")-.14; EN=e("k2")
 def ham(q,g_=-15): t=T(.18); lay(fx,(np.sin(2*np.pi*1850*t)+.6*np.sin(2*np.pi*2930*t))*np.exp(-t*34)*.6+low(rg.standard_normal(len(t)),2500)*np.exp(-t*90),q,g_)
 def snore(q): t=T(1.0); lay(fx,low(rg.standard_normal(len(t)),700)*np.sin(np.pi*t)**2*(.5+.5*np.sign(np.sin(2*np.pi*27*t)))*2,q,-17)
 def siren(d): t=T(d); return np.sin(2*np.pi*np.cumsum(780+240*np.sin(2*np.pi*3.4*t))/SR)*.7
@@ -82,5 +82,6 @@ if DUR>20:
     q=w("f1",4)-.1
     while q<EN+.4: crunch(q,-19 if q<cM else -15); q+=.48
     lay(fx,suck(.55),cM-.5,-12); lay(fx,boom(1.6),cM,-3); put("record_hit",w("f2",2),-14,.8); lay(fx,pop(),w("f2",2),-12)
+    lay(fx,boing(),s('k2')-.08,-11); lay(fx,pop(),s('k2'),-11); lay(fx,pop(760,.1),w('k2',1)+.35,-8); lay(fx,pluck(84,.35),w('k2',1)+.4,-11)
     lay(fx,suck(.6),EN+.42,-6); lay(fx,boom(1.6),EN+1.03,-1); crunch(EN+1.02,-3); lay(fx,pop(),EN+1.06,-10); lay(fx,pop(560),EN+1.17,-11)
 tail=src[src.index("env=np.convolve"):]; exec(tail)
