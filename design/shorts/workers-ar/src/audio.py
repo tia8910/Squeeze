@@ -2,7 +2,7 @@ import json,re,subprocess,numpy as np
 from script import L
 SR=48000
 # the pause after each line, and how each muscle sounds
-G=dict(a1=.3,u0=.35,a2=.15,a3=.25,b1=.2,u1=.4,b2=.25,b3=.3,b4=.4,c1=.3,c2=.25,c3=.45,d1=.25,d2=.3,d3=.3,d4=.25,k1=.12,u2=.5,e1=.6,f1=.3,f2=0)
+G=dict(a1=.3,u0=.35,a2=.15,a3=.25,b1=.2,u1=.4,b2=.25,b3=.3,b4=.4,c1=.3,c2=.25,c3=.45,d1=.25,d2=.3,d3=.3,d4=.25,k1=.12,u2=.5,e1=.6,f1=.3,f2=.3,k2=0)
 P=dict(n=(1.16,1,0),u=(1.02,.86,0),k=(1.07,1.28,0),m=(1.08,1,0))
 def pcm(f,af): return np.frombuffer(subprocess.run(["ffmpeg","-v","error","-i",f,"-af",af,"-ac","1","-ar",str(SR),"-f","f32le","-"],capture_output=True).stdout,np.float32).copy()
 t=.2; out=np.zeros(SR*100,np.float32); tl=[]
