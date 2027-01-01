@@ -91,10 +91,29 @@ class SupportDeskTest {
         val n = SupportLetter.number(1_798_829_113_000)
         assertTrue(Regex("SQ-[2-9A-HJKMNP-Z]{6}").matches(n), n)
         assertNotEquals(n, SupportLetter.number(1_798_829_114_000))
-        val body = SupportLetter.body(n, "backup failed", a, "It stops at the end", listOf("App: 8.2"))
-        assertTrue(body.startsWith("backup failed\nIt stops at the end"), body)
-        assertTrue(n in body && "(backup)" in body && "App: 8.2" in body, body)
-        assertTrue("App:" !in SupportLetter.body(n, null, null, "x", emptyList()))
-        assertEquals(1, Regex("same words").findAll(SupportLetter.body(n, "same words", null, "same words ", emptyList())).count())
+        assertEquals("backup failed\nIt stops at the end", SupportLetter.words("backup failed", "It stops at the end"))
+        assertEquals("same words", SupportLetter.words("same words", "same words "))
+        assertEquals("x", SupportLetter.words(null, " x "))
+        assertTrue(SupportLetter.words("a".repeat(5000), "b".repeat(5000)).length <= SupportLetter.MAX_TEXT)
+        val details = SupportLetter.details(a, listOf("App: 8.2"))
+        assertTrue("(backup)" in details && "App: 8.2" in details, details)
+        assertEquals("", SupportLetter.details(null, emptyList()))
+    }
+
+    @Test
+    fun aReplyIsToldOnceAndClearedWhenRead() {
+        val sent = SupportRequest("SQ-ABC234", "t", "w", "d", 100, RequestState.SENT, ChatKey("i", "k"), seen = 1, told = 1)
+        fun m(n: Long, team: Boolean) = ChatMessage(n, team, "x", 0)
+        // The user's own message is not news.
+        assertTrue(!sent.heard(listOf(m(2, false)), false).news)
+        val told = sent.heard(listOf(m(2, false), m(3, true)), false)
+        assertTrue(told.news && told.told == 3L && told.seen == 1L)
+        val read = told.read(listOf(m(2, false), m(3, true)), false)
+        assertTrue(!read.news && read.seen == 3L)
+        assertTrue(!read.heard(emptyList(), false).news)
+        assertEquals(RequestState.SOLVED, read.heard(emptyList(), true).state)
+        // A new word opens it again.
+        assertEquals(RequestState.SENT, read.heard(emptyList(), true).read(listOf(m(4, false)), false).state)
+        assertTrue(sent.watched(114) && !sent.watched(115) && !sent.copy(chat = null).watched(100) && !sent.copy(state = RequestState.SOLVED).watched(100))
     }
 }

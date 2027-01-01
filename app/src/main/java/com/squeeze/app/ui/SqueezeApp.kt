@@ -302,6 +302,7 @@ fun SqueezeApp(
             "stopwatch" -> ROUTE_STOPWATCH
             "games" -> ROUTE_GAMES
             "ask" -> ROUTE_ASK
+            "support" -> ROUTE_SUPPORT
             "road" -> ROUTE_ROAD
             "log" -> ROUTE_LOG
             "train" -> Destination.TRAINING.route

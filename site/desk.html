@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#081C45">
+<title>دعم Squeeze Fit</title>
+<link rel="icon" href="/static/favicon-48.png">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--ground:#F3F6FC;--card:#fff;--ink:#0A1730;--sub:#56647F;--line:#DCE3F0;--blue:#1768FF;--soft:#E6EEFF;--good:#0B7A4B}
+@media (prefers-color-scheme:dark){:root{--ground:#07101F;--card:#121E38;--ink:#F2F6FF;--sub:#A3B1CC;--line:#22304F;--blue:#3B82FF;--soft:#172A52;--good:#4CD29A}}
+body{background:var(--ground);color:var(--ink);font:16px/1.6 system-ui,"Segoe UI",Tahoma,sans-serif;height:100dvh;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:999px;padding:10px 18px;min-height:44px;font-weight:700;background:var(--soft);color:var(--blue)}
+button.main{background:#1768FF;color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+[hidden]{display:none!important}
+#gate{display:grid;place-items:center;height:100%;padding:20px}
+#gate form{width:min(380px,100%);display:grid;gap:14px}
+#desk{display:grid;grid-template-columns:360px 1fr;height:100%}
+.side{display:flex;flex-direction:column;min-height:0;border-inline-end:1px solid var(--line)}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);min-height:68px}
+header h1,header h2{font-size:18px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ring{margin:12px 12px 0;border-radius:14px}
+#list{overflow:auto;flex:1;padding:12px;display:grid;gap:8px;align-content:start}
+.chat{display:block;width:100%;text-align:start;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-weight:400}
+.chat[aria-current=true]{border-color:var(--blue)}
+.chat b,.chat span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat .top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
+.chat .last{color:var(--sub);font-size:14px}
+.chat i{font-style:normal;background:#1768FF;color:#fff;border-radius:999px;padding:0 8px;font-weight:700}
+.room{display:flex;flex-direction:column;min-width:0;min-height:0}
+#talk{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.say{max-width:min(75%,560px);padding:10px 14px;border-radius:16px;background:var(--card);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-end}
+.say.team{background:#1768FF;border-color:#1768FF;color:#fff;align-self:flex-start}
+.say time{display:block;font-size:12px;opacity:.8}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;font:13px/1.5 ui-monospace,monospace;padding-top:8px}
+#write{display:flex;gap:10px;padding:12px 16px;border-top:1px solid var(--line);align-items:end}
+#write textarea{resize:none;max-height:160px}
+.bar{display:flex;gap:8px;padding:0 16px 10px;flex-wrap:wrap}
+.empty{margin:auto;color:var(--sub);text-align:center;padding:30px}
+.state{font-size:13px;color:var(--sub)}.state.on{color:var(--good)}
+#back{display:none}
+.note{color:#C9302C}@media (prefers-color-scheme:dark){.note{color:#FF9C97}}
+@media (max-width:760px){#desk{grid-template-columns:1fr}.room{display:none}#desk.in .side{display:none}#desk.in .room{display:flex}#back{display:inline-block}.side{border:0}}
+</style>
+</head>
+<body>
+<main id="gate" hidden>
+  <form id="login">
+    <h1>دعم Squeeze Fit</h1>
+    <label for="password">كلمة السر</label>
+    <input id="password" type="password" autocomplete="current-password" dir="ltr" required>
+    <button class="main">دخول</button>
+    <p id="wrong" class="note" role="alert"></p>
+  </form>
+</main>
+<main id="desk" hidden>
+  <section class="side" aria-label="المحادثات">
+    <header><h1>المحادثات</h1><button id="out">خروج</button></header>
+    <button id="ring" class="main" hidden>شغّل الإشعارات على الجهاز ده</button>
+    <div id="list"></div>
+  </section>
+  <section class="room" aria-label="المحادثة">
+    <p class="empty" id="none">اختار محادثة عشان ترد عليها</p>
+    <header id="head" hidden><button id="back" aria-label="رجوع للمحادثات">رجوع</button><div style="flex:1;min-width:0"><h2 id="title"></h2><div class="state" id="state"></div></div></header>
+    <div id="talk" role="log" aria-live="polite" hidden></div>
+    <div class="bar" id="bar" hidden><button id="solve"></button><button id="remove">مسح المحادثة</button><span class="note" id="fault" role="alert"></span></div>
+    <form id="write" hidden><textarea id="text" rows="1" maxlength="2000" aria-label="اكتب ردك" placeholder="اكتب ردك" dir="auto"></textarea><button class="main">إرسال</button></form>
+  </section>
+</main>
+<script src="/desk.js" defer></script>
+</body>
+</html>

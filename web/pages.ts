@@ -884,8 +884,9 @@ export function privacyPage(): string {
     <p>
       ${NAME} (Squeeze.fit) is a body composition, training and nutrition app for Android. This
       policy describes what the app and this website do with information. The short version:
-      your photos and videos stay on your phone, we run no servers that receive your data, and
-      the app connects only to Google, for the optional Drive backup and for Google Play.
+      your photos and videos stay on your phone, and the app connects only to Google, for the
+      optional Drive backup, the optional usage stats and Google Play. The one thing that reaches us is a
+      support chat, when you start one.
     </p>
 
     <h2>What the app keeps on your phone</h2>
@@ -988,18 +989,42 @@ export function privacyPage(): string {
       Turning the setting off stops collection and clears the stats Firebase holds on the phone.
     </p>
 
+    <h2 id="support-chat">Support chat (optional, for Pro members)</h2>
+    <p>
+      Help and support finds its answers on your phone. If they do not solve the problem, you can
+      start a chat with our team. Nothing is sent to us before you tap <strong>Start the chat</strong>. Then we receive:
+    </p>
+    <ul>
+      <li>The problem you chose and the messages you write.</li>
+      <li>A request number, the time of each message, and whether you have the chat open.</li>
+      <li>Unless you switch off <strong>Add phone details</strong>: the app version, phone type, Android version, language, plan and the last error.</li>
+    </ul>
+    <p>
+      We do not ask for your name or email, and no photos, measurements, workouts or meals are
+      attached. The messages travel over an encrypted connection and are stored on our server at
+      Cloudflare, our hosting provider, which also sees your IP address to deliver them. Our
+      server uses the IP address for a short time to stop floods of messages and does not store it with the chat. Only
+      your phone and our support team can open the chat. We use it only to answer you. While a chat is open, the app
+      checks for a reply from time to time, and tells you with a notification when there is one.
+    </p>
+    <p>
+      <strong>Delete chat</strong> in the app deletes it from our server at once. Otherwise it is
+      deleted 90 days after the last message. If the chat cannot be reached, you can send the same message from your own mail app.
+    </p>
+
     <h2>What leaves your phone</h2>
     <p>
-      Only the Drive backup, when you turn it on, the usage stats, when you turn them on, and the
-      purchase, rating and update requests that go to Google Play. With both settings off and
-      without a Google sign in, nothing else leaves the phone.
+      Only the Drive backup, when you turn it on, the usage stats, when you turn them on, a support
+      chat, when you start one, and the purchase, rating and update requests that go to Google
+      Play. With both settings off, without a Google sign in and without a support chat, nothing
+      else leaves the phone.
     </p>
 
     <h2>What we do not do</h2>
     <ul>
-      <li>No usage stats unless you turn them on, and no crash reporting.</li>
+      <li>No usage stats unless you turn them on, and no automatic crash reporting.</li>
       <li>No advertising and no advertising identifiers.</li>
-      <li>No servers of our own that receive your data, and no accounts with us.</li>
+      <li>No accounts with us, and no server of ours that receives your photos, body data, workouts or meals.</li>
       <li>No selling or sharing of data with anyone.</li>
     </ul>
 
@@ -1045,8 +1070,8 @@ export function privacyPage(): string {
       Your data lives on your phone and, if you choose, in your own Google Drive. You can delete
       single measurements and video checks in the app, delete everything on the phone by clearing
       the app's storage in Android settings or uninstalling it, and delete the backup as described
-      above. We hold no copy to disclose, correct or delete, and we are happy to answer any
-      question about this.
+      above. We hold no copy of it. The one thing we hold is a support chat you started: you can
+      read all of it and delete it in the app. We are happy to answer any question about this.
     </p>
 
     <h2>Changes</h2>
@@ -1058,12 +1083,6 @@ export function privacyPage(): string {
     <h2>Contact</h2>
     <p>
       Email <a href="mailto:${CONTACT_EMAIL}" ${LINK}>${CONTACT_EMAIL}</a>.
-    </p>
-    <p>
-      Help and support in the app finds its answers on your phone. If you ask our team, the message
-      opens in your own mail app. It holds your words, a request number and, unless you switch it
-      off, the app version, phone type, Android version, language, plan and the last error. You
-      read it before you send it. We use it only to answer you, and delete it if you ask.
     </p>
   </section>
 </main>`;
@@ -1265,7 +1284,7 @@ ${faq}
 
 ## Privacy summary
 
-Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads and no trackers; anonymous usage stats only if the user turns them on. Contact: ${CONTACT_EMAIL}.
+Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads and no trackers; anonymous usage stats only if the user turns them on. Pro members can start a support chat with the team, which holds only their messages and, if they allow it, basic phone details. Contact: ${CONTACT_EMAIL}.
 
 ${GUIDES.map((g) => guideMarkdown(g, ORIGIN)).join("\n\n---\n\n")}
 `;

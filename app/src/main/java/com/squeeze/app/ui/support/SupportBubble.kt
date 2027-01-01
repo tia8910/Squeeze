@@ -7,10 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -32,8 +34,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.squeeze.app.data.SupportInbox
+import com.squeeze.app.data.SupportStore
 import com.squeeze.app.i18n.tr
 import com.squeeze.app.ui.components.LineIcons
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -53,7 +62,17 @@ fun SupportBubble(onClick: () -> Unit) {
     val highest = with(density) { (screen.screenHeightDp.dp * 0.55f).toPx() }
     var x by remember(across, toward) { mutableFloatStateOf(if (prefs.getBoolean(FAR, false)) across * toward else 0f) }
     var up by remember(highest) { mutableFloatStateOf(highest * prefs.getFloat(UP, 0f).coerceIn(0f, 1f)) }
-    val label = tr("Help and support")
+    val news by SupportStore.news.collectAsStateWithLifecycle()
+    val label = tr(if (news) "Help and support, new reply" else "Help and support")
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                SupportInbox.look(context)
+                delay(SupportInbox.EVERY_MS)
+            }
+        }
+    }
     Box(
         Modifier
             .absoluteOffset { IntOffset(x.roundToInt(), -up.roundToInt()) }
@@ -80,6 +99,8 @@ fun SupportBubble(onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(LineIcons.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+        // The team answered.
+        if (news) Box(Modifier.align(Alignment.TopEnd).padding(9.dp).size(13.dp).background(Color(0xFFE5484D), CircleShape).border(2.dp, Color.White, CircleShape))
     }
 }
 

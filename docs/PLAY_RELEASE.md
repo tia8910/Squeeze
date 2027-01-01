@@ -140,10 +140,10 @@ granted at install) permissions.
 
 | Question | Answer |
 |---|---|
-| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup, which goes to the user's own Drive, or turns on usage stats in Settings › Privacy) |
+| Does the app collect or share user data? | **Yes, collected** (only when the user turns on Google Drive backup, which goes to the user's own Drive, turns on usage stats in Settings › Privacy, or starts a support chat) |
 | Is all data encrypted in transit? | Yes |
-| Can users request deletion? | Yes (turn usage stats off, which clears them on the phone; sign out and delete hidden app data in Drive; or uninstall) |
-| Shared with third parties? | No (Google acts as a service provider for Firebase Analytics and Drive) |
+| Can users request deletion? | Yes (Delete chat in Help and support deletes a support chat from our server at once, and chats are deleted 90 days after the last message; turn usage stats off, which clears them on the phone; sign out and delete hidden app data in Drive; or uninstall) |
+| Shared with third parties? | No (Google acts as a service provider for Firebase Analytics and Drive, Cloudflare for the support chat) |
 
 Data types collected for the **Drive backup** (all *optional*, purpose *App functionality*,
 processed only to back up to the user's own Drive, not shared):
@@ -160,10 +160,19 @@ Data types collected by **Firebase Analytics, only when the user turns on usage 
   ID and Android ID are switched off in the manifest)
 - Location: **Approximate location** (country, derived by Google from the IP address)
 
+Data types collected by the **support chat, only when a Pro member starts one** (all
+*optional*, purpose *App functionality*, and *Developer communications* where the form offers it, not
+shared, not processed ephemerally: stored until deleted, at most 90 days after the last message):
+
+- Messages: **Other in-app messages** (what the user writes to the team, and the replies)
+- App info and performance: **Diagnostics** and **Crash logs** (app version, phone type, Android
+  version and the last error, unless the user switches off Add phone details)
+
 Not collected: name and email (Google sign in shows them on the phone; the backup does not
 contain them), photos and videos (analysed and kept only on the device), audio (no
 microphone permission), precise location, contacts, financial info and purchase history
-(Play handles payment; the purchase status stays on the phone), crash logs.
+(Play handles payment; the purchase status stays on the phone, except the plan's name in a
+support chat with phone details on).
 
 **Advertising ID:** Play Console › App content › Advertising ID: answer **No**, the app does
 not use an advertising ID. The `AD_ID` permission is removed in the manifest, and Firebase's
