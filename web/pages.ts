@@ -1059,6 +1059,12 @@ export function privacyPage(): string {
     <p>
       Email <a href="mailto:${CONTACT_EMAIL}" ${LINK}>${CONTACT_EMAIL}</a>.
     </p>
+    <p>
+      Help and support in the app finds its answers on your phone. If you ask our team, the message
+      opens in your own mail app. It holds your words, a request number and, unless you switch it
+      off, the app version, phone type, Android version, language, plan and the last error. You
+      read it before you send it. We use it only to answer you, and delete it if you ask.
+    </p>
   </section>
 </main>`;
 

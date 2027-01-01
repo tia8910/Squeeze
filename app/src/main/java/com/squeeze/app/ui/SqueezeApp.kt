@@ -119,6 +119,7 @@ private const val ROUTE_GAMES = "games"
 private const val ROUTE_STORY = "weekly_story"
 private const val ROUTE_TIP = "daily_tip"
 private const val ROUTE_ASK = "ask_coach"
+private const val ROUTE_SUPPORT = "support"
 private const val ROUTE_ROAD = "goal_road"
 private const val ROUTE_YOUR_STORY = "your_story"
 
@@ -152,7 +153,7 @@ private const val LABEL_ROUTE = "label"
  */
 private val BAR_ROUTES = setOf(
     ROUTE_LOG, ROUTE_STOPWATCH, ROUTE_PROGRESS, ROUTE_ASK, ROUTE_ROAD, ROUTE_SHARE,
-    ROUTE_COMPARE, ROUTE_ACHIEVEMENTS, ROUTE_ALARM, ROUTE_VIDEO_RECORDS,
+    ROUTE_COMPARE, ROUTE_ACHIEVEMENTS, ROUTE_ALARM, ROUTE_VIDEO_RECORDS, ROUTE_SUPPORT,
 )
 
 /** Screens behind Pro: opening one for the first time shows the plan offer once. */
@@ -513,6 +514,7 @@ fun SqueezeApp(
                 currentRoute == ROUTE_MEAL -> "Scan your meal"
                 currentRoute == ROUTE_ALARM -> "Coach alarm"
                 currentRoute == ROUTE_ASK -> "Ask your coach"
+                currentRoute == ROUTE_SUPPORT -> "Help and support"
                 currentRoute == ROUTE_ROAD -> "Your road"
                 currentRoute == ROUTE_STOPWATCH -> "Stopwatch"
                 currentRoute == ROUTE_GAMES -> "Games"
@@ -850,6 +852,11 @@ fun SqueezeApp(
                     )
                 }
 
+                // Opened from You, where only Pro members see it. Everyone can write to us there.
+                composable(ROUTE_SUPPORT) {
+                    com.squeeze.app.ui.support.SupportScreen(pro = entitlement, onLink = { openLink(it) })
+                }
+
                 composable(ROUTE_ROAD) {
                     com.squeeze.app.ui.road.RoadScreen(
                         road = state.summary?.road,
@@ -1071,6 +1078,7 @@ fun SqueezeApp(
                         onOpenShare = { go(ROUTE_SHARE) },
                         onOpenStory = { go(ROUTE_YOUR_STORY) },
                         onOpenVideos = { go(ROUTE_VIDEO_RECORDS) },
+                        onOpenSupport = { go(ROUTE_SUPPORT) },
                         onOpenProgress = { goToTab(Destination.COMPOSITION) },
                         stats = buildList {
                             state.summary?.let { add("${it.sessionsDone}" to "sessions this week") }
