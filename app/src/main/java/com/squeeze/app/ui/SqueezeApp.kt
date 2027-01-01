@@ -550,6 +550,12 @@ fun SqueezeApp(
                 },
             )
         },
+        floatingActionButton = {
+            // Help, always in reach for Pro members. Not over a chat, which has its own field there.
+            if (isPro && showBar && !typing && currentRoute != null && currentRoute != ROUTE_SUPPORT && currentRoute != ROUTE_ASK) {
+                com.squeeze.app.ui.support.SupportBubble { go(ROUTE_SUPPORT) }
+            }
+        },
     ) { padding ->
         // Navigating to the celebration screen and popping back to the dashboard, used after
         // both save paths so the two entry points behave identically.
