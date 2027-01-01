@@ -1,0 +1,1 @@
+O=../final/Gym-Worker-episode-1.mp4; ffmpeg -v error -y -framerate 24 -i out/%05d.jpg -i mix.wav -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -c:v libx264 -preset veryfast -crf 20 -maxrate 9M -bufsize 18M -c:a aac -b:a 256k -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -shortest $O

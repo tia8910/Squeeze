@@ -24,12 +24,20 @@ for k,tx in T.items():
             if not cur: st=s
             cur+=c; la=en
     L[k]=dict(who="y",txt=tx.split(),w=w,p=p)
-S=dict(a1=1.45,b1=4.95,b2=7.97,b3=9.62,c1=14.7,c2=17.9,c3=28.55,d0=30.95)
-t=34.0; TIP=[]
+for k in("a1","b1","b2","b3","c1","c2","c3","e1","f1","f2"): L.pop(k)
+S=dict(d0=31.68); t=34.75; TIP=[]
 for k in T: S[k]=t+.25; TIP.append(round(t,3)); t+=len(L[k]["p"])/SR+.75
-X=dict(tip=TIP,reps=round(t,3)); t+=5.0; X["shock"]=round(t,3); S["e1"]=t+.9; t+=3.6; X["medal"]=round(t,3); S["f1"]=t+1.1; S["f2"]=S["f1"]+len(L["f1"]["p"])/SR+.7; t=S["f2"]+len(L["f2"]["p"])/SR+.9; X["end"]=round(t,3); S["f3"]=t+.5; X["dur"]=round(S["f3"]+len(L["f3"]["p"])/SR+2.2,3)
+X=dict(tip=TIP,reps=round(t,3)); t+=4.95; X["shock"]=round(t,3); t+=1.55; X["dare"]=round(t,3); t+=4.95; X["end"]=round(t,3); S["f3"]=t+.55; X["dur"]=round(S["f3"]+len(L["f3"]["p"])/SR+2.3,3)
 out=np.zeros(int(X["dur"]*SR)+SR,np.float32); dry=out.copy(); tl=[]
 for k,l in L.items():
     assert len(l["txt"])==len(l["w"]),(k,len(l["txt"]),len(l["w"])); p=l["p"]; p[:480]*=np.linspace(0,1,480); p[-1200:]*=np.linspace(1,0,1200); p*=.14/np.sqrt((p[np.abs(p)>.02]**2).mean()); p=np.tanh(p*1.15)/1.15; i=int(S[k]*SR); (dry if k[0]=="f" else out)[i:i+len(p)]+=p
     tl.append(dict(id=k,who=l["who"],start=round(S[k],3),end=round(S[k]+len(p)/SR,3),txt=l["txt"],w=[[round(S[k]+a,3),round(S[k]+b,3)] for a,b in l["w"]]))
-tl.sort(key=lambda x:x["start"]); json.dump(dict(L=tl,X=X),open("tl.json","w"),ensure_ascii=False); np.save("vroom.npy",out); np.save("vdry.npy",dry); print(X); [print(x["id"],x["start"],x["end"]) for x in tl]
+tl.sort(key=lambda x:x["start"]); # sound that came with the speaking shots: file, start in film, from, to
+CL=[("n1",1.4,.3,2.6),("n2",5.6,0,6),("n3",15.2,0,2.6),("n4",17.8,.0,3),("lip1",28.27,.05,3.28),("n5",X["dare"],0,2.5)]
+clip=np.zeros_like(out)
+for k,at,a,b in CL:
+    p=pcm(k+".mp4",f"atrim={a}:{b},asetpts=PTS-STARTPTS,highpass=f=70"); p*=.14/np.sqrt((p[np.abs(p)>.03]**2).mean()); p[:960]*=np.linspace(0,1,960); p[-4800:]*=np.linspace(1,0,4800); p=np.tanh(p*1.15)/1.15; i=int(at*SR); clip[i:i+len(p)]+=p
+y=pcm("au/y1.mp3"); y*=.15/np.sqrt((y[np.abs(y)>.03]**2).mean()); c=int(.64*SR); D0=X["dare"]+2.5
+for p,at in((y[int(.1*SR):c].copy(),D0+.1),(y[c:int(1.72*SR)].copy(),D0+.70)):
+    p[:240]*=np.linspace(0,1,240); p[-480:]*=np.linspace(1,0,480); i=int(at*SR); out[i:i+len(p)]+=p
+np.save("vclip.npy",clip); json.dump(dict(L=tl,X=X),open("tl.json","w"),ensure_ascii=False); np.save("vroom.npy",out); np.save("vdry.npy",dry); print(X); [print(x["id"],x["start"],x["end"]) for x in tl]
