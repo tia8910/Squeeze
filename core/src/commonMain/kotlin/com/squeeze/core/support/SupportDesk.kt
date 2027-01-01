@@ -92,12 +92,6 @@ object SupportDesk {
             PRO, strong = """monthly yearly annual شهري سنوي""", weak = """change switch plan subscription تغيير اشتراك باقه""",
         ),
         HelpArticle(
-            "code", HelpTopic.BILLING, "My promo code does not work",
-            listOf("Codes are for new subscribers, and each works once.", "Open the Pro page and tap Have a code?", "If one plan refuses it, try the other plan."),
-            PRO, strong = """code promo coupon voucher كود كوبون قسيمه""", weak = """redeem discount offer خصم عرض""",
-        ),
-
-        HelpArticle(
             "scan_wrong", HelpTopic.SCAN, "My body fat number looks wrong",
             listOf("Scan in fitted clothes, in even light, with the phone at chest height.", "Add the side photo too. It reads the waist better.", "Enter your waist from a tape measure once. Later scans use it.", "A photo can be a few points off. Follow the change from week to week."),
             SCAN, strong = """inaccurate accuracy accurate percent percentage دقيق دقه نسبه""", weak = """scan body fat number wrong result waist مسح دهون رقم غلط نتيجه خصر سكان""",

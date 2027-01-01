@@ -79,7 +79,6 @@ import com.squeeze.app.ui.i18n.Text
 import com.squeeze.app.ui.theme.Brand
 import com.squeeze.core.support.ChatMessage
 import com.squeeze.core.support.HelpArticle
-import com.squeeze.core.support.HelpTopic
 import com.squeeze.core.support.RequestState
 import com.squeeze.core.support.SupportDesk
 import com.squeeze.core.support.SupportLetter
@@ -107,13 +106,12 @@ enum class TurnState { ASKED, SOLVED, RAISE, RAISED }
 /**
  * One problem and how far it got.
  *
- * @param typed what the user wrote, or null when they tapped a listed problem
+ * @param typed what the user wrote, or null when they went straight to the team
  * @param request the number of the request it became
  */
 data class SupportTurn(
     val typed: String?,
     val article: HelpArticle?,
-    val others: List<HelpArticle> = emptyList(),
     val state: TurnState = TurnState.ASKED,
     val request: String? = null,
 )
@@ -158,12 +156,13 @@ class SupportViewModel @Inject constructor(@ApplicationContext private val conte
         val q = text.trim().take(SupportLetter.MAX_NOTE)
         if (q.isEmpty()) return false
         val reply = SupportDesk.reply(q)
-        // Nothing fits and nothing is near: the way to the team is open at once.
-        add(SupportTurn(q, reply.best, reply.others, if (reply.best == null && reply.others.isEmpty()) TurnState.RAISE else TurnState.ASKED))
+        // Nothing written fits: the way to the team is open at once.
+        add(SupportTurn(q, reply.best, if (reply.best == null) TurnState.RAISE else TurnState.ASKED))
         return true
     }
 
-    fun open(article: HelpArticle, typed: String? = null) = add(SupportTurn(typed, article))
+    /** Straight to the team, with nothing typed yet. */
+    fun team() = add(SupportTurn(null, null, TurnState.RAISE))
 
     private fun add(turn: SupportTurn) = _state.update { it.copy(turns = (it.turns + turn).takeLast(MAX_KEPT)) }
 
@@ -323,7 +322,6 @@ fun SupportScreen(pro: EntitlementState, onLink: (String) -> Unit, viewModel: Su
     val live = state.open
     if (live != null) return LiveChat(live, state, viewModel)
     var text by rememberSaveable { mutableStateOf("") }
-    var topic by rememberSaveable { mutableStateOf(HelpTopic.BILLING) }
     val list = rememberLazyListState()
     LaunchedEffect(state.turns.size) { if (state.turns.isNotEmpty()) list.animateScrollToItem(state.turns.size) }
     val send = { if (viewModel.ask(text)) text = "" }
@@ -341,14 +339,14 @@ fun SupportScreen(pro: EntitlementState, onLink: (String) -> Unit, viewModel: Su
                         PremiumIcon(LineIcons.Shield, size = 42.dp)
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text("How can we help?", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                            Text("Quick fixes here. If one does not work, our team joins the chat.", color = Ink.sub, style = MaterialTheme.typography.bodySmall)
+                            Text("Write any problem or question in your own words.", color = Ink.sub, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     if (state.turns.isEmpty()) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HelpTopic.entries.forEach { t -> Chip(t.label, selected = t == topic) { topic = t } }
+                        Panel {
+                            Text("If there is a quick fix, you get it at once. If not, our team answers you here.", color = Ink.text, style = MaterialTheme.typography.bodyMedium)
+                            Solid("Talk to our team", Modifier.padding(top = 14.dp)) { viewModel.team() }
                         }
-                        SupportDesk.of(topic).forEach { a -> Listed(a.question) { viewModel.open(a) } }
                         if (state.requests.isNotEmpty()) {
                             Text("Your chats with our team", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 6.dp))
                             state.requests.forEach { r -> RequestCard(r) { viewModel.enter(r.number) } }
@@ -358,7 +356,7 @@ fun SupportScreen(pro: EntitlementState, onLink: (String) -> Unit, viewModel: Su
             }
             itemsIndexed(state.turns) { i, turn ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Said(turn.typed, turn.article?.question)
+                    turn.typed?.let { Said(it) }
                     when {
                         turn.article != null -> Answer(
                             turn.article, turn.state, newest = i == state.turns.lastIndex,
@@ -366,17 +364,10 @@ fun SupportScreen(pro: EntitlementState, onLink: (String) -> Unit, viewModel: Su
                             onSolved = { viewModel.mark(i, TurnState.SOLVED) },
                             onNot = { viewModel.mark(i, TurnState.RAISE) },
                         )
-                        turn.others.isNotEmpty() -> Panel(live = i == state.turns.lastIndex) {
-                            Text("Is it one of these?", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        turn.typed != null -> Panel(live = i == state.turns.lastIndex) {
+                            Text("Our team will help with this", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("Your words are already in the message. Add more if you like, then start the chat.", color = Ink.sub, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
                         }
-                        else -> Panel(live = i == state.turns.lastIndex) {
-                            Text("I don't have a fix for that", color = Ink.text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                            Text("Our team can look at it. Your words are already in the message.", color = Ink.sub, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 6.dp))
-                        }
-                    }
-                    if (turn.state == TurnState.ASKED && turn.others.isNotEmpty()) {
-                        turn.others.forEach { o -> Listed(o.question) { viewModel.open(o, turn.typed) } }
-                        if (turn.article == null) Listed("None of these. Ask our team") { viewModel.mark(i, TurnState.RAISE) }
                     }
                     if (turn.state == TurnState.RAISE) {
                         RaiseCard(needsWords = turn.typed == null, details = phoneDetails(context, pro)) { note, details ->
@@ -549,12 +540,12 @@ private fun clock(atMs: Long): String {
     return at.format(DateTimeFormatter.ofPattern(if (at.toLocalDate() == LocalDate.now()) "HH:mm" else "d MMM HH:mm", Translator.formatLocale()))
 }
 
-/** What the user said: their own words as typed, or the listed problem in the app's language. */
+/** What the user said, as they typed it. */
 @Composable
-private fun Said(typed: String?, listed: String?) {
+private fun Said(typed: String) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         androidx.compose.material3.Text(
-            typed ?: tr(listed.orEmpty()),
+            typed,
             color = Color.White,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
@@ -576,13 +567,12 @@ private fun Answer(a: HelpArticle, state: TurnState, newest: Boolean, onLink: (S
             }
         }
         a.link?.let { link -> Solid(link.label, Modifier.padding(top = 14.dp)) { onLink(link.open) } }
-        if (!a.raise) return@Panel
         when (state) {
             TurnState.ASKED -> {
-                Text("Did this solve it?", color = Ink.sub, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Solved", selected = false, onClick = onSolved)
-                    Chip("Not solved", selected = false, onClick = onNot)
+                if (a.raise) Text("Did this solve it?", color = Ink.sub, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                Row(Modifier.padding(top = if (a.raise) 0.dp else 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (a.raise) Chip("Solved", selected = false, onClick = onSolved)
+                    Chip(if (a.raise) "Not solved" else "Talk to our team", selected = false, onClick = onNot)
                 }
             }
             TurnState.SOLVED -> Text("Glad it works. Back to training.", color = Ink.accent, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
@@ -648,19 +638,6 @@ private fun Panel(live: Boolean = false, content: @Composable androidx.compose.f
             .padding(16.dp),
         content = content,
     )
-}
-
-/** A listed problem, a tap away from its answer. */
-@Composable
-private fun Listed(question: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(SqueezeShape.Panel).background(MaterialTheme.colorScheme.surface).border(1.dp, Ink.line, SqueezeShape.Panel)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(question, color = Ink.text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(end = 12.dp))
-        Chevron(Ink.accent)
-    }
 }
 
 @Composable

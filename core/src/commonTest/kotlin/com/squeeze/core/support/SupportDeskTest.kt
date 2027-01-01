@@ -20,7 +20,6 @@ class SupportDeskTest {
         "how do I cancel my subscription" to "cancel",
         "I want my money back, refund please" to "refund",
         "I paid but the plan is still locked" to "locked",
-        "the promo code is refused" to "code",
         "the app keeps crashing" to "crash",
         "app freezes when I open it" to "crash",
         "my body fat percentage is wrong" to "scan_wrong",
@@ -40,7 +39,6 @@ class SupportDeskTest {
         "عايز الغي الاشتراك" to "cancel",
         "التطبيق بيقفل لوحده" to "crash",
         "التطبيق بيهنج" to "crash",
-        "الكود مش شغال" to "code",
         "نسبة الدهون غلط" to "scan_wrong",
         "الكاميرا مش بتفتح" to "scan_camera",
         "مش سامع صوت المدرب" to "voice",
@@ -56,7 +54,7 @@ class SupportDeskTest {
 
     @Test
     fun whatItDoesNotKnowItSays() {
-        for (q in listOf("", "hello", "what is the capital of France", "ازيك", "the dog")) assertNull(SupportDesk.reply(q).best, q)
+        for (q in listOf("", "hello", "what is the capital of France", "ازيك", "the dog", "the promo code is refused", "الكود مش شغال")) assertNull(SupportDesk.reply(q).best, q)
     }
 
     @Test
