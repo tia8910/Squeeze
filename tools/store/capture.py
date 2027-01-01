@@ -111,7 +111,7 @@ def step_to(label, want):
 def onboard():
     sh(f"am start -W -n {ACT}")
     time.sleep(10)
-    for _ in range(18):
+    for _ in range(20):
         nodes = dump()
         words = [n.text for n in nodes if n.text]
         print("   start:", " | ".join(words)[:200])

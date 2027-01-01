@@ -1305,6 +1305,7 @@ class ScanViewModel @Inject constructor(
 
             // A saved scan is the moment the app delivered: Play's rating card may follow.
             appReview.goodMoment()
+            com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.CHECK_IN_SAVED, "method" to "photo")
             frontBitmap = null
             // The AI's physique read goes where training and nutrition can use it.
             _state.value.physique?.let { report ->

@@ -204,6 +204,9 @@ fun SqueezeApp(
         return
     }
 
+    // The first questions were answered in this run, for the usage stats question after them.
+    var justSetUp by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+
     // The three fields the equations and the scale recovery need. Without them the app can
     // produce no number at all, so they are collected before the app rather than left in a
     // settings screen a user might never open — a scan that fails for a missing height
@@ -211,6 +214,7 @@ fun SqueezeApp(
     if (state.profile == null) {
         com.squeeze.app.ui.onboarding.NewOnboardingScreen(
             onComplete = { heightCm, birthYear, sex, goal, days, time, target, sports, program ->
+                justSetUp = true
                 viewModel.updateProfile(
                     heightCm = heightCm,
                     birthYear = birthYear,
@@ -231,10 +235,25 @@ fun SqueezeApp(
         return
     }
 
-    LaunchedEffect(Unit) { onHome() }
-
     // Ages 13 to 17: no body fat or weight targets, and no dates to reach them by, anywhere.
     val teenProfile = com.squeeze.app.ui.settings.TeenUi.isTeen(state.profile?.birthYear)
+
+    // Usage stats are asked about once, before Home, and stay off without a yes. Teens are not
+    // asked; for them stats stay off unless turned on in Settings.
+    val askContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    var askStats by remember { mutableStateOf(com.squeeze.app.data.settings.UsageStats.toAsk(askContext)) }
+    if (askStats && !teenProfile) {
+        com.squeeze.app.ui.privacy.UsageStatsAsk { yes ->
+            com.squeeze.app.data.settings.UsageStats.setEnabled(askContext, yes)
+            // The setup was finished just before the question, so it is counted once there is a yes.
+            if (justSetUp) com.squeeze.app.data.settings.UsageStats.event(askContext, com.squeeze.app.data.settings.UsageStats.Event.SETUP_COMPLETED)
+            justSetUp = false
+            askStats = false
+        }
+        return
+    }
+
+    LaunchedEffect(Unit) { onHome() }
 
     // The goal date, for the countdown notification. A date only, and none for a teen.
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
@@ -396,7 +415,10 @@ fun SqueezeApp(
     val proPreview by viewModel.proPreview.collectAsStateWithLifecycle()
     val proValue by viewModel.proValue.collectAsStateWithLifecycle()
     val locked: @Composable (com.squeeze.core.pro.ProFeature) -> Unit = { feature ->
-        LaunchedEffect(Unit) { viewModel.loadProPreview() }
+        LaunchedEffect(Unit) {
+            viewModel.loadProPreview()
+            com.squeeze.app.data.settings.UsageStats.event(appContext, com.squeeze.app.data.settings.UsageStats.Event.PRO_FEATURE_LOCKED, "feature" to feature.route)
+        }
         com.squeeze.app.ui.pro.ProLocked(feature, offerFacts, proPreview, openPro) {
             navController.navigate(ROUTE_LOG) { launchSingleTop = true }
         }

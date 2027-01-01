@@ -123,6 +123,8 @@ class AskCoachViewModel @Inject constructor(
             val asked = (s.asked + Asked(q, turn.answer)).takeLast(MAX_KEPT)
             s.copy(asked = asked, suggestions = notAsked(asked))
         }
+        // That a question was asked, never the question.
+        com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.COACH_ASKED)
         return true
     }
 

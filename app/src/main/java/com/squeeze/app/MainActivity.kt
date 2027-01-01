@@ -129,7 +129,10 @@ class MainActivity : FragmentActivity() {
         try {
             // Which reminder brought the user here, so that kind keeps coming.
             intent.getStringExtra(com.squeeze.app.notify.Reminders.EXTRA_KIND)?.let { name ->
-                com.squeeze.app.notify.ReminderKind.entries.firstOrNull { it.name == name }?.let { com.squeeze.app.notify.Reminders.noteOpened(this, it) }
+                com.squeeze.app.notify.ReminderKind.entries.firstOrNull { it.name == name }?.let {
+                    com.squeeze.app.notify.Reminders.noteOpened(this, it)
+                    com.squeeze.app.data.settings.UsageStats.event(this, com.squeeze.app.data.settings.UsageStats.Event.REMINDER_OPENED, "kind" to it.name.lowercase())
+                }
             }
             intent.removeExtra(com.squeeze.app.notify.Reminders.EXTRA_KIND)
             intent.removeExtra(com.squeeze.app.notify.Reminders.EXTRA_OPEN)

@@ -374,7 +374,7 @@ class BillingManager @Inject constructor(
                 .build(),
         )
         when (result.responseCode) {
-            BillingClient.BillingResponseCode.OK -> Unit
+            BillingClient.BillingResponseCode.OK -> note(com.squeeze.app.data.settings.UsageStats.Event.CHECKOUT_OPENED, plan)
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> recover()
             BillingClient.BillingResponseCode.USER_CANCELED -> pendingTrialDays = 0
             else -> {
@@ -407,7 +407,9 @@ class BillingManager @Inject constructor(
                     pendingPlan = null
                 }
                 scope.launch {
-                    _message.value = when (reconcile()) {
+                    val outcome = reconcile()
+                    if (bought != null && outcome == Reconcile.PRO) note(com.squeeze.app.data.settings.UsageStats.Event.PRO_STARTED, plan)
+                    _message.value = when (outcome) {
                         Reconcile.PRO -> null
                         Reconcile.PENDING -> BillingMessage.PENDING
                         Reconcile.UNVERIFIED -> if (salesBlocked) BillingMessage.UNAVAILABLE else BillingMessage.UNVERIFIED
@@ -417,13 +419,25 @@ class BillingManager @Inject constructor(
             }
             // Play says it is already bought: the entitlement here was lost, so read it again.
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> recover()
-            BillingClient.BillingResponseCode.USER_CANCELED -> pendingTrialDays = 0
+            BillingClient.BillingResponseCode.USER_CANCELED -> {
+                pendingTrialDays = 0
+                note(com.squeeze.app.data.settings.UsageStats.Event.CHECKOUT_CANCELLED, pendingPlan)
+            }
             else -> {
                 pendingTrialDays = 0
                 _message.value = BillingMessage.ERROR
             }
         }
     }
+
+    /** For the optional usage stats: which plan and whether it starts free, never the price. */
+    private fun note(event: com.squeeze.app.data.settings.UsageStats.Event, plan: PlanOption?) =
+        com.squeeze.app.data.settings.UsageStats.event(
+            context,
+            event,
+            "plan" to (plan?.basePlanId ?: "unknown"),
+            "trial" to if ((plan?.trialDays ?: 0) > 0) "yes" else "no",
+        )
 
     /** Reconciles after Play reports the item as already owned. */
     private fun recover() {

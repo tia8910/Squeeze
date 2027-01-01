@@ -376,5 +376,6 @@ internal fun shareStoryCard(context: Context, bmp: Bitmap) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         context.startActivity(Intent.createChooser(send, com.squeeze.app.i18n.tr("Share your story")))
+        com.squeeze.app.data.settings.UsageStats.event(context, com.squeeze.app.data.settings.UsageStats.Event.SHARE_OPENED, "card" to "story")
     }.onFailure { Toast.makeText(context, com.squeeze.app.i18n.tr("Couldn't share the card."), Toast.LENGTH_SHORT).show() }
 }
