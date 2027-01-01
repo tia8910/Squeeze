@@ -8343,7 +8343,6 @@
  "Choose English or Arabic. Exercise names and the coach's voice stay in English.": "اختر العربية أو الإنجليزية. تبقى أسماء التمارين وصوت المدرب بالإنجليزية.",
  "Choose Payments and subscriptions, then Subscriptions.": "اختر الدفعات والاشتراكات، ثم الاشتراكات.",
  "Close the app, open it again and wait a few seconds online.": "أغلق التطبيق ثم افتحه وانتظر ثواني وأنت متصل بالإنترنت.",
- "Codes are for new subscribers, and each works once.": "الرموز للمشتركين الجدد، ويعمل كل رمز مرة واحدة.",
  "Delete my data": "حذف بياناتي",
  "Deleting does not cancel Pro. Cancel it in Google Play.": "الحذف لا يلغي Pro. ألغِ الاشتراك من Google Play.",
  "Describe the problem": "اكتب المشكلة",
@@ -8370,7 +8369,6 @@
  "I paid and something is still locked": "دفعت وما زال شيء مقفلًا",
  "I sent it": "أرسلتها",
  "I want a refund": "أريد استرداد المبلغ",
- "If one plan refuses it, try the other plan.": "إذا رفضت إحدى الخطتين الرمز، فجرّب الأخرى.",
  "If you still have the old phone, open Google backup there and change the password.": "إذا كان الهاتف القديم معك، فافتح فيه نسخة Google الاحتياطية وغيّر كلمة المرور.",
  "Is it one of these?": "هل هي واحدة من هذه؟",
  "It opens in your mail app, so you can read it before it goes.": "تُفتح في تطبيق البريد لديك، لتقرأها قبل إرسالها.",
@@ -8380,7 +8378,6 @@
  "Move my data to a new phone": "نقل بياناتي إلى هاتف جديد",
  "My body fat number looks wrong": "نسبة دهون جسمي تبدو خاطئة",
  "My calories or protein target looks wrong": "هدف السعرات أو البروتين يبدو خاطئًا",
- "My promo code does not work": "رمز العرض لا يعمل",
  "No mail app opened. Your message is copied: paste it in an email to this address.": "لم يُفتح تطبيق بريد. نُسخت رسالتك: الصقها في بريد إلى هذا العنوان.",
  "None of these. Send it to our team": "لا شيء منها. أرسلها إلى فريقنا",
  "Not sent yet": "لم تُرسل بعد",
@@ -8402,7 +8399,6 @@
  "Open play.google.com on the same Google account and go to your order history.": "افتح play.google.com بحساب Google نفسه وانتقل إلى سجل الطلبات.",
  "Open the Pro page": "افتح صفحة Pro",
  "Open the Pro page and choose the other plan.": "افتح صفحة Pro واختر الخطة الأخرى.",
- "Open the Pro page and tap Have a code?": "افتح صفحة Pro واضغط لديك رمز؟",
  "Open the Pro page and tap Restore purchase.": "افتح صفحة Pro واضغط استعادة الشراء.",
  "Open the alarm and check that it is on for that day.": "افتح المنبّه وتأكد أنه مفعّل في ذلك اليوم.",
  "Open the email": "افتح الرسالة",
@@ -8497,5 +8493,9 @@
  "Yes, delete it": "نعم، احذفها",
  "Your chats with our team": "محادثاتك مع فريقنا",
  "Your message goes to the Squeeze Fit team, and they answer in this chat.": "تصل رسالتك إلى فريق Squeeze Fit، ويرد عليك في هذه المحادثة.",
- "Your message is kept here. Check your connection and try again.": "رسالتك محفوظة هنا. تحقق من الاتصال وحاول مرة أخرى."
+ "Your message is kept here. Check your connection and try again.": "رسالتك محفوظة هنا. تحقق من الاتصال وحاول مرة أخرى.",
+ "If there is a quick fix, you get it at once. If not, our team answers you here.": "إن وُجد حل سريع، يصلك فورًا. وإلا يرد عليك فريقنا هنا.",
+ "Our team will help with this": "سيساعدك فريقنا في هذا",
+ "Write any problem or question in your own words.": "اكتب أي مشكلة أو سؤال بكلماتك.",
+ "Your words are already in the message. Add more if you like, then start the chat.": "كلماتك موجودة في الرسالة بالفعل. أضف المزيد إن أردت، ثم ابدأ المحادثة."
 }
