@@ -52,6 +52,7 @@ object LineIcons {
     val Bolt = icon("bolt", "M13 3 5.5 13.5H12l-1 7.5 7.5-10.5H12z")
     val Shield = icon("shield", "M12 3.5 5 6v5.5c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z", "M9 12l2 2 4-4")
     val Cloud = icon("cloud", "M7.5 18.5a4 4 0 0 1-.6-8 5.5 5.5 0 0 1 10.6-1.4 4.6 4.6 0 0 1-.5 9.4z")
+    val Chat = icon("chat", "M4 5.5h16v11h-8.5L7 20v-3.5H4z", "M8.5 11h.01M12 11h.01M15.5 11h.01")
     val Bell = icon("bell", "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z", "M10 21h4")
     val Target = icon("target", circle(12f, 12f, 8.5f), circle(12f, 12f, 4.5f), "M12 12h.01")
     val Ruler = icon("ruler", "M3.5 15.5 15.5 3.5l5 5-12 12z", "M7.5 11.5l2 2M10.5 8.5l2 2M13.5 5.5l2 2")

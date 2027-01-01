@@ -16,6 +16,8 @@ import { assetLinks, handler, PAGE_PATHS, SECURITY_HEADERS } from "./main.ts";
 const ORIGIN = "https://squeeze.fit";
 const OUT = fileURLToPath(new URL("../site/", import.meta.url));
 const STATIC = fileURLToPath(new URL("./static/", import.meta.url));
+/** The page support chats are answered from: /desk. It is signed in to, and not for search engines. */
+const DESK = fileURLToPath(new URL("./desk/", import.meta.url));
 
 async function render(route: string): Promise<string> {
   const response = await handler(new Request(ORIGIN + route));
@@ -48,6 +50,8 @@ write("_redirects", "/privacy-policy /privacy 301\n/privacy-policy/ /privacy 301
 
 mkdirSync(OUT + "static", { recursive: true });
 for (const name of readdirSync(STATIC)) copyFileSync(STATIC + name, OUT + "static/" + name);
+
+for (const name of readdirSync(DESK)) copyFileSync(DESK + name, OUT + name);
 
 // The same headers the Deno server sends, in Cloudflare's _headers format.
 write(

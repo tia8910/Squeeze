@@ -92,6 +92,7 @@ fun SettingsScreen(
     onOpenStory: () -> Unit = {},
     onOpenProgress: () -> Unit = {},
     onOpenVideos: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
     /** Three numbers for the profile card, value to label. */
     stats: List<Pair<String, String>> = emptyList(),
     currentBodyFatPercent: Double? = null,
@@ -276,7 +277,7 @@ fun SettingsScreen(
             }
         }
 
-        AboutCard()
+        AboutCard(onSupport = onOpenSupport.takeIf { pro.pro })
         Text(
             "Your photos and videos stay on this phone",
             style = MaterialTheme.typography.labelSmall,
@@ -833,13 +834,23 @@ private fun openNotificationSettings(context: android.content.Context) {
 }
 
 @Composable
-private fun AboutCard() {
+private fun AboutCard(onSupport: (() -> Unit)?) {
     // Support, in the same rows as the settings above. The version stays out of sight.
     val context = androidx.compose.ui.platform.LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         GroupLabel("SUPPORT")
         GroupCard {
             Column {
+                // Pro members get answers first, and a numbered request when one does not help.
+                if (onSupport != null) {
+                    SettingRow(
+                        { com.squeeze.app.ui.components.PremiumIcon(com.squeeze.app.ui.components.LineIcons.Bulb, size = 36.dp, gold = true) },
+                        "Help and support",
+                        "For Pro",
+                        onSupport,
+                    )
+                    RowDivider()
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -903,7 +914,7 @@ private fun AboutCard() {
 }
 
 /** Where users write for help, shown in About. */
-private const val CONTACT_EMAIL = "contact@squeeze.fit"
+private const val CONTACT_EMAIL = com.squeeze.app.ui.support.SUPPORT_EMAIL
 
 /** One row that opens a page: icon, title and the arrow. */
 @Composable

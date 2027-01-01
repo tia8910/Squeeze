@@ -134,7 +134,7 @@ Squeeze Fit is on Android, through Google Play.
 
 ## Privacy summary
 
-Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads and no trackers; anonymous usage stats only if the user turns them on. Contact: contact@squeeze.fit.
+Photos and videos are analysed on the phone and stay there; photos are encrypted with a key in the phone's secure hardware. The app does not use the microphone. The optional Google Drive backup holds the profile, measurements, training logs and plans, physique check scores and custom foods, in a hidden app folder only the app can see; it holds no photos or videos. Purchases and promo codes go through Google Play. No ads and no trackers; anonymous usage stats only if the user turns them on. Pro members can start a support chat with the team, which holds only their messages and, if they allow it, basic phone details. Contact: contact@squeeze.fit.
 
 # Body fat calculator
 

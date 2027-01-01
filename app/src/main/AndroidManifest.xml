@@ -3,12 +3,15 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-      INTERNET exists for two optional features, both off until the user turns them on:
+      INTERNET exists for three optional features, each off until the user turns it on:
         - Google Drive backup, turned on by signing in with Google.
         - Anonymous usage stats (Firebase Analytics), turned on in Settings › Privacy. They
           carry screen names and Firebase's standard app and device events: no photos, no
           measurements, no health data, no advertising ID (collection is off below until
           the user opts in).
+        - A support chat (SupportApi), started when a Pro member sends a problem to the team.
+          It carries their words and, unless switched off, the app version, phone type,
+          language, plan and last error. No name, no photos, no body data, no log.
 
       What that permission does and does not change:
         - Photographs never leave the device. Backup sends only the JSON written by
