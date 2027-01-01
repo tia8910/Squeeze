@@ -879,7 +879,7 @@ export function privacyPage(): string {
 <main class="wrap">
   <section class="prose">
     <h1 class="page">Privacy policy</h1>
-    <p class="updated">Last updated ${UPDATED_TEXT}</p>
+    <p class="updated">Last updated 1 January 2027</p>
 
     <p>
       ${NAME} (Squeeze.fit) is a body composition, training and nutrition app for Android. This
