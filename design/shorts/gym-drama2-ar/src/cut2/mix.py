@@ -28,7 +28,7 @@ on(F("sub"),28.3,-5); on("rack",28.45,-5); on(F("ooh"),28.8,-13,pan=.2); put(F("
 # title and office
 on(F("braam"),34.78,-9,pitch=1.06); on(F("stab"),35.05,-14); on(F("slow"),40.55,-22); put("heart",40.95,-16,d=.9); on(F("door"),40.9,-12,pan=.3)
 on(F("cloth"),43.75,-5); on(F("badge"),44.25,-9); put(F("air"),43.5,-16)
-put(F("buzz"),46.95,-12,d=1.1)
+put(F("buzz"),47.06,-12,d=1.1)
 put(F("clock"),49.6,-21,d=3.4,tail=.8); on("hit",e("s1_2",29)-.45,-9,pitch=.7)
 on(F("braam"),54.32,-6); on(F("count"),54.45,-8); on(F("sub"),54.45,-8); put("riser",52.6,-18,a=.6,d=1.9)
 # the board
@@ -74,10 +74,18 @@ for i in range(m): tg=min(1,q[i]/.05); v+=(tg-v)*(.35 if tg>v else .035); z[i]=v
 duck=np.interp(np.arange(n),np.arange(m)*hop,z)
 fx=fx[:n]*.5*10**(-4*duck/20)[:,None]; mu=mu[:n]*10**(-9*duck/20)[:,None]
 s0=int(9.667*SR)
-bed=fx+mu; x=vo*1.0+bed
-k=int(X["dur"]*SR); fo=np.ones(n); f=int(.5*SR); fo[-f:]=np.linspace(1,0,f); x*=fo[:,None]; bed*=fo[:,None]
+bed=fx+mu
+# shots taken out after the user saw the film: (start, end, sound cut)
+def cut(y,fs):
+    for a,b in reversed(CUT):
+        i,j,f=int(round(a*SR)),int(round(b*SR)),int(fs*SR); u=np.linspace(0,1,f)[:,None]; y=np.concatenate([y[:i-f//2],y[i-f//2:i-f//2+f]*np.cos(u*np.pi/2)+y[j-f//2:j-f//2+f]*np.sin(u*np.pi/2),y[j-f//2+f:]])
+    return y
+CUT=[(719/24,831/24),(1103/24+.1,1126/24+.1),(1344/24+.15,1370/24+.15)]
+ratio=round(20*np.log10(np.sqrt((vo[duck>.8]**2).mean()/(bed[duck>.8]**2).mean())),1)
+vo=cut(vo,.03); bed=cut(bed,.2); n=len(vo); x=vo*1.0+bed
+fo=np.ones(n); f=int(.5*SR); fo[-f:]=np.linspace(1,0,f); x*=fo[:,None]; bed*=fo[:,None]
 x=np.tanh(x*1.45)/1.0*.80
 r=rd("../final/Gym-Worker-episode-2-recap.mp4")[:s0].astype(float); rr=np.sqrt((r[np.abs(r).max(1)>.02]**2).mean()); print("recap rms",round(rr,3),"film rms",round(float(np.sqrt((x[s0:][np.abs(x[s0:]).max(1)>.02]**2).mean())),3)); x[:s0]=0; x[:len(r)]+=r
-print("peak dB",round(20*np.log10(np.abs(x).max()),2),"voice/bed dB while speaking",round(20*np.log10(np.sqrt((vo[duck>.8]**2).mean()/(bed[duck>.8]**2).mean())),1))
+print("peak dB",round(20*np.log10(np.abs(x).max()),2),"voice/bed dB while speaking",ratio)
 for nm,y in(("mix",x),("bed",np.tanh(bed*1.45)*.8)):
     subprocess.run(["ffmpeg","-v","error","-y","-f","f32le","-ar",str(SR),"-ac","2","-i","-",nm+".wav"],input=y.astype(np.float32).tobytes())
