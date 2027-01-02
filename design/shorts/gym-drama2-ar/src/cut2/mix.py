@@ -47,13 +47,10 @@ put("rep",X["omar"]+.1,-9,d=1.6); on(F("count"),X["omar"]+2.0,-13); put(F("ooh")
 for i in range(5): on("tick",X["card"]+.28+i*.13,-13,pitch=1+.07*i,pan=.4-.2*i)
 on(F("badge"),X["card"]+1.1,-10)
 # evening
-on(F("door"),X["office2"]+.05,-20,pan=-.4); put(F("clock"),X["office2"]+.3,-27,d=5); on("whoosh",X["mido"],-17); put("laugh",X["mido"]+.2,-22,pan=.3); put("laugh",X["dawn"]-.75,-15,pan=.3,d=.9,tail=.5)
-# six in the morning
-on(F("switch"),X["light"]+.02,-3); on(F("switch"),X["light"]+.24,-10,pan=.5,pitch=1.05); put(F("dawn"),X["light"]+.2,-19,fade=.5,tail=2.5); put(F("steps4"),X["friends"]-2.0,-13,pan=.5,d=1.9)
-on(F("door"),X["friends"]+.05,-6,pan=.5); put(F("steps4"),X["friends"]+.9,-16,pan=.3); put("laugh",X["smile"]-.2,-24)
-# the chill
-on(F("sub"),X["drop"]+.05,-7); put("heart",X["drop"],-6,d=2.3,pitch=.85); on(F("door"),X["door"]-.1,-10,pitch=.85); on(F("cup"),X["door"]+.75,-5,pan=.2)
-put(F("suck"),e("s5c_1",4)+.1,-7,d=1.0,tail=.02); E=X["end"]; on(F("braam"),E+.02,-2); on(F("sub"),E+.02,-4); on(F("stab"),E+.35,-9); on("tick",E+.9,-11); on("ding",E+2.2,-6); on(F("count"),E+2.6,-12)
+on(F("door"),X["office2"]+.05,-20,pan=-.4); put(F("clock"),X["office2"]+.3,-27,d=5);
+# the look, then the question
+on(F("sub"),X["drop"]+.03,-7); put("heart",X["drop"]+.1,-7,d=1.9,pitch=.85); put(F("suck"),X["end"]-.75,-9,d=.75,tail=.02)
+E=X["end"]; on(F("braam"),E+.02,-2); on(F("sub"),E+.02,-5); on("tick",E+.9,-12); on("ding",E+2.2,-6)
 # voices: the hall is large, the office is small
 def rev(x,sec,wet):
     N=int(sec*SR); t=np.arange(N)/SR; o=[]
@@ -69,6 +66,9 @@ def cue(k,t,a,d,db,fi=.03,fo=.5,pts=None):
     i=int(t*SR); m=min(m,len(mu)-i); mu[i:i+m]+=(x*g[:,None]*.085*10**(db/20))[:m]
 x=rd("score.mp3").astype(float); x/=np.sqrt((x[np.abs(x).max(1)>.01]**2).mean()); a=9.667; k=min(len(x),n-int(a*SR)); g=10**(np.interp(np.arange(k)/SR+a,[9.6,21.9,22.7,23,28.5,28.7,29.0,31,34.6,70.45,70.6,77,80,106,115,140.6,141,147.2,151.6],[-60,-60,0,0,2,-14,-10,-3,-1,0,-5,-2,0,1,-1,0,-1,3,2])/20); mu[int(a*SR):int(a*SR)+k]+=x[:k]*g[:,None]*.085
 y=x[int(46.6*SR):int(59.6*SR)].copy(); y/=np.sqrt((y**2).mean()); f=int(.15*SR); y[:f]*=np.linspace(0,1,f)[:,None]; f=int(.7*SR); y[-f:]*=np.linspace(1,0,f)[:,None]; mu[int(a*SR):int(a*SR)+len(y)]+=y*.085*10**(0/20)
+q0=int(X["drop"]*SR); f=int(.25*SR); mu[q0-f:q0]*=np.linspace(1,0,f)[:,None]; mu[q0:]=0
+for t0_,a0,d0,db in((X["drop"],131.0,2.05,-3),(X["end"],137.5,5.3,2)):
+    y=x[int(a0*SR):int((a0+d0)*SR)].copy(); f=int(.03*SR); y[:f]*=np.linspace(0,1,f)[:,None]; y[-f*4:]*=np.linspace(1,0,f*4)[:,None]; i=int(t0_*SR); k=min(len(y),len(mu)-i); mu[i:i+k]+=y[:k]*.085*10**(db/20)
 env=np.abs(dry); hop=480; m=len(env)//hop; q=env[:m*hop].reshape(m,hop).max(1); z=np.zeros(m); v=0
 for i in range(m): tg=min(1,q[i]/.05); v+=(tg-v)*(.35 if tg>v else .035); z[i]=v
 duck=np.interp(np.arange(n),np.arange(m)*hop,z)

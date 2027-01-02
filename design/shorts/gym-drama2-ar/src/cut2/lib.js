@@ -1,7 +1,7 @@
 const g=c.getContext('2d'),{PI,sin,cos,min,max,abs,exp,floor}=Math,J=await(await fetch('tl.json')).json(),X=J.X,S0=J.S,W=J.W,CW=J.cw;
 const P=(t,a,b)=>min(1,max(0,(t-a)/(b-a))),S=x=>x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k,back=(x,s=1.7)=>x<=0?0:x>=1?1:1+(s+1)*(x-1)**3+s*(x-1)**2;
 const cache=new Map(),load=u=>{if(cache.has(u))return cache.get(u);const p=new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(new Error(u));i.src=u});cache.set(u,p);if(cache.size>16)cache.delete(cache.keys().next().value);return p};
-const N={bench:145,u_arm:145,u_board:145,u_wrong:145,u_front:145,u_side:145,u_heel:145,u_shirt:145,u_phone:145,u_happy:145,u_eve:145,u_office:145,recap:232,door:145,manager:145,duo:141,yt:121,n5:121,n4:73,n1:73,l1:97,c6:145,c4:97,c3:121,test2:145,k96:575},FP={k96:72};
+const N={bench:145,u_arm:145,u_board:145,u_wrong:145,u_front:145,u_side:145,u_heel:145,u_shirt:145,u_phone:145,u_happy:145,u_eve:145,u_office:145,recap:232,door:145,manager:145,duo:141,yt:73,n5:121,n4:73,n1:73,l1:97,c6:145,c4:97,h_phone:430,h_eve:430,h_office:430,h_shirt:430,h_board:430,h_arm:430,h_happy:430,h_side:430,h_front:430,h_heel:430,h_n4:214,h_n5:358,h_lip1:286,h_duo:418,c3:121,test2:145,k96:571},FP={k96:72,h_phone:72,h_eve:72,h_office:72,h_shirt:72,h_board:72,h_arm:72,h_happy:72,h_side:72,h_front:72,h_heel:72,h_n4:72,h_n5:72,h_lip1:72,h_duo:72};
 const F=(n,s)=>load(`f/${n}/${String(min(N[n],max(n=='yt'?49:1,floor(s*(FP[n]||24)+1.001)))).padStart(4,'0')}.jpg`);
 const mark=await load('mark1.png');cache.clear();
 for(const k of[700,900])await document.fonts.load(`${k} 40px A`,'عA1');
