@@ -49,6 +49,6 @@ For `reps-ar`: `script.py`, `rec.py` and `audio.py` (voices), `tail.py`, then `m
 
 Sources: [calf growth in the stretched part of the raise, 42 untrained women](https://pubmed.ncbi.nlm.nih.gov/37015016/), [the bench press hardly works the rear shoulder](https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677). The face pull and the 30 second hang are common coaching advice, not study results.
 
-For `muscles2-ar`: `rec.py` and `audio.py` (voices), `mkb.py` (the coach at every body fat from 10 to 36%, from `design/coach/bodies.py`), `au.py` (sound and lips), `build.py` (joins the `.js` parts into `page.html`), then `shot.js`. The gym picture, fonts and logo come from the videos above. `lib.js` draws the eyes, mouths and arms.
+For `muscles2-ar`: `rec.py` and `audio.py` (voices), `mkb.py` (the coach at every body fat from 10 to 36%, from `design/coach/bodies.py`), `mus.py` (music), `au.py` (sound and lips), `build.py` (joins the `.js` parts into `page.html`), then `shot.js`. The gym picture, fonts and logo come from the videos above. `lib.js` draws the eyes, mouths and arms.
 
 Sources: [six weeks of ab work alone did not reduce belly fat](https://pubmed.ncbi.nlm.nih.gov/21804427/), though [one small study](https://pubmed.ncbi.nlm.nih.gov/38010201/) saw more trunk fat lost with long ab endurance work; [exercise lowers belly fat](https://pubmed.ncbi.nlm.nih.gov/41109785/); [a small energy deficit, under about 500 calories a day, to keep muscle](https://pubmed.ncbi.nlm.nih.gov/34623696/).

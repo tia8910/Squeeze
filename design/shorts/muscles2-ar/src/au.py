@@ -18,12 +18,7 @@ F=np.fft.rfft(s); q=np.fft.rfftfreq(len(s),1/SR); s=np.fft.irfft(F/(1+(q/2600)**
 for d,g in((0,.85),(.07,.34),(.15,.25),(.26,.17),(.4,.11),(.58,.07)): k=int(d*SR); wet[k:k+len(s)]+=s*g
 vo[a:a+len(wet)]+=wet[:N-a]
 m=vo*1.0
-mu=rd('../fm/mc.mp3'); g=np.zeros(N); L=len(mu); xf=int(1.5*SR); mu[-xf:]*=np.linspace(1,0,xf); p=0
-while p<N:
-    k=min(L,N-p); z=mu[:k].copy()
-    if p: z[:xf]*=np.linspace(0,1,xf)[:len(z[:xf])]
-    g[p:p+k]+=z; p+=L-xf
-t=np.arange(N)/SR; lv=np.interp(t,[0,.8,T['f1']['start']-.25,T['f1']['start']],[.04,.10,.11,0]); m+=g*lv
+g=np.fromfile('mus.f32',np.float32)[:N]; t=np.arange(N)/SR; fxv=vo.copy(); m+=g*np.interp(t,[0,.8],[.06,.15])
 def put(t,s,g=1.):
     i=int(max(0,t)*SR); s=s[:max(0,N-i)]; m[i:i+len(s)]+=s*g
 def tn(d): return np.arange(int(d*SR))/SR
@@ -58,8 +53,9 @@ put(E('d5')+.15,whoosh(.3),.8); put(E('d5')+.42,pop(700),.35); fx('sfx_medal',E(
 for i in range(13): put(S('d6')+i*.44,thud(.14),.14)
 put(S('d7'),slide(900,240,3.0),.018); put(E('d7')+.05,pop(900),.5); put(E('d7')+.12,slide(700,1800,.35),.06)
 fx('sfx_scan_reveal',S('e1')-.25,.2,2.6); put(S('e2')-.12,boing(600,300,.35),.13)
-fx('sfx_cheer',E('e2')-.35,.3,1.5); put(S('f1')-.28,thud(.6),.8); put(S('f1')-.25,nz(5.2,400)*np.hanning(int(5.2*SR)),.55)
+fx('sfx_cheer',E('e2')-.35,.3,1.5); put(S('f1')-.28,thud(.6),.8); put(S('f1')-.25,nz(5.2,400)*np.hanning(int(5.2*SR)),.32)
 fx('sfx_heartbeat',S('f1')+.9,.25,3.4)
 for i,x in enumerate((0,.28,.56)): put(E('f1')+.05+x*.6,thud(.2),.55)
 put(W('f2',4),pop(560),.3); fx('sfx_bell',E('f2')+.25,.14,1.6)
+(m-fxv).astype(np.float32).tofile('bed.f32')
 m=np.tanh(m*1.08); m*=.9/np.abs(m).max(); m[-24000:]*=np.linspace(1,0,24000); m.astype(np.float32).tofile('mix.f32'); print('D',round(D,2),'rms voice',np.sqrt((vo[abs(vo)>.01]**2).mean()))
