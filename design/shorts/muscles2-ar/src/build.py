@@ -1,0 +1,2 @@
+m=open('main.js').read().replace("const sc=(cam)=>","let sc=(cam)=>")
+open('page.html','w').write('<!doctype html><meta charset=utf-8><style>@font-face{font-family:R;src:url(readex_pro.ttf);font-weight:160 700}@font-face{font-family:O;src:url(outfit.ttf);font-weight:100 900}body{margin:0;background:#000}canvas{display:block}</style><canvas id=c width=1080 height=1920></canvas>\n<script type=module>\n'+open('head.js').read()+open('lib.js').read()+'\n'+m+open('phone.js').read()+open('scenes.js').read()+'</script>\n')
